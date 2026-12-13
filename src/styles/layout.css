@@ -15,7 +15,9 @@ html {
   --panel-w: clamp(var(--layout-panel-minW), var(--panel-share) * 1cqw, var(--layout-panel-maxW));
   --well: #1c1c1b;
   box-sizing: border-box;
-  container-type: inline-size;
+  container-type: size;
+  display: flex;
+  flex-direction: column;
   height: 100dvh;
   min-height: 0;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
@@ -35,50 +37,16 @@ html {
   }
 }
 
-[data-part="editor"] > main {
-  box-sizing: border-box;
-  display: grid;
-  height: 100%;
-  grid-template-columns: minmax(0, 1fr) var(--panel-w);
-  grid-template-rows: var(--top-h) minmax(0, 1fr) auto;
-  grid-template-areas:
-    "top top"
-    "deck inspector"
-    "timeline timeline";
-  gap: var(--row-gap) var(--gap);
-  padding: 0 var(--pad) var(--pad);
-
-  /* L3: the stage row is a share of the app's height, bezel included. */
-  [data-layout="phone"] > & {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: var(--top-h) calc(var(--layout-phone-stageMaxH) + var(--transport-h)) auto minmax(0, 1fr);
-    grid-template-areas: "top" "deck" "timeline" "inspector";
-    gap: 0;
-    padding: 0;
-  }
-
-  /* L6: the tablet grid with no top bar, and the reel across the full width as on phones. */
-  [data-layout="short"] > & {
-    grid-template-rows: minmax(0, 1fr) auto;
-    grid-template-areas:
-      "deck inspector"
-      "timeline timeline";
-    padding: 6px var(--pad) 0;
-  }
-}
-
-/* Top bar (L7). */
+/* Top bar (L7), a banner beside main rather than inside it. */
 [data-region="top"] {
-  grid-area: top;
+  box-sizing: border-box;
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-width: 0;
-
-  [data-layout="phone"] & {
-    padding-inline: var(--pad);
-  }
+  height: var(--top-h);
+  padding-inline: var(--pad);
 
   & h1 {
     margin: 0;
@@ -92,13 +60,42 @@ html {
     gap: 8px;
   }
 
-  [data-layout="short"] & {
+  [data-layout="short"] > & {
     position: absolute;
     width: 1px;
     height: 1px;
+    padding: 0;
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+}
+
+[data-part="editor"] > main {
+  box-sizing: border-box;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--panel-w);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "deck inspector"
+    "timeline timeline";
+  gap: var(--row-gap) var(--gap);
+  padding: var(--row-gap) var(--pad) var(--pad);
+
+  /* L3: the stage is a share of the app's height, bezel included. */
+  [data-layout="phone"] > & {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: calc(var(--stage-share) * 1cqh + var(--transport-h)) auto minmax(0, 1fr);
+    grid-template-areas: "deck" "timeline" "inspector";
+    gap: 0;
+    padding: 0;
+  }
+
+  /* L6: the tablet grid with no top bar, and the reel across the full width as on phones. */
+  [data-layout="short"] > & {
+    padding: 6px var(--pad) 0;
   }
 }
 
@@ -368,9 +365,10 @@ html {
   gap: 12px;
 }
 
+/* The kit's --dim is too faint for body text on the panel; this keeps 4.5:1. */
 [data-part="empty"] {
   margin: 0;
-  color: var(--dim);
+  color: color-mix(in oklab, var(--ink) 65%, var(--paper));
 }
 
 [data-part="list-drawer"] [data-kit="drawer-content"] {

@@ -54,8 +54,8 @@ export function EditorView({ manifest, player }: { manifest: ViewManifest; playe
       style={{ "--ar-w": V_AspectW, "--ar-h": V_AspectH } as CSSProperties}
     >
       <EditorContext value={context}>
+        <TopBar />
         <main data-part="app">
-          <TopBar />
           <div data-region="deck">
             <Stage />
             <Transport />
@@ -77,16 +77,16 @@ function Shell({ root, children, style, ...data }: ShellProps) {
   const fallback = useRef<HTMLDivElement>(null)
   const ref = root ?? fallback
   useBrowserChrome(ref)
-  // L5's preferred inspector width is a share of the app rather than the window, so the dev pane narrows the
-  // inspector before the stage.
-  const panelShare = { "--panel-share": s["layout.panel.vw"] } as CSSProperties
+  // L3 and L5 are shares of the app rather than the window, so the dev pane narrows the inspector before the stage,
+  // and the phone stage counts the top bar in the app's height.
+  const shares = { "--panel-share": s["layout.panel.vw"], "--stage-share": s["layout.phone.stageMaxH"] } as CSSProperties
   return (
     <Hardware
       ref={ref}
       data-kit="sheet"
       data-part="editor"
       keyColor={{ l: s["look.keyL"], c: s["look.keyC"], h: s["look.keyH"] }}
-      style={{ ...panelShare, ...style }}
+      style={{ ...shares, ...style }}
       {...data}
     >
       {children}
