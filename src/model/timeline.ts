@@ -70,6 +70,11 @@ export function timecode(tl: Timeline, t: Ms): string {
   return `${formatAnchor(anchorAt(tl, t))} · ${formatTime(t)}`
 }
 
+// The timeline Slider's value text.
+export function frameText(tl: Timeline, t: Ms): string {
+  return `Frame ${anchorAt(tl, t).round} of ${rounds(tl)}, ${formatTime(t)}`
+}
+
 export function frameNumber(tl: Timeline, t: Ms): string {
   return String(anchorAt(tl, t).round).padStart(rounds(tl) > 99 ? 3 : 2, "0")
 }

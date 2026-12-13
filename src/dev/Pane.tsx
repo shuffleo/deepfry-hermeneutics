@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import * as Essentials from "@tweakpane/plugin-essentials"
 import { CubicBezier, type CubicBezierApi } from "@tweakpane/plugin-essentials"
 import { Pane as Tweakpane, type FolderApi } from "tweakpane"
 import { Drawer, DrawerClose, DrawerContent, DrawerTitle, DrawerTrigger } from "@ui-sdk/react/drawer"
 import { Icon } from "@/app/icons/Icon"
+import { useMedia } from "@/app/useMedia"
 import { Button } from "@/kit/ui/button"
 import { unreachable } from "@/model/unreachable"
 import { diffSettings, exportFileName, exportSettings, formatChange, parseSettingsText, sameValue, type Change } from "@/settings/file"
@@ -299,17 +300,6 @@ function useTweakpane(host: HTMLElement | null, store: SettingsStore) {
       pane.dispose()
     }
   }, [host, store])
-}
-
-function useMedia(query: string): boolean {
-  return useSyncExternalStore(
-    (fn) => {
-      const mq = matchMedia(query)
-      mq.addEventListener("change", fn)
-      return () => mq.removeEventListener("change", fn)
-    },
-    () => matchMedia(query).matches,
-  )
 }
 
 function count(n: number, noun: string) {
