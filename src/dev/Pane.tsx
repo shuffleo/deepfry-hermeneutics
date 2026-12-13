@@ -19,12 +19,19 @@ type Status = { message: string; lines?: string[] }
 
 // Survives the drawer unmounting its content on phones.
 const openFolders = new Set<string>()
+// Survives the key moving between the transport and the top bar, which remounts the pane. Without it, an open pane
+// that narrows a tablet to the phone layout would reopen on every remount and flip the layout back and forth.
+let openNow: boolean | undefined
 
 export default function Pane() {
   const phoneMaxW = useSetting("layout.phoneMaxW")
   const phone = useMedia(`(width < ${phoneMaxW}px)`)
-  const [open, setOpen] = useState(() => settingsStore().get()["dev.paneOpen"])
-  return phone ? <PhonePane open={open} onOpenChange={setOpen} /> : <SidePane open={open} onOpenChange={setOpen} />
+  const [open, setOpen] = useState(() => openNow ?? settingsStore().get()["dev.paneOpen"])
+  const onOpenChange = (next: boolean) => {
+    openNow = next
+    setOpen(next)
+  }
+  return phone ? <PhonePane open={open} onOpenChange={onOpenChange} /> : <SidePane open={open} onOpenChange={onOpenChange} />
 }
 
 type Shell = { open: boolean; onOpenChange: (open: boolean) => void }
