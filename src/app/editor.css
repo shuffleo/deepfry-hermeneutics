@@ -1,0 +1,54 @@
+[data-skin="hardware"][data-kit="sheet"] {
+  padding:
+    max(48px, env(safe-area-inset-top))
+    max(20px, env(safe-area-inset-right))
+    max(96px, env(safe-area-inset-bottom))
+    max(20px, env(safe-area-inset-left));
+}
+
+[data-skin="hardware"] [data-kit="masthead"] h1 {
+  font-size: clamp(40px, 13vw, 64px);
+  text-transform: none;
+}
+
+/* LK5: icon keys are square at the minimum target. */
+[data-skin="hardware"] [data-kit="button"][data-size="icon"] {
+  display: grid;
+  place-items: center;
+  min-width: var(--look-minTarget, 40px);
+  width: var(--look-minTarget, 40px);
+  height: var(--look-minTarget, 40px);
+  padding: 0;
+}
+
+[data-part="icons"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 1000px;
+  margin: 0 auto 36px;
+  padding: 0;
+  list-style: none;
+}
+
+[data-part="transport"] {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  max-width: 1000px;
+  margin-inline: auto;
+
+  & > [data-slot] {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  & > [data-slot="center"] {
+    justify-content: center;
+  }
+
+  & > [data-slot="end"] {
+    justify-content: end;
+  }
+}
