@@ -1,0 +1,436 @@
+// The device probe. It runs every scenario on the device it is opened on and prints one JSON result, headed by the
+// user agent, the OS version and the viewport in each orientation. It is plain JavaScript served as is, so every
+// preview has it without a build, and the @perf specs drive this same page.
+//
+// ?only=play-image,play-video runs some scenarios, ?rounds=N plays N rounds instead of the whole timeline, and
+// ?auto=1 runs on load. window.__probe holds { done, result } for Playwright.
+
+const params = new URLSearchParams(location.search)
+const ONLY = params.get("only")?.split(",") ?? null
+const ROUNDS = Number(params.get("rounds")) || 0
+const RUNNING = "hk-probe-running"
+// The pass predicates' thresholds, desktop and touch.
+const SEAM_GAP_MS = 62.5
+const MEMORY_MB = { desktop: 400, touch: 300 }
+
+const $ = (id) => document.getElementById(id)
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const touch = navigator.maxTouchPoints > 0
+const mb = (bytes) => Math.round((bytes / 2 ** 20) * 10) / 10
+
+window.__probe = { done: false, result: null }
+
+const result = {
+  probe: 1,
+  ua: navigator.userAgent,
+  os: osVersion(navigator.userAgent),
+  dpr: devicePixelRatio,
+  touchPoints: navigator.maxTouchPoints,
+  viewport: { portrait: null, landscape: null },
+  reloadedDuringRun: sessionStorage.getItem(RUNNING),
+  hiddenDuringRun: false,
+  started: null,
+  finished: null,
+  query: location.search,
+  scenarios: {},
+}
+sessionStorage.removeItem(RUNNING)
+
+function osVersion(ua) {
+  const ios = /(?:iPhone|CPU) OS (\d+)_(\d+)(?:_(\d+))?/.exec(ua)
+  if (ios) return `iOS ${ios.slice(1).filter(Boolean).join(".")}`
+  const safari = /Version\/([\d.]+)/.exec(ua)?.[1]
+  // iPadOS Safari reports a Mac; its Safari version follows the OS version.
+  if (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) return `iPadOS (Mac user agent, Safari ${safari ?? "?"})`
+  const mac = /Mac OS X (\d+)[._](\d+)(?:[._](\d+))?/.exec(ua)
+  if (mac) return `macOS (user agent says ${mac.slice(1).filter(Boolean).join(".")}, frozen)`
+  const android = /Android ([\d.]+)/.exec(ua)
+  if (android) return `Android ${android[1]}`
+  const win = /Windows NT ([\d.]+)/.exec(ua)
+  if (win) return `Windows NT ${win[1]}`
+  return /Linux/.test(ua) ? "Linux" : "unknown"
+}
+
+// Each orientation keeps the last size seen in it, so turning the device once records both.
+function recordViewport() {
+  const orientation = matchMedia("(orientation: portrait)").matches ? "portrait" : "landscape"
+  result.viewport[orientation] = {
+    innerWidth: innerWidth,
+    innerHeight: innerHeight,
+    visualViewport: visualViewport ? { width: Math.round(visualViewport.width), height: Math.round(visualViewport.height) } : null,
+    screen: { width: screen.width, height: screen.height },
+  }
+  if (!busy) render()
+}
+let busy = false
+addEventListener("resize", recordViewport)
+addEventListener("orientationchange", () => setTimeout(recordViewport, 300))
+document.addEventListener("visibilitychange", () => {
+  if (busy && document.hidden) result.hiddenDuringRun = true
+})
+
+function render() {
+  $("out").textContent = JSON.stringify(result, null, 2)
+}
+const status = (text) => ($("status").textContent = text)
+const progress = (text) => ($("progress").textContent = text)
+
+async function waitFor(read, timeoutMs, what) {
+  const until = performance.now() + timeoutMs
+  for (;;) {
+    const value = read()
+    if (value) return value
+    if (performance.now() > until) throw new Error(`timed out waiting for ${what}`)
+    await sleep(50)
+  }
+}
+
+async function views() {
+  const registry = await (await fetch("/media/registry.json", { cache: "no-cache" })).json()
+  const image = registry.views.find((v) => v.V_Mode === "image")
+  const video = registry.views.find((v) => v.V_Key === "test.synthetic") ?? registry.views.find((v) => v.V_Mode === "video")
+  const load = async (entry) => entry && { key: entry.V_Key, manifest: await (await fetch(`/media/${entry.V_Manifest}`)).json() }
+  return { image: await load(image), video: await load(video) }
+}
+
+function webgl() {
+  const gl = document.createElement("canvas").getContext("webgl2")
+  if (!gl) return { webgl2: false }
+  const info = gl.getExtension("WEBGL_debug_renderer_info")
+  return {
+    webgl2: true,
+    renderer: info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
+    vendor: info ? gl.getParameter(info.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR),
+    maxTextureSize: gl.getParameter(gl.MAX_TEXTURE_SIZE),
+    loseContext: !!gl.getExtension("WEBGL_lose_context"),
+  }
+}
+
+const CODE_BLOCKS = 16
+const FRAME_BITS = 10
+// The synthetic clips' frame code: 16 blocks across the bottom rows, 6 bits of clip then 10 bits of frame.
+function readFrameCode(data, width, height) {
+  let value = 0
+  for (let i = 0; i < CODE_BLOCKS; i++) {
+    const x0 = Math.round((i * width) / CODE_BLOCKS)
+    const x1 = Math.round(((i + 1) * width) / CODE_BLOCKS)
+    const inset = Math.floor((x1 - x0) / 4)
+    let sum = 0
+    let n = 0
+    for (let y = height - 6; y < height - 2; y++)
+      for (let x = x0 + inset; x < x1 - inset; x++) {
+        const p = (y * width + x) * 4
+        sum += (data[p] + data[p + 1] + data[p + 2]) / 3
+        n++
+      }
+    value = value * 2 + (sum / n > 127 ? 1 : 0)
+  }
+  return { clip: Math.floor(value / 2 ** FRAME_BITS), frame: value % 2 ** FRAME_BITS }
+}
+
+// A media event, or an error after a while, so one stuck decoder cannot hold up the run.
+const event = (v, name) =>
+  new Promise((ok, fail) => {
+    const timer = setTimeout(() => fail(new Error(`no ${name} in 15 s`)), 15_000)
+    v.addEventListener(name, () => (clearTimeout(timer), ok()), { once: true })
+    v.addEventListener("error", () => (clearTimeout(timer), fail(new Error(v.error?.message || `media error ${v.error?.code}`))), { once: true })
+  })
+const loaded = (v) => event(v, "loadeddata")
+
+// Whether a <video> loads the clip from a Blob's URL, as the engine's S1 source does before it falls back to HTTP.
+async function loadsFromBlob(host, src) {
+  const v = document.createElement("video")
+  Object.assign(v, { muted: true, playsInline: true, preload: "auto" })
+  host.append(v)
+  let url = null
+  try {
+    url = URL.createObjectURL(await (await fetch(src)).blob())
+    v.src = url
+    await loaded(v)
+    return "ok"
+  } catch (e) {
+    return String(e)
+  } finally {
+    v.removeAttribute("src")
+    v.load()
+    v.remove()
+    if (url) URL.revokeObjectURL(url)
+  }
+}
+
+// Three clips decoded in plain <video> elements: time to the first frame, whether a mid-clip seek shows the frame
+// asked for, and whether the clip also loads from a Blob's URL.
+async function decoders(video) {
+  const types = {
+    h264High: 'video/mp4; codecs="avc1.640028"',
+    h264Main: 'video/mp4; codecs="avc1.4d401f"',
+    hevc: 'video/mp4; codecs="hvc1.1.6.L93.B0"',
+    vp9: 'video/mp4; codecs="vp09.00.10.08"',
+    av1: 'video/mp4; codecs="av01.0.05M.08"',
+  }
+  const el = document.createElement("video")
+  const canPlay = Object.fromEntries(Object.entries(types).map(([k, t]) => [k, el.canPlayType(t)]))
+  const out = { canPlay, clips: [] }
+  if (!video) return { ...out, skipped: "no video view in this build" }
+  const clip = video.manifest.transitions.find((t) => t.T_Clip)?.T_Clip
+  if (clip && navigator.mediaCapabilities)
+    out.decodingInfo = await navigator.mediaCapabilities
+      .decodingInfo({ type: "file", video: { contentType: types.h264High, width: clip.C_W, height: clip.C_H, bitrate: 4e6, framerate: clip.C_Fps } })
+      .then(({ supported, smooth, powerEfficient }) => ({ supported, smooth, powerEfficient }))
+      .catch((e) => ({ error: String(e) }))
+  // Two pixels behind the page, as the engine holds its videos.
+  const host = document.createElement("div")
+  Object.assign(host.style, { position: "fixed", left: "0", top: "0", width: "2px", height: "2px", overflow: "hidden", zIndex: "-1" })
+  document.body.append(host)
+  for (const t of video.manifest.transitions.filter((t) => t.T_Clip).slice(0, 3)) {
+    const c = t.T_Clip
+    const v = document.createElement("video")
+    Object.assign(v, { muted: true, playsInline: true, preload: "auto" })
+    host.append(v)
+    const t0 = performance.now()
+    try {
+      v.src = `/media/${c.C_Src.fwd}`
+      await loaded(v)
+      const firstFrameMs = Math.round(performance.now() - t0)
+      const want = Math.floor(c.C_Frames / 2)
+      v.currentTime = (want + 0.5) / c.C_Fps
+      await event(v, "seeked")
+      const canvas = Object.assign(document.createElement("canvas"), { width: v.videoWidth, height: v.videoHeight })
+      const ctx = canvas.getContext("2d", { willReadFrequently: true })
+      const read = () => {
+        ctx.drawImage(v, 0, 0)
+        const rows = ctx.getImageData(0, v.videoHeight - 8, v.videoWidth, 8)
+        return readFrameCode(rows.data, rows.width, rows.height)
+      }
+      // Some decoders fire `seeked` before the new frame paints; the engine uploads at `seeked`.
+      const atSeeked = read()
+      await sleep(250)
+      const code = read()
+      const blob = await loadsFromBlob(host, `/media/${c.C_Src.fwd}`)
+      out.clips.push({
+        clip: t.T_From,
+        firstFrameMs,
+        size: `${v.videoWidth}x${v.videoHeight}`,
+        seekFrame: want,
+        frameAtSeeked: atSeeked.frame,
+        shownFrame: code.frame,
+        codeClip: code.clip,
+        blob,
+      })
+    } catch (e) {
+      out.clips.push({ clip: t.T_From, error: String(e) })
+    } finally {
+      v.removeAttribute("src")
+      v.load()
+      v.remove()
+    }
+  }
+  host.remove()
+  return out
+}
+
+// Range requests, which Safari needs to play a clip from a URL.
+async function range(video) {
+  const src = video?.manifest.transitions.find((t) => t.T_Clip)?.T_Clip.C_Src.fwd
+  if (!src) return { skipped: "no video view in this build" }
+  const res = await fetch(`/media/${src}`, { headers: { Range: "bytes=0-1023" }, cache: "no-store" })
+  const body = await res.arrayBuffer()
+  return { status: res.status, contentRange: res.headers.get("content-range"), acceptRanges: res.headers.get("accept-ranges"), bytes: body.byteLength, pass: res.status === 206 && body.byteLength === 1024 }
+}
+
+const startsOf = (manifest) => {
+  const starts = [0]
+  for (const t of manifest.transitions) starts.push(starts.at(-1) + t.T_Ms)
+  return starts
+}
+
+// The editor inside a same-origin frame filling the viewport, driven through the engine's probe hook.
+async function inEditor(view, use) {
+  const frame = Object.assign(document.createElement("iframe"), { className: "editor", src: `/?v=${encodeURIComponent(view.key)}`, title: "Editor" })
+  document.body.append(frame)
+  try {
+    const engine = await waitFor(() => frame.contentWindow?.__hkEngine, 60_000, "the editor")
+    await waitFor(() => engine.presented().at(-1)?.source === "still", 60_000, "the first still")
+    return await use(engine, frame.contentWindow)
+  } finally {
+    progress("")
+    frame.remove()
+  }
+}
+
+// Mid-transition frames drawn from the engine's own <video> elements, read back from the stage by their frame codes.
+async function frames(view) {
+  if (!view) return { skipped: "no video view in this build" }
+  const starts = startsOf(view.manifest)
+  return inEditor(view, async (engine) => {
+    const clips = []
+    for (const [r, frame] of [
+      [2, 17],
+      [10, 30],
+      [30, 101],
+    ]) {
+      const fps = view.manifest.transitions[r - 1]?.T_Clip?.C_Fps
+      if (!fps) continue
+      progress(`frames: round ${r}`)
+      const at = starts[r - 1] + ((frame + 0.5) * 1000) / fps
+      const t0 = performance.now()
+      engine.send({ type: "SCRUB_START", via: "drag" })
+      engine.send({ type: "SCRUB_MOVE", at })
+      const shown = await waitFor(
+        () => {
+          const p = engine.presented().at(-1)
+          return p?.source === "video" && p.requested === at && Math.abs(p.shown - at) <= 500 / fps
+        },
+        15_000,
+        `round ${r} frame ${frame}`,
+      )
+        .then(() => engine.capture(8))
+        .then((c) => (c ? readFrameCode(c.data, c.width, c.height) : null))
+        .catch((e) => String(e))
+      engine.send({ type: "SCRUB_END" })
+      clips.push({ round: r, frame, ms: Math.round(performance.now() - t0), shown, pass: shown?.clip === r && shown?.frame === frame })
+    }
+    return { clips, pass: clips.every((c) => c.pass) }
+  })
+}
+
+// One play in the editor.
+async function play(view, name) {
+  if (!view) return { skipped: "view not in this build" }
+  const starts = startsOf(view.manifest)
+  const total = starts.at(-1)
+  const stopAt = ROUNDS > 0 && ROUNDS < starts.length - 1 ? starts[ROUNDS] : total
+  return inEditor(view, async (engine, win) => {
+    // A viewer looks at the first frame for a moment before pressing Play; the prefetch queue gets that long.
+    await sleep(2000)
+    const memory = win.performance.memory
+    const samples = []
+    const sample = () => samples.push({ decoded: engine.metrics().decodedBytes, heap: memory?.usedJSHeapSize ?? null })
+    engine.reset()
+    engine.send({ type: "PLAY" })
+    const timer = setInterval(sample, 1000)
+    const deadline = performance.now() + stopAt + 30_000
+    for (;;) {
+      const { at, tag } = engine.position()
+      progress(`${name}: ${(at / 1000).toFixed(0)} of ${(stopAt / 1000).toFixed(0)} s`)
+      if (tag === "ended" || tag === "paused" || at >= stopAt || performance.now() > deadline) break
+      await sleep(250)
+    }
+    clearInterval(timer)
+    sample()
+    const end = engine.position()
+    if (end.tag === "playing") engine.send({ type: "PAUSE" })
+    return analyse(engine, samples, end, stopAt)
+  })
+}
+
+function analyse(engine, samples, end, stopAt) {
+  const transport = engine.transport()
+  const played = transport.find((t) => t.type === "play")
+  const stopped = transport.findLast((t) => t.type !== "play")
+  const from = played?.ts ?? 0
+  const to = stopped?.ts ?? Infinity
+  const frames = engine.presented().filter((f) => f.ts >= from && f.ts <= to)
+  // Gaps between distinct frames: a held video frame or a missed draw shows as a long gap.
+  const gaps = []
+  let prev = null
+  let staleMs = 0
+  const sources = {}
+  for (const f of frames) {
+    sources[f.source] = (sources[f.source] ?? 0) + 1
+    staleMs = Math.max(staleMs, Math.abs(f.requested - f.shown))
+    if (prev && f.shown === prev.shown) continue
+    if (prev) gaps.push(f.ts - prev.ts)
+    prev = f
+  }
+  const sorted = [...gaps].sort((a, b) => a - b)
+  const m = engine.metrics()
+  const decodedMb = mb(Math.max(0, ...samples.map((s) => s.decoded)))
+  const heaps = samples.map((s) => s.heap).filter((h) => h !== null)
+  const heapMb = heaps.length ? mb(Math.max(...heaps)) : null
+  const stall = m.waiting + m.stalled + m.underruns
+  const longGaps = gaps.filter((g) => g > SEAM_GAP_MS).length
+  return {
+    refused: end.tag === "paused" && end.at < stopAt,
+    endedAt: Math.round(end.at),
+    playedMs: Math.round(to - from),
+    frames: frames.length,
+    sources,
+    stall: { waiting: m.waiting, stalled: m.stalled, underruns: m.underruns, pass: stall === 0 },
+    seam: {
+      maxGapMs: Math.round((sorted.at(-1) ?? 0) * 10) / 10,
+      p95GapMs: Math.round((sorted[Math.floor(sorted.length * 0.95)] ?? 0) * 10) / 10,
+      gapsOver62ms: longGaps,
+      blank: m.blank,
+      maxStaleMs: Math.round(staleMs),
+      pass: longGaps === 0 && m.blank === 0,
+    },
+    memory: {
+      decodedMb,
+      heapMb,
+      contextLosses: m.contextLosses,
+      pass: touch ? decodedMb <= MEMORY_MB.touch && m.contextLosses === 0 : (heapMb ?? 0) <= MEMORY_MB.desktop,
+    },
+    dropped: m.dropped,
+    refusedBlobs: m.refusedBlobs,
+  }
+}
+
+const SCENARIOS = {
+  webgl: async () => webgl(),
+  decoders: async (v) => decoders(v.video),
+  range: async (v) => range(v.video),
+  frames: async (v) => frames(v.video),
+  "play-image": async (v) => play(v.image, "image"),
+  "play-video": async (v) => play(v.video, "video"),
+}
+
+async function run() {
+  busy = true
+  $("run").disabled = true
+  $("copy").disabled = true
+  result.started = new Date().toISOString()
+  result.scenarios = {}
+  const lock = await navigator.wakeLock?.request("screen").catch(() => null)
+  try {
+    const v = await views()
+    for (const [name, scenario] of Object.entries(SCENARIOS)) {
+      if (ONLY && !ONLY.includes(name)) continue
+      status(`Running ${name}…`)
+      sessionStorage.setItem(RUNNING, name)
+      try {
+        result.scenarios[name] = await scenario(v)
+      } catch (e) {
+        result.scenarios[name] = { error: String(e?.stack ?? e) }
+      }
+      render()
+    }
+  } finally {
+    sessionStorage.removeItem(RUNNING)
+    await lock?.release().catch(() => {})
+    result.finished = new Date().toISOString()
+    busy = false
+    recordViewport()
+    render()
+    status("Done.")
+    $("run").disabled = false
+    $("copy").disabled = false
+    window.__probe = { done: true, result }
+  }
+}
+
+$("run").addEventListener("click", run)
+$("copy").addEventListener("click", async () => {
+  const text = JSON.stringify(result, null, 2)
+  try {
+    await navigator.clipboard.writeText(text)
+    status("Copied.")
+  } catch {
+    getSelection()?.selectAllChildren($("out"))
+    status("Selected; copy it from the menu.")
+  }
+})
+
+recordViewport()
+if (result.reloadedDuringRun) status(`The page reloaded during ${result.reloadedDuringRun}. Run again; the reload is recorded.`)
+if (params.get("auto") === "1") run()

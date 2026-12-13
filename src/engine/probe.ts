@@ -21,6 +21,8 @@ export type EngineMetrics = {
   // `waiting` and `stalled` events from the video elements.
   waiting: number
   stalled: number
+  // Clips a video element would not load from their Blob's URL, loaded from their address instead.
+  refusedBlobs: number
   contextLosses: number
 }
 

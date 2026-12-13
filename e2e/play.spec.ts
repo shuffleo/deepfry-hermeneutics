@@ -1,6 +1,7 @@
 import { buildTimeline, frameNumber, startOf, VIDEO_FRAME_MS } from "../src/model/timeline"
 import { expect, test, VIEWS } from "./fixtures"
 import { engine, manifestOf } from "./probes/engine"
+import { PERF_PROJECTS, runProbe } from "./probes/perf"
 
 test.describe("@play", () => {
   // Image mode runs on page.clock, so the 6 s are exact; video mode runs in real time, since the clock can't drive a
@@ -18,9 +19,10 @@ test.describe("@play", () => {
       page.evaluate(() => {
         const engine = window.__hkEngine!
         const started = engine.transport().findLast((t) => t.type === "play")!
-        const { at, tag } = engine.position()
+        // Elapsed time is read at the clock's own tick, so a busy main thread between ticks does not count against it.
+        const { at, tag, now } = engine.position()
         const drawn = engine.presented().at(-1)!.requested
-        return { at, tag, drawn, elapsed: performance.now() - started.ts, lcd: document.querySelector('[data-part="lcd"] [data-kit="lcd-lit"]')!.textContent }
+        return { at, tag, drawn, elapsed: now - started.ts, lcd: document.querySelector('[data-part="lcd"] [data-kit="lcd-lit"]')!.textContent }
       })
 
     if (media === "image") await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
@@ -63,5 +65,26 @@ test.describe("@play", () => {
     await expect(play).toHaveAttribute("data-pressed", "")
     await play.click()
     await expect(play).not.toHaveAttribute("data-pressed")
+  })
+})
+
+// The baseline for pr-05 onward: one full play through the probe page, which Leo also runs on his devices.
+test.describe("@perf", () => {
+  test("one full play: stall, seam and memory", async ({ page, media }, info) => {
+    test.skip(!PERF_PROJECTS.some((p) => info.project.name.startsWith(`${p}:`)), "perf runs on the perf projects")
+    test.setTimeout(330_000)
+    const run = await runProbe(page, `play-${media}`, { throttle: info.project.name.startsWith("touch-throttled:") })
+    const total = buildTimeline((await manifestOf(page, VIEWS[media])).transitions).total
+    await info.attach(`perf-${info.project.name.replace(":", "-")}.json`, { body: JSON.stringify(run, null, 2), contentType: "application/json" })
+    const { play, heapMb } = run
+    expect.soft(play.refused, "play() refused").toBe(false)
+    expect.soft(play.endedAt, "played to the end").toBeGreaterThanOrEqual(total)
+    expect.soft(play.stall, "stall: waiting, stalled and underruns").toMatchObject({ waiting: 0, stalled: 0, underruns: 0 })
+    expect.soft(play.seam.gapsOver62ms, "seam: gaps over 1.5 frames").toBe(0)
+    expect.soft(play.seam.blank, "seam: blank frames").toBe(0)
+    if (run.touch) {
+      expect.soft(play.memory.decodedMb, "memory: decoded MB").toBeLessThanOrEqual(300)
+      expect.soft(play.memory.contextLosses, "memory: context losses").toBe(0)
+    } else if (heapMb !== null) expect.soft(heapMb, "memory: JS heap MB").toBeLessThanOrEqual(400)
   })
 })

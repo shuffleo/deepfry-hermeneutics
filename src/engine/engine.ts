@@ -78,7 +78,8 @@ export function createPlayer(manifest: ViewManifest, { clock = rafClock, setting
       const mounted = mountStage(canvas, { manifest, tl, settings, snapshot: () => snap, pause: () => send({ type: "PAUSE" }), invalidate: schedule })
       stage = mounted
       const log: (TransportEvent & { ts: number })[] = []
-      const unlog = onTransport((e) => log.push({ ...e, ts: clock.now() }))
+      // The time of the event itself: stage.sync() runs first and can block on play().
+      const unlog = onTransport((e) => log.push({ ...e, ts: snapNow }))
       const probe: EngineProbe = {
         position: () => ({ at: snap.at, now: snapNow, tag: state.tag }),
         send,

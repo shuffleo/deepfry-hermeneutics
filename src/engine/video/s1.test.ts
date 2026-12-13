@@ -10,7 +10,8 @@ const clipOf = (frames: number): Clip => ({ C_W: 1080, C_H: 1446, C_Fps: FPS, C_
 const transitions = evenTransitions(6, 3000).map((t) => ({ ...t, T_Clip: clipOf(72) }))
 const tl = buildTimeline(transitions)
 
-// A <video> whose loads and seeks land a task later, and which only ever shows whole frames.
+// A <video> whose loads and seeks land a task later. Like a browser, it reports the time it was asked for, while the
+// frame it shows is the one that time falls in.
 class FakeVideo extends EventTarget implements VideoLike {
   muted = false
   playsInline = false
@@ -19,6 +20,9 @@ class FakeVideo extends EventTarget implements VideoLike {
   readyState = 0
   seeking = false
   refuse = false
+  refuseBlobs = false
+  // Loads a Blob's URL, then fails on it a task later, as a decode error does.
+  failBlobsLate = false
   private time = 0
   private source = ""
   get src() {
@@ -29,8 +33,13 @@ class FakeVideo extends EventTarget implements VideoLike {
     this.readyState = 0
     setTimeout(() => {
       if (this.source !== url) return
+      if (this.refuseBlobs && url.startsWith("blob:")) return this.dispatchEvent(new Event("error"))
       this.readyState = 2
       this.dispatchEvent(new Event("loadeddata"))
+      if (this.failBlobsLate && url.startsWith("blob:"))
+        setTimeout(() => {
+          if (this.source === url) this.dispatchEvent(new Event("error"))
+        })
     })
   }
   get currentTime() {
@@ -39,7 +48,7 @@ class FakeVideo extends EventTarget implements VideoLike {
   set currentTime(t: number) {
     this.seeking = true
     setTimeout(() => {
-      this.time = Math.floor(t * FPS + 1e-6) / FPS
+      this.time = t
       this.seeking = false
       this.dispatchEvent(new Event("seeked"))
     })
@@ -60,7 +69,10 @@ class FakeVideo extends EventTarget implements VideoLike {
   }
 }
 
-function setup(fetched = (i: number) => Promise.resolve(new Blob([`clip ${i}`]))) {
+function setup(
+  fetched = (i: number) => Promise.resolve(new Blob([`clip ${i}`])),
+  { refuseBlobs = false, failBlobsLate = false, holdMs = (): number => 0 } = {},
+) {
   const videos: FakeVideo[] = []
   const live = new Set<string>()
   let n = 0
@@ -73,19 +85,25 @@ function setup(fetched = (i: number) => Promise.resolve(new Blob([`clip ${i}`]))
     revoke: (url: string) => live.delete(url),
   }
   const onRefused = vi.fn()
+  const onBlobRefused = vi.fn()
   const source = createS1({
     timeline: tl,
     transitions,
     blob: fetched,
+    url: (i) => `clips/${i}.mp4`,
     video: () => {
       const v = new FakeVideo()
+      v.refuseBlobs = refuseBlobs
+      v.failBlobsLate = failBlobsLate
       videos.push(v)
       return v
     },
     urls,
     onRefused,
+    onBlobRefused,
+    holdMs,
   })
-  return { source, videos, live, onRefused, created: () => n }
+  return { source, videos, live, onRefused, onBlobRefused, created: () => n }
 }
 
 const settle = async (tasks = 6) => {
@@ -103,6 +121,18 @@ describe("S1, the baseline video source", () => {
     const frame = source.frameAt(ms(4500))
     expect(frame).not.toBeNull()
     expect(Math.abs(frame!.time - clipTime(4500)) * 1000).toBeLessThanOrEqual(VIDEO_FRAME_MS)
+  })
+
+  it("seeks again when t moves into the next frame, though the time shown is less than a frame away", async () => {
+    const { source } = setup()
+    const frame0 = ms(3000 + 0.5 * VIDEO_FRAME_MS)
+    const frame1 = ms(3000 + 1.5 * VIDEO_FRAME_MS)
+    source.frameAt(frame0)
+    await settle()
+    expect(source.frameAt(frame0)).not.toBeNull()
+    expect(source.frameAt(frame1)).toBeNull()
+    await settle()
+    expect(Math.floor(source.frameAt(frame1)!.time * FPS)).toBe(1)
   })
 
   it("follows random seeks with at most two clips loaded, and frees every one on release", async () => {
@@ -159,6 +189,59 @@ describe("S1, the baseline video source", () => {
     expect(next?.el).toBe(videos[1])
     expect(videos[1]!.src).toBe(preloaded)
     expect(videos[1]!.paused).toBe(false)
+  })
+
+  it("keeps the outgoing clip for the hold as it stands at the boundary, not as it stood at creation", async () => {
+    let hold = 0
+    const { source, videos } = setup(undefined, { holdMs: () => hold })
+    source.frameAt(ms(2000))
+    await settle()
+    source.setPlaying(true, ms(2000))
+    await settle()
+    const outgoing = videos[0]!.src
+    hold = 400
+    source.frameAt(ms(3300))
+    await settle()
+    expect(videos[0]!.src).toBe(outgoing)
+    source.frameAt(ms(3400))
+    await settle()
+    expect(videos[0]!.src).not.toBe(outgoing)
+  })
+
+  it("loads the clip from its address when the element refuses the Blob's URL, and says so", async () => {
+    const { source, videos, live, onBlobRefused } = setup(undefined, { refuseBlobs: true })
+    expect(source.frameAt(ms(4500))).toBeNull()
+    await settle()
+    const frame = source.frameAt(ms(4500))
+    expect(frame?.el.src).toBe("clips/1.mp4")
+    expect(Math.abs(frame!.time - clipTime(4500)) * 1000).toBeLessThanOrEqual(VIDEO_FRAME_MS)
+    expect(live.size).toBe(0)
+    expect(onBlobRefused).toHaveBeenCalledWith(1)
+    expect(videos.length).toBe(1)
+  })
+
+  it("has no frame from an element that fails after loading, until the clip's address loads", async () => {
+    const { source, videos } = setup(undefined, { failBlobsLate: true })
+    source.frameAt(ms(4500))
+    for (let i = 0; i < 12; i++) {
+      const frame = source.frameAt(ms(4500))
+      if (frame) expect(frame.el.readyState).toBeGreaterThanOrEqual(2)
+      await new Promise((r) => setTimeout(r))
+    }
+    expect(source.frameAt(ms(4500))?.el.src).toBe("clips/1.mp4")
+    expect(videos[0]!.readyState).toBe(2)
+  })
+
+  it("loads every later clip from its address once the browser has refused one Blob URL", async () => {
+    const { source, videos, created } = setup(undefined, { refuseBlobs: true })
+    source.frameAt(ms(1000))
+    await settle()
+    expect(source.frameAt(ms(1000))?.el.src).toBe("clips/0.mp4")
+    source.frameAt(ms(7000))
+    await settle()
+    expect(source.frameAt(ms(7000))?.el.src).toBe("clips/2.mp4")
+    expect(created()).toBe(1)
+    expect(videos.length).toBe(2)
   })
 
   it("has no frame for a transition whose clip has not arrived", async () => {

@@ -26,7 +26,7 @@ export type VideoFrameRef<V extends VideoLike = VideoLike> = { el: V; transition
 export interface VideoSource<V extends VideoLike = VideoLike> {
   // Starts loading a transition's clip ahead of the playhead.
   prepare(transition: number): void
-  // The frame for timeline time t, or null when the source has nothing within one video frame of it yet.
+  // The frame for timeline time t, or null while the source cannot show the frame t falls in.
   frameAt(t: Ms): VideoFrameRef<V> | null
   // Called in the same task as the user's press, so play() still counts as a gesture.
   setPlaying(playing: boolean, t: Ms): void

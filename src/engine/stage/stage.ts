@@ -1,5 +1,6 @@
 import type { LayoutClass } from "@/app/useLayoutClass"
 import { cubicBezier } from "@/model/ease"
+import { mediaUrl } from "@/model/media"
 import { anchorAt, rounds, startOf, type Timeline } from "@/model/timeline"
 import { ms, round, type Ms, type Round, type ViewManifest } from "@/model/types"
 import type { Settings } from "@/settings/registry"
@@ -60,7 +61,7 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
   const last = rounds(tl)
   const base = createBasePass(canvas)
   const meter = createFrameMeter()
-  const counts = { underruns: 0, blank: 0, waiting: 0, stalled: 0, contextLosses: 0, droppedFrom: 0 }
+  const counts = { underruns: 0, blank: 0, waiting: 0, stalled: 0, refusedBlobs: 0, contextLosses: 0, droppedFrom: 0 }
   let presented: PresentedFrame[] = []
   let shown: Frame | null = null
   let drawn: PlayerSnapshot | null = null
@@ -93,14 +94,16 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
 
   const videos = document.createElement("div")
   videos.setAttribute("aria-hidden", "true")
-  // Off screen but rendered, since Safari stops decoding a video it does not render.
-  Object.assign(videos.style, { position: "fixed", left: "0", top: "0", width: "1px", height: "1px", opacity: "0", overflow: "hidden", pointerEvents: "none" })
+  // Two pixels behind the page, still rendered: WebKit never loads a video under opacity 0, and under a clip-path
+  // Firefox settles a paused seek a few frames past its target.
+  Object.assign(videos.style, { position: "fixed", left: "0", top: "0", width: "2px", height: "2px", overflow: "hidden", zIndex: "-1", pointerEvents: "none" })
   const s1: VideoSource<HTMLVideoElement> | null =
     mode === "video"
       ? createS1({
           timeline: tl,
           transitions: manifest.transitions,
           blob: (i) => media.clip(i),
+          url: (i) => mediaUrl(manifest.transitions[i]!.T_Clip!.C_Src.fwd!),
           video: () => {
             const el = document.createElement("video")
             el.addEventListener("waiting", () => counts.waiting++)
@@ -111,7 +114,8 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
             return el
           },
           onRefused: deps.pause,
-          holdMs: settings.get()["seam.fadeMs"],
+          onBlobRefused: () => counts.refusedBlobs++,
+          holdMs: () => settings.get()["seam.fadeMs"],
         })
       : null
   if (s1) document.body.append(videos)
@@ -229,7 +233,10 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
       drawn = snap
       dirty = false
       const s = settings.get()
-      const settled = anchorAt(tl, at).pos === 0 && !playing
+      const anchor = anchorAt(tl, at)
+      const settled = anchor.pos === 0 && !playing
+      // Settled on a still, the clip leaving it loads, so Play starts on video.
+      if (s1 && settled && anchor.round < last) s1.prepare(anchor.round - 1)
       let frame = s1 && !settled ? videoFrame(at, s, playing) : null
       pending = !!s1 && !settled && !frame
       if (s1 && !frame && playing) counts.underruns++
@@ -263,6 +270,7 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
       blank: counts.blank,
       waiting: counts.waiting,
       stalled: counts.stalled,
+      refusedBlobs: counts.refusedBlobs,
       contextLosses: counts.contextLosses,
     }),
     stage: () =>

@@ -9,14 +9,18 @@ export type S1Options<V extends VideoLike> = {
   transitions: readonly Transition[]
   // The clip's bytes once the prefetch queue has them; asking moves the clip to the front of the queue.
   blob(transition: number): Promise<Blob | undefined>
+  // The clip's address, loaded instead when an element refuses the Blob's URL.
+  url(transition: number): string
   video: () => V
   urls?: Urls
   // play() was refused, as Low Power Mode can do; the player returns to paused.
   onRefused(): void
+  onBlobRefused?(transition: number): void
   // A new frame went to the compositor, from requestVideoFrameCallback where the browser has it.
   onPresent?(frame: VideoFrameRef<V>, now: number): void
-  // How long the outgoing clip keeps its last frame after a boundary, for the seam's crossfade.
-  holdMs?: number
+  // How long the outgoing clip keeps its last frame after a boundary, for the seam's crossfade. Read at each
+  // boundary, since the pane can change it during a play.
+  holdMs?: () => number
 }
 
 type Slot<V> = {
@@ -45,6 +49,8 @@ export function createS1<V extends VideoLike>(o: S1Options<V>): VideoSource<V> {
   let playing = false
   let current: number | null = null
   let released = false
+  // A browser that refused one Blob URL loads the rest from their addresses, rather than failing on each.
+  let blobsRefused = false
 
   const transitionAt = (t: number) => {
     let i = 0
@@ -52,6 +58,7 @@ export function createS1<V extends VideoLike>(o: S1Options<V>): VideoSource<V> {
     return i
   }
   const fps = (i: number) => o.transitions[i]?.T_Clip?.C_Fps ?? 24
+  const frameOf = (time: number, i: number) => Math.floor(time * fps(i) + 1e-6)
   const slotFor = (i: number) => slots.find((s) => s.transition === i)
   const timeOf = (s: Slot<V>) => (playing && s.frame !== null ? s.frame : s.el.currentTime)
 
@@ -69,6 +76,18 @@ export function createS1<V extends VideoLike>(o: S1Options<V>): VideoSource<V> {
     el.addEventListener("seeked", () => {
       if (slot.want !== null && slot.want !== slot.asked) seek(slot, slot.want)
       else slot.want = null
+    })
+    // Playwright's Linux WebKit refuses some Blob URLs at random and plays the same clip over HTTP.
+    el.addEventListener("error", () => {
+      if (released || slot.transition === null || !slot.url || el.src !== slot.url) return
+      const transition = slot.transition
+      const want = slot.want ?? slot.asked
+      empty(slot)
+      slot.transition = transition
+      slot.want = want
+      blobsRefused = true
+      el.src = o.url(transition)
+      o.onBlobRefused?.(transition)
     })
     slots.push(slot)
     return slot
@@ -105,6 +124,10 @@ export function createS1<V extends VideoLike>(o: S1Options<V>): VideoSource<V> {
     const slot = slots.find((s) => s.transition === null) ?? (slots.length < 2 ? makeSlot() : slots.find((s) => s.transition !== current)!)
     empty(slot)
     slot.transition = i
+    if (blobsRefused) {
+      slot.el.src = o.url(i)
+      return slot
+    }
     const id = slot.load
     o.blob(i).then((blob) => {
       if (released || slot.load !== id || !blob) return
@@ -157,7 +180,7 @@ export function createS1<V extends VideoLike>(o: S1Options<V>): VideoSource<V> {
       if (i !== current) enter(i)
       const slot = slotFor(i) ?? load(i)
       if (playing) {
-        if ((t - starts[i]!) >= (o.holdMs ?? 0)) prepare(i + 1)
+        if (t - starts[i]! >= (o.holdMs?.() ?? 0)) prepare(i + 1)
         if (!slot.ready) return null
         play(slot)
         if (!slot.el.seeking && Math.abs(timeOf(slot) - time) > DRIFT_S) seek(slot, time)
@@ -167,7 +190,7 @@ export function createS1<V extends VideoLike>(o: S1Options<V>): VideoSource<V> {
         seek(slot, time)
         return null
       }
-      if (Math.abs(slot.el.currentTime - time) > 1 / fps(i)) {
+      if (frameOf(slot.el.currentTime, i) !== frameOf(time, i)) {
         seek(slot, time)
         return null
       }
