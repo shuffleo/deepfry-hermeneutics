@@ -1,0 +1,17 @@
+{
+  "places": [
+    {
+      "P_Id": "hk",
+      "P_Label": "Hong Kong",
+      "P_Order": 1
+    }
+  ],
+  "models": [
+    {
+      "M_Id": "nano-banana-pro",
+      "M_Label": "Nano Banana Pro",
+      "M_Vendor": "Google",
+      "M_Order": 1
+    }
+  ]
+}
