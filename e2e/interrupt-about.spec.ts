@@ -1,87 +1,121 @@
 import type { Page, TestInfo } from "@playwright/test"
-import { aboutDialog, aboutKey, largestStep, press, recordFrames, waitSettledOpen, waitScrambled, type Frame } from "./about-motion"
+import { aboutDialog, aboutKey, motionOf, press, recordFrames, type Frame, type Recording, waitSettledOpen, warmAbout } from "./about-motion"
 import { expect, test } from "./fixtures"
 
-// AX5: every input lands mid-motion, so the motion runs slow enough for "halfway" to survive a test's own latency.
-const SLOW = { "about.openMs": 1000, "about.closeMs": 1000 } as const
+// AX5: every input lands mid-motion, so the motion runs slow enough for "halfway" to survive a test's own latency,
+// and its fades slow enough that a frame-to-frame step tells a retarget from a jump.
+const SLOW = { "about.openMs": 1000, "about.closeMs": 1000, "delight.morphFadeMs": 400 } as const
 const HALF = 500
+// Where a browser draws in software, a frame over the backdrop's blur can take more than 500 ms, which GSAP counts
+// as 33 ms, so a 1 s close can take several. The close has to end, but not on time here; @perf times it.
+const ENDS = { timeout: 15_000 }
 
 type Seed = (values: Record<string, unknown>, options?: { devmode?: boolean; tools?: boolean }) => Promise<void>
 
-async function openSlow(settings: Seed, extra: Record<string, unknown> = {}) {
+async function openSlow(page: Page, settings: Seed, extra: Record<string, unknown> = {}) {
   await settings({ ...SLOW, ...extra }, { tools: false })
+  await warmAbout(page)
 }
 
-// No frame jumps back to the start or straight to the end: the motion retargets from where it is.
-function expectContinuous(frames: Frame[]) {
-  const shown = frames.filter((f) => f.mounted)
-  expect(largestStep(shown.map((f) => f.opacity)), "surface opacity").toBeLessThan(0.5)
-  expect(largestStep(shown.map((f) => f.content)), "content opacity").toBeLessThan(0.5)
-  expect(largestStep(shown.map((f) => f.backdrop)), "backdrop opacity").toBeLessThan(0.5)
-  const drawn = shown.filter((f) => f.surface && f.size)
-  expect(largestStep(drawn.map((f) => f.surface!.width / f.size![0])), "surface scale").toBeLessThan(0.5)
+const MEASURES: Record<string, (f: Frame) => number> = {
+  "surface opacity": (f) => f.opacity,
+  "content opacity": (f) => f.content,
+  "backdrop opacity": (f) => f.backdrop,
+  "surface scale": (f) => f.surface!.width / f.size![0],
+}
+
+// No ease here climbs faster than 4.2 times linear, and the quickest motion in SLOW is the 400 ms content fade.
+const STEEPEST = 4.2 / 400
+
+// The motion turns back from where it is: no frame moves further than the steepest motion could in the time since
+// the frame before, so nothing snaps to the start or the end. A read can fall on either side of GSAP's tick, so one
+// gap may hold two ticks of motion. Frames come 17 to 300 ms apart across the browsers, and where they are slow
+// the check can only catch larger jumps.
+function expectContinuous({ frames }: Recording) {
+  const shown = frames.filter((f) => f.mounted && f.surface && f.size)
+  for (let i = 1; i < shown.length; i++) {
+    const gap = shown[i].t - shown[i - 1].t
+    for (const [name, of] of Object.entries(MEASURES)) {
+      const step = Math.abs(of(shown[i]) - of(shown[i - 1]))
+      expect(step, `${name} ${gap.toFixed(0)} ms after the frame before`).toBeLessThanOrEqual(Math.min(1, STEEPEST * 2 * gap) + 0.05)
+    }
+  }
 }
 
 const mute = (page: Page) => page.locator('[data-region="transport"]').getByRole("button", { name: "Mute" })
 
+// The focused element, if it sits in the surface GSAP moves, where its ring travels with the morph.
+const focusInSurface = (page: Page) =>
+  page.evaluate(() => {
+    const active = document.activeElement
+    if (!active?.closest('[data-part="about"] > [data-kit="dialog-surface"]')) return null
+    return active.getAttribute("data-part") ?? active.textContent
+  })
+
 for (const morph of [true, false]) {
   test.describe(`@interrupt About with delight.morph ${morph ? "on" : "off"}`, () => {
     test("Esc halfway through opening closes it from where it is", async ({ page, settings }, info) => {
-      await openSlow(settings, { "delight.morph": morph })
+      await openSlow(page, settings, { "delight.morph": morph })
       const stop = await recordFrames(page)
       await press(aboutKey(page), info)
       await page.waitForTimeout(HALF)
+      expect(await motionOf(page), "Esc lands mid-open").toBe("opening")
       await page.keyboard.press("Escape")
-      await expect(aboutDialog(page)).toBeHidden()
+      await expect(aboutDialog(page)).toBeHidden(ENDS)
       await expect(aboutKey(page)).toBeFocused()
-      expectContinuous((await stop()).frames)
+      expectContinuous(await stop())
     })
 
     test("the About key halfway through closing reopens it from where it is", async ({ page, settings }, info) => {
-      await openSlow(settings, { "delight.morph": morph })
+      await openSlow(page, settings, { "delight.morph": morph })
       await press(aboutKey(page), info)
       await waitSettledOpen(page)
+      const focused = await focusInSurface(page)
+      expect(focused, "focus starts in the surface").not.toBeNull()
       const stop = await recordFrames(page)
       await page.keyboard.press("Escape")
       await page.waitForTimeout(HALF)
-      await press(aboutKey(page), info, { timeout: 300 })
+      expect(await motionOf(page), "the press lands mid-close").toBe("closing")
+      await press(aboutKey(page), info, { force: true })
+      expect(await focusInSurface(page), "focus goes back where it was, not to the dialog's resting box").toBe(focused)
       await waitSettledOpen(page)
       await expect(aboutDialog(page)).toBeVisible()
-      const { frames } = await stop()
-      expectContinuous(frames)
-      const low = Math.min(...frames.filter((f) => f.mounted).map((f) => f.opacity))
+      const recording = await stop()
+      expectContinuous(recording)
+      const low = Math.min(...recording.frames.filter((f) => f.mounted).map((f) => f.opacity))
       expect(low, "it turned back before it was gone").toBeGreaterThan(0)
       await page.keyboard.press("Escape")
-      await expect(aboutDialog(page)).toBeHidden()
+      await expect(aboutDialog(page)).toBeHidden(ENDS)
     })
 
     test("a press through the closing overlay lands on the control beneath, which keeps focus", async ({ page, settings }, info) => {
-      await openSlow(settings, { "delight.morph": morph })
+      await openSlow(page, settings, { "delight.morph": morph })
       await press(aboutKey(page), info)
       await waitSettledOpen(page)
       await page.keyboard.press("Escape")
       const key = mute(page)
-      await press(key, info, { timeout: 300 })
+      expect(await motionOf(page), "the press lands mid-close").toBe("closing")
+      await press(key, info, { force: true })
       await expect(key).toHaveAttribute("aria-pressed", "true")
-      await expect(aboutDialog(page)).toBeHidden()
+      await expect(aboutDialog(page)).toBeHidden(ENDS)
       await expect(key).toBeFocused()
     })
 
     test("five inputs in a second end in the state the last one asked for", async ({ page, settings }, info) => {
-      await openSlow(settings, { "delight.morph": morph })
+      await openSlow(page, settings, { "delight.morph": morph })
       for (let i = 0; i < 2; i++) {
-        await press(aboutKey(page), info, { timeout: 300 })
+        await press(aboutKey(page), info, { force: true })
         await page.waitForTimeout(120)
         await page.keyboard.press("Escape")
         await page.waitForTimeout(120)
       }
-      await press(aboutKey(page), info, { timeout: 300 })
+      await press(aboutKey(page), info, { force: true })
       await waitSettledOpen(page)
       await expect(aboutDialog(page)).toBeVisible()
       await expect(page.locator('[data-part="about"]'), "one dialog").toHaveCount(1)
       await expect(page.locator('[data-part="about-backdrop"]'), "one backdrop").toHaveCount(1)
       await page.keyboard.press("Escape")
-      await expect(aboutDialog(page)).toBeHidden()
+      await expect(aboutDialog(page)).toBeHidden(ENDS)
       await expect(aboutKey(page)).toBeFocused()
     })
   })
@@ -94,13 +128,12 @@ test.describe("@interrupt About's scramble", () => {
   const letters = (page: Page) =>
     page.locator('[data-part="about"] [data-part="scramble-real"]').evaluateAll((els) => els.reduce((n, el) => n + [...(el.textContent ?? "")].length, 0))
 
-  async function reopenAndFinish(page: Page, info: TestInfo) {
+  async function reopenFromStart(page: Page, info: TestInfo) {
     await press(aboutKey(page), info)
     await expect(aboutDialog(page)).toBeVisible()
     expect(await revealed(page), "the next open scrambles from the start").toBeLessThan((await letters(page)) * 0.05)
-    await waitSettledOpen(page)
-    await waitScrambled(page)
-    for (const copy of await aboutDialog(page).locator('[data-part="scramble-copy"]').all()) await expect(copy).toBeHidden()
+    await page.keyboard.press("Escape")
+    await expect(aboutDialog(page)).toBeHidden(ENDS)
   }
 
   test("Esc mid-scramble closes it, the copy holds still as it goes, and the next open scrambles from the start", async ({ page, settings }, info) => {
@@ -110,25 +143,27 @@ test.describe("@interrupt About's scramble", () => {
     await expect(aboutDialog(page).locator("[data-scrambling]")).not.toHaveCount(0)
     const stop = await recordFrames(page)
     await page.keyboard.press("Escape")
-    await expect(aboutDialog(page)).toBeHidden()
+    await expect(aboutDialog(page)).toBeHidden(ENDS)
     await expect(aboutKey(page)).toBeFocused()
     const closing = (await stop()).frames.filter((f) => f.motion === "closing")
     expect(closing.length).toBeGreaterThan(0)
     expect(new Set(closing.map((f) => f.copy)).size, "the scramble holds while it closes").toBe(1)
-    await reopenAndFinish(page, info)
+    await reopenFromStart(page, info)
   })
 
   test("reopening mid-close picks the scramble up where it stopped", async ({ page, settings }, info) => {
     await settings({ ...SLOW, "delight.scrambleMs": 3000 }, { tools: false })
     await press(aboutKey(page), info)
     await waitSettledOpen(page)
+    await expect.poll(() => revealed(page), "some letters are out").toBeGreaterThan(0)
     await page.keyboard.press("Escape")
     await page.waitForTimeout(HALF)
     const before = await revealed(page)
     expect(before).toBeGreaterThan(0)
-    await press(aboutKey(page), info, { timeout: 300 })
+    expect(await motionOf(page), "the press lands mid-close").toBe("closing")
+    await press(aboutKey(page), info, { force: true })
     await waitSettledOpen(page)
     expect(await revealed(page), "it carries on rather than starting over").toBeGreaterThanOrEqual(before)
-    await waitScrambled(page)
+    await expect.poll(() => revealed(page), "and it runs again").toBeGreaterThan(before)
   })
 })

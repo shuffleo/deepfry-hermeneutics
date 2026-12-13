@@ -5,13 +5,23 @@ export const TITLE = "About HK-Maxxing"
 
 export const aboutKey = (page: Page) => page.getByRole("button", { name: "About" })
 export const aboutDialog = (page: Page) => page.getByRole("dialog", { name: TITLE })
+export const motionOf = (page: Page) => page.locator('[data-part="about"]').getAttribute("data-motion")
 
 export const touches = (info: TestInfo) => !!info.project.use.hasTouch
 
-// A click with a mouse, a tap on touch profiles.
-export async function press(target: Locator, info: TestInfo, options: { timeout?: number } = {}) {
+// A click with a mouse, a tap on touch profiles. `force` skips Playwright's wait for the target to hold still for
+// two frames, which a press that has to land mid-motion cannot afford where frames come 300 ms apart.
+export async function press(target: Locator, info: TestInfo, options: { force?: boolean } = {}) {
   if (touches(info)) await target.tap(options)
   else await target.click(options)
+}
+
+// About's chunk loads when the editor goes idle or the key is hovered or focused. This fetches it the way focus
+// does and waits for it, so a test's first press is not also a cold load.
+export async function warmAbout(page: Page) {
+  await aboutKey(page).focus()
+  await page.waitForFunction(() => performance.getEntriesByType("resource").some((e) => /\/About-[\w-]+\.js$/.test(e.name)))
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
 }
 
 export type Box = { x: number; y: number; width: number; height: number }
@@ -34,23 +44,26 @@ export type Frame = {
 
 export type Input = { type: string; key?: string; t: number }
 
-// Reads the dialog once a frame from now on, and every input event, on the page's own clock.
-export async function recordFrames(page: Page) {
+export type Recording = { frames: Frame[]; writes: Frame[]; inputs: Input[] }
+
+// Reads the dialog once a frame, and again after every style write to its surface, which catches the first and the
+// last state GSAP sets however far apart frames come. Logs every input on the page's own clock.
+export async function recordFrames(page: Page): Promise<() => Promise<Recording>> {
   await page.evaluate(() => {
-    type W = { __about?: { frames: unknown[]; inputs: unknown[]; stop: boolean } }
+    type W = { __about?: { frames: unknown[]; writes: unknown[]; inputs: unknown[]; stop: boolean } }
     const w = window as unknown as W
-    w.__about = { frames: [], inputs: [], stop: false }
+    w.__about = { frames: [], writes: [], inputs: [], stop: false }
     const rec = w.__about
-    for (const type of ["pointerdown", "keydown"]) {
+    for (const type of ["pointerdown", "touchstart", "keydown", "click"]) {
       document.addEventListener(type, (e) => rec.inputs.push({ type, key: (e as KeyboardEvent).key, t: e.timeStamp }), { capture: true })
     }
-    const tick = (t: number) => {
+    const read = (t: number) => {
       const content = document.querySelector<HTMLElement>('[data-part="about"]')
       const surface = content?.querySelector<HTMLElement>('[data-kit="dialog-surface"]')
       const backdrop = document.querySelector<HTMLElement>('[data-part="about-backdrop"]')
       const cs = surface ? getComputedStyle(surface) : null
       const r = surface?.getBoundingClientRect()
-      rec.frames.push({
+      return {
         t,
         mounted: !!content,
         motion: content?.dataset.motion ?? null,
@@ -62,16 +75,23 @@ export async function recordFrames(page: Page) {
         backdrop: backdrop ? Number(getComputedStyle(backdrop).opacity) : 0,
         scrambling: content?.querySelectorAll("[data-scrambling]").length ?? 0,
         copy: [...(content?.querySelectorAll('[data-part="scramble-copy"]') ?? [])].map((c) => c.textContent).join("|"),
-      })
+      }
+    }
+    const isSurface = (n: Node) => n instanceof HTMLElement && n.matches('[data-part="about"] > [data-kit="dialog-surface"]')
+    new MutationObserver((records) => {
+      if (!rec.stop && records.some((r) => isSurface(r.target))) rec.writes.push(read(performance.now()))
+    }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["style"] })
+    const tick = (t: number) => {
+      rec.frames.push(read(t))
       if (!rec.stop) requestAnimationFrame(tick)
     }
     requestAnimationFrame(tick)
   })
   return async () =>
     page.evaluate(() => {
-      const rec = (window as unknown as { __about: { frames: Frame[]; inputs: Input[]; stop: boolean } }).__about
+      const rec = (window as unknown as { __about: Recording & { stop: boolean } }).__about
       rec.stop = true
-      return { frames: rec.frames, inputs: rec.inputs }
+      return { frames: rec.frames, writes: rec.writes, inputs: rec.inputs }
     })
 }
 
@@ -95,18 +115,7 @@ export async function waitScrambled(page: Page) {
   })
 }
 
-// The largest change in a value between two frames in a row, to tell a retarget from a jump.
-export function largestStep(values: number[]) {
-  let most = 0
-  for (let i = 1; i < values.length; i++) most = Math.max(most, Math.abs(values[i] - values[i - 1]))
-  return most
-}
-
-export const near = (a: Box, b: Box, tolerance: number) =>
-  Math.abs(a.x - b.x) <= tolerance &&
-  Math.abs(a.y - b.y) <= tolerance &&
-  Math.abs(a.width - b.width) <= tolerance &&
-  Math.abs(a.height - b.height) <= tolerance
+export const largestGap = (frames: Frame[]) => frames.slice(1).reduce((most, f, i) => Math.max(most, f.t - frames[i].t), 0)
 
 export const centre = (b: Box) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 })
 

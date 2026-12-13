@@ -1,4 +1,4 @@
-import { aboutDialog, aboutKey, centre, near, press, recordFrames, scaleOf, waitScrambled, waitSettledOpen } from "./about-motion"
+import { aboutDialog, aboutKey, centre, type Frame, press, recordFrames, scaleOf, waitScrambled, waitSettledOpen } from "./about-motion"
 import { expect, test } from "./fixtures"
 
 // @about's open and close with DL7 (the morph) and DL8 (the scramble) each on and off.
@@ -15,38 +15,43 @@ for (const morph of [true, false]) {
         await expect(dialog).toBeVisible()
         await waitSettledOpen(page)
         if (scramble) await waitScrambled(page)
+        const final = (await dialog.locator('[data-kit="dialog-surface"]').boundingBox())!
         await page.keyboard.press("Escape")
         await expect(dialog).toBeHidden()
         await expect(key).toBeFocused()
 
-        const { frames } = await stop()
+        const { frames, writes } = await stop()
         const shown = frames.filter((f) => f.mounted && f.surface)
         expect(shown.some((f) => f.scrambling > 0), "the text scrambles in").toBe(scramble)
-        const final = shown.find((f) => f.motion === "open")!.surface!
-        const visible = shown.filter((f) => f.opacity > 0)
+        const drawn = writes.filter((f) => f.surface)
         if (!morph) {
           // AB2: a fade and a slight scale, in place.
-          const scales = visible.map(scaleOf)
+          const scales = drawn.map(scaleOf)
           expect(Math.max(...scales), "it scales slightly").toBeGreaterThan(1)
           expect(Math.max(...scales)).toBeLessThan(1.1)
-          for (const f of visible) expect(Math.abs(centre(f.surface!).x - centre(final).x), "it stays in place").toBeLessThan(1)
+          for (const f of drawn) expect(Math.abs(centre(f.surface!).x - centre(final).x), "it stays in place").toBeLessThan(1)
           return
         }
-        // DL7: the surface grows out of the key, so its first frame is far nearer the key's box than the dialog's.
-        const first = visible[0].surface!
-        expect(first.width, "starts near the key's size").toBeLessThan(keyBox.width + (final.width - keyBox.width) * 0.35)
-        expect(Math.abs(centre(first).x - centre(keyBox).x), "starts at the key").toBeLessThan(Math.abs(centre(final).x - centre(keyBox).x) * 0.35)
-        expect(visible.filter((f) => f.content > 0).every((f) => f.opacity === 1), "the content fades in over a whole surface").toBe(true)
-        // A close plays it back into the key.
-        expect(near(shown.at(-1)!.surface!, keyBox, 3), "ends on the key").toBe(true)
+        // DL7: GSAP first sets the surface in the key's box, unseen, and grows it from there; a close plays it back
+        // until it is in the key's box again and gone.
+        const onKey = (f: Frame, when: string) => {
+          for (const side of ["x", "y", "width", "height"] as const) expect(Math.abs(f.surface![side] - keyBox[side]), `${when} on the key: ${side}`).toBeLessThan(2)
+          expect(f.opacity, `${when} unseen`).toBe(0)
+        }
+        onKey(drawn[0], "starts")
+        onKey(drawn.at(-1)!, "ends")
+        expect(shown.filter((f) => f.content > 0).every((f) => f.opacity === 1), "the content fades in over a whole surface").toBe(true)
       })
     })
   }
 }
 
 test.describe("@delight About's scramble", () => {
-  test("keeps the dialog's size from the first frame to the last, hides its copy and reads whole from the start", async ({ page, settings }, info) => {
-    await settings({ "delight.scrambleMs": 3000 }, { tools: false })
+  test("keeps the dialog's size from the first frame to the last, hides its copy and reads whole from the start", async ({ page, settings, browserName }, info) => {
+    // WebKit draws this VM's frames 400 ms apart, and GSAP counts a frame over 500 ms as 33 ms, so the scramble
+    // takes many times its length there.
+    test.slow(browserName === "webkit")
+    await settings({}, { tools: false })
     const stop = await recordFrames(page)
     await press(aboutKey(page), info)
     const dialog = aboutDialog(page)
@@ -57,6 +62,7 @@ test.describe("@delight About's scramble", () => {
 
     await waitSettledOpen(page)
     await waitScrambled(page)
+    for (const copy of await dialog.locator('[data-part="scramble-copy"]').all()) await expect(copy, "the copies go once it is done").toBeHidden()
     const late = await dialog.ariaSnapshot()
     expect(early, "a screen reader gets the whole text from the start").toBe(late)
     // The snapshot quotes and escapes some lines, so both sides drop quotes and backslashes.
