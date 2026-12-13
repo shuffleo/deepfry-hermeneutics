@@ -35,7 +35,7 @@ test.describe("@devmode", () => {
 
   test("with the flag the key opens Stats.js and the pane, and the pane collapses", async ({ page, open }) => {
     await open({ devmode: "true" })
-    const key = page.locator('[data-part="transport"]').getByRole("button", { name: "Developer mode" })
+    const key = page.getByRole("button", { name: "Developer mode" })
     await expect(key).toHaveAttribute("aria-pressed", "false")
     await expect(page.locator('[data-dev="stats"]')).toHaveCount(0)
 
