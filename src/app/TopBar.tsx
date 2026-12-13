@@ -8,7 +8,7 @@ export function TopBar() {
   const { layout } = useEditor().arrangement
   return (
     <header data-region="top">
-      <h1>HK-Maxxing</h1>
+      <h1 translate="no">HK-Maxxing</h1>
       {layout !== "short" && (
         <div data-slot="keys">
           <AboutKey />
