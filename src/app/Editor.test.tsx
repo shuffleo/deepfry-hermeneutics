@@ -44,7 +44,7 @@ describe("the editor", () => {
 
     const result = await agent.act({
       steps: [
-        { ref: "Inspector", action: "setValue", args: ["stats"] },
+        { ref: "Inspector", action: "setValue", args: ["Stats"] },
         { ref: "Mute", action: "setPressed", args: [true] },
       ],
     })
