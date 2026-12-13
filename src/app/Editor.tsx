@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, type CSSProperties, type ReactNode, type RefObject } from "react"
+import { createPlayer } from "@/engine/engine"
 import type { Player } from "@/engine/player"
-import { createStillPlayer } from "@/engine/stills"
 import { Hardware } from "@/kit/ui/hardware"
 import { buildTimeline } from "@/model/timeline"
 import type { ViewManifest } from "@/model/types"
@@ -20,7 +20,7 @@ import { useView } from "./view"
 export default function Editor() {
   const view = useView(location.search)
   const manifest = view.status === "ready" ? view.view.manifest : null
-  const player = useMemo(() => manifest && createStillPlayer(manifest), [manifest])
+  const player = useMemo(() => manifest && createPlayer(manifest), [manifest])
   switch (view.status) {
     case "loading":
       return <Shell />
