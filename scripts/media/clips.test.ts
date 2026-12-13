@@ -2,9 +2,10 @@
 import { mkdtemp, rename } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
-import { beforeAll, describe, expect, it } from "vitest"
+import { beforeAll, describe, expect, it, vi } from "vitest"
 import { readFrameCode } from "../../src/model/framecode"
 import type { ContentView } from "../../src/model/schema"
+import { ms } from "../../src/model/types"
 import { encodeClips } from "./encode"
 import { readFrames } from "./ffmpeg"
 import { fixtureStills } from "./fixtures.test-helper"
@@ -12,6 +13,9 @@ import type { ClipsRecord } from "./manifest"
 import { measureSeams } from "./seams"
 import { makeSyntheticClip } from "./synthetic"
 import { verifyClips } from "./verify"
+
+// ffmpeg and sharp share the machine with every other test file.
+vi.setConfig({ testTimeout: 60_000 })
 
 // Three 112 × 150 stills and two 500 ms clips at 24 fps: the real pipeline at a size that runs in seconds.
 const W = 112
@@ -90,7 +94,7 @@ describe("verifyClips", () => {
   })
 
   it("rejects a clip whose frame count disagrees with T_Ms", async () => {
-    const issues = await verify(good, { ...view, V_TMsAt: { R02: 1000 } } as ContentView)
+    const issues = await verify(good, { ...view, V_TMsAt: { R02: ms(1000) } })
     expect(issues.join("\n")).toMatch(/R02.*12 frames.*500 ms.*1000 ms/)
   })
 

@@ -16,15 +16,18 @@ export function toGray(rgb: Uint8Array, w: number, h: number, channels = 3): Gra
   return { data, w, h }
 }
 
-// Area average: every source pixel counts once, so no aliasing from the grain.
-export function resizeGray(src: Gray, w: number, h: number): Gray {
+type Region = { x: number; y: number; w: number; h: number }
+
+// Area average over a region of the source, which may start and end between pixels: every source pixel
+// counts by the share of it inside each output pixel, so no aliasing from the grain.
+export function resizeGray(src: Gray, w: number, h: number, region: Region = { x: 0, y: 0, w: src.w, h: src.h }): Gray {
   const data = new Uint8Array(w * h)
   for (let y = 0; y < h; y++) {
-    const y0 = (y * src.h) / h
-    const y1 = ((y + 1) * src.h) / h
+    const y0 = region.y + (y * region.h) / h
+    const y1 = region.y + ((y + 1) * region.h) / h
     for (let x = 0; x < w; x++) {
-      const x0 = (x * src.w) / w
-      const x1 = ((x + 1) * src.w) / w
+      const x0 = region.x + (x * region.w) / w
+      const x1 = region.x + ((x + 1) * region.w) / w
       let sum = 0
       let area = 0
       for (let sy = Math.floor(y0); sy < Math.ceil(y1); sy++) {
@@ -41,20 +44,23 @@ export function resizeGray(src: Gray, w: number, h: number): Gray {
   return { data, w, h }
 }
 
-export function cropGray(src: Gray, h: number): Gray {
-  return { data: src.data.subarray(0, src.w * h), w: src.w, h }
-}
+const analysisSize = (w: number, h: number) => ({ w: Math.round(w / ANALYSIS_SCALE), h: Math.round((h - CODE_ROWS) / ANALYSIS_SCALE) })
 
-// A video frame or a still at the clip's size, without the frame-code rows, at the analysis width.
+// A w × h video frame without its frame-code rows, at the analysis size.
 export function analysisGray(rgb: Uint8Array, w: number, h: number): Gray {
-  const body = cropGray(toGray(rgb, w, h), h - CODE_ROWS)
-  return resizeGray(body, Math.round(w / ANALYSIS_SCALE), Math.round(body.h / ANALYSIS_SCALE))
+  const size = analysisSize(w, h)
+  return resizeGray(toGray(rgb, w, h), size.w, size.h, { x: 0, y: 0, w, h: h - CODE_ROWS })
 }
 
-// A still cropped and scaled the way the synthetic clips and the delivery encode frame it.
-export async function stillRgb(file: string, w: number, h: number): Promise<Uint8Array> {
-  const { data } = await sharp(file).resize(w, h, { fit: "cover", kernel: "lanczos3" }).removeAlpha().raw().toBuffer({ resolveWithObject: true })
-  return new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
+// A still at the analysis size of a w × h clip, area-averaged from its own pixels over the region the clip
+// frames: centre-cropped to the clip's ratio, less the frame-code rows. Nothing is upscaled, so the score does
+// not depend on whose resampler upscaled the 896 × 1200 masters.
+export async function stillGray(file: string, w: number, h: number): Promise<Gray> {
+  const { data, info } = await sharp(file).removeAlpha().raw().toBuffer({ resolveWithObject: true })
+  const scale = Math.max(w / info.width, h / info.height)
+  const region = { x: (info.width - w / scale) / 2, y: (info.height - h / scale) / 2, w: w / scale, h: (h - CODE_ROWS) / scale }
+  const size = analysisSize(w, h)
+  return resizeGray(toGray(data, info.width, info.height), size.w, size.h, region)
 }
 
 // Mean SSIM over 8 × 8 windows at a stride of 4, with the usual constants for 8-bit images.

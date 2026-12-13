@@ -1,0 +1,52 @@
+[data-dev-page] {
+  min-height: 100vh;
+  padding: 24px;
+  background: #111;
+  color: #ddd;
+  font: 13px/1.5 ui-monospace, Menlo, monospace;
+}
+
+[data-dev-page] h1 {
+  font-size: 18px;
+  margin: 0 0 8px;
+}
+
+[data-dev-page] h2 {
+  font-size: 14px;
+  margin: 32px 0 8px;
+}
+
+[data-dev-page] header p {
+  max-width: 72ch;
+  color: #aaa;
+}
+
+[data-dev-page] [data-region],
+[data-dev-page] [data-clips] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+[data-dev-page] figure {
+  margin: 0;
+}
+
+[data-dev-page] figure[data-shipped] figcaption {
+  color: #ffd400;
+}
+
+[data-dev-page] img {
+  display: block;
+  outline: 1px solid #333;
+}
+
+[data-dev-page] img[data-magnify] {
+  image-rendering: pixelated;
+}
+
+[data-dev-page] video {
+  display: block;
+  background: #000;
+}

@@ -2,9 +2,12 @@
 import { mkdtemp, readFile } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
-import { beforeAll, describe, expect, it } from "vitest"
+import { beforeAll, describe, expect, it, vi } from "vitest"
 import { ffmpeg } from "./ffmpeg"
 import { probeMp4 } from "./mp4"
+
+// ffmpeg and sharp share the machine with every other test file.
+vi.setConfig({ testTimeout: 60_000 })
 
 let dir: string
 

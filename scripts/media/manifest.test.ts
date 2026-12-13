@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest"
 import { parseManifest, type ContentView, type ViewContent } from "../../src/model/schema"
-import type { Frame } from "../../src/model/types"
+import { ms, type Frame } from "../../src/model/types"
 import { buildManifest, buildRegistry, type ClipsRecord } from "./manifest"
 
 const view = (over: Partial<ContentView> = {}): ContentView =>
@@ -55,7 +55,7 @@ const clips = (frameCounts: number[]): ClipsRecord => ({
 
 describe("buildManifest", () => {
   it("times an image view from V_TMs, re-timed per transition by V_TMsAt", () => {
-    const m = buildManifest(content(view({ V_TMsAt: { R02: 2000 } })), frames, null)
+    const m = buildManifest(content(view({ V_TMsAt: { R02: ms(2000) } })), frames, null)
     expect(m.transitions.map((t) => t.T_Ms)).toEqual([3000, 2000, 3000])
     expect(m.transitions.every((t) => !t.T_Clip)).toBe(true)
   })

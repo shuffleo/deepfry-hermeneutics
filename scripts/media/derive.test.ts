@@ -3,10 +3,13 @@ import { mkdtemp, readdir } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import sharp from "sharp"
-import { beforeAll, describe, expect, it } from "vitest"
+import { beforeAll, describe, expect, it, vi } from "vitest"
 import { deriveFrame, type DerivedFrame } from "./derive"
 import { fixtureJpeg } from "./fixtures.test-helper"
 import { verifyStills } from "./verify"
+
+// ffmpeg and sharp share the machine with every other test file.
+vi.setConfig({ testTimeout: 60_000 })
 
 const view = { V_AspectW: 56, V_AspectH: 75 }
 let dir: string
