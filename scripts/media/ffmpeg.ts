@@ -22,12 +22,15 @@ export async function ffmpeg(args: string[]): Promise<Buffer> {
   })
 }
 
-// Decodes the given frame indices of a video to RGB at its own size, in one pass.
-export async function readFrames(file: string, indices: number[], size?: { w: number; h: number }): Promise<Map<number, Buffer>> {
+// Decodes the given frame indices of a video to RGB at its own size, in one pass. With `from`, indices count
+// from that frame, which ffmpeg seeks to instead of decoding everything before it.
+export async function readFrames(file: string, indices: number[], size?: { w: number; h: number }, from?: { frame: number; fps: number }): Promise<Map<number, Buffer>> {
   const wanted = [...new Set(indices)].sort((a, b) => a - b)
   const { w, h } = size ?? (await videoSize(file))
   const select = wanted.map((i) => `eq(n\\,${i})`).join("+")
-  const raw = await ffmpeg(["-i", file, "-vf", `select='${select}'`, "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"])
+  // A quarter frame early, so rounding never lands the seek past the frame asked for.
+  const seek = from && from.frame > 0 ? ["-ss", String((from.frame - 0.25) / from.fps)] : []
+  const raw = await ffmpeg([...seek, "-i", file, "-vf", `select='${select}'`, "-fps_mode", "passthrough", "-frames:v", String(wanted.length), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"])
   const frameBytes = w * h * 3
   if (raw.length !== frameBytes * wanted.length) {
     throw new Error(`${file}: decoded ${raw.length / frameBytes} of the ${wanted.length} frames asked for (${wanted.join(", ")})`)
