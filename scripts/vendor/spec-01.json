@@ -23,6 +23,21 @@
     "tooltip",
     "scroll-area"
   ],
+  "skin": {
+    "file": "ui/hardware/skin.css",
+    "drop": [
+      "hardware-dash.css",
+      "hardware-side-tabs.css",
+      "hardware-wheel.css",
+      "hardware-accordion.css",
+      "hardware-dials.css",
+      "hardware-dpad.css",
+      "hardware-navbar.css",
+      "hardware-slide-switch.css",
+      "hardware-menu.css"
+    ],
+    "textures": { "file": "ui/hardware/hardware-textures.css", "to": "ui/hardware/textures" }
+  },
   "icon": {
     "item": "icon",
     "file": "ui/icon.tsx",

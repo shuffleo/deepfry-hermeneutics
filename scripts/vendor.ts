@@ -19,6 +19,7 @@ type Source = {
   strip: string
   rewrite: Record<string, string>
   items: string[]
+  skin: { file: string; drop: string[]; textures: { file: string; to: string } }
   icon: { item: string; file: string; map: Record<string, string> }
   fonts: {
     item: string
@@ -73,18 +74,35 @@ async function vendor(s: Source) {
   const written: string[] = []
   const usedIcons = new Map<string, string>()
 
+  const skinDir = path.posix.dirname(s.skin.file)
+  const dropped = new Set(s.skin.drop.map((f) => path.posix.join(skinDir, f)))
+  const textures: string[] = []
   for (const item of items) {
     for (const { path: file } of item.files) {
       if (!file.startsWith(s.strip)) fail(`${s.name}: ${file} is outside ${s.strip}`)
       const rel = file.slice(s.strip.length)
+      if (dropped.delete(rel)) continue
       let text = await readFile(path.join(src, file), "utf8")
       for (const [from, to] of Object.entries(s.rewrite)) text = text.replaceAll(from, to)
       if (rel === s.fonts.importFrom) text = addFontImport(text, s.fonts.importAs)
+      if (rel === s.skin.file) text = dropImports(s, text)
+      if (rel === s.skin.textures.file) {
+        const tiles = extractTextures(s, text)
+        text = tiles.css
+        for (const [name, png] of tiles.files) {
+          const out = path.posix.join(s.skin.textures.to, `${name}.png`)
+          await mkdir(path.join(dest, s.skin.textures.to), { recursive: true })
+          await writeFile(path.join(dest, out), png)
+          textures.push(out)
+        }
+      }
       for (const m of text.matchAll(/<Icon\s+name="([^"]+)"/g)) usedIcons.set(m[1]!, rel)
       await write(path.join(dest, rel), header(rel, s.name, short) + text)
       written.push(rel)
     }
   }
+  if (dropped.size) fail(`${s.name}: skin.drop names ${[...dropped].join(", ")}, which no listed item ships`)
+  written.push(...textures)
 
   const unmapped = [...usedIcons].filter(([name]) => !(name in s.icon.map))
   if (unmapped.length) fail(`${s.name}: no Material Symbol for ${unmapped.map(([n, f]) => `"${n}" (${f})`).join(", ")}; add it to icon.map`)
@@ -125,6 +143,27 @@ function addFontImport(text: string, spec: string) {
   const line = /^import ".*skin\.css"\n/m
   if (!line.test(text)) fail(`expected a skin.css import to place ${spec} after`)
   return text.replace(line, (m) => `${m}import "${spec}"\n`)
+}
+
+function dropImports(s: Source, text: string) {
+  for (const file of s.skin.drop) {
+    const line = `@import "./${file}";\n`
+    if (!text.includes(line)) fail(`${s.name}: ${s.skin.file} does not import ${file}`)
+    text = text.replace(line, "")
+  }
+  return text
+}
+
+// Each `--tex-NAME: url("data:image/png;base64,…")` becomes a PNG beside the stylesheet.
+function extractTextures(s: Source, text: string) {
+  const files = new Map<string, Buffer>()
+  const from = path.posix.dirname(s.skin.textures.file)
+  const css = text.replace(/--tex-([a-z-]+): url\("data:image\/png;base64,([A-Za-z0-9+/=]+)"\)/g, (_, name: string, data: string) => {
+    files.set(name, Buffer.from(data, "base64"))
+    return `--tex-${name}: url("./${path.posix.relative(from, path.posix.join(s.skin.textures.to, `${name}.png`))}")`
+  })
+  if (!files.size || css.includes("data:")) fail(`${s.name}: ${s.skin.textures.file} no longer matches the texture pattern`)
+  return { css, files }
 }
 
 async function fontFaces(s: Source, src: string) {
@@ -184,6 +223,8 @@ ${s.items.map((i) => `- \`${i}\``).join("\n")}
 ## Changes from upstream
 
 - Imports from \`${Object.keys(s.rewrite).join("`, `")}\` point at \`${Object.values(s.rewrite).join("`, `")}\`.
+- \`${s.skin.file}\` leaves out ${s.skin.drop.map((f) => `\`${f}\``).join(", ")}, which style kit pieces this app does not render; they are not vendored. A component whose skin file is left out renders unstyled, so take it off \`skin.drop\` before using it.
+- \`${s.skin.textures.file}\` points at PNG files in \`${s.skin.textures.to}/\` in place of base64 data URIs, so the tiles load as images instead of weighing on the CSS.
 - \`${s.icon.file}\` is generated: it draws Material Symbols Outlined (weight 300, optical size 24) at 24 px in place of Carbon, and throws on a name it does not map.
 - ${replaced.length ? `The skin's \`${replaced.join("`, `")}\` is replaced by` : "The skin gets"} \`${s.fonts.css}\`, the self-hosted ${s.fonts.family} faces from upstream's \`${s.fonts.faces}\`, imported from \`${s.fonts.importFrom}\`. ${s.fonts.family} is upstream's subset of IBM Plex Mono, renamed because the OFL reserves "Plex"; its license is \`${s.fonts.to}/${s.fonts.licenseAs}\`.
 
