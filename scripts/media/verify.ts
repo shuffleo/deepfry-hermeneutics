@@ -77,8 +77,8 @@ export type ClipFrames = { first: Uint8Array; last: Uint8Array }
 export async function clipEnds(mediaDir: string, clip: ClipRow, dir: "fwd" | "rev"): Promise<ClipFrames> {
   const { file, start } = splitSrc(clip.C_Src[dir]!)
   const at = Math.round(start * clip.C_Fps)
-  const frames = await readFrames(path.join(mediaDir, file), [at, at + clip.C_Frames - 1], { w: clip.C_W, h: clip.C_H })
-  return { first: frames.get(at)!, last: frames.get(at + clip.C_Frames - 1)! }
+  const frames = await readFrames(path.join(mediaDir, file), [0, clip.C_Frames - 1], { w: clip.C_W, h: clip.C_H }, { frame: at, fps: clip.C_Fps })
+  return { first: frames.get(0)!, last: frames.get(clip.C_Frames - 1)! }
 }
 
 // dHash distance at or under this counts as the same picture through grain and the codec.
