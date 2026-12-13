@@ -1,3 +1,5 @@
 # HK-Maxxing / *Damnatio memoriae*
 
-HK-Maxxing (*Damnatio memoriae*) is a sequence of Nano Banana Pro images from Gemini that pile on Hong Kong aesthetics until the model glitches — “50” answering 五十年不變 — and may then pile on China-ness until Hong Kong is overwritten. This private repo will hold the forensic player for that overwrite; it is not the Réel Yau Ma Tei explorer. Planning only for now: see [planning/hk-maxxing-plan-2026-12.md](planning/hk-maxxing-plan-2026-12.md).
+HK-Maxxing (*Damnatio memoriae*) is a sequence of Nano Banana Pro images from Gemini that pile on Hong Kong aesthetics until the model glitches — “50” answering 五十年不變 — and may then pile on China-ness until Hong Kong is overwritten. This private repo will hold the forensic player for that overwrite; it is not the Réel Yau Ma Tei explorer.
+
+The 50 Gemini stills from Drive (folder `hk-maxxing damnatio_memori`, 8 Dec 2026) are in [stills/](stills/) as `01.jpeg`–`50.jpeg`, oldest Google Drive `createdTime` first. Original Gemini hashes are not round IDs. Planning: [planning/hk-maxxing-plan-2026-12.md](planning/hk-maxxing-plan-2026-12.md).
