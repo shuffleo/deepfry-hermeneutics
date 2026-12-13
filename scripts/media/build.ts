@@ -1,5 +1,4 @@
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises"
-import os from "node:os"
 import path from "node:path"
 import type { ViewContent } from "../../src/model/schema"
 import type { Frame, RegistryView } from "../../src/model/types"
@@ -8,23 +7,9 @@ import { deriveFrame, exists } from "./derive"
 import { hash8 } from "./hash"
 import { buildManifest, buildRegistry } from "./manifest"
 import { CACHE_DIR, MEDIA_DIR } from "./paths"
+import { pool, POOL } from "./pool"
 
 export type BuiltView = { content: ViewContent; frames: Frame[]; manifest?: string }
-
-export async function pool<T, R>(items: T[], size: number, fn: (item: T, index: number) => Promise<R>): Promise<R[]> {
-  const out: R[] = new Array(items.length)
-  let next = 0
-  const worker = async () => {
-    while (next < items.length) {
-      const i = next++
-      out[i] = await fn(items[i]!, i)
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(size, items.length) }, worker))
-  return out
-}
-
-export const POOL = Math.max(1, Math.min(4, os.availableParallelism()))
 
 export async function loadViews(production: boolean): Promise<ViewContent[]> {
   const registry = await loadContentRegistry()

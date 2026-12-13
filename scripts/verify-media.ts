@@ -17,7 +17,9 @@ const issues: string[] = []
 const MB = (bytes: number) => `${mb(bytes).toFixed(2)} MB`
 
 if (flag("clips")) {
-  for (const entry of registry.views.filter((v) => v.V_Mode === "video")) {
+  const video = registry.views.filter((v) => v.V_Mode === "video")
+  if (!video.length) issues.push("no video views in public/media/registry.json; run pnpm media:synthetic")
+  for (const entry of video) {
     const content = await loadContent(entry.V_Key)
     const record = await loadClips(entry.V_Key)
     if (!record) {

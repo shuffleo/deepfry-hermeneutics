@@ -4,12 +4,13 @@
 import { mkdir, rename, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { isTestView, loadContent, loadContentRegistry, masterPaths } from "./media/content"
-import { exists } from "./media/derive"
+import { cached } from "./media/derive"
 import { cacheKey, sha256File } from "./media/hash"
 import { transitionMs } from "./media/manifest"
-import { arg, pool, seconds } from "./media/build"
+import { arg, seconds } from "./media/build"
 import { CACHE_DIR, isProductionBuild } from "./media/paths"
-import { makeSyntheticClip, SYNTHETIC } from "./media/synthetic"
+import { ENCODE_POOL, pool } from "./media/pool"
+import { makeSyntheticClip, SYNTHETIC, syntheticArgs } from "./media/synthetic"
 
 const started = performance.now()
 const key = arg("view") ?? "test.synthetic"
@@ -30,13 +31,13 @@ const stills = masterPaths(content)
 const hashes = await Promise.all(stills.map(sha256File))
 const transitions = Array.from({ length: content.view.V_Rounds - 1 }, (_, i) => i + 1)
 let made = 0
-// x264 threads itself, so two encodes at a time keep four cores busy.
-const masters = await pool(transitions, 2, async (from) => {
+const masters = await pool(transitions, ENCODE_POOL, async (from) => {
   const ms = fixedMs ?? transitionMs(content.view, from)
-  const out = path.join(CACHE_DIR, "synthetic", `${cacheKey("synthetic", hashes[from - 1], hashes[from], from, w, h, fps, ms, grain, SYNTHETIC.push)}.mp4`)
-  if (!(await exists(out))) {
+  const recipe = { clip: from, size: { w, h }, fps, ms, grain }
+  const out = path.join(CACHE_DIR, "synthetic", `${cacheKey("synthetic", hashes[from - 1], hashes[from], syntheticArgs(recipe))}.mp4`)
+  if (!(await cached(out))) {
     const tmp = `${out}.${process.pid}.tmp.mp4`
-    await makeSyntheticClip({ from: stills[from - 1]!, to: stills[from]!, clip: from, out: tmp, size: { w, h }, fps, ms, grain })
+    await makeSyntheticClip({ ...recipe, from: stills[from - 1]!, to: stills[from]!, out: tmp })
     await rename(tmp, out)
     made++
   }

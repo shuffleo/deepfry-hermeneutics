@@ -1,7 +1,7 @@
 import { formatAnchor } from "../../src/model/anchor.ts"
 import type { ContentView } from "../../src/model/schema"
 import { round } from "../../src/model/types"
-import { analysisGray, ssim, stillRgb, type Gray } from "./image"
+import { analysisGray, ssim, stillGray, type Gray } from "./image"
 import type { ClipsRecord } from "./manifest"
 import { clipEnds } from "./verify"
 
@@ -24,7 +24,7 @@ export async function measureSeams(opts: Options): Promise<SeamRow[]> {
     if (clip) {
       const { C_W: w, C_H: h } = clip
       const gray = (rgb: Uint8Array): Gray => analysisGray(rgb, w, h)
-      const still = gray(await stillRgb(opts.stills[r - 1]!, w, h))
+      const still = await stillGray(opts.stills[r - 1]!, w, h)
       const end = arriving && gray(ends.get(r - 1)!.last)
       const next = leaving && gray(ends.get(r)!.first)
       if (end) row.endVsStill = ssim(end, still)

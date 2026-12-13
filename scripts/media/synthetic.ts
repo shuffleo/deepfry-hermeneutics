@@ -5,22 +5,30 @@ import { ffmpeg } from "./ffmpeg"
 
 export const SYNTHETIC = { w: 1080, h: 1446, fps: 24, grain: 4, push: 0.04 } as const
 
-type Options = {
-  from: string
-  to: string
+type Recipe = {
   // The transition's T_From, stamped into every frame's code.
   clip: number
-  out: string
   size?: { w: number; h: number }
   fps?: number
   ms: number
-  // ffmpeg's noise strength. The plan's 10 makes a 40 Mbps delivery clip; 4 keeps temporal grain at 16–19 Mbps.
+  // ffmpeg's noise strength. The plan's 10 made a 40 Mbps delivery clip at crf 18.
   grain?: number
 }
+type Options = Recipe & { from: string; to: string; out: string }
 
 // A stand-in for a Kling morph: a crossfade under a 4% push-in and a slow pan, with temporal grain.
 // The push eases out to none at both ends, so the first frame is still `from` and the last is still `to`.
 export async function makeSyntheticClip(opts: Options): Promise<void> {
+  await mkdir(path.dirname(opts.out), { recursive: true })
+  await ffmpeg(syntheticArgs(opts).map((a) => (a === FROM ? opts.from : a === TO ? opts.to : a === OUT ? opts.out : a)))
+}
+
+const FROM = "<from>"
+const TO = "<to>"
+const OUT = "<out>"
+
+// The whole ffmpeg command with placeholders for the files, so a cache key can include every setting.
+export function syntheticArgs(opts: Recipe): string[] {
   const { w, h } = opts.size ?? SYNTHETIC
   const fps = opts.fps ?? SYNTHETIC.fps
   const grain = opts.grain ?? SYNTHETIC.grain
@@ -39,15 +47,16 @@ export async function makeSyntheticClip(opts: Options): Promise<void> {
   const graph = [
     `[0:v]${move(1)}[a]`,
     `[1:v]${move(-1)}[b]`,
-    `[a][b]xfade=transition=fade:duration=${last / fps}:offset=0,noise=alls=${grain}:allf=t,${frameCode(opts.clip, w, h)}[v]`,
+    // No grain on the first and last frames, so they are the stills, clean.
+    `[a][b]xfade=transition=fade:duration=${last / fps}:offset=0,noise=alls=${grain}:allf=t:enable='between(n,1,${last - 1})',${frameCode(opts.clip, w, h)}[v]`,
   ].join(";")
-  await mkdir(path.dirname(opts.out), { recursive: true })
-  await ffmpeg([
-    ...["-loop", "1", "-framerate", String(fps), "-t", seconds, "-i", opts.from],
-    ...["-loop", "1", "-framerate", String(fps), "-t", seconds, "-i", opts.to],
+  return [
+    ...["-loop", "1", "-framerate", String(fps), "-t", seconds, "-i", FROM],
+    ...["-loop", "1", "-framerate", String(fps), "-t", seconds, "-i", TO],
     ...["-filter_complex", graph, "-map", "[v]", "-frames:v", String(frames), "-r", String(fps)],
-    ...["-c:v", "libx264", "-preset", "veryfast", "-crf", "12", "-pix_fmt", "yuv420p", "-an", opts.out],
-  ])
+    // A master for the delivery encode to work from, well above its crf 23.
+    ...["-c:v", "libx264", "-preset", "veryfast", "-crf", "15", "-pix_fmt", "yuv420p", "-an", OUT],
+  ]
 }
 
 // Black bottom rows with a white block for each set bit: the clip's bits are fixed, the frame's follow `n`.

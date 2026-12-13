@@ -9,8 +9,44 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  media:
+    name: media (tiers, synthetic clips, verify, seams)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      cache-key: ${{ steps.key.outputs.key }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Every output inside the cache is keyed by its own sources, so an older cache still serves what is unchanged.
+      - id: key
+        run: echo "key=hk-media-${{ hashFiles('stills/*.jpeg', 'content/**/view.json', 'content/registry.json', 'scripts/media/*.ts', 'scripts/*.ts', 'pnpm-lock.yaml') }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: node_modules/.cache/hk-media
+          key: ${{ steps.key.outputs.key }}
+          restore-keys: hk-media-
+      - run: touch "$RUNNER_TEMP/media-start" && pnpm media:stills && pnpm media:synthetic && pnpm media:contact-sheet
+      # Drop cache files this build did not use, so the cache holds one build's media, not every build's.
+      - run: find node_modules/.cache/hk-media -type f ! -newer "$RUNNER_TEMP/media-start" -print -delete | wc -l
+      - run: pnpm media:verify
+      - run: pnpm media:verify-clips
+      - run: pnpm media:seams
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: seams
+          path: out/seams.csv
+          retention-days: 14
+
   check:
     name: pnpm check (shard ${{ matrix.shard }})
+    needs: media
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
@@ -25,6 +61,11 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - uses: actions/cache/restore@v6
+        with:
+          path: node_modules/.cache/hk-media
+          key: ${{ needs.media.outputs.cache-key }}
+          fail-on-cache-miss: true
       - run: pnpm exec playwright install --with-deps chromium webkit firefox
       - run: pnpm check
         env:

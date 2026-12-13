@@ -26,7 +26,7 @@ describe("ssim", () => {
     const r = noise(1)
     const grainy = gray(90, 120, (x, y) => Math.max(0, Math.min(255, (x * 2 + y) % 256 + (r() - 0.5) * 4)))
     expect(ssim(ramp, grainy)).toBeGreaterThan(0.98)
-    const other = gray(90, 120, (x, y) => (y * 3) % 256)
+    const other = gray(90, 120, (_, y) => (y * 3) % 256)
     expect(ssim(ramp, other)).toBeLessThan(0.5)
   })
 

@@ -7,7 +7,7 @@ import type { FrameSrc } from "../../src/model/types"
 import { round } from "../../src/model/types"
 import { exists } from "./derive"
 import { readFrames } from "./ffmpeg"
-import { analysisGray, dhashDistance, stillRgb } from "./image"
+import { analysisGray, dhashDistance, stillGray, type Gray } from "./image"
 import { transitionMs, type ClipRow, type ClipsRecord } from "./manifest"
 import { probeMp4, type Mp4Info } from "./mp4"
 import { BUDGETS, TIER_NAMES, tierSize, type Budgets, type TierName } from "./tiers"
@@ -100,11 +100,11 @@ export async function verifyClips(opts: ClipsOptions): Promise<string[]> {
     return probes.get(file)!
   }
   const first = record.clips[0]
-  const stillGray = new Map<string, ReturnType<typeof analysisGray>>()
+  const stills = new Map<string, Gray>()
   const still = async (round: number, w: number, h: number) => {
     const key = `${round}:${w}x${h}`
-    if (!stillGray.has(key)) stillGray.set(key, analysisGray(await stillRgb(opts.stills[round - 1]!, w, h), w, h))
-    return stillGray.get(key)!
+    if (!stills.has(key)) stills.set(key, await stillGray(opts.stills[round - 1]!, w, h))
+    return stills.get(key)!
   }
 
   for (const [i, clip] of record.clips.entries()) {

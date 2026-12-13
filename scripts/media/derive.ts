@@ -1,4 +1,4 @@
-import { copyFile, mkdir, readFile, rename, stat, writeFile } from "node:fs/promises"
+import { copyFile, mkdir, readFile, rename, stat, utimes, writeFile } from "node:fs/promises"
 import path from "node:path"
 import sharp from "sharp"
 import type { FrameSrc } from "../../src/model/types"
@@ -37,14 +37,14 @@ export async function deriveFrame(opts: Options): Promise<DerivedFrame> {
       return [tier, `${opts.prefix}/${name}`]
     }),
   )
-  return { F_Round: opts.round, F_NatW: native.w, F_NatH: native.h, F_Hash, F_Src: Object.fromEntries(entries) as FrameSrc }
+  return { F_Round: opts.round, F_NatW: native.w, F_NatH: native.h, F_Hash, F_Src: Object.fromEntries(entries) as Record<TierName, string> satisfies FrameSrc }
 }
 
 async function tierBytes(master: string, masterHash: string, tier: TierName, size: { w: number; h: number }, tiers: Tiers, cacheDir: string) {
   const { quality, short } = tiers[tier]
   const key = cacheKey("tier", masterHash, size, quality, WEBP, sharp.versions)
   const file = path.join(cacheDir, "tiers", `${key}.webp`)
-  if (await exists(file)) return { file, data: new Uint8Array(await readFile(file)) }
+  if (await cached(file)) return { file, data: new Uint8Array(await readFile(file)) }
   let img = sharp(master)
   // Lanczos3 for the 896 × 1200 masters that tiers upscale; zoom stays at native size, never resampled.
   if (short !== "native") img = img.resize(size.w, size.h, { fit: "fill", kernel: "lanczos3" })
@@ -54,6 +54,15 @@ async function tierBytes(master: string, masterHash: string, tier: TierName, siz
   await writeFile(tmp, data)
   await rename(tmp, file)
   return { file, data: new Uint8Array(data) }
+}
+
+// A cache hit, marked as used: CI drops cache files a build did not touch, so the cache does not grow forever.
+export async function cached(file: string): Promise<boolean> {
+  const now = new Date()
+  return utimes(file, now, now).then(
+    () => true,
+    () => false,
+  )
 }
 
 export async function exists(file: string): Promise<boolean> {

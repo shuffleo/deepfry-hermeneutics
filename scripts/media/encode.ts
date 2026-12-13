@@ -2,12 +2,13 @@ import { copyFile, mkdir, readFile, rename, rm, writeFile } from "node:fs/promis
 import path from "node:path"
 import type { ContentView } from "../../src/model/schema"
 import { unreachable } from "../../src/model/unreachable.ts"
-import { exists } from "./derive"
+import { cached, exists } from "./derive"
 import { ffmpeg } from "./ffmpeg"
 import { cacheKey, hash8, sha256 } from "./hash"
 import type { ClipRow, ClipsRecord, Gop, Layout } from "./manifest"
 import { probeMp4 } from "./mp4"
 import { pairName } from "./paths"
+import { ENCODE_POOL, pool, POOL } from "./pool"
 
 type Size = { w: number; h: number }
 type Ratio = Pick<ContentView, "V_AspectW" | "V_AspectH">
@@ -15,8 +16,9 @@ type Ratio = Pick<ContentView, "V_AspectW" | "V_AspectH">
 // Cloudflare Pages refuses files of 25 MiB or more.
 export const CHUNK_LIMIT = 25 * 1024 * 1024
 
-// H.264 High, yuv420p, faststart, no audio. crf 18 keeps the grain above the plan's 8 Mbps floor.
-const DELIVERY = ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-profile:v", "high", "-pix_fmt", "yuv420p", "-an", "-movflags", "+faststart"]
+// H.264 High, yuv420p, faststart, no audio. x264's default crf 23 puts the synthetic clips at 10 to 14 Mbps,
+// above the plan's 8 Mbps for a Kling morph; crf 18 put them at 27 Mbps.
+const DELIVERY = ["-c:v", "libx264", "-preset", "medium", "-crf", "23", "-profile:v", "high", "-pix_fmt", "yuv420p", "-an", "-movflags", "+faststart"]
 
 // A clip within 1 px of the view's ratio keeps its size; otherwise the long side is centre-cropped to fit,
 // rounded to an even number for yuv420p.
@@ -79,14 +81,12 @@ type Options = {
 type Source = { file: string; hash: string; size: Size; crop: Size; fps: number; frames: number }
 
 export async function encodeClips(opts: Options): Promise<ClipsRecord> {
-  const sources = await Promise.all(
-    opts.masters.map(async (file): Promise<Source> => {
+  const sources = await pool(opts.masters, POOL, async (file): Promise<Source> => {
       const bytes = await readFile(file)
       const info = probeMp4(bytes)
       const size = { w: info.width, h: info.height }
       return { file, hash: sha256(bytes), size, crop: deliverySize(size, opts.view), fps: info.fps, frames: info.frames }
-    }),
-  )
+  })
   const outDir = path.join(opts.mediaDir, opts.prefix)
   await mkdir(outDir, { recursive: true })
   const publish = async (cached: string, stem: string) => {
@@ -107,12 +107,10 @@ export async function encodeClips(opts: Options): Promise<ClipsRecord> {
   })
   const record = { layout: opts.layout, gop: opts.gop, reverse: opts.reverse }
 
-  const single = await Promise.all(
-    sources.map(async (s) => ({
-      fwd: await encodeOne(s, false, opts),
-      rev: opts.reverse ? await encodeOne(s, true, opts) : undefined,
-    })),
-  )
+  const single = await pool(sources, ENCODE_POOL, async (s) => ({
+    fwd: await encodeOne(s, false, opts),
+    rev: opts.reverse ? await encodeOne(s, true, opts) : undefined,
+  }))
   switch (opts.layout) {
     case "clips": {
       const clips = await Promise.all(
@@ -162,7 +160,7 @@ function seconds(s: number): string {
 async function encodeOne(s: Source, reverse: boolean, opts: Pick<Options, "gop" | "cacheDir">): Promise<string> {
   const key = cacheKey("deliver", s.hash, s.crop, reverse, opts.gop, DELIVERY)
   const out = path.join(opts.cacheDir, "deliver", `${key}.mp4`)
-  if (await exists(out)) return out
+  if (await cached(out)) return out
   await mkdir(path.dirname(out), { recursive: true })
   const gop = opts.gop === "clip" ? s.frames : opts.gop
   const crop = `crop=${s.crop.w}:${s.crop.h}:${(s.size.w - s.crop.w) / 2}:${(s.size.h - s.crop.h) / 2},setsar=1`
@@ -182,7 +180,7 @@ async function encodeOne(s: Source, reverse: boolean, opts: Pick<Options, "gop" 
 async function concat(files: string[], cacheDir: string): Promise<string> {
   const key = cacheKey("concat", await Promise.all(files.map(async (f) => sha256(await readFile(f)))))
   const out = path.join(cacheDir, "concat", `${key}.mp4`)
-  if (await exists(out)) return out
+  if (await cached(out)) return out
   await mkdir(path.dirname(out), { recursive: true })
   const list = `${out}.${process.pid}.txt`
   await writeFile(list, files.map((f) => `file '${f.replaceAll("'", "'\\''")}'`).join("\n"))
