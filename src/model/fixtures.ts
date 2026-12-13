@@ -1,4 +1,4 @@
-import { ms, round, type Transition } from "./types"
+import { ms, round, type Transition } from "./types.ts"
 
 export function evenTransitions(rounds: number, each: number): Transition[] {
   return Array.from({ length: rounds - 1 }, (_, i) => ({ T_From: round(i + 1), T_Ms: ms(each) }))

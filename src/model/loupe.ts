@@ -1,5 +1,5 @@
-import type { Area } from "./types"
-import { unreachable } from "./unreachable"
+import type { Area } from "./types.ts"
+import { unreachable } from "./unreachable.ts"
 
 type Shown = { tag: "shown"; area: Area; exp: number; by: "user" | { note: string }; dragging: boolean }
 

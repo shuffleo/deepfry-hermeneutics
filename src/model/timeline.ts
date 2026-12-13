@@ -1,5 +1,5 @@
-import { formatAnchor } from "./anchor"
-import { ms, round, type Anchor, type Ms, type Round, type Transition } from "./types"
+import { formatAnchor } from "./anchor.ts"
+import { ms, round, type Anchor, type Ms, type Round, type Transition } from "./types.ts"
 
 export type Timeline = {
   // starts[i] is when frame i + 1 is fully on screen; the last entry is the end.

@@ -1,4 +1,4 @@
-import { round, type Anchor } from "./types"
+import { round, type Anchor } from "./types.ts"
 
 const ANCHOR = /^R(\d{2,})(?:\+(0\.\d{2}))?$/
 

@@ -1,9 +1,9 @@
-import { axisOf } from "./anchor"
-import { cubicBezier, type Ease } from "./ease"
-import type { Dir } from "./hold"
-import { anchorAt, nearestFrame, nextFrame, prevFrame, scrubDuration, startOf, type Timeline } from "./timeline"
-import { ms, type Ms, type Round } from "./types"
-import { unreachable } from "./unreachable"
+import { axisOf } from "./anchor.ts"
+import { cubicBezier, type Ease } from "./ease.ts"
+import type { Dir } from "./hold.ts"
+import { anchorAt, nearestFrame, nextFrame, prevFrame, scrubDuration, startOf, type Timeline } from "./timeline.ts"
+import { ms, type Ms, type Round } from "./types.ts"
+import { unreachable } from "./unreachable.ts"
 
 export type PlayerState =
   | { tag: "loading" }

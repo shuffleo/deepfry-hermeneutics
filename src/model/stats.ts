@@ -1,4 +1,4 @@
-import type { Box, Round, StatEvent } from "./types"
+import type { Box, Round, StatEvent } from "./types.ts"
 
 export type Tally = Map<string, { count: number; total: number }>
 

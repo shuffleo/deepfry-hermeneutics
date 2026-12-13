@@ -1,5 +1,5 @@
 import * as v from "valibot"
-import { formatAnchor, isAnchorText, parseAnchor } from "./anchor"
+import { formatAnchor, isAnchorText, parseAnchor } from "./anchor.ts"
 import type {
   Anchor,
   Area,
@@ -18,7 +18,7 @@ import type {
   View,
   ViewKey,
   ViewManifest,
-} from "./types"
+} from "./types.ts"
 
 export class ContentError extends Error {
   readonly issues: string[]

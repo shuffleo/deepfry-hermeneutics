@@ -66,6 +66,9 @@ importers:
       '@theatre/studio':
         specifier: 0.7.2
         version: 0.7.2(@theatre/core@0.7.2)
+      '@tweakpane/core':
+        specifier: 2.0.5
+        version: 2.0.5
       '@types/node':
         specifier: 22.20.8
         version: 22.20.8
@@ -560,6 +563,9 @@ packages:
     resolution: {integrity: sha512-p6LTKzJWVlcHkpGzIlNHh9AkGbB3E+0q9Pjxv+OJoTDe1IK+CMKW695Wp+1//lB4vfC9qShe4z/p+Zaj1q8KtA==}
     peerDependencies:
       '@theatre/core': '*'
+
+  '@tweakpane/core@2.0.5':
+    resolution: {integrity: sha512-punBgD5rKCF5vcNo6BsSOXiDR/NSs9VM7SG65QSLJIxfRaGgj54ree9zQW6bO3pNFf3AogiGgaNODUVQRk9YqQ==}
 
   '@tweakpane/plugin-essentials@0.2.1':
     resolution: {integrity: sha512-VbFU1/uD+CJNFQdfLXUOLjeG5HyUZH97Ox9CxmyVetg1hqjVun3C83HAGFULyhKzl8tSgii8jr304r8QpdHwzQ==}
@@ -1569,6 +1575,8 @@ snapshots:
     dependencies:
       '@theatre/core': 0.7.2
       '@theatre/dataverse': 0.7.2
+
+  '@tweakpane/core@2.0.5': {}
 
   '@tweakpane/plugin-essentials@0.2.1(tweakpane@4.0.5)':
     dependencies:

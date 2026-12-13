@@ -1,6 +1,6 @@
-import type { PlayerState } from "./player"
-import { ms, round, type Round } from "./types"
-import { unreachable } from "./unreachable"
+import type { PlayerState } from "./player.ts"
+import { ms, round, type Round } from "./types.ts"
+import { unreachable } from "./unreachable.ts"
 
 export const OUTRO_VARIANTS = ["stack-grid", "magnify-trail", "spiral", "depth", "contact-sheet", "mahjong", "crt-off"] as const
 export type OutroVariant = (typeof OUTRO_VARIANTS)[number]

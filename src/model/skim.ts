@@ -1,5 +1,5 @@
-import type { Ms } from "./types"
-import { unreachable } from "./unreachable"
+import type { Ms } from "./types.ts"
+import { unreachable } from "./unreachable.ts"
 
 // Fine pointers only. A skim never changes PlayerState.
 export type Skim = { tag: "off" } | { tag: "on"; at: Ms } | { tag: "leaving"; from: Ms; startedAt: number }

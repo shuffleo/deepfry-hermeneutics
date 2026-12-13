@@ -1,4 +1,4 @@
-import { unreachable } from "./unreachable"
+import { unreachable } from "./unreachable.ts"
 
 export type Dir = 1 | -1
 

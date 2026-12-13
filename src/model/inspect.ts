@@ -1,4 +1,4 @@
-import { unreachable } from "./unreachable"
+import { unreachable } from "./unreachable.ts"
 
 // At most one inspection overlay on the stage.
 export type Inspect = { tag: "none" } | { tag: "note"; id: string } | { tag: "stat"; label: string }

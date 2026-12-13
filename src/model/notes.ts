@@ -1,5 +1,5 @@
-import { msOf, type Timeline } from "./timeline"
-import type { Ms, Note } from "./types"
+import { msOf, type Timeline } from "./timeline.ts"
+import type { Ms, Note } from "./types.ts"
 
 export function activeNote(notes: readonly Note[], tl: Timeline, t: Ms): Note | null {
   let best: Note | null = null
