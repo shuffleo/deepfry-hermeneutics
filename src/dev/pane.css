@@ -1,0 +1,183 @@
+[data-skin="hardware"] [data-dev="pane"] {
+  --tp-base-background-color: transparent;
+  --tp-base-shadow-color: transparent;
+  --tp-base-font-family: "Spec Mono", ui-monospace, Menlo, monospace;
+  --tp-blade-value-width: 136px;
+  --tp-button-background-color: #dcdcd6;
+  --tp-button-background-color-hover: #d2d2cb;
+  --tp-button-background-color-focus: #c8c8c1;
+  --tp-button-background-color-active: #bebeb7;
+  --tp-button-foreground-color: #1b1b19;
+  --tp-container-background-color: rgb(27 27 25 / 0.05);
+  --tp-container-background-color-hover: rgb(27 27 25 / 0.09);
+  --tp-container-background-color-focus: rgb(27 27 25 / 0.12);
+  --tp-container-background-color-active: rgb(27 27 25 / 0.15);
+  --tp-container-foreground-color: #1b1b19;
+  --tp-container-unit-size: 24px;
+  --tp-groove-foreground-color: rgb(27 27 25 / 0.1);
+  --tp-input-background-color: rgb(27 27 25 / 0.06);
+  --tp-input-background-color-hover: rgb(27 27 25 / 0.1);
+  --tp-input-background-color-focus: rgb(27 27 25 / 0.13);
+  --tp-input-background-color-active: rgb(27 27 25 / 0.16);
+  --tp-input-foreground-color: #1b1b19;
+  --tp-label-foreground-color: rgb(27 27 25 / 0.72);
+  --tp-monitor-background-color: rgb(27 27 25 / 0.04);
+  --tp-monitor-foreground-color: rgb(27 27 25 / 0.72);
+  flex-direction: column;
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.4;
+  text-transform: none;
+  background: #f8f8f5;
+  box-shadow:
+    0 0 0 1px #d2d2cc,
+    0 16px 40px -16px rgb(0 0 0 / 0.3);
+}
+
+/* Fingers need room: on touch screens every pane row is a 40 px target.
+   Fields there are 16 px so iOS doesn't zoom into them, so a slider's
+   number box gets a fixed width that holds five digits. */
+@media (pointer: coarse) {
+  [data-skin="hardware"] [data-dev="pane"] {
+    --tp-container-unit-size: 40px;
+    --tp-blade-value-width: 176px;
+  }
+
+  [data-skin="hardware"] [data-dev="pane"] .tp-sldtxtv_t {
+    flex: 0 0 68px;
+  }
+}
+
+[data-skin="hardware"] {
+  --dev-pane-w: min(380px, 100vw);
+}
+
+[data-skin="hardware"][data-kit="sheet"][data-dev-pane="right"] {
+  padding-right: calc(var(--dev-pane-w) + 20px);
+}
+
+[data-skin="hardware"][data-kit="sheet"][data-dev-pane="left"] {
+  padding-left: calc(var(--dev-pane-w) + 20px);
+}
+
+[data-skin="hardware"] aside[data-dev="pane"] {
+  position: fixed;
+  z-index: 9000;
+  inset-block: 0;
+  width: var(--dev-pane-w);
+  padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+
+  &:not([hidden]) {
+    display: flex;
+  }
+
+  &[data-side="right"] {
+    right: 0;
+    padding-right: env(safe-area-inset-right);
+  }
+
+  &[data-side="left"] {
+    left: 0;
+    padding-left: env(safe-area-inset-left);
+  }
+}
+
+/* The drawer places and moves the sheet; this gives it a size, a surface and corners. */
+[data-skin="hardware"] [data-dev="pane"][data-side="bottom"] {
+  display: flex;
+  width: 100%;
+  height: 72dvh;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-radius: 14px 14px 0 0;
+}
+
+[data-skin="hardware"] [data-dev="pane-tab"] {
+  position: fixed;
+  z-index: 9000;
+
+  &[data-side="right"] {
+    top: 50%;
+    right: max(8px, env(safe-area-inset-right));
+  }
+
+  &[data-side="left"] {
+    top: 50%;
+    left: max(8px, env(safe-area-inset-left));
+  }
+
+  &[data-side="bottom"] {
+    bottom: max(12px, env(safe-area-inset-bottom));
+    left: max(12px, env(safe-area-inset-left));
+  }
+}
+
+[data-pane-head] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 8px 8px 16px;
+  border-bottom: 1px solid #d2d2cc;
+
+  & h2 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 500;
+  }
+}
+
+[data-pane-body] {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  & p,
+  & ul {
+    margin: 0;
+  }
+
+  & ul {
+    padding-left: 18px;
+  }
+}
+
+[data-pane-hint] {
+  color: var(--dim);
+}
+
+[data-pane-actions] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+[data-pane-import] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  & textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 8px;
+    border: 1px solid #d2d2cc;
+    border-radius: 6px;
+    color: inherit;
+    font: 12px/1.4 ui-monospace, Menlo, monospace;
+    background: #fff;
+    resize: vertical;
+  }
+}
+
+[data-pane-errors] {
+  color: #b42318;
+}
+
+[data-pane-tweakpane] {
+  margin-inline: -4px;
+}
