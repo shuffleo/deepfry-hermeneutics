@@ -54,6 +54,11 @@ export function readChunkReport(root: string): ChunkReport[] {
 
 // The entry chunk and every chunk it imports statically: what the first paint downloads.
 export function initialChunks(chunks: ChunkReport[]): ChunkReport[] {
+  return staticClosure(chunks, chunks.filter((c) => c.isEntry))
+}
+
+// The given chunks and every chunk they import statically.
+export function staticClosure(chunks: ChunkReport[], from: ChunkReport[]): ChunkReport[] {
   const byFile = new Map(chunks.map((c) => [c.file, c]))
   const seen = new Set<string>()
   const visit = (file: string) => {
@@ -61,7 +66,7 @@ export function initialChunks(chunks: ChunkReport[]): ChunkReport[] {
     seen.add(file)
     for (const dep of byFile.get(file)?.imports ?? []) visit(dep)
   }
-  for (const c of chunks) if (c.isEntry) visit(c.file)
+  for (const c of from) visit(c.file)
   return [...seen].map((f) => byFile.get(f)!)
 }
 
