@@ -158,6 +158,44 @@ describe("parseRegistry", () => {
   })
 })
 
+describe("parseContent view.json", () => {
+  const files = (view: Record<string, unknown>) => ({
+    view: { ...viewJson, ...view },
+    frames: framesJson,
+    notes: notesJson,
+    stats: statsJson,
+    tags: tagsJson,
+    measures: measuresJson,
+  })
+
+  it("re-times single transitions with V_TMsAt, keyed by the frame each one leaves", () => {
+    const { view } = parseContent(files({ V_TMsAt: { R10: 2000, R30: 5000 } }))
+    expect(view.V_TMsAt).toEqual({ R10: 2000, R30: 5000 })
+  })
+
+  it("rejects a V_TMsAt key between frames or with no transition after it", () => {
+    expect(() => parseContent(files({ V_TMsAt: { "R10+0.50": 2000 } }))).toThrow("view.json V_TMsAt: R10+0.50 is between frames")
+    expect(() => parseContent(files({ V_TMsAt: { R50: 2000 } }))).toThrow("view.json V_TMsAt: no transition leaves R50")
+    expect(() => parseContent(files({ V_TMsAt: { R10: 0 } }))).toThrow(ContentError)
+  })
+
+  it("names the view it borrows content from with V_From", () => {
+    expect(parseContent(files({ V_From: "hk.nano-banana-pro" })).view.V_From).toBe("hk.nano-banana-pro")
+    expect(() => parseContent(files({ V_From: "hk" }))).toThrow(ContentError)
+  })
+})
+
+describe("parseContentRegistry", () => {
+  it("keeps the test flags on places and models", () => {
+    const reg = parseContentRegistry({
+      places: [{ P_Id: "test", P_Label: "Test", P_Order: 99, P_Test: true }],
+      models: [{ M_Id: "synthetic", M_Label: "Synthetic", M_Vendor: "ffmpeg", M_Order: 99, M_Test: true }],
+    })
+    expect(reg.places[0]!.P_Test).toBe(true)
+    expect(reg.models[0]!.M_Test).toBe(true)
+  })
+})
+
 describe("content/hk.nano-banana-pro", () => {
   const content = parseContent({
     view: viewJson,
