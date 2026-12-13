@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest"
-import type { ContentView, ViewContent } from "../../src/model/schema"
+import { parseManifest, type ContentView, type ViewContent } from "../../src/model/schema"
 import type { Frame } from "../../src/model/types"
 import { buildManifest, buildRegistry, type ClipsRecord } from "./manifest"
 
@@ -74,6 +74,20 @@ describe("buildManifest", () => {
     const m = buildManifest(content(view({ V_Mode: "video" })), frames, clips([72, 48, 120]))
     expect(m.transitions.map((t) => t.T_Ms)).toEqual([3000, 2000, 5000])
     expect(m.transitions[2]!.T_Clip).toMatchObject({ C_Frames: 120, C_Src: { fwd: "fixture.portrait/clips/03-04.abcdef12.mp4" } })
+  })
+
+  it("writes note and stat anchors as text, the form the app parses", () => {
+    const c = {
+      ...content(view()),
+      noteKinds: [{ K_Id: "obs", K_Label: "Observation", K_Color: "#ffffff" }],
+      notes: [{ N_Id: "n1", N_At: { round: 2 as never, pos: 0.5 }, N_Kind: "obs", N_Body: "x" }],
+      statLabels: [{ L_Id: "taxi", L_Name: "Taxi", L_Kind: "count" as const, L_Src: "hand" as const, L_Color: "#ff0000" }],
+      stats: [{ S_Label: "taxi", S_At: { round: 3 as never, pos: 0 } }],
+    }
+    const m = buildManifest(c, frames, null)
+    expect(m.notes[0]!.N_At).toBe("R02+0.50")
+    expect(m.stats[0]!.S_At).toBe("R03")
+    expect(parseManifest(JSON.parse(JSON.stringify(m))).notes[0]!.N_At).toEqual({ round: 2, pos: 0.5 })
   })
 
   it("refuses a video view with no clips or a missing one", () => {

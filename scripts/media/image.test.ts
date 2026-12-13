@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest"
-import { dhash, hamming, ssim, type Gray } from "./image"
+import { dhash, dhashDistance, hamming, ssim, type Gray } from "./image"
 
 function gray(w: number, h: number, f: (x: number, y: number) => number): Gray {
   const data = new Uint8Array(w * h)
@@ -44,5 +44,15 @@ describe("dhash", () => {
   it("tells a picture from its mirror", () => {
     const mirror = gray(90, 120, (x, y) => ((89 - x) * 2 + y) % 256)
     expect(hamming(dhash(ramp), dhash(mirror))).toBeGreaterThan(6)
+    expect(dhashDistance(ramp, mirror)).toBeGreaterThan(6)
+  })
+
+  it("ignores neighbours that grain flips where both pictures are flat", () => {
+    const flat = gray(90, 120, (x) => (x < 45 ? 32 : 240))
+    const r = noise(2)
+    const grainy = gray(90, 120, (x) => (x < 45 ? 32 : 240) + Math.round((r() - 0.5) * 8))
+    expect(dhashDistance(flat, grainy)).toBe(0)
+    const other = gray(90, 120, (_, y) => (y < 60 ? 32 : 240))
+    expect(dhashDistance(flat, other)).toBeGreaterThan(6)
   })
 })

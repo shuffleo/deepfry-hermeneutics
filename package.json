@@ -9,6 +9,7 @@
   },
   "scripts": {
     "dev": "vite",
+    "prebuild": "pnpm media:stills && pnpm media:synthetic && pnpm media:contact-sheet",
     "build": "vite build",
     "preview": "vite preview --port 4173 --strictPort",
     "typecheck": "tsc -b",
@@ -19,7 +20,14 @@
     "vendor": "tsx scripts/vendor.ts",
     "icons": "tsx scripts/fetch-icons.ts",
     "fonts": "tsx scripts/fetch-fonts.ts",
-    "settings:import": "tsx scripts/settings-import.ts"
+    "settings:import": "tsx scripts/settings-import.ts",
+    "media:stills": "tsx scripts/build-derivatives.ts",
+    "media:verify": "tsx scripts/verify-media.ts",
+    "media:synthetic": "tsx scripts/make-synthetic-clips.ts && tsx scripts/encode-clips.ts",
+    "media:clips": "tsx scripts/encode-clips.ts",
+    "media:verify-clips": "tsx scripts/verify-media.ts --clips",
+    "media:seams": "tsx scripts/measure-seams.ts",
+    "media:contact-sheet": "tsx scripts/contact-sheet.ts"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

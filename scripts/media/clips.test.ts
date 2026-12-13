@@ -128,7 +128,7 @@ describe("measureSeams", () => {
     const rows = await measureSeams({ view, record: good, mediaDir, stills })
     expect(rows.map((r) => r.at)).toEqual(["R01", "R02", "R03"])
     const scores = rows.flatMap((r) => [r.endVsStill, r.stillVsNext, r.endVsNext]).filter((s) => s !== undefined)
-    expect(scores).toHaveLength(4)
+    expect(scores).toHaveLength(5)
     for (const s of scores) expect(s).toBeGreaterThanOrEqual(0.99)
   })
 
