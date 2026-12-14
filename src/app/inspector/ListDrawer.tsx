@@ -1,15 +1,12 @@
-import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerTitle, DrawerTrigger } from "@ui-sdk/react/drawer"
+import { Drawer, DrawerBackdrop, DrawerClose, DrawerContent, DrawerTitle } from "@ui-sdk/react/drawer"
 import { Icon } from "../icons/Icon"
-import { List, type Panel } from "./panels"
+import { PanelList, type Panel } from "./panels"
 
-// The kit's drawer, on its pointer driver: ui-sdk's touch driver fails to open in Safari.
-export function ListDrawer({ panel }: { panel: Panel }) {
+// The kit's drawer on its pointer driver (ui-sdk's touch driver fails to open in Safari), holding a full list on
+// phones while delight.vaul is off.
+export function ListDrawer({ panel, open, onOpenChange }: { panel: Panel; open: boolean; onOpenChange: (open: boolean) => void }) {
   return (
-    <Drawer driver="pointer">
-      <DrawerTrigger data-kit="button" data-tone="secondary">
-        <Icon name="list" />
-        {panel.all}
-      </DrawerTrigger>
+    <Drawer driver="pointer" open={open} onOpenChange={onOpenChange}>
       <DrawerBackdrop data-kit="backdrop" />
       <DrawerContent data-kit="drawer" data-part="list-drawer">
         <div data-kit="drawer-body">
@@ -21,7 +18,7 @@ export function ListDrawer({ panel }: { panel: Panel }) {
             </DrawerClose>
           </header>
           <div data-kit="drawer-content">
-            <List />
+            <PanelList panel={panel} />
           </div>
         </div>
       </DrawerContent>

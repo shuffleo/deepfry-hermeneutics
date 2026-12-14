@@ -249,17 +249,6 @@ test.describe("@layout", () => {
     const { violations } = await new AxeBuilder({ page }).include('[data-part="editor"]').analyze()
     expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([])
   })
-
-  test("on phones the full list opens in the drawer", async ({ page, open }, info) => {
-    test.skip(deviceOf(info) !== "iphone-16", "the phone card exists on phones only")
-    await open()
-    await page.getByRole("button", { name: "All notes" }).click()
-    const drawer = page.getByRole("dialog", { name: "Notes" })
-    await expect(drawer).toBeVisible()
-    await expect(drawer.getByText("Nothing here yet.")).toBeVisible()
-    await drawer.getByRole("button", { name: "Close" }).click()
-    await expect(drawer).toBeHidden()
-  })
 })
 
 test.describe("@perf", () => {

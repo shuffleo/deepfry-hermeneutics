@@ -141,6 +141,14 @@ describe("PlayerState", () => {
     expect(player(playing, { type: "TAP", to: round(37), now: 4000 }, reduced)).toEqual({ tag: "playing", from: 108_000, startedAt: 4000 })
   })
 
+  it("fast-scrubs to an anchor between frames, as a note at R07+0.50 asks", () => {
+    const s = player({ tag: "paused", at: ms(0) }, { type: "TAP", to: round(7), pos: 0.5, now: 0 }, ctx)
+    expect(s).toEqual({ tag: "settling", from: 0, to: 19_500, startedAt: 0, durationMs: 265, resume: false })
+    expect(player(s, { type: "TICK", now: 265 }, ctx)).toEqual({ tag: "paused", at: 19_500 })
+    const reduced = { tl, cfg: { ...cfg, reducedMotion: true } }
+    expect(player({ tag: "paused", at: ms(0) }, { type: "TAP", to: round(7), pos: 0.5, now: 0 }, reduced)).toEqual({ tag: "paused", at: 19_500 })
+  })
+
   it("commits a skim position and settles it on the nearest frame, keeping playback running", () => {
     expect(player({ tag: "paused", at: ms(0) }, { type: "SEEK", at: ms(10_400), now: 500 }, ctx)).toEqual({
       tag: "settling",
