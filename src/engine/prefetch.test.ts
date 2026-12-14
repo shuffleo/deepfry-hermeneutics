@@ -50,12 +50,23 @@ describe("the prefetch queue", () => {
 
   it("moves a tapped target to the front: its thumb if still waiting, its still, then the clip that leaves it", () => {
     const queue = createPrefetchQueue(prefetchPlan(videoManifest, { tier: "mid" }))
+    for (let i = 0; i < 50; i++) queue.next()
+
+    queue.jump(round(37))
+    expect([queue.next(), queue.next(), queue.next()].map((n) => `${n?.kind} ${n?.round}`)).toEqual(["stage 37", "clip 37", "stage 1"])
+  })
+
+  it("keeps a jumped clip behind the thumbs still waiting, since every scrub falls back on them", () => {
+    const queue = createPrefetchQueue(prefetchPlan(videoManifest, { tier: "mid" }))
     const first = [queue.next(), queue.next(), queue.next()]
     expect(first.map((n) => `${n?.kind} ${n?.round}`)).toEqual(["thumb 1", "thumb 2", "thumb 3"])
 
     queue.jump(round(37))
-    expect([queue.next(), queue.next(), queue.next()].map((n) => `${n?.kind} ${n?.round}`)).toEqual(["thumb 37", "stage 37", "clip 37"])
-    expect(`${queue.next()?.kind} ${queue.next()?.round}`).toBe("thumb 5")
+    queue.jump(round(12))
+    const next = Array.from({ length: 51 }, () => queue.next()).map((n) => `${n?.kind} ${n?.round}`)
+    expect(next.slice(0, 4)).toEqual(["thumb 12", "stage 12", "thumb 37", "stage 37"])
+    expect(next.slice(4, 49).every((n) => n.startsWith("thumb "))).toBe(true)
+    expect(next.slice(49)).toEqual(["clip 12", "clip 37"])
   })
 
   it("forgets nothing: every need comes out exactly once", () => {

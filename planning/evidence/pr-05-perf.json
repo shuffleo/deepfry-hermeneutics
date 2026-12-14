@@ -1,0 +1,1473 @@
+{
+ "play-desktop-chromium-image": {
+  "scenario": "play-image",
+  "touch": false,
+  "play": {
+   "refused": false,
+   "endedAt": 147000,
+   "playedMs": 147006,
+   "frames": 8359,
+   "sources": {
+    "blend": 8358,
+    "still": 1
+   },
+   "stall": {
+    "waiting": 0,
+    "stalled": 0,
+    "underruns": 0,
+    "pass": true
+   },
+   "seam": {
+    "maxGapMs": 50.1,
+    "p95GapMs": 33.3,
+    "gapsOver62ms": 0,
+    "blank": 0,
+    "maxStaleMs": 0,
+    "pass": true
+   },
+   "memory": {
+    "decodedMb": 43.5,
+    "heapMb": 9.5,
+    "contextLosses": 0,
+    "pass": true
+   },
+   "dropped": 462,
+   "refusedBlobs": 0
+  },
+  "heapMb": 21
+ },
+ "play-desktop-chromium-video": {
+  "scenario": "play-video",
+  "touch": false,
+  "play": {
+   "refused": false,
+   "endedAt": 148000,
+   "playedMs": 148013,
+   "frames": 7125,
+   "sources": {
+    "video": 7124,
+    "still": 1
+   },
+   "stall": {
+    "waiting": 40,
+    "stalled": 0,
+    "underruns": 0,
+    "pass": false
+   },
+   "seam": {
+    "maxGapMs": 183.4,
+    "p95GapMs": 66.8,
+    "gapsOver62ms": 842,
+    "blank": 0,
+    "maxStaleMs": 281,
+    "pass": false
+   },
+   "memory": {
+    "decodedMb": 48,
+    "heapMb": 10.1,
+    "contextLosses": 0,
+    "pass": true
+   },
+   "dropped": 1725,
+   "refusedBlobs": 0
+  },
+  "heapMb": 20
+ },
+ "play-desktop-webkit-image": {
+  "scenario": "play-image",
+  "touch": false,
+  "play": {
+   "refused": false,
+   "endedAt": 147000,
+   "playedMs": 147160,
+   "frames": 687,
+   "sources": {
+    "blend": 686,
+    "still": 1
+   },
+   "stall": {
+    "waiting": 0,
+    "stalled": 0,
+    "underruns": 0,
+    "pass": true
+   },
+   "seam": {
+    "maxGapMs": 327,
+    "p95GapMs": 245,
+    "gapsOver62ms": 686,
+    "blank": 0,
+    "maxStaleMs": 0,
+    "pass": false
+   },
+   "memory": {
+    "decodedMb": 43.5,
+    "heapMb": null,
+    "contextLosses": 0,
+    "pass": true
+   },
+   "dropped": 7,
+   "refusedBlobs": 0
+  },
+  "heapMb": null
+ },
+ "play-desktop-webkit-video": {
+  "scenario": "play-video",
+  "touch": false,
+  "play": {
+   "refused": false,
+   "endedAt": 148000,
+   "playedMs": 148348,
+   "frames": 381,
+   "sources": {
+    "video": 380,
+    "still": 1
+   },
+   "stall": {
+    "waiting": 0,
+    "stalled": 0,
+    "underruns": 0,
+    "pass": true
+   },
+   "seam": {
+    "maxGapMs": 590,
+    "p95GapMs": 493,
+    "gapsOver62ms": 380,
+    "blank": 0,
+    "maxStaleMs": 124,
+    "pass": false
+   },
+   "memory": {
+    "decodedMb": 48,
+    "heapMb": null,
+    "contextLosses": 0,
+    "pass": true
+   },
+   "dropped": 59,
+   "refusedBlobs": 1
+  },
+  "heapMb": null
+ },
+ "play-touch-throttled-image": {
+  "scenario": "play-image",
+  "touch": true,
+  "play": {
+   "refused": false,
+   "endedAt": 147000,
+   "playedMs": 147004,
+   "frames": 8287,
+   "sources": {
+    "thumb": 233,
+    "blend": 8053,
+    "still": 1
+   },
+   "stall": {
+    "waiting": 0,
+    "stalled": 0,
+    "underruns": 233,
+    "pass": false
+   },
+   "seam": {
+    "maxGapMs": 50.1,
+    "p95GapMs": 33.3,
+    "gapsOver62ms": 0,
+    "blank": 0,
+    "maxStaleMs": 0,
+    "pass": true
+   },
+   "memory": {
+    "decodedMb": 22.8,
+    "heapMb": 10.1,
+    "contextLosses": 0,
+    "pass": true
+   },
+   "dropped": 531,
+   "refusedBlobs": 0
+  },
+  "heapMb": 21
+ },
+ "play-touch-throttled-video": {
+  "scenario": "play-video",
+  "touch": true,
+  "play": {
+   "refused": false,
+   "endedAt": 148000,
+   "playedMs": 148010,
+   "frames": 8065,
+   "sources": {
+    "thumb": 6224,
+    "blend": 1841
+   },
+   "stall": {
+    "waiting": 0,
+    "stalled": 0,
+    "underruns": 14289,
+    "pass": false
+   },
+   "seam": {
+    "maxGapMs": 316.6,
+    "p95GapMs": 33.3,
+    "gapsOver62ms": 35,
+    "blank": 0,
+    "maxStaleMs": 0,
+    "pass": false
+   },
+   "memory": {
+    "decodedMb": 22.8,
+    "heapMb": 10.7,
+    "contextLosses": 0,
+    "pass": true
+   },
+   "dropped": 815,
+   "refusedBlobs": 0
+  },
+  "heapMb": 23
+ },
+ "scrub-desktop-chromium-image": {
+  "scenario": "scrub-image",
+  "touch": false,
+  "play": {
+   "tap": {
+    "taps": 20,
+    "firstFrameP95Ms": 23.4,
+    "minFps": 36,
+    "maxHoldMs": 66.7,
+    "late": 0,
+    "offTarget": 0,
+    "runs": [
+     {
+      "to": 47,
+      "firstMs": 3.5,
+      "fps": 44.8,
+      "holdMs": 33.4,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 15,
+      "firstMs": 0.3,
+      "fps": 54.3,
+      "holdMs": 33.3,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 11,
+      "firstMs": 13.2,
+      "fps": 48.7,
+      "holdMs": 33.4,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 37,
+      "firstMs": 12.9,
+      "fps": 56.2,
+      "holdMs": 33.3,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 27,
+      "firstMs": 14.9,
+      "fps": 50.8,
+      "holdMs": 50,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 17,
+      "firstMs": 3.7,
+      "fps": 49.4,
+      "holdMs": 66.7,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 38,
+      "firstMs": 10.4,
+      "fps": 56,
+      "holdMs": 33.3,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 28,
+      "firstMs": 2.7,
+      "fps": 52.9,
+      "holdMs": 33.4,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 35,
+      "firstMs": 11.5,
+      "fps": 53.9,
+      "holdMs": 33.3,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 32,
+      "firstMs": 12.5,
+      "fps": 45.7,
+      "holdMs": 33.4,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 41,
+      "firstMs": 14.9,
+      "fps": 53.6,
+      "holdMs": 33.4,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 13,
+      "firstMs": 11,
+      "fps": 47,
+      "holdMs": 50,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 19,
+      "firstMs": 17,
+      "fps": 52.4,
+      "holdMs": 33.4,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 36,
+      "firstMs": 6.3,
+      "fps": 53.6,
+      "holdMs": 50.1,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 35,
+      "firstMs": 5.8,
+      "fps": 36,
+      "holdMs": 50,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 3,
+      "firstMs": 11.7,
+      "fps": 54.9,
+      "holdMs": 33.3,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 35,
+      "firstMs": 12.7,
+      "fps": 58.6,
+      "holdMs": 33.3,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 24,
+      "firstMs": 15.8,
+      "fps": 50.7,
+      "holdMs": 33.3,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 47,
+      "firstMs": 23.4,
+      "fps": 54.5,
+      "holdMs": 33.4,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 41,
+      "firstMs": 11.5,
+      "fps": 45.9,
+      "holdMs": 49.9,
+      "lateMs": 0,
+      "on": true
+     }
+    ],
+    "pass": true
+   },
+   "drag": {
+    "slow": {
+     "inputs": 119,
+     "p95DelayMs": 16,
+     "fps": 58.1,
+     "thumbShare": 0,
+     "blank": 0
+    },
+    "fast": {
+     "inputs": 61,
+     "p95DelayMs": 16.4,
+     "fps": 58.6,
+     "thumbShare": 0.98,
+     "blank": 0
+    },
+    "skim": {
+     "inputs": 98,
+     "p95DelayMs": 21.4,
+     "fps": 47.9,
+     "thumbShare": 0.99,
+     "blank": 0
+    },
+    "pass": true
+   },
+   "settle": {
+    "idleMs": 120,
+    "dragMs": 162,
+    "wheelMs": 284.8,
+    "pass": false
+   }
+  },
+  "heapMb": 11
+ },
+ "scrub-desktop-chromium-video": {
+  "scenario": "scrub-video",
+  "touch": false,
+  "play": {
+   "tap": {
+    "taps": 20,
+    "firstFrameP95Ms": 63.5,
+    "minFps": 10.9,
+    "maxHoldMs": 133.4,
+    "late": 1,
+    "offTarget": 0,
+    "runs": [
+     {
+      "to": 47,
+      "firstMs": 8.5,
+      "fps": 34.1,
+      "holdMs": 66.7,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 15,
+      "firstMs": 29.9,
+      "fps": 23.1,
+      "holdMs": 66.7,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 11,
+      "firstMs": 5.5,
+      "fps": 18,
+      "holdMs": 99.9,
+      "lateMs": 50,
+      "on": true
+     },
+     {
+      "to": 37,
+      "firstMs": 50.4,
+      "fps": 12.8,
+      "holdMs": 133.4,
+      "lateMs": 133.3,
+      "on": true
+     },
+     {
+      "to": 27,
+      "firstMs": 63.5,
+      "fps": 11.5,
+      "holdMs": 116.7,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 17,
+      "firstMs": 34.8,
+      "fps": 10.9,
+      "holdMs": 100,
+      "lateMs": 66.7,
+      "on": true
+     },
+     {
+      "to": 38,
+      "firstMs": 12.8,
+      "fps": 14.1,
+      "holdMs": 133.3,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 28,
+      "firstMs": 47.8,
+      "fps": 27.2,
+      "holdMs": 83.3,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 35,
+      "firstMs": 30,
+      "fps": 32.1,
+      "holdMs": 50,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 32,
+      "firstMs": 4.4,
+      "fps": 27.8,
+      "holdMs": 66.7,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 41,
+      "firstMs": 22.5,
+      "fps": 36,
+      "holdMs": 66.7,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 13,
+      "firstMs": 0.4,
+      "fps": 39.3,
+      "holdMs": 50,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 19,
+      "firstMs": 9.5,
+      "fps": 32.6,
+      "holdMs": 83.2,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 36,
+      "firstMs": 17.8,
+      "fps": 33.8,
+      "holdMs": 50.1,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 35,
+      "firstMs": 15.1,
+      "fps": 27.9,
+      "holdMs": 66.6,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 3,
+      "firstMs": 14.1,
+      "fps": 33.9,
+      "holdMs": 66.6,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 35,
+      "firstMs": 3.4,
+      "fps": 24.2,
+      "holdMs": 83.4,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 24,
+      "firstMs": 0.7,
+      "fps": 35.4,
+      "holdMs": 33.4,
+      "lateMs": 50,
+      "on": true
+     },
+     {
+      "to": 47,
+      "firstMs": 0.9,
+      "fps": 36.8,
+      "holdMs": 66.6,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 41,
+      "firstMs": 8.3,
+      "fps": 36.4,
+      "holdMs": 50,
+      "lateMs": 0,
+      "on": true
+     }
+    ],
+    "pass": false
+   },
+   "drag": {
+    "slow": {
+     "inputs": 67,
+     "p95DelayMs": 36,
+     "fps": 32.1,
+     "thumbShare": 0,
+     "blank": 0
+    },
+    "fast": {
+     "inputs": 54,
+     "p95DelayMs": 20.4,
+     "fps": 51.5,
+     "thumbShare": 0.98,
+     "blank": 0
+    },
+    "skim": {
+     "inputs": 108,
+     "p95DelayMs": 18.3,
+     "fps": 53,
+     "thumbShare": 0.98,
+     "blank": 0
+    },
+    "pass": true
+   },
+   "settle": {
+    "idleMs": 120,
+    "dragMs": 156.1,
+    "wheelMs": 294.4,
+    "pass": false
+   }
+  },
+  "heapMb": 10
+ },
+ "scrub-desktop-webkit-image": {
+  "scenario": "scrub-image",
+  "touch": false,
+  "play": {
+   "tap": {
+    "taps": 20,
+    "firstFrameP95Ms": 239,
+    "minFps": 2.5,
+    "maxHoldMs": 334,
+    "late": 3,
+    "offTarget": 0,
+    "runs": [
+     {
+      "to": 47,
+      "firstMs": 56,
+      "fps": 4.8,
+      "holdMs": 287,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 15,
+      "firstMs": 134,
+      "fps": 4.3,
+      "holdMs": 287,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 11,
+      "firstMs": 180,
+      "fps": 4.7,
+      "holdMs": 250,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 37,
+      "firstMs": 177,
+      "fps": 2.8,
+      "holdMs": 286,
+      "lateMs": 257,
+      "on": true
+     },
+     {
+      "to": 27,
+      "firstMs": 38,
+      "fps": 5.3,
+      "holdMs": 277,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 17,
+      "firstMs": 151,
+      "fps": 4.8,
+      "holdMs": 266,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 38,
+      "firstMs": 144,
+      "fps": 4.8,
+      "holdMs": 270,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 28,
+      "firstMs": 160,
+      "fps": 4.7,
+      "holdMs": 269,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 35,
+      "firstMs": 168,
+      "fps": 4.8,
+      "holdMs": 247,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 32,
+      "firstMs": 130,
+      "fps": 5.3,
+      "holdMs": 250,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 41,
+      "firstMs": 115,
+      "fps": 5.5,
+      "holdMs": 248,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 13,
+      "firstMs": 159,
+      "fps": 3.8,
+      "holdMs": 326,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 19,
+      "firstMs": 239,
+      "fps": 3.5,
+      "holdMs": 334,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 36,
+      "firstMs": 154,
+      "fps": 2.8,
+      "holdMs": 289,
+      "lateMs": 277,
+      "on": true
+     },
+     {
+      "to": 35,
+      "firstMs": 81,
+      "fps": 6.3,
+      "holdMs": 239,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 3,
+      "firstMs": 173,
+      "fps": 4.4,
+      "holdMs": 267,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 35,
+      "firstMs": 138,
+      "fps": 4.4,
+      "holdMs": 299,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 24,
+      "firstMs": 165,
+      "fps": 4.7,
+      "holdMs": 265,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 47,
+      "firstMs": 232,
+      "fps": 2.5,
+      "holdMs": 291,
+      "lateMs": 263,
+      "on": true
+     },
+     {
+      "to": 41,
+      "firstMs": 76,
+      "fps": 6,
+      "holdMs": 255,
+      "lateMs": 0,
+      "on": true
+     }
+    ],
+    "pass": false
+   },
+   "drag": {
+    "slow": {
+     "inputs": 11,
+     "p95DelayMs": null,
+     "fps": 5,
+     "thumbShare": 0,
+     "blank": 0
+    },
+    "fast": {
+     "inputs": 6,
+     "p95DelayMs": null,
+     "fps": 4.9,
+     "thumbShare": 0.6,
+     "blank": 0
+    },
+    "skim": {
+     "inputs": 11,
+     "p95DelayMs": null,
+     "fps": 4,
+     "thumbShare": 0.89,
+     "blank": 0
+    },
+    "pass": false
+   },
+   "settle": {
+    "idleMs": 120,
+    "dragMs": 242,
+    "wheelMs": 433,
+    "pass": false
+   }
+  },
+  "heapMb": null
+ },
+ "scrub-desktop-webkit-video": {
+  "scenario": "scrub-video",
+  "touch": false,
+  "play": {
+   "tap": {
+    "taps": 20,
+    "firstFrameP95Ms": 342,
+    "minFps": 1.2,
+    "maxHoldMs": 813,
+    "late": 3,
+    "offTarget": 0,
+    "runs": [
+     {
+      "to": 47,
+      "firstMs": 328,
+      "fps": 1.2,
+      "holdMs": 813,
+      "lateMs": 548,
+      "on": true
+     },
+     {
+      "to": 15,
+      "firstMs": 122,
+      "fps": 2.8,
+      "holdMs": 581,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 11,
+      "firstMs": 308,
+      "fps": 1.4,
+      "holdMs": 0,
+      "lateMs": 412,
+      "on": true
+     },
+     {
+      "to": 37,
+      "firstMs": 81,
+      "fps": 3.5,
+      "holdMs": 446,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 27,
+      "firstMs": 209,
+      "fps": 3.1,
+      "holdMs": 440,
+      "lateMs": 1,
+      "on": true
+     },
+     {
+      "to": 17,
+      "firstMs": 275,
+      "fps": 2.8,
+      "holdMs": 433,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 38,
+      "firstMs": 215,
+      "fps": 3.5,
+      "holdMs": 354,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 28,
+      "firstMs": 268,
+      "fps": 3,
+      "holdMs": 391,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 35,
+      "firstMs": 172,
+      "fps": 3.7,
+      "holdMs": 374,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 32,
+      "firstMs": 215,
+      "fps": 3.3,
+      "holdMs": 384,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 41,
+      "firstMs": 176,
+      "fps": 3.4,
+      "holdMs": 413,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 13,
+      "firstMs": 206,
+      "fps": 3,
+      "holdMs": 466,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 19,
+      "firstMs": 245,
+      "fps": 2.9,
+      "holdMs": 453,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 36,
+      "firstMs": 249,
+      "fps": 2.6,
+      "holdMs": 522,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 35,
+      "firstMs": 342,
+      "fps": 2.9,
+      "holdMs": 0,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 3,
+      "firstMs": 239,
+      "fps": 2.8,
+      "holdMs": 465,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 35,
+      "firstMs": 275,
+      "fps": 3,
+      "holdMs": 384,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 24,
+      "firstMs": 233,
+      "fps": 2.8,
+      "holdMs": 478,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 47,
+      "firstMs": 291,
+      "fps": 2.6,
+      "holdMs": 476,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 41,
+      "firstMs": 272,
+      "fps": 1.4,
+      "holdMs": 0,
+      "lateMs": 439,
+      "on": true
+     }
+    ],
+    "pass": false
+   },
+   "drag": {
+    "slow": {
+     "inputs": 7,
+     "p95DelayMs": null,
+     "fps": 2.9,
+     "thumbShare": 0,
+     "blank": 0
+    },
+    "fast": {
+     "inputs": 5,
+     "p95DelayMs": null,
+     "fps": 3,
+     "thumbShare": 0.75,
+     "blank": 0
+    },
+    "skim": {
+     "inputs": 8,
+     "p95DelayMs": null,
+     "fps": 2.4,
+     "thumbShare": 0.83,
+     "blank": 0
+    },
+    "pass": false
+   },
+   "settle": {
+    "idleMs": 120,
+    "dragMs": 178,
+    "wheelMs": 311,
+    "pass": false
+   }
+  },
+  "heapMb": null
+ },
+ "scrub-touch-throttled-image": {
+  "scenario": "scrub-image",
+  "touch": true,
+  "play": {
+   "tap": {
+    "taps": 20,
+    "firstFrameP95Ms": 164.5,
+    "minFps": 5.5,
+    "maxHoldMs": 383.3,
+    "late": 9,
+    "offTarget": 0,
+    "runs": [
+     {
+      "to": 47,
+      "firstMs": 3.9,
+      "fps": 12.5,
+      "holdMs": 383.3,
+      "lateMs": 366.6,
+      "on": true
+     },
+     {
+      "to": 15,
+      "firstMs": 164.5,
+      "fps": 31.7,
+      "holdMs": 33.4,
+      "lateMs": 100,
+      "on": true
+     },
+     {
+      "to": 11,
+      "firstMs": 0.8,
+      "fps": 6.2,
+      "holdMs": 33.3,
+      "lateMs": 2150,
+      "on": true
+     },
+     {
+      "to": 37,
+      "firstMs": 16.3,
+      "fps": 9.7,
+      "holdMs": 33.5,
+      "lateMs": 1683.3,
+      "on": true
+     },
+     {
+      "to": 27,
+      "firstMs": 13.8,
+      "fps": 5.5,
+      "holdMs": 33.4,
+      "lateMs": 2416.7,
+      "on": true
+     },
+     {
+      "to": 17,
+      "firstMs": 14.4,
+      "fps": 50.9,
+      "holdMs": 33.4,
+      "lateMs": 0.1,
+      "on": true
+     },
+     {
+      "to": 38,
+      "firstMs": 16,
+      "fps": 9.4,
+      "holdMs": 50,
+      "lateMs": 1600,
+      "on": true
+     },
+     {
+      "to": 28,
+      "firstMs": 5.6,
+      "fps": 6.8,
+      "holdMs": 49.9,
+      "lateMs": 1766.6,
+      "on": true
+     },
+     {
+      "to": 35,
+      "firstMs": 7.4,
+      "fps": 6.9,
+      "holdMs": 33.4,
+      "lateMs": 1766.6,
+      "on": true
+     },
+     {
+      "to": 32,
+      "firstMs": 6.1,
+      "fps": 14.6,
+      "holdMs": 33.4,
+      "lateMs": 650,
+      "on": true
+     },
+     {
+      "to": 41,
+      "firstMs": 14.6,
+      "fps": 6,
+      "holdMs": 33.4,
+      "lateMs": 2166.6,
+      "on": true
+     },
+     {
+      "to": 13,
+      "firstMs": 1.6,
+      "fps": 37.1,
+      "holdMs": 50,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 19,
+      "firstMs": 14,
+      "fps": 37.9,
+      "holdMs": 33.4,
+      "lateMs": 0.4,
+      "on": true
+     },
+     {
+      "to": 36,
+      "firstMs": 6.3,
+      "fps": 42.9,
+      "holdMs": 33.4,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 35,
+      "firstMs": 27.9,
+      "fps": 30.7,
+      "holdMs": 66.7,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 3,
+      "firstMs": 2.4,
+      "fps": 39.2,
+      "holdMs": 66.7,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 35,
+      "firstMs": 3.1,
+      "fps": 44.7,
+      "holdMs": 50,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 24,
+      "firstMs": 10.2,
+      "fps": 41.9,
+      "holdMs": 33.4,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 47,
+      "firstMs": 17.4,
+      "fps": 43.8,
+      "holdMs": 50,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 41,
+      "firstMs": 7.5,
+      "fps": 43.8,
+      "holdMs": 49.9,
+      "lateMs": 0,
+      "on": true
+     }
+    ],
+    "pass": false
+   },
+   "drag": {
+    "slow": {
+     "inputs": 99,
+     "p95DelayMs": 31.8,
+     "fps": 48.3,
+     "thumbShare": 0.31,
+     "blank": 0
+    },
+    "fast": {
+     "inputs": 52,
+     "p95DelayMs": 18.2,
+     "fps": 50,
+     "thumbShare": 0.98,
+     "blank": 0
+    },
+    "skim": {
+     "inputs": 121,
+     "p95DelayMs": 14.3,
+     "fps": 59.4,
+     "thumbShare": 0.99,
+     "blank": 0
+    },
+    "pass": false
+   },
+   "settle": {
+    "idleMs": 120,
+    "dragMs": 165.9,
+    "wheelMs": 332,
+    "pass": false
+   }
+  },
+  "heapMb": 10
+ },
+ "scrub-touch-throttled-video": {
+  "scenario": "scrub-video",
+  "touch": true,
+  "play": {
+   "tap": {
+    "taps": 20,
+    "firstFrameP95Ms": 224.3,
+    "minFps": 1.6,
+    "maxHoldMs": 383.3,
+    "late": 15,
+    "offTarget": 0,
+    "runs": [
+     {
+      "to": 47,
+      "firstMs": 29.1,
+      "fps": 11.5,
+      "holdMs": 383.3,
+      "lateMs": 383.7,
+      "on": true
+     },
+     {
+      "to": 15,
+      "firstMs": 224.3,
+      "fps": 15.6,
+      "holdMs": 33.4,
+      "lateMs": 483.3,
+      "on": true
+     },
+     {
+      "to": 11,
+      "firstMs": 9.1,
+      "fps": 3.1,
+      "holdMs": 33.4,
+      "lateMs": 3316.5,
+      "on": true
+     },
+     {
+      "to": 37,
+      "firstMs": 4.5,
+      "fps": 1.8,
+      "holdMs": 33.4,
+      "lateMs": 13549.5,
+      "on": true
+     },
+     {
+      "to": 27,
+      "firstMs": 0.4,
+      "fps": 2.3,
+      "holdMs": 166.6,
+      "lateMs": 4033.3,
+      "on": true
+     },
+     {
+      "to": 17,
+      "firstMs": 6.5,
+      "fps": 1.8,
+      "holdMs": 33.4,
+      "lateMs": 8666.4,
+      "on": true
+     },
+     {
+      "to": 38,
+      "firstMs": 11.9,
+      "fps": 6.8,
+      "holdMs": 33.4,
+      "lateMs": 2816.5,
+      "on": true
+     },
+     {
+      "to": 28,
+      "firstMs": 3.2,
+      "fps": 2,
+      "holdMs": 150,
+      "lateMs": 3649.9,
+      "on": true
+     },
+     {
+      "to": 35,
+      "firstMs": 7.9,
+      "fps": 2.4,
+      "holdMs": 166.7,
+      "lateMs": 1767.5,
+      "on": true
+     },
+     {
+      "to": 32,
+      "firstMs": 15.6,
+      "fps": 1.6,
+      "holdMs": 33.4,
+      "lateMs": 7483,
+      "on": true
+     },
+     {
+      "to": 41,
+      "firstMs": 0.5,
+      "fps": 5.1,
+      "holdMs": 33.4,
+      "lateMs": 2816.6,
+      "on": true
+     },
+     {
+      "to": 13,
+      "firstMs": 3.8,
+      "fps": 7.6,
+      "holdMs": 33.4,
+      "lateMs": 2899.9,
+      "on": true
+     },
+     {
+      "to": 19,
+      "firstMs": 6.4,
+      "fps": 3.6,
+      "holdMs": 50.1,
+      "lateMs": 3033.3,
+      "on": true
+     },
+     {
+      "to": 36,
+      "firstMs": 2.7,
+      "fps": 54.4,
+      "holdMs": 33.4,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 35,
+      "firstMs": 2.1,
+      "fps": 50.3,
+      "holdMs": 50,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 3,
+      "firstMs": 6.9,
+      "fps": 3.5,
+      "holdMs": 33.4,
+      "lateMs": 7116.9,
+      "on": true
+     },
+     {
+      "to": 35,
+      "firstMs": 15.2,
+      "fps": 47.4,
+      "holdMs": 33.4,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 24,
+      "firstMs": 8.4,
+      "fps": 5.9,
+      "holdMs": 33.4,
+      "lateMs": 2400,
+      "on": true
+     },
+     {
+      "to": 47,
+      "firstMs": 0.2,
+      "fps": 50.7,
+      "holdMs": 33.4,
+      "lateMs": 0,
+      "on": true
+     },
+     {
+      "to": 41,
+      "firstMs": 16,
+      "fps": 41.4,
+      "holdMs": 50,
+      "lateMs": 0,
+      "on": true
+     }
+    ],
+    "pass": false
+   },
+   "drag": {
+    "slow": {
+     "inputs": 89,
+     "p95DelayMs": 27.9,
+     "fps": 43.4,
+     "thumbShare": 0.9,
+     "blank": 0
+    },
+    "fast": {
+     "inputs": 30,
+     "p95DelayMs": 20.5,
+     "fps": 27.7,
+     "thumbShare": 1,
+     "blank": 0
+    },
+    "skim": {
+     "inputs": 110,
+     "p95DelayMs": 16.4,
+     "fps": 53.5,
+     "thumbShare": 1,
+     "blank": 0
+    },
+    "pass": false
+   },
+   "settle": {
+    "idleMs": 120,
+    "dragMs": 158.9,
+    "wheelMs": 318.7,
+    "pass": false
+   }
+  },
+  "heapMb": 11
+ }
+}
