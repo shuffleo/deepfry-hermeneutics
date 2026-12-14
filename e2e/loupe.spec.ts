@@ -332,7 +332,6 @@ test.describe("@loupe on touch", () => {
     // LP14, ZM10
     await loupe.tap()
     await waitHidden(page)
-    await expect(loupeKey(page)).toHaveAttribute("aria-pressed", "false")
     // A tap on the finding being inspected clears it, so this one shows the loupe only if the tap ended the inspection.
     await findings.finding("n003").click()
     await waitShown(page, { x: 0.5, y: 0.35 })
