@@ -129,6 +129,19 @@ describe("the loupe on a fine pointer", () => {
     expect(loupe.presented()).toMatchObject({ scale: 1, opacity: 1 })
   })
 
+  it("scales a note's loupe back in when it arrives in the same frame as the user's loupe hides", () => {
+    const { loupe } = setup()
+    fireEvent.click(key())
+    motion()
+    act(() => {
+      loupe.send({ type: "HIDE" })
+      loupe.note("n003", { x: 0.5, y: 0.35, r: 0.16, zoom: 2.5 })
+    })
+    motion()
+    expect(loupe.presented()).toMatchObject({ x: 0.5, y: 0.35, scale: 1, opacity: 1 })
+    expect(magnifier()).toHaveAccessibleName("Magnifier at 50% across, 35% down, 2.5 times")
+  })
+
   it("ends hidden with nothing part-way when Esc lands halfway through a note's loupe scaling in", () => {
     const { loupe } = setup()
     act(() => loupe.note("n008", { x: 0.3, y: 0.6, r: 0.2, zoom: 3 }))
