@@ -23,6 +23,8 @@ class FakeVideo extends EventTarget implements VideoLike {
   refuseBlobs = false
   // Loads a Blob's URL, then fails on it a task later, as a decode error does.
   failBlobsLate = false
+  // Stalls on a Blob's URL before any data and never fails, as Playwright's Linux WebKit sometimes does.
+  stallBlobs = false
   private time = 0
   private source = ""
   get src() {
@@ -34,6 +36,7 @@ class FakeVideo extends EventTarget implements VideoLike {
     setTimeout(() => {
       if (this.source !== url) return
       if (this.refuseBlobs && url.startsWith("blob:")) return this.dispatchEvent(new Event("error"))
+      if (this.stallBlobs && url.startsWith("blob:")) return this.dispatchEvent(new Event("stalled"))
       this.readyState = 2
       this.dispatchEvent(new Event("loadeddata"))
       if (this.failBlobsLate && url.startsWith("blob:"))
@@ -71,7 +74,7 @@ class FakeVideo extends EventTarget implements VideoLike {
 
 function setup(
   fetched = (i: number) => Promise.resolve(new Blob([`clip ${i}`])),
-  { refuseBlobs = false, failBlobsLate = false, holdMs = (): number => 0 } = {},
+  { refuseBlobs = false, failBlobsLate = false, stallBlobs = false, holdMs = (): number => 0 } = {},
 ) {
   const videos: FakeVideo[] = []
   const live = new Set<string>()
@@ -95,6 +98,7 @@ function setup(
       const v = new FakeVideo()
       v.refuseBlobs = refuseBlobs
       v.failBlobsLate = failBlobsLate
+      v.stallBlobs = stallBlobs
       videos.push(v)
       return v
     },
@@ -230,6 +234,29 @@ describe("S1, the baseline video source", () => {
     }
     expect(source.frameAt(ms(4500))?.el.src).toBe("clips/1.mp4")
     expect(videos[0]!.readyState).toBe(2)
+  })
+
+  it("loads the clip from its address when the element stalls on the Blob's URL before its first frame", async () => {
+    const { source, live, onBlobRefused } = setup(undefined, { stallBlobs: true })
+    expect(source.frameAt(ms(4500))).toBeNull()
+    await settle()
+    const frame = source.frameAt(ms(4500))
+    expect(frame?.el.src).toBe("clips/1.mp4")
+    expect(Math.abs(frame!.time - clipTime(4500)) * 1000).toBeLessThanOrEqual(VIDEO_FRAME_MS)
+    expect(live.size).toBe(0)
+    expect(onBlobRefused).toHaveBeenCalledWith(1)
+  })
+
+  it("keeps a clip that has loaded when its element stalls", async () => {
+    const { source, videos, onBlobRefused } = setup()
+    source.frameAt(ms(4500))
+    await settle()
+    const src = source.frameAt(ms(4500))?.el.src
+    expect(src).toMatch(/^blob:/)
+    videos[0]!.dispatchEvent(new Event("stalled"))
+    await settle()
+    expect(source.frameAt(ms(4500))?.el.src).toBe(src)
+    expect(onBlobRefused).not.toHaveBeenCalled()
   })
 
   it("loads every later clip from its address once the browser has refused one Blob URL", async () => {

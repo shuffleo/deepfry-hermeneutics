@@ -92,6 +92,7 @@ Every play reached its end with no blank frame and no context loss. Only desktop
 ## The Linux test browsers
 
 - **Blob URLs in WebKit.** WebKit with GStreamer refuses some Blob URLs for video with `MEDIA_ERR_SRC_NOT_SUPPORTED`; the same clip over HTTP always loads.
+  - Sometimes it stalls on one instead: `readyState` 0, still loading, a `stalled` event and no error. CI's first run hit this on two iPhone tests that waited 30 s for a clip, and it reproduced locally in 1 of 12 runs and 1 of 50. S1 now treats a stall before the first frame like a refusal. After that change, 50 of 50 runs passed, one of them through a stall.
   - After the first refusal, S1 loads every clip from its address and counts the refusal in `refusedBlobs`.
   - WebKit's console line for it, "Failed to load resource" at a `blob:` URL, is exempt from the console check on WebKit only.
   - The probe's decoders scenario records `blob` for each clip, which will show whether Leo's Safari does the same.

@@ -77,8 +77,9 @@ export function createS1<V extends VideoLike>(o: S1Options<V>): VideoSource<V> {
       if (slot.want !== null && slot.want !== slot.asked) seek(slot, slot.want)
       else slot.want = null
     })
-    // Playwright's Linux WebKit refuses some Blob URLs at random and plays the same clip over HTTP.
-    el.addEventListener("error", () => {
+    // Playwright's Linux WebKit refuses some Blob URLs at random, with an error or a stall before the first frame, and
+    // plays the same clip over HTTP.
+    const refused = () => {
       if (released || slot.transition === null || !slot.url || el.src !== slot.url) return
       const transition = slot.transition
       const want = slot.want ?? slot.asked
@@ -88,6 +89,11 @@ export function createS1<V extends VideoLike>(o: S1Options<V>): VideoSource<V> {
       blobsRefused = true
       el.src = o.url(transition)
       o.onBlobRefused?.(transition)
+    }
+    el.addEventListener("error", refused)
+    // A Blob's bytes are already in memory, so an element that stalls on one before its first frame is stuck.
+    el.addEventListener("stalled", () => {
+      if (!slot.ready) refused()
     })
     slots.push(slot)
     return slot
