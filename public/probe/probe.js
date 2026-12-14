@@ -246,7 +246,7 @@ const startsOf = (manifest) => {
 
 // The editor inside a same-origin frame filling the viewport, driven through the engine's probe hook.
 async function inEditor(view, use) {
-  const frame = Object.assign(document.createElement("iframe"), { className: "editor", src: `/?v=${encodeURIComponent(view.key)}`, title: "Editor" })
+  const frame = Object.assign(document.createElement("iframe"), { className: "editor", src: `/?v=${encodeURIComponent(view.key)}&intro=skip`, title: "Editor" })
   document.body.append(frame)
   try {
     const engine = await waitFor(() => frame.contentWindow?.__hkEngine, 60_000, "the editor")

@@ -37,11 +37,16 @@ function usePosterReady(manifest: ViewManifest | null, player: Player | null) {
   return poster === undefined || decoded === poster
 }
 
-export default function Editor() {
+// `onReady` fires once the editor shows its stage or its error, for the intro to hand over to it.
+export default function Editor({ onReady }: { onReady?: () => void }) {
   const view = useView(location.search)
   const manifest = view.status === "ready" ? view.view.manifest : null
   const player = useMemo(() => manifest && createPlayer(manifest), [manifest])
   const posterReady = usePosterReady(manifest, player)
+  const shown = view.status === "error" || (view.status === "ready" && posterReady)
+  useEffect(() => {
+    if (shown) onReady?.()
+  }, [shown, onReady])
   switch (view.status) {
     case "loading":
       return <Shell />

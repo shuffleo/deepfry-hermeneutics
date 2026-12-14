@@ -1,6 +1,11 @@
-import { lazy, Suspense } from "react"
+import { lazy, Suspense, useCallback, useEffect, useReducer, useState } from "react"
 import { devPage } from "@/dev/flag"
 import { unreachable } from "@/model/unreachable"
+import { loadTheatre } from "@/motion/theatre"
+import { settingsStore, useSetting } from "@/settings/store"
+import { Intro } from "./intro/Intro"
+import { home, homeStart, markSeen, onReplay, readSeen, type Home as HomeState, type HomeEvent } from "./intro/machine"
+import { useView, viewOnce } from "./view"
 
 // The kit's Spec Mono faces that the editor's first paint draws with.
 const KIT_FONTS = [200, 300, 400, 500].map((w) => `/fonts/spec-mono-${w}-core.woff2`)
@@ -13,18 +18,75 @@ function preloadKitFonts() {
   }
 }
 
-const Editor = lazy(() => {
+function loadEditor() {
   preloadKitFonts()
   return import("./Editor")
-})
+}
+
+const Editor = lazy(loadEditor)
 const ContactSheet = lazy(() => import("@/dev/ContactSheet"))
 const Clips = lazy(() => import("@/dev/Clips"))
+
+function afterFirstPaint(fn: () => void): () => void {
+  let timer = 0
+  const frame = requestAnimationFrame(() => {
+    timer = window.setTimeout(fn)
+  })
+  return () => {
+    cancelAnimationFrame(frame)
+    clearTimeout(timer)
+  }
+}
+
+// The root URL: the intro over the editor, which mounts once the intro is skipped or ends and shows when ready.
+// The view starts loading with the first render, for whichever needs it first.
+function Home() {
+  const search = location.search
+  const view = useView(search)
+  const loaded = view.status === "ready" ? view.view : null
+  const variant = useSetting("outro.variant")
+  const [s, dispatch] = useReducer(
+    (state: HomeState, e: HomeEvent) => home(state, e, { rounds: loaded?.manifest.view.V_Rounds ?? Infinity, variant }),
+    search,
+    (q) => {
+      void viewOnce(q).catch(() => {})
+      return homeStart(q, { everyVisit: settingsStore().get()["intro.everyVisit"], seen: readSeen() })
+    },
+  )
+  const [editorReady, setEditorReady] = useState(false)
+  const onEditorReady = useCallback(() => setEditorReady(true), [])
+  const [introAtStart] = useState(s.intro)
+
+  useEffect(() => onReplay(() => dispatch({ type: "REPLAY" })), [])
+  useEffect(() => {
+    if (s.phase.tag === "editor") markSeen()
+  }, [s.phase.tag])
+  // Under the intro, the editor's chunk and Theatre load once the intro has painted.
+  useEffect(() => {
+    if (!introAtStart) return
+    return afterFirstPaint(() => {
+      void loadEditor()
+      void loadTheatre().catch(() => {})
+    })
+  }, [introAtStart])
+
+  return (
+    <>
+      {s.editor && (
+        <Suspense fallback={null}>
+          <Editor onReady={onEditorReady} />
+        </Suspense>
+      )}
+      {s.intro && <Intro key={s.run} phase={s.phase} dispatch={dispatch} view={loaded} leaving={s.phase.tag === "editor"} editorReady={editorReady} />}
+    </>
+  )
+}
 
 function Page() {
   const page = devPage(location.pathname)
   switch (page) {
     case null:
-      return <Editor />
+      return <Home />
     case "contact-sheet":
       return <ContactSheet />
     case "clips":
