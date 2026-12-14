@@ -1,8 +1,8 @@
 import type { Page } from "@playwright/test"
-import { expect, test, VIEW } from "./fixtures"
+import { expect, pressSpace, test, VIEW } from "./fixtures"
 import { engine, manifestOf } from "./probes/engine"
 import { advance, ENDS, expectEditorOnFrame01, intro, introProjects, motionEngines, press } from "./probes/intro"
-import { crop, difference, expected, grayOf, inView, outro, targetsOf } from "./probes/outro"
+import { crop, difference, expected, grayOf, inView, outro, scenesOf, targetsOf, type Rect, type Scenes } from "./probes/outro"
 
 const T0 = new Date("2026-12-14T00:00:00Z")
 const FRAME_MS = 16
@@ -14,32 +14,91 @@ async function pausedClock(page: Page) {
 
 // A target shows the right kind of picture: not squeezed, cropped or far off in the run. Neighbouring frames differ by
 // as little as 0.012 here, under how differently the layer and the editor resample a frame (up to 0.09), so which frame
-// lands where is variants.test.ts's to check.
+// is on top of the stack is gather.test.ts's to check.
 const MATCH = 0.15
+// OT6: frame 01's plane sits exactly over the stage's picture as the layer hands over.
+const HANDOVER_PX = 0.5
 
-async function awaitingTap(page: Page) {
+async function resting(page: Page) {
   const ui = intro(page)
-  await advance(page, async () => (await ui.root.getAttribute("data-step")) === "awaiting-tap", { stepMs: FRAME_MS, maxMs: 20_000 })
+  await advance(page, async () => (await ui.root.getAttribute("data-step")) === "resting", { stepMs: FRAME_MS, maxMs: 20_000 })
+}
+
+function near(a: Rect, b: Rect, px: number) {
+  return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.width - b.width), Math.abs(a.height - b.height)) <= px
 }
 
 test.describe("@outro", () => {
   test.beforeEach(motionEngines)
 
-  // TL1: the analyzer has no tiles to deal onto, so the stack-grid lands every plane behind frame 01.
-  test("every plane lands stacked behind frame 01 on the stage", async ({ page, settings }, info) => {
-    test.setTimeout(120_000)
+  // OT1 to OT3 and OT6, a capture every 16 ms of the page's clock from the tap to the analyzer.
+  test("a tap on the stack pans the camera down to the analyzer, frame 01 landing exactly on the stage", async ({ page, settings }, info) => {
+    test.setTimeout(180_000)
     const m = await manifestOf(page, VIEW)
     await pausedClock(page)
     await settings({}, { intro: true, tools: false, query: { intro: "outro" } })
+    const ui = intro(page)
     const layer = outro(page)
-    await awaitingTap(page)
-    const stage = (await targetsOf(page)).find((t) => t.kind === "stage")!
-    const want = await expected(page, m.frames[0]!, stage.rect)
+    await resting(page)
+    expect(await layer.probe()).toMatchObject({ planes: m.frames.length, moment: "rest", disposed: false })
+    await expect(layer.tap).toBeFocused()
+    const before = await scenesOf(page)
+    expect(before, "the analyzer waits under the intro, laid out and unseen").toMatchObject({ intro: 0, editor: 0, editorOpacity: "0", canvas: 1 })
+    const stage = (await targetsOf(page)).find((t) => t.kind === "stage")!.rect
+    const want = await expected(page, m.frames[0]!, stage)
+
     await press(layer.tap, info)
+    await expect(ui.root).toHaveAttribute("data-step", "panning")
+    const pan: Scenes[] = []
+    const handover: { editor: number; canvas: number; diff: number }[] = []
+    for (let t = 0, after = 0; after < 3; t += FRAME_MS) {
+      if (t > 20_000) throw new Error("the pan never handed over to the analyzer")
+      await page.clock.runFor(FRAME_MS)
+      const s = await scenesOf(page)
+      if (s.canvas) pan.push(s)
+      if (s.canvas === 0 || s.editor <= s.height * 0.01) {
+        const shot = await grayOf(await page.screenshot({ scale: "css", animations: "allow" }))
+        handover.push({ editor: s.editor, canvas: s.canvas, diff: difference(crop(shot, stage), want) })
+      }
+      if (s.canvas === 0) after++
+    }
+
+    expect(pan.length, "the pan runs over several frames").toBeGreaterThan(10)
+    pan.forEach((s, i) => {
+      expect(s.intro, `frame ${i}: the intro is still on the page`).not.toBeNull()
+      expect(Math.abs(s.editor - s.intro! - s.height), `frame ${i}: the analyzer follows the Gemini scene with no gap`).toBeLessThanOrEqual(0.5)
+      expect(s.editorOpacity, `frame ${i}`).toBe("1")
+      expect(s.overflow, `frame ${i}: no scrollbar for the scene below`).toBe("hidden")
+      if (i > 0) expect(s.intro!, `frame ${i}: the camera only moves down`).toBeLessThanOrEqual(pan[i - 1]!.intro! + 1e-6)
+    })
+    expect(pan.some((s) => s.intro! < -s.height * 0.25 && s.intro! > -s.height * 0.75), "the camera passes between the scenes").toBe(true)
+    expect(handover.some((h) => h.canvas === 1) && handover.some((h) => h.canvas === 0), "captures either side of the handover").toBe(true)
+    for (const h of handover) expect(h.diff, `frame 01 on the stage, canvas ${h.canvas ? "on" : "gone"}`).toBeLessThanOrEqual(MATCH)
+
+    const probe = (await layer.probe())!
+    expect(probe).toMatchObject({ disposed: true, moment: "landed", memory: { geometries: 0, textures: 0 } })
+    expect(near(probe.lead!, stage, HANDOVER_PX), `frame 01's plane ${JSON.stringify(probe.lead)} over the stage ${JSON.stringify(stage)}`).toBe(true)
+    await expect(ui.root).toHaveCount(0)
+    expect(await scenesOf(page)).toMatchObject({ intro: null, editor: 0, editorOpacity: "1", canvas: 0, overflow: "visible" })
+    await page.clock.resume()
+    await expectEditorOnFrame01(page)
+    await pressSpace(page)
+    await expect.poll(async () => (await engine(page).position()).tag, { message: "the analyzer takes input" }).toBe("playing")
+  })
+
+  test("a tap on the label under the stack starts the pan too", async ({ page, settings }, info) => {
+    test.setTimeout(120_000)
+    await pausedClock(page)
+    await settings({}, { intro: true, tools: false, query: { intro: "outro" } })
+    const layer = outro(page)
+    await resting(page)
+    const box = (await layer.tap.boundingBox())!
+    const label = { x: box.width / 2, y: box.height - 10 }
+    if (info.project.use.hasTouch) await layer.tap.tap({ position: label })
+    else await layer.tap.click({ position: label })
+    await expect(intro(page).root).toHaveAttribute("data-step", "panning")
     await advance(page, async () => (await layer.canvas.count()) === 0, { stepMs: FRAME_MS, maxMs: 20_000 })
-    const shot = await grayOf(await page.screenshot({ scale: "css", animations: "allow" }))
-    expect(difference(crop(shot, stage.rect), want)).toBeLessThanOrEqual(MATCH)
-    expect((await layer.probe())!.disposed).toBe(true)
+    await expect(intro(page).root).toHaveCount(0)
   })
 
   test("reduced motion crossfades to the editor with no layer and no tap", async ({ page, settings }) => {
@@ -51,7 +110,7 @@ test.describe("@outro", () => {
   })
 })
 
-// WebKit draws the layer too seldom here to read it frame by frame; it still lands, in order, and disposes.
+// WebKit draws the layer too seldom here to read it frame by frame; it still pans, lands and disposes.
 test.describe("@outro landing", () => {
   test.beforeEach(introProjects)
 
@@ -61,7 +120,7 @@ test.describe("@outro landing", () => {
     await settings({}, { intro: true, tools: false, query: { intro: "outro" } })
     const ui = intro(page)
     const layer = outro(page)
-    await expect(ui.root).toHaveAttribute("data-step", "awaiting-tap", { timeout: 60_000 })
+    await expect(ui.root).toHaveAttribute("data-step", "resting", { timeout: 60_000 })
     await press(layer.tap, info)
     await expect(layer.canvas).toHaveCount(0, { timeout: 60_000 })
     expect((await layer.probe())!.disposed).toBe(true)
