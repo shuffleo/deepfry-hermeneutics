@@ -2,9 +2,9 @@ name = "hk-maxxing"
 compatibility_date = "2026-12-14"
 workers_dev = true
 preview_urls = true
+# `wrangler preview` (Workers Builds' command for non-production branches) refuses to run without this block.
+previews = {}
 
-# Workers Builds runs a bare `wrangler deploy` (main) or `wrangler versions upload` (other branches);
-# both run this first, so the dashboard build command can stay empty.
 [build]
 command = "pnpm install --frozen-lockfile && pnpm build"
 
