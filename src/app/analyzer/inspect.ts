@@ -8,12 +8,10 @@ import { useEditor } from "../context"
 export type Inspector = {
   state(): Inspect
   subscribe(fn: () => void): () => void
-  // PN3: seeks to the note's anchor, crossfading the stage there, and, when it has an area, inspects it.
+  // PN11: seeks to the finding's anchor, crossfading the stage there, and, when it has an area, inspects it.
   tapNote(note: Note): void
-  // ST7: marks a label's boxes, or clears them on a second tap.
-  tapStat(label: string): void
   escape(): void
-  // PN4: the inspected note's area once its seek has landed on the anchor, for the loupe to show.
+  // PN11: the inspected finding's area once its seek has landed on the anchor, for the loupe to show.
   shownNote(): { id: string; area: Area } | null
 }
 
@@ -63,9 +61,6 @@ export function createInspector(player: Player, manifest: ViewManifest): Inspect
       player.send({ type: "TAP", to: note.N_At.round, pos: note.N_At.pos })
       follow()
     },
-    tapStat(label) {
-      commit(inspect(state, { type: "STAT", label }))
-    },
     escape() {
       commit(inspect(state, { type: "ESC" }))
     },
@@ -79,7 +74,7 @@ export function createInspector(player: Player, manifest: ViewManifest): Inspect
 
 const inspectors = new WeakMap<Player, Inspector>()
 
-// One inspector per player, shared by the lists, the stage's boxes and the Esc key.
+// One inspector per player, shared by the findings, the loupe and the Esc key.
 export function inspectorOf(player: Player, manifest: ViewManifest): Inspector {
   let i = inspectors.get(player)
   if (!i) inspectors.set(player, (i = createInspector(player, manifest)))

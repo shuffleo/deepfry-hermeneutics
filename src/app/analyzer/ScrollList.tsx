@@ -3,7 +3,7 @@ import { ScrollArea, ScrollAreaContent, ScrollAreaScrollbar, ScrollAreaThumb, Sc
 import { useSetting } from "@/settings/store"
 import { ListBlur } from "../delight/ListBlur"
 
-// L8: a list that scrolls inside itself, and with DL4 on ends under the progressive blur.
+// L12: a list that scrolls inside itself, and with DL4 on ends under the progressive blur.
 export function ScrollList({ part, viewport, children }: { part: string; viewport?: Ref<HTMLDivElement>; children: ReactNode }) {
   const blur = useSetting("delight.blur")
   const height = useSetting("delight.blurHeight")

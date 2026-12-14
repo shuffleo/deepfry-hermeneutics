@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react"
-import { activeNote } from "@/model/notes"
+import { activeNote, findingsAt } from "@/model/notes"
 import { anchorAt } from "@/model/timeline"
 import type { Ms } from "@/model/types"
 import { useEditor } from "../context"
@@ -16,6 +16,17 @@ function usePlayheadValue<T extends string | number | null>(read: (at: Ms) => T)
 export function useActiveNote(): string | null {
   const { manifest, timeline } = useEditor()
   return usePlayheadValue((at) => activeNote(manifest.notes, timeline, at)?.N_Id ?? null)
+}
+
+// PN2: the ids of every finding on the anchor the playhead has reached, space-separated so the value compares equal
+// while it holds.
+export function useActiveFindings(): string {
+  const { manifest, timeline } = useEditor()
+  return usePlayheadValue((at) =>
+    findingsAt(manifest.notes, timeline, at)
+      .map((n) => n.N_Id)
+      .join(" "),
+  )
 }
 
 // ST3: the frame the playhead has reached, so the counts change when it reaches the next.

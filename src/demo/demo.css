@@ -1,10 +1,79 @@
-/* TL7: links between the demos, where the analyzer's inspector sits. */
+/* TL7: the demos keep the stage over its keys and timeline, with links between them at the side. */
+[data-demo] > main {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 200px;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "deck nav"
+    "timeline timeline";
+  gap: 8px 16px;
+  height: 100%;
+  padding: 16px;
+
+  [data-device="phone"] & {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto auto;
+    grid-template-areas: "deck" "timeline" "nav";
+    padding: 8px;
+  }
+}
+
+[data-demo] [data-region="deck"] {
+  grid-area: deck;
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  --keys-h: 56px;
+  --img-h: min((100cqw - 2 * var(--bezel)) * var(--ar-h) / var(--ar-w), 100cqh - var(--keys-h) - 2 * var(--bezel));
+  --display-w: calc(var(--img-h) * var(--ar-w) / var(--ar-h) + 2 * var(--bezel));
+}
+
+/* Not the analyzer's wheel row: a block, so the reel scrolls inside it rather than widening it. */
+[data-demo] [data-region="timeline"] {
+  grid-area: timeline;
+  display: block;
+  min-width: 0;
+  width: auto;
+  height: auto;
+}
+
+[data-part="demo-keys"] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: var(--display-w);
+  max-width: 100%;
+  height: var(--keys-h);
+}
+
+/* LK11: figures that change in place keep their width. */
+[data-part="lcd"],
+[data-part="timecode"] {
+  font-variant-numeric: tabular-nums;
+}
+
+[data-part="lcd"] [data-kit="lcd-body"] {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+[data-skin="hardware"] [data-part="demo-keys"] [data-kit="toggle"] {
+  padding-inline: 12px;
+}
+
 [data-part="demo-nav"] {
-  grid-area: inspector;
+  grid-area: nav;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 16px var(--pad);
+  padding: 16px 0;
 
   & a {
     color: var(--ink);
@@ -18,11 +87,15 @@
   }
 }
 
-/* The demo's pane takes its width from the page, as the developer mode pane does on the other side. */
+/* The demo's pane takes its width from the page. */
 [data-skin="hardware"][data-kit="sheet"][data-demo-pane="right"] {
   padding-right: calc(var(--dev-pane-w) + 20px);
 }
 
-[data-skin="hardware"][data-kit="sheet"][data-demo-pane="left"] {
-  padding-left: calc(var(--dev-pane-w) + 20px);
+[data-skin="hardware"] [data-dev="pane-tab"] {
+  position: fixed;
+  z-index: 9000;
+  top: 50%;
+  right: max(8px, env(safe-area-inset-right));
+  translate: 0 -50%;
 }

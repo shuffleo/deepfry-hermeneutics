@@ -12,11 +12,10 @@ import "@/dev/pane.css"
 import { DEMO_KEYS, DEMO_ROWS, type DemoKey, type DemoSettings, type DemoStore } from "./settings"
 import { demoStore } from "./store"
 
-// TL7: the demo's rows in a pane of their own, under ?devmode=true on /demo/ only. It takes the side the analyzer's
-// pane doesn't, so the two never read as one; the analyzer's pane keeps the register's rows, play.frameMs and
-// image.fadeMs among them.
+// TL7: the demo's rows in a pane of their own, under ?devmode=true on /demo/ only. The demo has no developer mode
+// key, so its pane takes the right edge.
 export default function DemoPane() {
-  const [side] = useState(() => (settingsStore().get()["dev.paneSide"] === "right" ? "left" : "right"))
+  const side = "right"
   const [open, setOpen] = useState(() => settingsStore().get()["dev.paneOpen"])
   const aside = useRef<HTMLElement>(null)
   const [host, setHost] = useState<HTMLDivElement | null>(null)
@@ -30,14 +29,13 @@ export default function DemoPane() {
     return () => root.removeAttribute("data-demo-pane")
   }, [open, side])
 
-  const [hide, show] = side === "right" ? (["chevron_right", "chevron_left"] as const) : (["chevron_left", "chevron_right"] as const)
   return (
     <>
-      <aside ref={aside} id="hk-demo-pane" data-dev="pane" data-side={side} aria-label="Demo settings" hidden={!open}>
+      <aside ref={aside} id="hk-demo-pane" data-dev="pane" data-side={side} data-open={open ? "" : undefined} aria-label="Demo settings" inert={!open}>
         <header data-pane-head>
           <h2>Demo settings</h2>
           <Button aria-label="Hide demo settings" aria-expanded aria-controls="hk-demo-pane" data-size="icon" onClick={() => setOpen(false)}>
-            <Icon name={hide} />
+            <Icon name="chevron_right" />
           </Button>
         </header>
         <div data-pane-body>
@@ -49,7 +47,7 @@ export default function DemoPane() {
       </aside>
       {!open && (
         <Button data-dev="pane-tab" data-side={side} data-size="icon" aria-label="Show demo settings" aria-expanded={false} aria-controls="hk-demo-pane" onClick={() => setOpen(true)}>
-          <Icon name={show} />
+          <Icon name="chevron_left" />
         </Button>
       )}
     </>

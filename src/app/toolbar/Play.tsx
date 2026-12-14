@@ -1,21 +1,9 @@
-import { useSyncExternalStore } from "react"
 import { Toggle } from "@ui-sdk/react/toggle"
 import { Tooltip, TooltipContent, TooltipShortcut, TooltipTrigger } from "@ui-sdk/react/tooltip"
-import type { Player } from "@/engine/player"
-import { isRunning } from "@/model/player"
 import { useSetting } from "@/settings/store"
 import { useEditor } from "../context"
-import type { TransportPart } from "./parts"
-
-export function togglePlay(player: Player) {
-  player.send({ type: isRunning(player.snapshot().state) ? "PAUSE" : "PLAY" })
-}
-
-// Reads only whether the player runs, so the key re-renders on play and pause rather than every frame.
-function usePlaying(player: Player) {
-  const read = () => isRunning(player.snapshot().state)
-  return useSyncExternalStore(player.subscribe, read, read)
-}
+import { usePlaying } from "../play"
+import type { ToolbarPart } from "./parts"
 
 // TR1: Space plays and pauses (keys/play.ts); there is no play key unless play.touchKey adds this toggle, for a touch
 // screen with no Space. Its name stays "Play" in both states, and aria-pressed says whether it is playing.
@@ -29,11 +17,9 @@ export function PlayKey() {
   return (
     <Tooltip shortcut="space">
       <TooltipTrigger
-        render={
-          <Toggle data-kit="toggle" data-part="play-toggle" aria-label="Play" pressed={playing} onPressedChange={(next) => player.send({ type: next ? "PLAY" : "PAUSE" })} />
-        }
+        render={<Toggle data-kit="toggle" data-part="key" pressed={playing} onPressedChange={(next) => player.send({ type: next ? "PLAY" : "PAUSE" })} />}
       >
-        PLAY
+        Play
       </TooltipTrigger>
       <TooltipContent data-kit="tooltip">
         {playing ? "Pause" : "Play"} <TooltipShortcut />
@@ -42,4 +28,4 @@ export function PlayKey() {
   )
 }
 
-export const part: TransportPart = { slot: "end", order: 10, Component: PlayToggle }
+export const part: ToolbarPart = { slot: "end", order: 5, Component: PlayToggle, bar: { side: "start", order: 30 } }

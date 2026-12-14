@@ -4,12 +4,12 @@ import { DEFAULTS } from "@/settings/file"
 import { decodeWindow } from "./decode"
 
 const r = (...xs: number[]) => xs.map(round)
-const window = (at: number, layout: "phone" | "tablet" | "short" | "desktop", recent: Round[] = []) =>
-  decodeWindow({ at: round(at), layout, recent, rounds: 50 }, DEFAULTS)
+const window = (at: number, device: "phone" | "tablet" | "desktop", recent: Round[] = []) =>
+  decodeWindow({ at: round(at), device, recent, rounds: 50 }, DEFAULTS)
 
 describe("the decode window (MD5)", () => {
-  it("keeps one frame either side on phones, tablets and short layouts", () => {
-    for (const layout of ["phone", "tablet", "short"] as const) expect(window(10, layout)).toEqual(r(9, 10, 11))
+  it("keeps one frame either side on phones and tablets", () => {
+    for (const device of ["phone", "tablet"] as const) expect(window(10, device)).toEqual(r(9, 10, 11))
   })
 
   it("keeps three either side on desktops", () => {

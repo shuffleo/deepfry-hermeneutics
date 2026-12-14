@@ -3,18 +3,14 @@ import { createPlayer } from "@/engine/engine"
 import type { Player } from "@/engine/player"
 import { decodePoster, posterOf } from "@/engine/poster"
 import { Hardware } from "@/kit/ui/hardware"
-import type { ViewManifest } from "@/model/types"
+import type { Registry, ViewManifest } from "@/model/types"
 import { unreachable } from "@/model/unreachable"
 import { useSettings } from "@/settings/store"
 import "@/styles/layout.css"
+import { Analyzer } from "./analyzer/Analyzer"
+import { useArrangement } from "./arrangement"
 import { Editor as EditorContext } from "./context"
-import { Inspector } from "./inspector/Inspector"
 import { Keymap } from "./keymap"
-import { Stage } from "./Stage"
-import { Timeline } from "./timeline/Timeline"
-import { TopBar } from "./TopBar"
-import { Transport } from "./transport/Transport"
-import { useLayoutClass } from "./useLayoutClass"
 import { useView } from "./view"
 
 // How long the editor waits on the stage's poster before it shows anyway.
@@ -57,18 +53,24 @@ export default function Editor({ onReady, covered = false }: { onReady?: () => v
         </Shell>
       )
     case "ready":
-      return posterReady ? <EditorView manifest={view.view.manifest} player={player!} covered={covered} /> : <Shell covered={covered} />
+      return posterReady ? (
+        <EditorView manifest={view.view.manifest} player={player!} covered={covered} tag={tagOf(view.view.registry, view.view.manifest)} />
+      ) : (
+        <Shell covered={covered} />
+      )
     default:
       return unreachable(view)
   }
 }
 
-export function EditorView({ manifest, player, covered = false }: { manifest: ViewManifest; player: Player; covered?: boolean }) {
+const tagOf = (registry: Registry, manifest: ViewManifest) => registry.models.find((m) => m.M_Id === manifest.view.V_Model)?.M_Tag
+
+export function EditorView({ manifest, player, covered = false, tag }: { manifest: ViewManifest; player: Player; covered?: boolean; tag?: string }) {
   const root = useRef<HTMLDivElement>(null)
-  const arrangement = useLayoutClass(root)
+  const arrangement = useArrangement(root)
   // TR7: the player rebuilds the timeline when play.frameMs changes, keeping the playhead on its frame.
   const timeline = useSyncExternalStore(player.subscribe, player.timeline)
-  const context = useMemo(() => ({ manifest, timeline, player, arrangement }), [manifest, timeline, player, arrangement])
+  const context = useMemo(() => ({ manifest, timeline, player, arrangement, tag }), [manifest, timeline, player, arrangement, tag])
   const { V_Key, V_AspectW, V_AspectH } = manifest.view
   return (
     <Shell
@@ -76,19 +78,13 @@ export function EditorView({ manifest, player, covered = false }: { manifest: Vi
       covered={covered}
       data-view={V_Key}
       data-layout={arrangement.layout}
+      data-device={arrangement.device}
       data-pointer={arrangement.pointer}
+      data-chart={arrangement.chart ? "" : undefined}
       style={{ "--ar-w": V_AspectW, "--ar-h": V_AspectH } as CSSProperties}
     >
       <EditorContext value={context}>
-        <TopBar />
-        <main data-part="app">
-          <div data-region="deck">
-            <Stage />
-            <Transport />
-          </div>
-          <Timeline />
-          <Inspector />
-        </main>
+        <Analyzer />
         {!covered && <Keymap />}
       </EditorContext>
     </Shell>
@@ -103,19 +99,13 @@ export function Shell({ root, covered = false, children, style, ...data }: Shell
   const fallback = useRef<HTMLDivElement>(null)
   const ref = root ?? fallback
   useBrowserChrome(ref, !covered)
-  // L3 and L5 are shares of the app rather than the window, so the dev pane narrows the inspector before the stage,
-  // and the phone stage counts the top bar in the app's height.
-  const shares = {
-    "--panel-share": s["layout.panel.vw"],
-    "--stage-share": s["layout.phone.stageMaxH"],
-  } as CSSProperties
   return (
     <Hardware
       ref={ref}
       data-kit="sheet"
       data-part="editor"
       keyColor={{ l: s["look.keyL"], c: s["look.keyC"], h: s["look.keyH"] }}
-      style={{ ...shares, ...style }}
+      style={style}
       data-covered={covered ? "" : undefined}
       inert={covered}
       {...data}

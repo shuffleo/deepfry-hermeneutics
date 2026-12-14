@@ -16,6 +16,7 @@
     "delete",
     "download",
     "edit",
+    "expand_less",
     "expand_more",
     "filter_center_focus",
     "filter_list",

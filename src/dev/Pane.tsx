@@ -2,15 +2,14 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import * as Essentials from "@tweakpane/plugin-essentials"
 import { CubicBezier, type CubicBezierApi } from "@tweakpane/plugin-essentials"
 import { Pane as Tweakpane, type FolderApi } from "tweakpane"
-import { Drawer, DrawerClose, DrawerContent, DrawerTitle, DrawerTrigger } from "@ui-sdk/react/drawer"
+import { Drawer, DrawerClose, DrawerContent, DrawerTitle } from "@ui-sdk/react/drawer"
 import { Icon } from "@/app/icons/Icon"
-import { useMedia } from "@/app/useMedia"
 import { Button } from "@/kit/ui/button"
 import { unreachable } from "@/model/unreachable"
 import { diffSettings, exportFileName, exportSettings, formatChange, parseSettingsText, sameValue, type Change } from "@/settings/file"
 import { registry, SETTING_KEYS, type SettingKey, type Settings } from "@/settings/registry"
 import { GROUPS, paneLabel, type Entry } from "@/settings/spec"
-import { settingsStore, useSetting, type SettingsStore } from "@/settings/store"
+import { settingsStore, type SettingsStore } from "@/settings/store"
 import { WIRED } from "@/settings/wired"
 import { ACTIONS } from "./actions"
 import { DEV_ROUTES } from "./routes"
@@ -20,62 +19,29 @@ type Status = { message: string; lines?: string[] }
 
 // Survives the drawer unmounting its content on phones.
 const openFolders = new Set<string>()
-// Survives the key moving between the transport and the top bar, which remounts the pane. Without it, an open pane
-// that narrows a tablet to the phone layout would reopen on every remount and flip the layout back and forth.
-let openNow: boolean | undefined
 
-export default function Pane() {
-  const phoneMaxW = useSetting("layout.phoneMaxW")
-  const phone = useMedia(`(width < ${phoneMaxW}px)`)
-  const [open, setOpen] = useState(() => openNow ?? settingsStore().get()["dev.paneOpen"])
-  const onOpenChange = (next: boolean) => {
-    openNow = next
-    setOpen(next)
-  }
-  return phone ? <PhonePane open={open} onOpenChange={onOpenChange} /> : <SidePane open={open} onOpenChange={onOpenChange} />
+type Shell = { open: boolean; onClose: () => void }
+
+// DV4: a side pane that slides in over the page from the right edge in the split arrangement, and a bottom sheet in
+// the sheet arrangement, as Figma's DEV annotation asks. The key opens and closes it with Stats.js.
+export default function Pane({ open, sheet, onClose }: Shell & { sheet: boolean }) {
+  return sheet ? <SheetPane open={open} onClose={onClose} /> : <SidePane open={open} onClose={onClose} />
 }
 
-type Shell = { open: boolean; onOpenChange: (open: boolean) => void }
-
-function SidePane({ open, onOpenChange }: Shell) {
-  const side = useSetting("dev.paneSide")
-  const [hide, show] = side === "right" ? (["chevron_right", "chevron_left"] as const) : (["chevron_left", "chevron_right"] as const)
-  const aside = useRef<HTMLElement>(null)
-
-  // The open pane takes its width from the page instead of covering it, so the transport and the key stay reachable.
-  useEffect(() => {
-    const root = aside.current?.closest('[data-skin="hardware"]')
-    if (!open || !root) return
-    root.setAttribute("data-dev-pane", side)
-    return () => root.removeAttribute("data-dev-pane")
-  }, [open, side])
-
+function SidePane({ open }: Shell) {
   return (
-    <>
-      <aside ref={aside} id="hk-pane" data-dev="pane" data-side={side} aria-label="Settings" hidden={!open}>
-        <header data-pane-head>
-          <h2>Settings</h2>
-          <Button aria-label="Hide settings" aria-expanded aria-controls="hk-pane" data-size="icon" onClick={() => onOpenChange(false)}>
-            <Icon name={hide} />
-          </Button>
-        </header>
-        <PaneBody />
-      </aside>
-      {!open && (
-        <Button data-dev="pane-tab" data-side={side} data-size="icon" aria-label="Show settings" aria-expanded={false} aria-controls="hk-pane" onClick={() => onOpenChange(true)}>
-          <Icon name={show} />
-        </Button>
-      )}
-    </>
+    <aside id="hk-pane" data-dev="pane" data-side="right" data-open={open ? "" : undefined} aria-label="Settings" inert={!open}>
+      <header data-pane-head>
+        <h2>Settings</h2>
+      </header>
+      <PaneBody />
+    </aside>
   )
 }
 
-function PhonePane({ open, onOpenChange }: Shell) {
+function SheetPane({ open, onClose }: Shell) {
   return (
-    <Drawer open={open} onOpenChange={(next) => onOpenChange(next)} driver="pointer" modal={false}>
-      <DrawerTrigger data-kit="button" data-dev="pane-tab" data-side="bottom" aria-label="Show settings">
-        settings
-      </DrawerTrigger>
+    <Drawer open={open} onOpenChange={(next) => !next && onClose()} driver="pointer" modal={false}>
       <DrawerContent data-dev="pane" data-side="bottom" initialFocus="content">
         <header data-pane-head>
           <DrawerTitle>Settings</DrawerTitle>

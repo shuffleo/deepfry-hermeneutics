@@ -107,50 +107,21 @@ describe("the inspector's Inspect", () => {
     expect(inspector.shownNote()).toEqual({ id: "n003", area })
   })
 
-  it("scrubs to a note with no area and clears any other inspection", () => {
-    const { sent, inspector } = setup()
-    inspector.tapStat("neon-sign")
+  it("scrubs to a finding with no area and clears the inspected one", () => {
+    const { sent, inspector } = setup({ reducedMotion: true })
+    inspector.tapNote(withArea)
     inspector.tapNote(plain)
-    expect(sent).toEqual([{ type: "TAP", to: 1, pos: 0 }])
+    expect(sent.at(-1)).toEqual({ type: "TAP", to: 1, pos: 0 })
     expect(inspector.state()).toEqual({ tag: "none" })
   })
 
-  it("moves a stat inspection to another row, clears it on a second tap, on play and on Esc", () => {
-    const { player, inspector } = setup()
-    inspector.tapStat("neon-sign")
-    expect(inspector.state()).toEqual({ tag: "stat", label: "neon-sign" })
-    inspector.tapStat("lion-dance")
-    expect(inspector.state()).toEqual({ tag: "stat", label: "lion-dance" })
-    inspector.tapStat("lion-dance")
-    expect(inspector.state()).toEqual({ tag: "none" })
-
-    inspector.tapStat("neon-sign")
-    player.send({ type: "PLAY" })
-    expect(inspector.state()).toEqual({ tag: "none" })
-    player.send({ type: "PAUSE" })
-
-    inspector.tapStat("neon-sign")
-    inspector.escape()
-    expect(inspector.state()).toEqual({ tag: "none" })
-  })
-
-  it("keeps a stat inspection through steps and scrubs, so its boxes follow the playhead", () => {
-    const { player, advance, inspector } = setup()
-    inspector.tapStat("neon-sign")
-    player.send({ type: "STEP", dir: 1 })
-    advance(1000)
-    player.send({ type: "TAP", to: round(20) })
-    advance(1000)
-    expect(inspector.state()).toEqual({ tag: "stat", label: "neon-sign" })
-  })
-
-  it("tells subscribers about each change, and only then", () => {
+  it("tells subscribers about each change, and only then: inspected, landed, cleared", () => {
     const { inspector } = setup()
     let calls = 0
     inspector.subscribe(() => calls++)
-    inspector.tapStat("neon-sign")
+    inspector.tapNote(withArea)
     inspector.escape()
     inspector.escape()
-    expect(calls).toBe(2)
+    expect(calls).toBe(3)
   })
 })

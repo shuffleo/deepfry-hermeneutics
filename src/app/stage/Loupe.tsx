@@ -9,7 +9,7 @@ import {
 import { useSetting } from "@/settings/store"
 import "@/styles/loupe.css"
 import { useEditor } from "../context"
-import { useInspector } from "../inspector/inspect"
+import { useInspector } from "../analyzer/inspect"
 import {
   followInspector,
   loupeName,

@@ -7,7 +7,7 @@ import { msOf } from "@/model/timeline"
 import { ms, round, type Note, type ViewManifest } from "@/model/types"
 import { settingsStore } from "@/settings/store"
 import { EditorView } from "../Editor"
-import { inspectorOf } from "../inspector/inspect"
+import { inspectorOf } from "../analyzer/inspect"
 import { loupeOf } from "../loupe"
 
 const held = { state: { tag: "paused", at: ms(0) }, at: ms(0) } as const
@@ -198,14 +198,6 @@ describe("the loupe and the inspected note", () => {
     expect(loupe.state()).toMatchObject({ by: { note: "n003" } })
     fireEvent.click(key())
     expect(magnifier()).toBeNull()
-    expect(inspector.state()).toEqual({ tag: "none" })
-  })
-
-  it("clears a label's boxes on Esc from the user's own loupe", () => {
-    const { inspector } = parked()
-    act(() => inspector.tapStat("crowd"))
-    fireEvent.keyDown(document.body, { key: "l", code: "KeyL" })
-    fireEvent.keyDown(magnifier()!, { key: "Escape", code: "Escape" })
     expect(inspector.state()).toEqual({ tag: "none" })
   })
 

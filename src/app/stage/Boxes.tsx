@@ -1,11 +1,11 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react"
 import { FIT, frameToStage, type Rect } from "@/model/geometry"
-import { boxesAt } from "@/model/stats"
+import { bboxesOn, bboxStatus } from "@/model/stats"
 import { round, type Box } from "@/model/types"
 import { useSetting } from "@/settings/store"
 import { useEditor } from "../context"
-import { useInspect } from "../inspector/inspect"
-import { useOnFrame } from "../inspector/playhead"
+import { useOnFrame } from "../analyzer/playhead"
+import { useBbox } from "../bbox"
 import type { Overlay } from "./overlays"
 import "./boxes.css"
 
@@ -49,44 +49,68 @@ const toStage = (b: Box, frame: Rect) => {
   return { x: a.x, y: a.y, w: z.x - a.x, h: z.y - a.y }
 }
 
-// ST7, ST8: the inspected label's boxes on the frame the playhead rests on, in its color; none between frames.
+// ST1 to ST4, ST6: with BBOX on, every box of the labels bbox.show picks over the confidence floor, on the frame the
+// playhead rests on, each in its label's color with a chip naming it. Boxes belong to frames, so none show between
+// them. The layer is decorative; a polite status line says what it shows.
 function Boxes() {
   const { manifest } = useEditor()
-  const inspect = useInspect()
-  const onFrame = useOnFrame()
+  const on = useBbox()
+  const show = useSetting("bbox.show")
+  const minConf = useSetting("bbox.minConf")
   const strokePx = useSetting("overlay.strokePx")
   const fill = useSetting("overlay.fill")
   const chips = useSetting("overlay.chips")
+  const onFrame = useOnFrame()
   const layer = useRef<HTMLDivElement>(null)
   const frame = useFrameRect(layer)
 
-  const label = inspect.tag === "stat" ? manifest.statLabels.find((l) => l.L_Id === inspect.label) : undefined
-  const boxes = label && onFrame > 0 ? boxesAt(manifest.stats, label.L_Id, round(onFrame)).map((b) => toStage(b, frame)) : []
-  const status = label && onFrame > 0 ? `${label.L_Name}: ${boxes.length || "none"} marked on frame ${onFrame}.` : ""
+  const drawn = on && onFrame > 0 ? bboxesOn(manifest.statLabels, manifest.stats, round(onFrame), show, minConf) : []
+  const status = on && onFrame > 0 ? bboxStatus(drawn, round(onFrame)) : ""
 
   return (
     <div ref={layer} data-part="box-layer">
-      {label && boxes.length > 0 && (
-        <div data-part="boxes" aria-hidden style={{ "--box": label.L_Color, "--box-ink": inkOn(label.L_Color) } as CSSProperties}>
+      {drawn.length > 0 && (
+        <div data-part="boxes" aria-hidden>
           <svg>
-            {boxes.map((b, i) => (
-              <rect key={i} data-part="box" x={b.x} y={b.y} width={b.w} height={b.h} strokeWidth={strokePx} fillOpacity={fill / 100} />
-            ))}
+            {drawn.map(({ label, box }, i) => {
+              const b = toStage(box, frame)
+              return (
+                <rect
+                  key={i}
+                  data-part="box"
+                  data-label={label.L_Id}
+                  x={b.x}
+                  y={b.y}
+                  width={b.w}
+                  height={b.h}
+                  style={{ "--box": label.L_Color } as CSSProperties}
+                  strokeWidth={strokePx}
+                  fillOpacity={fill / 100}
+                />
+              )
+            })}
           </svg>
           {chips &&
-            boxes.map((b, i) => (
-              <span
-                key={i}
-                data-part="chip"
-                style={{
-                  left: Math.min(Math.max(b.x, frame.x), frame.x + frame.w),
-                  top: Math.min(Math.max(b.y, frame.y), frame.y + frame.h - CHIP_H),
-                  maxWidth: Math.max(0, frame.x + frame.w - Math.max(b.x, frame.x)),
-                }}
-              >
-                {label.L_Name}
-              </span>
-            ))}
+            drawn.map(({ label, box }, i) => {
+              const b = toStage(box, frame)
+              return (
+                <span
+                  key={i}
+                  data-part="chip"
+                  style={
+                    {
+                      "--box": label.L_Color,
+                      "--box-ink": inkOn(label.L_Color),
+                      left: Math.min(Math.max(b.x, frame.x), frame.x + frame.w),
+                      top: Math.min(Math.max(b.y, frame.y), frame.y + frame.h - CHIP_H),
+                      maxWidth: Math.max(0, frame.x + frame.w - Math.max(b.x, frame.x)),
+                    } as CSSProperties
+                  }
+                >
+                  {label.L_Name}
+                </span>
+              )
+            })}
         </div>
       )}
       <span role="status" className="sr-only">
