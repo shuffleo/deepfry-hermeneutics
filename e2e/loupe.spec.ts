@@ -5,6 +5,7 @@ import { round } from "../src/model/types"
 import { DEFAULTS } from "../src/settings/file"
 import { expect, test, VIEWS } from "./fixtures"
 import { engine, manifestOf } from "./probes/engine"
+import { inspector, isPhone } from "./probes/panel"
 import { timeline } from "./probes/timeline"
 import {
   droppedShare,
@@ -249,16 +250,50 @@ test.describe("@loupe", () => {
     expect((await e.position()).at, "the playhead stays on R20").toBe(startOf(tl, r))
     await expect(magnifier(page)).toHaveCount(1)
   })
+
+  // PN4: n003 (R11) and n008 (R36) carry areas.
+  test("a note with an area borrows the loupe once its scrub lands, and Esc on the magnifier ends the inspection with it", async ({ page, open }) => {
+    await open()
+    await engine(page).ready()
+    const notes = inspector(page)
+    await notes.noteRow("n003").click()
+    await waitShown(page, { x: 0.5, y: 0.35 })
+    await expect(magnifier(page)).toHaveAccessibleName("Magnifier at 50% across, 35% down, 2.5 times")
+    // The page's Esc ends the inspection, and the loupe goes back to what the user had: nothing.
+    await page.keyboard.press("Escape")
+    await waitHidden(page)
+
+    await notes.noteRow("n008").click()
+    await waitShown(page, { x: 0.3, y: 0.6 })
+    await magnifier(page).focus()
+    await page.keyboard.press("Escape")
+    await waitHidden(page)
+    await expect(loupeKey(page)).toBeFocused()
+    // A tap on the note being inspected clears it, so this one shows the loupe only if Esc ended the inspection.
+    await notes.noteRow("n008").click()
+    await waitShown(page, { x: 0.3, y: 0.6 })
+    await page.getByRole("button", { name: "Play" }).click()
+    await waitHidden(page)
+    await page.getByRole("button", { name: "Play" }).click()
+  })
 })
 
 test.describe("@loupe on touch", () => {
-  test("touch profiles find no loupe key and no loupe", async ({ page, open }, info) => {
+  test("touch profiles find no loupe key, and a note with an area still shows its loupe", async ({ page, open }, info) => {
     test.skip(!info.project.use.hasTouch, "the loupe key is for fine pointers (LP1)")
     test.skip(info.project.name.endsWith(":video"), "the loupe does not depend on the media tier")
     await open()
     await expect(page.getByRole("button", { name: "Play" })).toBeVisible()
     await expect(loupeKey(page)).toHaveCount(0)
     await expect(magnifier(page)).toHaveCount(0)
+
+    // PN4 holds on every device.
+    await engine(page).ready()
+    if (isPhone(info)) await page.getByRole("button", { name: "All notes" }).click()
+    await inspector(page).noteRow("n003").click()
+    await waitShown(page, { x: 0.5, y: 0.35 })
+    // The phone's notes sheet hides the rest of the page from assistive tech while it is open, so read the label itself.
+    await expect(page.locator('[data-part="loupe"]')).toHaveAttribute("aria-label", "Magnifier at 50% across, 35% down, 2.5 times")
   })
 })
 

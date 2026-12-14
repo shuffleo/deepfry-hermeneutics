@@ -1,10 +1,13 @@
 import { act, fireEvent, render, screen } from "@testing-library/react"
 import { gsap } from "gsap"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import type { Player } from "@/engine/player"
+import type { Player, TransportEvent } from "@/engine/player"
 import { hkManifest } from "@/model/fixtures"
-import { ms } from "@/model/types"
+import { buildTimeline, msOf } from "@/model/timeline"
+import { ms, round, type Note, type ViewManifest } from "@/model/types"
+import { settingsStore } from "@/settings/store"
 import { EditorView } from "../Editor"
+import { inspectorOf } from "../inspector/inspect"
 import { loupeOf } from "../loupe"
 
 const held = { state: { tag: "paused", at: ms(0) }, at: ms(0) } as const
@@ -135,6 +138,85 @@ describe("the loupe on a fine pointer", () => {
     expect(loupe.presented()).toBeNull()
     expect(magnifier()).toBeNull()
     expect(document.querySelectorAll("[inert]")).toHaveLength(0)
+  })
+})
+
+// PN4: a note with an area borrows the loupe once its scrub lands, and the two clear together.
+describe("the loupe and the inspected note", () => {
+  const area = { x: 0.5, y: 0.35, r: 0.16, zoom: 2.5 }
+  const n003: Note = { N_Id: "n003", N_At: { round: round(11), pos: 0 }, N_Kind: "shown", N_Body: "n003", N_Area: area }
+  const manifest: ViewManifest = { ...hkManifest, notes: [n003] }
+
+  // Already paused on n003's anchor, so a tap on the note lands at once.
+  function parked() {
+    const at = msOf(buildTimeline(manifest.transitions), n003.N_At)
+    const snapshot = { state: { tag: "paused", at }, at } as const
+    const transport = new Set<(e: TransportEvent) => void>()
+    const player: Player = {
+      ...stillPlayer(),
+      snapshot: () => snapshot,
+      onTransport(fn) {
+        transport.add(fn)
+        return () => transport.delete(fn)
+      },
+    }
+    // The loupe hears play before the inspector does, the order in which a borrowed loupe could hand back after LP11.
+    const loupe = loupeOf(player, manifest)
+    render(<EditorView manifest={manifest} player={player} />)
+    const play = () => act(() => transport.forEach((fn) => fn({ type: "play", at, anchor: n003.N_At, rate: 1 })))
+    return { inspector: inspectorOf(player, manifest), loupe, play }
+  }
+
+  beforeEach(() => pointer(true))
+  afterEach(() => {
+    motion()
+    settingsStore().reset()
+    vi.restoreAllMocks()
+  })
+
+  it("shows the note's area once its scrub lands, and Esc on the magnifier clears the inspection too", () => {
+    const { inspector } = parked()
+    act(() => inspector.tapNote(n003))
+    expect(magnifier()).toHaveAccessibleName("Magnifier at 50% across, 35% down, 2.5 times")
+    fireEvent.keyDown(magnifier()!, { key: "Escape", code: "Escape" })
+    motion()
+    expect(magnifier()).toBeNull()
+    expect(inspector.state()).toEqual({ tag: "none" })
+  })
+
+  it("hands the user's loupe back when the inspection clears, and ends the inspection when the key hides it", () => {
+    const { inspector, loupe } = parked()
+    fireEvent.click(key())
+    act(() => inspector.tapNote(n003))
+    expect(magnifier()).toHaveAccessibleName("Magnifier at 50% across, 35% down, 2.5 times")
+    act(() => inspector.escape())
+    motion()
+    expect(magnifier()).toHaveAccessibleName("Magnifier at 50% across, 50% down, 2.5 times")
+
+    act(() => inspector.tapNote(n003))
+    expect(loupe.state()).toMatchObject({ by: { note: "n003" } })
+    fireEvent.click(key())
+    expect(magnifier()).toBeNull()
+    expect(inspector.state()).toEqual({ tag: "none" })
+  })
+
+  it("clears a label's boxes on Esc from the user's own loupe", () => {
+    const { inspector } = parked()
+    act(() => inspector.tapStat("crowd"))
+    fireEvent.keyDown(document.body, { key: "l", code: "KeyL" })
+    fireEvent.keyDown(magnifier()!, { key: "Escape", code: "Escape" })
+    expect(inspector.state()).toEqual({ tag: "none" })
+  })
+
+  it("with loupe.persist off, play takes the user's loupe even while a note has it on loan", () => {
+    settingsStore().set("loupe.persist", false)
+    const { inspector, play } = parked()
+    fireEvent.click(key())
+    act(() => inspector.tapNote(n003))
+    play()
+    motion()
+    expect(magnifier()).toBeNull()
+    expect(inspector.state()).toEqual({ tag: "none" })
   })
 })
 

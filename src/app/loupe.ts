@@ -8,6 +8,7 @@ import type { Area, ViewManifest } from "@/model/types"
 import { registry, type Settings } from "@/settings/registry"
 import { settingsStore, type SettingsStore } from "@/settings/store"
 import { useEditor } from "./context"
+import type { Inspector } from "./inspector/inspect"
 
 // What the stage draws and the DOM follows this frame: the loupe's spot in frame units, its scale-in and its fade.
 export type Presented = { x: number; y: number; r: number; zoom: number; exp: number; scale: number; opacity: number }
@@ -123,9 +124,10 @@ export function createLoupe(
     for (const fn of listeners) fn()
   }
 
-  // LP11: with `loupe.persist` off, the user's loupe goes when the playhead moves.
+  // LP11: with `loupe.persist` off, the user's loupe goes when the playhead moves, along with any note it is lent to,
+  // whose inspection the move ends.
   player.onTransport((t) => {
-    if (settings.get()["loupe.persist"] || state.tag !== "shown" || state.by !== "user") return
+    if (settings.get()["loupe.persist"] || state.tag !== "shown") return
     if (t.type === "play" || t.type === "seek" || t.type === "scrub-start") send({ type: "HIDE" })
   })
 
@@ -158,7 +160,33 @@ export function createLoupe(
 
 const loupes = new WeakMap<Player, LoupeController>()
 
-// The editor's one loupe, shared by the key, the shortcut, the stage overlays and, later, the notes list.
+// PN4: a note's area borrows the loupe once the inspector shows it, and the two clear together: the loupe hands back
+// when the inspection ends, and the inspection ends when the loupe stops showing the note.
+export function followInspector(loupe: LoupeController, inspector: Inspector): () => void {
+  const lentTo = () => {
+    const s = loupe.state()
+    return s.tag === "shown" && s.by !== "user" ? s.by.note : null
+  }
+  const fromInspector = () => {
+    const shown = inspector.shownNote()
+    if (shown) {
+      if (lentTo() !== shown.id) loupe.note(shown.id, shown.area)
+    } else if (lentTo() !== null) loupe.clearNote()
+  }
+  const fromLoupe = () => {
+    const shown = inspector.shownNote()
+    if (shown && lentTo() !== shown.id) inspector.escape()
+  }
+  fromInspector()
+  const offInspector = inspector.subscribe(fromInspector)
+  const offLoupe = loupe.subscribe(fromLoupe)
+  return () => {
+    offInspector()
+    offLoupe()
+  }
+}
+
+// The editor's one loupe, shared by the key, the shortcut, the stage overlays and the notes list.
 export function loupeOf(player: Player, manifest: ViewManifest): LoupeController {
   let l = loupes.get(player)
   if (!l) {

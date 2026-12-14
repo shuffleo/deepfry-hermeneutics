@@ -9,7 +9,15 @@ import {
 import { useSetting } from "@/settings/store"
 import "@/styles/loupe.css"
 import { useEditor } from "../context"
-import { loupeName, placeLoupe, useLoupeController, useLoupeState, type LoupeController } from "../loupe"
+import { useInspector } from "../inspector/inspect"
+import {
+  followInspector,
+  loupeName,
+  placeLoupe,
+  useLoupeController,
+  useLoupeState,
+  type LoupeController,
+} from "../loupe"
 import type { Overlay } from "./overlays"
 
 const ARROWS: Record<string, [-1 | 0 | 1, -1 | 0 | 1]> = {
@@ -91,6 +99,7 @@ function Surface({ controller }: { controller: LoupeController }) {
 // LP9: one focusable element over the lens, named by where it stands. The lens itself is drawn by the stage. Its
 // name follows the loupe outside React, so a drag renders nothing per move.
 function Magnifier({ controller, draggable }: { controller: LoupeController; draggable: boolean }) {
+  const inspector = useInspector()
   const spot = useRef<HTMLDivElement>(null)
   const ring = useRef<HTMLDivElement>(null)
   const drag = useRef<{ id: number; dx: number; dy: number; rect: DOMRect; release: () => void } | null>(null)
@@ -149,6 +158,7 @@ function Magnifier({ controller, draggable }: { controller: LoupeController; dra
     else if (e.key === "[") controller.send({ type: "RESIZE", r: s.area.r - RADIUS_KEY_STEP })
     else if (e.key === "Escape") {
       controller.send({ type: "ESC" })
+      inspector.escape()
       controller.refs.key?.focus()
     } else return
     // Handled here, so the page's shortcuts, like the frame-step arrows, never see it.
@@ -207,8 +217,10 @@ function Magnifier({ controller, draggable }: { controller: LoupeController; dra
 function Loupe() {
   const { arrangement } = useEditor()
   const controller = useLoupeController()
+  const inspector = useInspector()
   const shown = useLoupeState(controller, (s) => s.tag === "shown")
   const fine = arrangement.pointer === "fine"
+  useEffect(() => followInspector(controller, inspector), [controller, inspector])
   return (
     <>
       {fine && <Surface controller={controller} />}
