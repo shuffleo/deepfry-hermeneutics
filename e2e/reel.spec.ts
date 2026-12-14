@@ -25,6 +25,10 @@ async function landed(page: Page, tl: Timeline, timeout: number) {
 }
 
 test.describe("@reel", () => {
+  test.beforeEach(({ browserName }) => {
+    test.slow(browserName === "webkit", "software WebKit draws about a frame a second")
+  })
+
   test("a flick moves the reel under the playhead and snaps to a frame", async ({ page, open, media, browserName }, info) => {
     test.skip(!info.project.use.hasTouch, "the reel is the touch profiles' timeline")
     const e = engine(page)
@@ -68,9 +72,18 @@ test.describe("@reel", () => {
 
     await touch(page, "touchstart", at)
     await expect.poll(async () => (await e.position()).tag).toBe("scrubbing")
-    const held = (await e.position()).at
-    await page.waitForTimeout(DEFAULTS["scrub.idleMs"] * 3)
-    expect((await e.position()).at, "the playhead holds under the finger").toBe(held)
+    // Snapping switches on with the touch, so WebKit first pulls the reel onto the nearest frame; then it holds.
+    await expect
+      .poll(
+        async () => {
+          const before = (await e.position()).at
+          await page.waitForTimeout(DEFAULTS["scrub.idleMs"] * 3)
+          const { tag, at } = await e.position()
+          return { tag, moved: at - before }
+        },
+        { message: "the playhead holds under the finger", timeout: SETTLE_MS.webkit },
+      )
+      .toEqual({ tag: "scrubbing", moved: 0 })
     await t.scroller.evaluate((el) => {
       const tile = el.querySelector("[data-tile]")!.getBoundingClientRect().width
       el.scrollLeft = 3 * tile

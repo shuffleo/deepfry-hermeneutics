@@ -5,11 +5,13 @@ import { engine } from "./probes/engine"
 import { SETTLE_MS, settledOn, timeline, timelineOf } from "./probes/timeline"
 
 test.describe("@skim", () => {
-  test.beforeEach(({}, info) => {
+  test.beforeEach(({ browserName }, info) => {
     test.skip(!!info.project.use.hasTouch, "skim needs a hovering fine pointer")
+    test.slow(browserName === "webkit", "software WebKit draws about a frame a second")
   })
 
-  test("hovering shows frames on the stage while the playhead stays put, and leaving returns to the playhead", async ({ page, open, media }) => {
+  test("hovering shows frames on the stage while the playhead stays put, and leaving returns to the playhead", async ({ page, open, media, browserName }) => {
+    const wait = { timeout: browserName === "webkit" ? SETTLE_MS.webkit : SETTLE_MS.default }
     const e = engine(page)
     const t = timeline(page)
     await open()
@@ -24,7 +26,7 @@ test.describe("@skim", () => {
       const p = await t.stripPoint(near, rounds)
       await page.mouse.move(p.x, p.y, { steps: 4 })
       const at = msOf(tl, anchorOfAxis(p.axis))
-      await expect.poll(async () => (await e.last())?.requested, { message: `the stage shows axis ${p.axis}` }).toBeCloseTo(at, 0)
+      await expect.poll(async () => (await e.last())?.requested, { message: `the stage shows axis ${p.axis}`, ...wait }).toBeCloseTo(at, 0)
       await expect(t.slider, "the playhead's value text stays put").toHaveAttribute("aria-valuetext", valueText!)
       expect((await e.position()).at).toBe(0)
       await expect(skimmer).toBeVisible()
@@ -35,12 +37,12 @@ test.describe("@skim", () => {
     }
 
     await page.mouse.move(box.x + box.width / 2, box.y - 120, { steps: 2 })
-    await expect.poll(async () => (await e.last())?.requested, { message: "the stage returns to the playhead" }).toBe(0)
-    await expect.poll(async () => (await e.last())?.source).toBe("still")
+    await expect.poll(async () => (await e.last())?.requested, { message: "the stage returns to the playhead", ...wait }).toBe(0)
+    await expect.poll(async () => (await e.last())?.source, wait).toBe("still")
     await expect(skimmer).toBeHidden()
     await expect(lcd).not.toHaveAttribute("data-skim")
     await expect(lcd.locator('[data-kit="lcd-lit"]')).toHaveText(frameNumber(tl, startOf(tl, 1)))
-    await expect(page.locator('[data-part="stage-fade"]'), "the fade back ends").toHaveCount(0)
+    await expect(page.locator('[data-part="stage-fade"]'), "the fade back ends").toHaveCount(0, wait)
   })
 
   test("leaving fades the skim frame out over skim.leaveMs", async ({ page, open, browserName }) => {
@@ -65,6 +67,7 @@ test.describe("@skim", () => {
   })
 
   test("a click commits the skim position and settles on the nearest frame without jumping back", async ({ page, open, media, browserName }) => {
+    const wait = { timeout: browserName === "webkit" ? SETTLE_MS.webkit : SETTLE_MS.default }
     const e = engine(page)
     const t = timeline(page)
     await open()
@@ -73,7 +76,7 @@ test.describe("@skim", () => {
     const p = await t.stripPoint(20.4, rounds)
     const { axis } = p
     await page.mouse.move(p.x, p.y, { steps: 4 })
-    await expect.poll(async () => (await e.last())?.requested).toBeCloseTo(msOf(tl, anchorOfAxis(axis)), 0)
+    await expect.poll(async () => (await e.last())?.requested, wait).toBeCloseTo(msOf(tl, anchorOfAxis(axis)), 0)
     await e.reset()
     await page.mouse.down()
     await page.mouse.up()
@@ -85,7 +88,8 @@ test.describe("@skim", () => {
     expect(Math.min(...axes), "the stage never jumps back").toBeGreaterThanOrEqual(Math.min(axis, r - 1) - 0.01)
   })
 
-  test("Space while skimming plays from the skimmer", async ({ page, open, media }) => {
+  test("Space while skimming plays from the skimmer", async ({ page, open, media, browserName }) => {
+    const wait = { timeout: browserName === "webkit" ? SETTLE_MS.webkit : SETTLE_MS.default }
     const e = engine(page)
     const t = timeline(page)
     await open()
@@ -94,7 +98,7 @@ test.describe("@skim", () => {
     const p = await t.stripPoint(29, rounds)
     const skimAt = msOf(tl, anchorOfAxis(p.axis))
     await page.mouse.move(p.x, p.y, { steps: 4 })
-    await expect.poll(async () => (await e.last())?.requested).toBeCloseTo(skimAt, 0)
+    await expect.poll(async () => (await e.last())?.requested, wait).toBeCloseTo(skimAt, 0)
     await page.keyboard.press("Space")
     await expect
       .poll(async () => {
