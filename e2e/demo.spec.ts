@@ -23,7 +23,7 @@ test.describe("@demo", () => {
     await demo(demoPageFor(info))
     await e.ready()
     const play = page.getByRole("button", { name: "Play" })
-    await expect(play).toHaveText("PLAY")
+    await expect(play).toHaveText("PLAY", { useInnerText: true })
     await pressSpace(page)
     await expect.poll(async () => (await e.position()).tag).toBe("playing")
     await expect(play).toHaveAttribute("aria-pressed", "true")

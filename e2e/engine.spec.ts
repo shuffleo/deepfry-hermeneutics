@@ -49,7 +49,7 @@ test.describe("@engine", () => {
     await open()
     await e.ready()
     await settled()
-    const rect = (await page.locator('[data-kit="display-screen"]').boundingBox())!
+    const rect = (await page.locator('[data-region="stage"] [data-kit="display-screen"]').boundingBox())!
     const frames = await screencast(page, rect, async () => {
       await page.reload()
       await e.ready()
