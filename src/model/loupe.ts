@@ -1,5 +1,17 @@
+import type { Ease } from "./ease.ts"
 import type { Area } from "./types.ts"
 import { unreachable } from "./unreachable.ts"
+
+// The Loupe section: a press and release that moves under 4 px is a click, and a click glides the loupe to its spot
+// over 160 ms on the kit's --ease-settle.
+export const CLICK_SLOP_PX = 4
+export const GLIDE_MS = 160
+export const EASE_SETTLE: Ease = [0.2, 0.8, 0.2, 1]
+// LP9's + and -, [ and ], and the wheel: zoom and distortion step by a factor, the radius by a share of the width.
+export const ZOOM_KEY_FACTOR = 1.25
+export const RADIUS_KEY_STEP = 0.02
+// Wheel pixels per doubling of the zoom or distortion, and per doubling of the radius.
+export const WHEEL_PX_PER_DOUBLING = 240
 
 type Shown = { tag: "shown"; area: Area; exp: number; by: "user" | { note: string }; dragging: boolean }
 // Where the user's loupe last stood, so the key brings it back there.

@@ -1,0 +1,30 @@
+import type { SettingKey } from "../registry.ts"
+
+// The Loupe and Hover groups (LP, HV) and the "+" label (DL6), live from pr-09.
+export const wired = [
+  "loupe.inMs",
+  "loupe.overshoot",
+  "loupe.outMs",
+  "loupe.radius",
+  "loupe.zoom",
+  "loupe.zoomMax",
+  "loupe.exp",
+  "loupe.rimPx",
+  "loupe.rimColor",
+  "loupe.shadow",
+  "loupe.highlight",
+  "loupe.readout",
+  "loupe.keyStep",
+  "loupe.keyStepShift",
+  "loupe.crosshair",
+  "loupe.persist",
+  "hover.enabled",
+  "hover.grid",
+  "hover.radius",
+  "hover.strength",
+  "hover.aberration",
+  "hover.trail",
+  "delight.plusCursor",
+  "delight.plusOffsetPx",
+  "delight.plusLagMs",
+] as const satisfies readonly SettingKey[]

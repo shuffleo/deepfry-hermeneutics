@@ -57,8 +57,6 @@ type Frame = { pass: Pass; source: FrameSource; shown: Ms }
 const TOUCH_CLIPS_AHEAD = 10
 // Presented frames kept for the probe: more than one full play at 60 Hz.
 const PRESENTED_MAX = 20_000
-// The hover cue's longest step, so a frame after a long idle relaxes it by one frame's worth, not all at once.
-const HOVER_STEP_MAX_MS = 50
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)"
 
 const fetchBlob = async (url: string, signal: AbortSignal) => {
@@ -257,7 +255,9 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
       lensInfo = { ...lens, source: zoom ? "zoom" : "stage", settledAt, zoomAt }
     }
 
-    if (hoverOn()) field.step(Math.min(HOVER_STEP_MAX_MS, Math.max(0, now - hoverAt)), hoverConfig(s))
+    // The trail fades in wall time, so a slow renderer clears it as soon as a fast one; a push from rest restarts the
+    // clock in input().
+    if (hoverOn()) field.step(Math.max(0, now - hoverAt), hoverConfig(s))
     else field.clear()
     hoverAt = now
     hoverDrawn = field.energy() > 0
