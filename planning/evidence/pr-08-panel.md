@@ -12,6 +12,7 @@ Measured on a 4-core, 15 GB Linux VM against `pnpm preview` with Playwright 1.66
 | Playwright, all 10 projects, 2 workers, at `f70c736` | 406 passed, 203 skipped, 1 failed in 26.6 min. The failure was pr-05's flaky fast scrub, below |
 | `@scrub`, `@notes`, `@stats`, `@overlay`, `@delight` and `@interrupt` on all 10 projects after merging pr-05 at `2a18be6` (`7c6f7fa`) | 110 passed, 100 skipped, none failed in 11.2 min |
 | After merging pr-05 at `504b19f` (`6a9386e`), which defers fetch-failure reports: `@devmode` on all 10 projects, `@engine` and `@notes` on Firefox | 30 passed; 11 passed, 5 skipped |
+| After merging `main` with pr-12 and pr-13's intro (`02b52ca`): `tsc -b`, Vitest, `pnpm size`, and the panel, intro, outro, flash and layout specs on all 10 projects | clean; 360 tests in 48 files; 95.2 KB initial JS; 227 passed, 253 skipped, none failed in 12.1 min |
 
 ### CI time
 
