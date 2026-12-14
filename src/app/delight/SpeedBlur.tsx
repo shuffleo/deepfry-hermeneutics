@@ -11,8 +11,7 @@ import { stepSpring, type SpringConfig, type SpringState } from "@/motion/spring
 export const VELOCITY_SPRING: SpringConfig = { damping: 50, stiffness: 400 }
 const SMEAR = { w: 96, h: 8, via: 64 }
 
-// A still copy of `src` smeared top to bottom, over the reply. Its opacity is the thread's `--smear`, which only the
-// newest turns take up (gemini.css).
+// A still copy of `src` smeared top to bottom, over the reply, hidden until the speed run shows it.
 export function Smear({ src }: { src: HTMLImageElement }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
@@ -76,6 +75,10 @@ export type SpeedRun = {
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x))
 
+// The smears that show: the newest turns'. Their opacity is written on each one, since a custom property on the thread
+// would restyle all of its turns every frame.
+const SHOWN = '[data-part="turn"]:nth-last-child(-n + 3) [data-layer="smear"]'
+
 function yAt(a: Args, at: number) {
   const r = Math.floor(at)
   const f = at - r
@@ -99,7 +102,8 @@ export function useSpeedRun(a: Args): SpeedRun {
     let smear: SpringState = { x: 0, v: 0 }
     let warp: SpringState = { x: 0, v: 0 }
     let lastY: number | null = null
-    const written = { smear: 0, warp: 0 }
+    const written = { warp: 0 }
+    const smears = new Map<HTMLElement, string>()
     const tick = (_time: number, deltaMs: number) => {
       const x = io.current
       const box = x.content.current
@@ -123,10 +127,17 @@ export function useSpeedRun(a: Args): SpeedRun {
       }
       smear = stepSpring(smear, gl ? smearOf(v, x.config) : 0, deltaMs, VELOCITY_SPRING)
       warp = stepSpring(warp, speedOf(round, Math.max(x.pace(), v), x.config), deltaMs, VELOCITY_SPRING)
-      const s = clamp01(smear.x)
-      if (Math.abs(s - written.smear) > 0.002 || (s === 0 && written.smear !== 0)) {
-        written.smear = s
-        box.style.setProperty("--smear", s.toFixed(3))
+      const s = clamp01(smear.x).toFixed(2)
+      const shown = new Set(box.querySelectorAll<HTMLElement>(SHOWN))
+      for (const el of smears.keys()) {
+        if (shown.has(el)) continue
+        el.style.opacity = ""
+        smears.delete(el)
+      }
+      for (const el of shown) {
+        if (smears.get(el) === s) continue
+        el.style.opacity = s === "0.00" ? "" : s
+        smears.set(el, s)
       }
       const w = clamp01(warp.x)
       if (Math.abs(w - written.warp) > 0.002 || (w === 0 && written.warp !== 0)) {
@@ -140,7 +151,7 @@ export function useSpeedRun(a: Args): SpeedRun {
       gsap.ticker.remove(tick)
       glide.current = null
       const x = io.current
-      x.content.current?.style.removeProperty("--smear")
+      for (const el of smears.keys()) el.style.opacity = ""
       for (const r of x.warped) if (r.current) gsap.set(r.current, { clearProps: "transform,transformOrigin" })
     }
   }, [motion, on])

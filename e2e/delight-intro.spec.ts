@@ -121,7 +121,7 @@ test.describe("@delight", () => {
             const sending = [...document.querySelectorAll<HTMLElement>('[data-part="turn"]')].map((t) => Number(t.dataset.round))
             return {
               sent: Math.max(0, ...sending),
-              smear: Number(box.style.getPropertyValue("--smear") || 0),
+              smear: Math.max(0, ...[...box.querySelectorAll('[data-layer="smear"]')].map((el) => Number(getComputedStyle(el).opacity))),
               thread: matrix(document.querySelector('[data-part="thread"]')!),
               composer: matrix(document.querySelector('[data-part="composer"]')!),
               round: Number(document.querySelector<HTMLElement>('[data-part="intro"]')!.dataset.round),

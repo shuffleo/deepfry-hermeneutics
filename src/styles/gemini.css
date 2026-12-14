@@ -205,13 +205,9 @@
   }
 }
 
-/* DL12: the smeared copies show over the newest replies only, as far as the thread's speed sets `--smear`. */
+/* DL12: the smeared copies show over the newest replies only, as far as the thread's speed sets on each. */
 [data-layer="smear"] {
   opacity: 0;
-}
-
-[data-part="turn"]:nth-last-child(-n + 3) [data-layer="smear"] {
-  opacity: var(--smear, 0);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -62,7 +62,8 @@ test.describe("@interrupt", () => {
         } else {
           await advance(page, async () => (await ui.root.getAttribute("data-round")) === "2" && (await ui.root.getAttribute("data-step")) === "ready")
           await press(ui.send, info)
-          const smear = () => page.locator('[data-part="thread"] > div').evaluate((el) => Number((el as HTMLElement).style.getPropertyValue("--smear") || 0))
+          const smear = () =>
+            page.evaluate(() => Math.max(0, ...[...document.querySelectorAll('[data-layer="smear"]')].map((el) => Number(getComputedStyle(el).opacity))))
           await advance(page, async () => (await smear()) > 0.3, { stepMs: FRAME_MS, maxMs: 60_000 })
         }
         await interrupt(page, info, how)
