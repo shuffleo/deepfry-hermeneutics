@@ -511,9 +511,13 @@ async function scrub(view, name) {
     drag.pass =
       [slow.run, fast.run, skim.run].every((r) => r.p95DelayMs <= limit.delayMs && r.blank === 0) && slow.run.fps >= limit.fps && slow.run.thumbShare <= 0.1
 
-    // The wheel over the strip, or the reel's own scroll on touch, then the idle timer and the settle.
+    // The wheel over the strip, or the reel's own scroll on touch, then the idle timer and the settle. It starts at
+    // frame 20, so it has room to move forward. In reel mode the Slider stays in the page, hidden, for keys.
+    engine.send({ type: "TAP", to: 20 })
+    await settle()
     const doc = win.document
-    const strip = doc.querySelector('[data-part="strip"]')
+    const reelMode = doc.querySelector('[data-part="timeline"]')?.getAttribute("data-mode") === "reel"
+    const strip = reelMode ? null : doc.querySelector('[data-part="strip"]')
     const reel = doc.querySelector('[data-part="reel-scroller"]')
     const target = strip ?? reel
     const box = target.getBoundingClientRect()
