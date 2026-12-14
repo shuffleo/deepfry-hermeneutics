@@ -30,27 +30,37 @@ export function Reel({ scrub }: { scrub: Scrub }) {
 function bindReel(el: HTMLElement, scrub: Scrub, player: Player, tl: Timeline, settings: SettingsStore): () => void {
   const tileW = () => el.querySelector("[data-tile]")?.getBoundingClientRect().width || 1
   const snap = (on: boolean) => el.toggleAttribute("data-snap", on && settings.get()["reel.snap"])
+  // Where the player last put the reel, at what tile width. Browsers round scroll positions, to whole pixels in WebKit.
+  let wrote = { x: Number.NaN, tile: 0 }
 
   const follow = () => {
     if (scrub.owned()) return
     snap(false)
-    const x = axisOf(anchorAt(tl, player.snapshot().at)) * tileW()
+    const tile = tileW()
+    const x = axisOf(anchorAt(tl, player.snapshot().at)) * tile
     if (Math.abs(el.scrollLeft - x) >= 0.5) el.scrollLeft = x
+    wrote = { x, tile }
   }
-  const onScroll = () => {
-    if (scrub.owned()) scrub.scrolled(atAxis(tl, el.scrollLeft / tileW()))
-  }
-  const onTouchStart = () => {
-    scrub.grab(true)
+  const take = (held: boolean) => {
+    scrub.grab(held)
     snap(true)
   }
+  const onScroll = () => {
+    if (!scrub.owned()) {
+      // A resize can clamp the scroll before the resize observer runs: the player puts the reel back.
+      if (tileW() !== wrote.tile) return follow()
+      // Any other scroll the player did not write is the user's, such as momentum still coasting after the idle
+      // timer fired: it takes the reel back rather than leave it off the playhead.
+      if (Math.abs(el.scrollLeft - wrote.x) <= 1) return
+      take(false)
+    }
+    scrub.scrolled(atAxis(tl, el.scrollLeft / tileW()))
+  }
+  const onTouchStart = () => take(true)
   const onTouchEnd = (e: TouchEvent) => {
     if (e.touches.length === 0) scrub.letGo()
   }
-  const onWheel = () => {
-    scrub.grab(false)
-    snap(true)
-  }
+  const onWheel = () => take(false)
   const onClick = (e: MouseEvent) => {
     const tile = (e.target as Element).closest<HTMLElement>("[data-tile]")
     if (tile) scrub.tap(round(Number(tile.dataset.round)))
