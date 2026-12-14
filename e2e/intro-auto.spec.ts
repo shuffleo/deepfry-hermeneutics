@@ -206,6 +206,7 @@ test.describe("@perf", () => {
     const gaps = inside.slice(1).map((t, i) => t - inside[i]!)
     const frame = [...gaps].sort((a, b) => a - b)[Math.floor(gaps.length / 2)]!
     const dropped = gaps.reduce((n, g) => n + Math.max(0, Math.round(g / frame) - 1), 0)
+    info.annotations.push({ type: "dropped frames", description: `${dropped} of ${Math.round((to - from) / frame)}` })
     expect(dropped / ((to - from) / frame), `${dropped} of ${Math.round((to - from) / frame)} frames`).toBeLessThanOrEqual(0.02)
 
     await press(outro(page).tap, info)

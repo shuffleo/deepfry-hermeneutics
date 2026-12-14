@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useReducer, useState } from "react"
+import { lazy, memo, Suspense, useCallback, useEffect, useReducer, useState } from "react"
 import { devPage } from "@/dev/flag"
 import { unreachable } from "@/model/unreachable"
 import { loadTheatre } from "@/motion/theatre"
@@ -23,7 +23,8 @@ function loadEditor() {
   return import("./Editor")
 }
 
-const Editor = lazy(loadEditor)
+// Memoized: the intro's phase lives here and changes several times a round, and the covered editor's props do not.
+const Editor = memo(lazy(loadEditor))
 const ContactSheet = lazy(() => import("@/dev/ContactSheet"))
 const Clips = lazy(() => import("@/dev/Clips"))
 
