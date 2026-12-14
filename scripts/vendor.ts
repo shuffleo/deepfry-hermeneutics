@@ -1,6 +1,7 @@
 // Vendors UI sources pinned in scripts/vendor/*.json into the repo, one folder per source with its LICENSE and VENDOR.md.
 //   pnpm vendor                      clone each source at its pinned commit
 //   pnpm vendor --src spec-01=DIR    use an existing checkout instead (it must sit at the pinned commit)
+//   pnpm vendor --only prompt-kit    vendor one source
 import { execFileSync } from "node:child_process"
 import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import os from "node:os"
@@ -10,6 +11,7 @@ const root = path.resolve(import.meta.dirname, "..")
 
 type RegistryItem = { name: string; files: { path: string }[]; registryDependencies?: string[]; css?: Record<string, unknown> }
 type Source = {
+  kind?: "kit"
   name: string
   repo: string
   commit: string
@@ -35,17 +37,94 @@ type Source = {
   }
 }
 
-const overrides = new Map(
-  process.argv
-    .slice(2)
-    .flatMap((arg, i, all) => (arg === "--src" ? [all[i + 1]!] : []))
-    .map((pair) => pair.split("=") as [string, string]),
-)
+// Copies files as they are, each patch matching upstream exactly once, so a change upstream fails here instead of
+// slipping through.
+type Patch = { file: string; why: string; to: string } & ({ from: string } | { between: [string, string] })
+type FilesSource = {
+  kind: "files"
+  name: string
+  repo: string
+  commit: string
+  license: string
+  dest: string
+  rewrite: Record<string, string>
+  files: Record<string, string>
+  patches: Patch[]
+}
+
+const flag = (name: string) => process.argv.slice(2).flatMap((arg, i, all) => (arg === name ? [all[i + 1]!] : []))
+const overrides = new Map(flag("--src").map((pair) => pair.split("=") as [string, string]))
+const only = new Set(flag("--only"))
 
 const configDir = path.join(root, "scripts/vendor")
 for (const file of (await readdir(configDir)).filter((f) => f.endsWith(".json")).sort()) {
-  const source = JSON.parse(await readFile(path.join(configDir, file), "utf8")) as Source
-  await vendor(source)
+  const source = JSON.parse(await readFile(path.join(configDir, file), "utf8")) as Source | FilesSource
+  if (only.size && !only.has(source.name)) continue
+  if (source.kind === "files") await vendorFiles(source)
+  else await vendor(source)
+}
+
+async function vendorFiles(s: FilesSource) {
+  const src = overrides.get(s.name) ?? (await checkout(s))
+  const head = git(src, "rev-parse", "HEAD")
+  if (head !== s.commit) throw new Error(`${s.name}: checkout is at ${head}, expected ${s.commit}`)
+  const targets = new Set(Object.values(s.files))
+  const stray = s.patches.filter((p) => !targets.has(p.file))
+  if (stray.length) fail(`${s.name}: patches name ${stray.map((p) => p.file).join(", ")}, which no listed file becomes`)
+
+  const dest = path.join(root, s.dest)
+  await rm(dest, { recursive: true, force: true })
+  const short = s.commit.slice(0, 7)
+  for (const [from, rel] of Object.entries(s.files)) {
+    let text = await readFile(path.join(src, from), "utf8")
+    for (const [a, b] of Object.entries(s.rewrite)) text = text.replaceAll(a, b)
+    for (const p of s.patches.filter((p) => p.file === rel)) text = patch(s, p, text)
+    if (/from\s+["'](motion\/react|framer-motion)["']/.test(text)) fail(`${s.name}: ${rel} imports motion/react; GSAP and Theatre own motion here`)
+    await write(path.join(dest, rel), header(rel, s.name, short) + text)
+  }
+  await copyFile(path.join(src, s.license), path.join(dest, "LICENSE"))
+  await write(path.join(dest, "VENDOR.md"), filesNotes(s))
+  console.log(`${s.name}@${short}: ${targets.size} files in ${s.dest}`)
+}
+
+function patch(s: FilesSource, p: Patch, text: string) {
+  const once = (needle: string) => {
+    const at = text.indexOf(needle)
+    if (at < 0 || text.indexOf(needle, at + 1) >= 0) fail(`${s.name}: ${p.file} has ${at < 0 ? "no" : "more than one"} ${JSON.stringify(needle.slice(0, 60))}`)
+    return at
+  }
+  if ("from" in p) {
+    const at = once(p.from)
+    return text.slice(0, at) + p.to + text.slice(at + p.from.length)
+  }
+  const [start, end] = p.between.map(once) as [number, number]
+  if (end <= start) fail(`${s.name}: ${p.file} has ${JSON.stringify(p.between[1])} before ${JSON.stringify(p.between[0])}`)
+  return text.slice(0, start) + p.to + text.slice(end)
+}
+
+function filesNotes(s: FilesSource) {
+  const byFile = Object.values(s.files).map((rel) => {
+    const whys = [...new Set(s.patches.filter((p) => p.file === rel).map((p) => p.why))]
+    return [`- \`${rel}\``, ...whys.map((w) => `  - ${w}`)].join("\n")
+  })
+  return `# ${s.name}
+
+Vendored by \`scripts/vendor.ts\` from [${s.repo}](${s.repo}/tree/${s.commit}) at \`${s.commit}\`, under its MIT license (\`LICENSE\`, upstream's \`${s.license}\`).
+Do not edit these files. Change \`scripts/vendor/${s.name}.json\` and run \`pnpm vendor --only ${s.name}\`.
+
+## Files
+
+| Upstream | Here |
+|---|---|
+${Object.entries(s.files)
+  .map(([from, rel]) => `| \`${from}\` | \`${rel}\` |`)
+  .join("\n")}
+
+## Changes from upstream
+
+- Imports from \`${Object.keys(s.rewrite).join("`, `")}\` point at \`${Object.values(s.rewrite).join("`, `")}\`, which is clsx alone, so no part is given two classes for one property.
+${byFile.join("\n")}
+`
 }
 
 async function vendor(s: Source) {
@@ -126,7 +205,7 @@ async function vendor(s: Source) {
   console.log(`${s.name}@${short}: ${written.length} files in ${s.dest}, ${faces.files.length} fonts in ${s.fonts.to}`)
 }
 
-async function checkout(s: Source) {
+async function checkout(s: { name: string; repo: string; commit: string }) {
   const dir = await mkdtemp(path.join(os.tmpdir(), `vendor-${s.name}-`))
   git(dir, "init", "-q")
   git(dir, "remote", "add", "origin", s.repo)
