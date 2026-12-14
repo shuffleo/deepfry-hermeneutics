@@ -67,7 +67,7 @@ export const pad = (n: number) => String(n).padStart(2, "0")
 export const imageName = (frame: Frame) => frame.F_Alt ?? `Image ${pad(frame.F_Round)}`
 
 // Records, from before the first paint, each typed character as it turns visible (at the page's clock, with the
-// composer's height then), each change of step, and the first paint.
+// composer's height then), each change of step or round, and the first paint.
 export async function recordIntro(page: Page) {
   await page.addInitScript(() => {
     const rec: NonNullable<Window["__intro"]> = { typed: [], steps: [], paint: null }
@@ -80,13 +80,13 @@ export async function recordIntro(page: Page) {
       const t = performance.now()
       for (const r of records) {
         const el = r.target as HTMLElement
-        if (r.attributeName === "data-step" && el.dataset.part === "intro") rec.steps.push({ step: el.dataset.step ?? "", round: el.dataset.round ?? "", t })
+        if ((r.attributeName === "data-step" || r.attributeName === "data-round") && el.dataset.part === "intro") rec.steps.push({ step: el.dataset.step ?? "", round: el.dataset.round ?? "", t })
         if (r.attributeName !== "style" || !el.classList.contains("intro-char") || seen.has(el) || el.style.visibility !== "visible") continue
         seen.add(el)
         const box = el.closest('[data-part="composer"]')
         rec.typed.push({ i: box ? [...box.querySelectorAll(".intro-char")].indexOf(el) : -1, t, h: box?.getBoundingClientRect().height ?? 0 })
       }
-    }).observe(document, { subtree: true, attributes: true, attributeFilter: ["style", "data-step"] })
+    }).observe(document, { subtree: true, attributes: true, attributeFilter: ["style", "data-step", "data-round"] })
   })
   return {
     typed: () => page.evaluate(() => [...window.__intro!.typed]),

@@ -163,3 +163,8 @@
 [data-layer="band"] {
   mask-image: linear-gradient(to bottom, #000 calc(100% - var(--band)), transparent);
 }
+
+/* The outro's planes stand over the chat's images from their first frame, and the images hide beneath. */
+[data-part="intro"][data-outro] [data-part="reply"] {
+  visibility: hidden;
+}
