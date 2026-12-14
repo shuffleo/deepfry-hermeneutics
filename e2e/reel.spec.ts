@@ -113,16 +113,20 @@ test.describe("@reel", () => {
       const tile = (await t.reelTile(1).boundingBox())!.width
       // Raw touch points, so the compositor scrolls and flings as it does for a finger. Input.synthesizeScrollGesture
       // does not scroll in the headless shell.
-      // Each move waits for the page to take it, about a frame, so 60 px steps make a flick near 1500 px/s.
+      // 30 px every 16 ms, about 1900 px/s. The fling's velocity comes from the events' timestamps, so a busy page
+      // taking the moves late still gets the same flick.
       const x = box.x + box.width * 0.75
       const y = box.y + box.height / 2
+      const t0 = Date.now() / 1000
       await t.scroller.evaluate((el) => el.addEventListener("touchend", () => (el.dataset.lift = String(el.scrollLeft)), { once: true }))
-      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] })
-      for (let i = 1; i <= 8; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x - i * 60, y }] })
-      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }], timestamp: t0 })
+      for (let i = 1; i <= 8; i++) {
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x - i * 30, y }], timestamp: t0 + i * 0.016 })
+      }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [], timestamp: t0 + 8 * 0.016 + 0.004 })
       const r = await landed(page, tl, SETTLE_MS.default)
       const lift = Number(await t.scroller.getAttribute("data-lift"))
-      expect(lift, "the finger moved the reel").toBeGreaterThan(tile * 4)
+      expect(lift, "the finger moved the reel").toBeGreaterThan(tile * 3)
       expect((r - 1) * tile, "momentum carried the reel on past where the finger let go").toBeGreaterThan(lift)
       expect(browserName).toBe("chromium")
     } finally {
