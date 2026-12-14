@@ -37,28 +37,34 @@ function usePosterReady(manifest: ViewManifest | null, player: Player | null) {
   return poster === undefined || decoded === poster
 }
 
-export default function Editor() {
+// `onReady` fires once the editor shows its stage or its error, for the intro to hand over to it. While `covered`, the
+// intro's auto rounds or outro are over it: it lays out for the outro to land on, but takes no input and no keys.
+export default function Editor({ onReady, covered = false }: { onReady?: () => void; covered?: boolean }) {
   const view = useView(location.search)
   const manifest = view.status === "ready" ? view.view.manifest : null
   const player = useMemo(() => manifest && createPlayer(manifest), [manifest])
   const posterReady = usePosterReady(manifest, player)
+  const shown = view.status === "error" || (view.status === "ready" && posterReady)
+  useEffect(() => {
+    if (shown) onReady?.()
+  }, [shown, onReady])
   switch (view.status) {
     case "loading":
-      return <Shell />
+      return <Shell covered={covered} />
     case "error":
       return (
-        <Shell>
+        <Shell covered={covered}>
           <p role="alert">{view.error}</p>
         </Shell>
       )
     case "ready":
-      return posterReady ? <EditorView manifest={view.view.manifest} player={player!} /> : <Shell />
+      return posterReady ? <EditorView manifest={view.view.manifest} player={player!} covered={covered} /> : <Shell covered={covered} />
     default:
       return unreachable(view)
   }
 }
 
-export function EditorView({ manifest, player }: { manifest: ViewManifest; player: Player }) {
+export function EditorView({ manifest, player, covered = false }: { manifest: ViewManifest; player: Player; covered?: boolean }) {
   const root = useRef<HTMLDivElement>(null)
   const arrangement = useLayoutClass(root)
   const timeline = useMemo(() => buildTimeline(manifest.transitions), [manifest])
@@ -67,6 +73,7 @@ export function EditorView({ manifest, player }: { manifest: ViewManifest; playe
   return (
     <Shell
       root={root}
+      covered={covered}
       data-view={V_Key}
       data-mode={V_Mode}
       data-layout={arrangement.layout}
@@ -84,20 +91,20 @@ export function EditorView({ manifest, player }: { manifest: ViewManifest; playe
           <Timeline />
           <Inspector />
         </main>
-        <Keymap />
+        {!covered && <Keymap />}
       </EditorContext>
     </Shell>
   )
 }
 
-type ShellProps = { root?: RefObject<HTMLDivElement | null>; children?: ReactNode; style?: CSSProperties } & Record<`data-${string}`, string>
+type ShellProps = { root?: RefObject<HTMLDivElement | null>; covered?: boolean; children?: ReactNode; style?: CSSProperties } & Record<`data-${string}`, string>
 
-// The one Hardware root, keyed by LK2's color, which also tints the browser chrome (LK9).
-function Shell({ root, children, style, ...data }: ShellProps) {
+// The one Hardware root, keyed by LK2's color, which also tints the browser chrome (LK9) once nothing covers it.
+function Shell({ root, covered = false, children, style, ...data }: ShellProps) {
   const s = useSettings()
   const fallback = useRef<HTMLDivElement>(null)
   const ref = root ?? fallback
-  useBrowserChrome(ref)
+  useBrowserChrome(ref, !covered)
   // L3 and L5 are shares of the app rather than the window, so the dev pane narrows the inspector before the stage,
   // and the phone stage counts the top bar in the app's height.
   const shares = { "--panel-share": s["layout.panel.vw"], "--stage-share": s["layout.phone.stageMaxH"] } as CSSProperties
@@ -108,6 +115,8 @@ function Shell({ root, children, style, ...data }: ShellProps) {
       data-part="editor"
       keyColor={{ l: s["look.keyL"], c: s["look.keyC"], h: s["look.keyH"] }}
       style={{ ...shares, ...style }}
+      data-covered={covered ? "" : undefined}
+      inert={covered}
       {...data}
     >
       {children}
@@ -117,10 +126,10 @@ function Shell({ root, children, style, ...data }: ShellProps) {
 
 // LK9: a light scheme, and the panel's own color for theme-color and the page behind it, since Safari 26 and later
 // tint the toolbars from the page background.
-function useBrowserChrome(root: RefObject<HTMLElement | null>) {
+function useBrowserChrome(root: RefObject<HTMLElement | null>, on: boolean) {
   useEffect(() => {
     const el = root.current
-    if (!el) return
+    if (!el || !on) return
     const html = document.documentElement
     const panel = getComputedStyle(el).backgroundColor
     let meta = document.head.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
@@ -131,5 +140,5 @@ function useBrowserChrome(root: RefObject<HTMLElement | null>) {
     meta.content = panel
     html.style.colorScheme = "light"
     html.style.backgroundColor = panel
-  }, [root])
+  }, [root, on])
 }

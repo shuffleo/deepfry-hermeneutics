@@ -1,0 +1,140 @@
+{
+  "kind": "files",
+  "name": "prompt-kit",
+  "repo": "https://github.com/ibelick/prompt-kit",
+  "commit": "5a9496635cc0e1bf7679fe2a9e35d9b36b99c08a",
+  "license": "LICENCE.md",
+  "dest": "src/vendor/prompt-kit",
+  "rewrite": {
+    "@/lib/utils": "@/vendor/cn"
+  },
+  "files": {
+    "components/prompt-kit/prompt-input.tsx": "prompt-input.tsx",
+    "components/prompt-kit/message.tsx": "message.tsx"
+  },
+  "patches": [
+    {
+      "file": "prompt-input.tsx",
+      "why": "Leaves out the Next.js `\"use client\"` directive, which Vite drops with a warning.",
+      "from": "\"use client\"\n\n",
+      "to": ""
+    },
+    {
+      "file": "prompt-input.tsx",
+      "why": "Leaves out shadcn's Textarea and Tooltip imports: the composer is a display that types itself, not a field.",
+      "from": "import { Textarea } from \"@/components/ui/textarea\"\nimport {\n  Tooltip,\n  TooltipContent,\n  TooltipProvider,\n  TooltipTrigger,\n} from \"@/components/ui/tooltip\"\n",
+      "to": ""
+    },
+    {
+      "file": "prompt-input.tsx",
+      "why": "Leaves out `useLayoutEffect`, which only the textarea's autosize used.",
+      "from": "  useLayoutEffect,\n",
+      "to": ""
+    },
+    {
+      "file": "prompt-input.tsx",
+      "why": "Leaves out `usePromptInput` and `useContext`, which only the textarea read.",
+      "from": "  useContext,\n",
+      "to": ""
+    },
+    {
+      "file": "prompt-input.tsx",
+      "why": "Leaves out `usePromptInput` and `useContext`, which only the textarea read.",
+      "from": "function usePromptInput() {\n  return useContext(PromptInputContext)\n}\n\n",
+      "to": ""
+    },
+    {
+      "file": "prompt-input.tsx",
+      "why": "`PromptInput` renders without the `TooltipProvider` around it.",
+      "from": "    <TooltipProvider>\n",
+      "to": ""
+    },
+    {
+      "file": "prompt-input.tsx",
+      "why": "`PromptInput` renders without the `TooltipProvider` around it.",
+      "from": "    </TooltipProvider>\n",
+      "to": ""
+    },
+    {
+      "file": "prompt-input.tsx",
+      "why": "`PromptInputTextarea` is a `div` with the textarea's classes; its value, autosize and Enter handling go.",
+      "between": [
+        "export type PromptInputTextareaProps",
+        "export type PromptInputActionsProps"
+      ],
+      "to": "export type PromptInputTextareaProps = React.ComponentProps<\"div\">\n\nfunction PromptInputTextarea({ className, ...props }: PromptInputTextareaProps) {\n  return (\n    <div\n      className={cn(\n        \"text-primary min-h-[44px] w-full resize-none border-none bg-transparent shadow-none outline-none focus-visible:ring-0 focus-visible:ring-offset-0\",\n        className\n      )}\n      {...props}\n    />\n  )\n}\n\n"
+    },
+    {
+      "file": "prompt-input.tsx",
+      "why": "`PromptInputAction` is a `relative` wrapper in place of a Tooltip, holding a control and whatever sits behind it.",
+      "between": [
+        "export type PromptInputActionProps",
+        "export {"
+      ],
+      "to": "export type PromptInputActionProps = {\n  className?: string\n  children: React.ReactNode\n}\n\nfunction PromptInputAction({ children, className }: PromptInputActionProps) {\n  return (\n    <span\n      className={cn(\"relative inline-flex\", className)}\n      onClick={(event) => event.stopPropagation()}\n    >\n      {children}\n    </span>\n  )\n}\n\n"
+    },
+    {
+      "file": "message.tsx",
+      "why": "Leaves out `MessageAvatar` and its Avatar import: the thread has no avatars.",
+      "from": "import { Avatar, AvatarFallback, AvatarImage } from \"@/components/ui/avatar\"\n",
+      "to": ""
+    },
+    {
+      "file": "message.tsx",
+      "why": "Leaves out `MessageAction` and its Tooltip import.",
+      "from": "import {\n  Tooltip,\n  TooltipContent,\n  TooltipProvider,\n  TooltipTrigger,\n} from \"@/components/ui/tooltip\"\n",
+      "to": ""
+    },
+    {
+      "file": "message.tsx",
+      "why": "`MessageContent` renders plain text only, so the Markdown renderer and its dependencies stay out.",
+      "from": "import { Markdown } from \"./markdown\"\n",
+      "to": ""
+    },
+    {
+      "file": "message.tsx",
+      "why": "Leaves out `MessageAvatar` and its Avatar import: the thread has no avatars.",
+      "between": [
+        "export type MessageAvatarProps",
+        "export type MessageContentProps"
+      ],
+      "to": ""
+    },
+    {
+      "file": "message.tsx",
+      "why": "`MessageContent` renders plain text only, so the Markdown renderer and its dependencies stay out.",
+      "from": "  markdown?: boolean\n  className?: string\n} & React.ComponentProps<typeof Markdown> &\n  React.HTMLProps<HTMLDivElement>",
+      "to": "  className?: string\n} & React.HTMLProps<HTMLDivElement>"
+    },
+    {
+      "file": "message.tsx",
+      "why": "`MessageContent` renders plain text only, so the Markdown renderer and its dependencies stay out.",
+      "from": "  markdown = false,\n",
+      "to": ""
+    },
+    {
+      "file": "message.tsx",
+      "why": "`MessageContent` renders plain text only, so the Markdown renderer and its dependencies stay out.",
+      "between": [
+        "  return markdown ? (",
+        "export type MessageActionsProps"
+      ],
+      "to": "  return (\n    <div className={classNames} {...props}>\n      {children}\n    </div>\n  )\n}\n\n"
+    },
+    {
+      "file": "message.tsx",
+      "why": "Leaves out `MessageAction` and its Tooltip import.",
+      "between": [
+        "export type MessageActionProps",
+        "export {"
+      ],
+      "to": ""
+    },
+    {
+      "file": "message.tsx",
+      "why": "Exports what is left: `Message`, `MessageContent` and `MessageActions`.",
+      "from": "export { Message, MessageAvatar, MessageContent, MessageActions, MessageAction }",
+      "to": "export { Message, MessageContent, MessageActions }"
+    }
+  ]
+}

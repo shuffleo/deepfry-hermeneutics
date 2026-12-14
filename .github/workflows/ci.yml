@@ -13,8 +13,13 @@ jobs:
     name: media (tiers, synthetic clips, verify, seams)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
     outputs:
       cache-key: ${{ steps.key.outputs.key }}
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -26,17 +31,50 @@ jobs:
       # Every output inside the cache is keyed by its own sources, so an older cache still serves what is unchanged.
       - id: key
         run: echo "key=hk-media-${{ hashFiles('stills/*.jpeg', 'content/**/view.json', 'content/registry.json', 'scripts/media/*.ts', 'scripts/*.ts', 'pnpm-lock.yaml') }}" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v6
+      - id: cache
+        uses: actions/cache@v6
         with:
           path: node_modules/.cache/hk-media
           key: ${{ steps.key.outputs.key }}
           restore-keys: hk-media-
+      # Caches are branch-scoped: a push run reads only its own branch's and the default branch's. Artifacts are
+      # repo-scoped, so a branch stacked on an unmerged one seeds from the artifact its parent shared.
+      - id: seed
+        if: steps.cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        env:
+          KEY: ${{ steps.key.outputs.key }}
+          RESTORED: ${{ steps.cache.outputs.cache-matched-key }}
+        run: |
+          api="repos/$GITHUB_REPOSITORY/actions/artifacts"
+          live='[.artifacts[] | select(.expired | not)]'
+          name="$KEY"
+          run_id=$(gh api "$api?name=$KEY&per_page=1" --jq "$live | .[0].workflow_run.id // empty")
+          if [ -z "$run_id" ] && [ -z "$RESTORED" ]; then
+            read -r run_id name < <(gh api "$api?per_page=100" --jq "$live | map(select(.name | startswith(\"hk-media-\"))) | .[0] // empty | \"\(.workflow_run.id) \(.name)\"") || true
+          fi
+          [ -n "$run_id" ] || { echo "no media artifact to seed from"; exit 0; }
+          gh run download "$run_id" -R "$GITHUB_REPOSITORY" -n "$name" -D "$RUNNER_TEMP/hk-media"
+          rm -rf node_modules/.cache/hk-media
+          mv "$RUNNER_TEMP/hk-media" node_modules/.cache/hk-media
+          echo "seeded from $name (run $run_id)"
       - run: touch "$RUNNER_TEMP/media-start" && pnpm media:stills && pnpm media:synthetic && pnpm media:contact-sheet
       # Drop cache files this build did not use, so the cache holds one build's media, not every build's.
       - run: find node_modules/.cache/hk-media -type f ! -newer "$RUNNER_TEMP/media-start" -print -delete | wc -l
       - run: pnpm media:verify
       - run: pnpm media:verify-clips
       - run: pnpm media:seams
+      - id: shared
+        run: echo "count=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=${{ steps.key.outputs.key }}" --jq '[.artifacts[] | select(.expired | not)] | length')" >> "$GITHUB_OUTPUT"
+      # Once merged, the default branch's cache serves every branch, so only other branches share an artifact.
+      - if: steps.shared.outputs.count == '0' && github.ref_name != github.event.repository.default_branch
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          name: ${{ steps.key.outputs.key }}
+          path: node_modules/.cache/hk-media/
+          compression-level: 0
+          retention-days: 7
       - if: always()
         uses: actions/upload-artifact@v7
         with:
@@ -79,3 +117,35 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+
+  # IN11: the intro and the stack-grid outro, captured 30 times a second of the page's clock, against WCAG 2.3.1's
+  # general flash and red flash thresholds. Chromium only: it draws every captured frame on this runner.
+  flash:
+    name: flash check (@flash)
+    needs: media
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache/restore@v6
+        with:
+          path: node_modules/.cache/hk-media
+          key: ${{ needs.media.outputs.cache-key }}
+          fail-on-cache-miss: true
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm build
+      - run: xvfb-run -a pnpm exec playwright test --project=desktop-chromium:image --grep @flash
+        env:
+          PW_TAGS: "@flash"
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: flash
+          path: test-results/flash/
+          retention-days: 14

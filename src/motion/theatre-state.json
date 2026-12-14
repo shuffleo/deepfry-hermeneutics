@@ -1,0 +1,306 @@
+{
+  "sheetsById": {
+    "Intro": {
+      "staticOverrides": {
+        "byObject": {
+          "turn": {
+            "sendMs": 420,
+            "sendEase": "power3.out",
+            "revealEase": "power1.inOut",
+            "bandShare": 0.18
+          },
+          "ramp": {
+            "holdMs": 600,
+            "pressMs": 140,
+            "flipMs": 160
+          }
+        }
+      },
+      "sequence": {
+        "type": "PositionalSequence",
+        "length": 50,
+        "subUnitsPerUnit": 1,
+        "tracksByObject": {
+          "ramp": {
+            "trackIdByPropPath": {
+              "[\"intervalMs\"]": "rampInterval",
+              "[\"revealMs\"]": "rampReveal"
+            },
+            "trackData": {
+              "rampInterval": {
+                "type": "BasicKeyframedTrack",
+                "__debugName": "ramp:intervalMs",
+                "keyframes": [
+                  {
+                    "id": "i3",
+                    "position": 3,
+                    "value": 900,
+                    "handles": [
+                      0.6666666666666666,
+                      0.6666666666666666,
+                      0.3333333333333333,
+                      0.3333333333333333
+                    ],
+                    "connectedRight": true
+                  },
+                  {
+                    "id": "i6",
+                    "position": 6,
+                    "value": 500,
+                    "handles": [
+                      0.6666666666666666,
+                      0.6666666666666666,
+                      0.2,
+                      0.7
+                    ],
+                    "connectedRight": true
+                  },
+                  {
+                    "id": "i40",
+                    "position": 40,
+                    "value": 200,
+                    "handles": [
+                      0.55,
+                      1,
+                      0.3333333333333333,
+                      0.3333333333333333
+                    ],
+                    "connectedRight": true,
+                    "type": "hold"
+                  },
+                  {
+                    "id": "i41",
+                    "position": 41,
+                    "value": 200,
+                    "handles": [
+                      0.6666666666666666,
+                      0.6666666666666666,
+                      0.3333333333333333,
+                      0.3333333333333333
+                    ],
+                    "connectedRight": true,
+                    "type": "hold"
+                  },
+                  {
+                    "id": "i42",
+                    "position": 42,
+                    "value": 250,
+                    "handles": [
+                      0.6666666666666666,
+                      0.6666666666666666,
+                      0.3333333333333333,
+                      0.3333333333333333
+                    ],
+                    "connectedRight": true,
+                    "type": "hold"
+                  },
+                  {
+                    "id": "i43",
+                    "position": 43,
+                    "value": 200,
+                    "handles": [
+                      0.6666666666666666,
+                      0.6666666666666666,
+                      0.3333333333333333,
+                      0.3333333333333333
+                    ],
+                    "connectedRight": true,
+                    "type": "hold"
+                  },
+                  {
+                    "id": "i44",
+                    "position": 44,
+                    "value": 300,
+                    "handles": [
+                      0.6666666666666666,
+                      0.6666666666666666,
+                      0.3333333333333333,
+                      0.3333333333333333
+                    ],
+                    "connectedRight": true,
+                    "type": "hold"
+                  },
+                  {
+                    "id": "i45",
+                    "position": 45,
+                    "value": 210,
+                    "handles": [
+                      0.6666666666666666,
+                      0.6666666666666666,
+                      0.3333333333333333,
+                      0.3333333333333333
+                    ],
+                    "connectedRight": true,
+                    "type": "hold"
+                  },
+                  {
+                    "id": "i46",
+                    "position": 46,
+                    "value": 360,
+                    "handles": [
+                      0.6666666666666666,
+                      0.6666666666666666,
+                      0.3333333333333333,
+                      0.3333333333333333
+                    ],
+                    "connectedRight": true,
+                    "type": "hold"
+                  },
+                  {
+                    "id": "i47",
+                    "position": 47,
+                    "value": 230,
+                    "handles": [
+                      0.6666666666666666,
+                      0.6666666666666666,
+                      0.3333333333333333,
+                      0.3333333333333333
+                    ],
+                    "connectedRight": true,
+                    "type": "hold"
+                  },
+                  {
+                    "id": "i48",
+                    "position": 48,
+                    "value": 300,
+                    "handles": [
+                      0.6666666666666666,
+                      0.6666666666666666,
+                      0.3333333333333333,
+                      0.3333333333333333
+                    ],
+                    "connectedRight": true,
+                    "type": "hold"
+                  },
+                  {
+                    "id": "i49",
+                    "position": 49,
+                    "value": 700,
+                    "handles": [
+                      0.6666666666666666,
+                      0.6666666666666666,
+                      0.3333333333333333,
+                      0.3333333333333333
+                    ],
+                    "connectedRight": true,
+                    "type": "hold"
+                  },
+                  {
+                    "id": "i50",
+                    "position": 50,
+                    "value": 1200,
+                    "handles": [
+                      0.6666666666666666,
+                      0.6666666666666666,
+                      0.3333333333333333,
+                      0.3333333333333333
+                    ],
+                    "connectedRight": true,
+                    "type": "hold"
+                  }
+                ]
+              },
+              "rampReveal": {
+                "type": "BasicKeyframedTrack",
+                "__debugName": "ramp:revealMs",
+                "keyframes": [
+                  {
+                    "id": "r3",
+                    "position": 3,
+                    "value": 1000,
+                    "handles": [
+                      0.6666666666666666,
+                      0.6666666666666666,
+                      0.3333333333333333,
+                      0.3333333333333333
+                    ],
+                    "connectedRight": true
+                  },
+                  {
+                    "id": "r6",
+                    "position": 6,
+                    "value": 700,
+                    "handles": [
+                      0.6666666666666666,
+                      0.6666666666666666,
+                      0.2,
+                      0.7
+                    ],
+                    "connectedRight": true
+                  },
+                  {
+                    "id": "r12",
+                    "position": 12,
+                    "value": 300,
+                    "handles": [
+                      0.55,
+                      1,
+                      0.3333333333333333,
+                      0.3333333333333333
+                    ],
+                    "connectedRight": true,
+                    "type": "hold"
+                  },
+                  {
+                    "id": "r47",
+                    "position": 47,
+                    "value": 300,
+                    "handles": [
+                      0.6666666666666666,
+                      0.6666666666666666,
+                      0.3333333333333333,
+                      0.3333333333333333
+                    ],
+                    "connectedRight": true,
+                    "type": "hold"
+                  },
+                  {
+                    "id": "r48",
+                    "position": 48,
+                    "value": 500,
+                    "handles": [
+                      0.6666666666666666,
+                      0.6666666666666666,
+                      0.3333333333333333,
+                      0.3333333333333333
+                    ],
+                    "connectedRight": true,
+                    "type": "hold"
+                  },
+                  {
+                    "id": "r49",
+                    "position": 49,
+                    "value": 900,
+                    "handles": [
+                      0.6666666666666666,
+                      0.6666666666666666,
+                      0.3333333333333333,
+                      0.3333333333333333
+                    ],
+                    "connectedRight": true,
+                    "type": "hold"
+                  },
+                  {
+                    "id": "r50",
+                    "position": 50,
+                    "value": 1400,
+                    "handles": [
+                      0.6666666666666666,
+                      0.6666666666666666,
+                      0.3333333333333333,
+                      0.3333333333333333
+                    ],
+                    "connectedRight": true,
+                    "type": "hold"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "definitionVersion": "0.4.0",
+  "revisionHistory": []
+}

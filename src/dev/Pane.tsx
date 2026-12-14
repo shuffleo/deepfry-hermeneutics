@@ -12,6 +12,7 @@ import { registry, SETTING_KEYS, type SettingKey, type Settings } from "@/settin
 import { GROUPS, paneLabel, type Entry } from "@/settings/spec"
 import { settingsStore, useSetting, type SettingsStore } from "@/settings/store"
 import { WIRED } from "@/settings/wired"
+import { ACTIONS } from "./actions"
 import { DEV_ROUTES } from "./routes"
 import "./pane.css"
 
@@ -254,6 +255,7 @@ function useTweakpane(host: HTMLElement | null, store: SettingsStore) {
       return f
     }
     for (const g of GROUPS) folder(g.title, pane, g.title)
+    for (const a of ACTIONS) folder(a.group, pane, a.group).addButton({ title: a.title }).on("click", a.run)
 
     const commit = (key: SettingKey, value: unknown) => {
       if (!sameValue(store.get()[key], value)) store.setMany({ [key]: value } as Partial<Settings>)

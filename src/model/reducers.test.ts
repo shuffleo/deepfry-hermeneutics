@@ -3,7 +3,7 @@ import { hkTransitions } from "./fixtures"
 import { hold, type HoldGesture } from "./hold"
 import { inspect, type Inspect } from "./inspect"
 import { loupe, type Loupe, type LoupeConfig } from "./loupe"
-import { INTRO_START, phase, skip, type Phase } from "./phase"
+import { INTRO_START, phase, skip, type Phase, type PhaseEvent } from "./phase"
 import { player, positionOf, type PlayerConfig, type PlayerState } from "./player"
 import { skim, type Skim, type SkimConfig } from "./skim"
 import { buildTimeline } from "./timeline"
@@ -205,14 +205,41 @@ describe("Phase", () => {
     expect(autos).toEqual([false, true, true, true])
   })
 
-  it("moves from the last round to the outro and from a tap to the editor", () => {
+  it("moves from the last round to the outro, from a tap to the deal, and from the landing to the editor", () => {
     const opts = { rounds: 2, variant: "mahjong" } as const
     let p: Phase = { tag: "intro", round: round(2), step: "developing", auto: false }
     p = phase(p, { type: "DEVELOPED" }, opts)
     expect(p).toEqual({ tag: "outro", variant: "mahjong", step: "running" })
     p = phase(phase(p, { type: "OUTRO_DONE" }, opts), { type: "TAP" }, opts)
+    expect(p).toEqual({ tag: "outro", variant: "mahjong", step: "dealing" })
+    p = phase(p, { type: "LANDED" }, opts)
     expect(p).toEqual(editor)
     expect(phase(p, { type: "ENDED" }, opts)).toEqual({ ...editor, playedThrough: true })
+  })
+
+  it("moves from the outro to the editor once, whichever step it lands from", () => {
+    const opts = { rounds: 50, variant: "stack-grid" } as const
+    const late: PhaseEvent[] = [{ type: "LANDED" }, { type: "TAP" }, { type: "OUTRO_DONE" }, { type: "DEVELOPED" }, { type: "SENT" }]
+    for (const step of ["running", "dealing"] as const) {
+      const landed = phase({ tag: "outro", variant: "stack-grid", step }, { type: "LANDED" }, opts)
+      expect(landed, step).toEqual(editor)
+      for (const e of late) expect(phase(landed, e, opts), `${step}, then ${e.type}`).toBe(landed)
+    }
+    const waiting: Phase = { tag: "outro", variant: "stack-grid", step: "awaiting-tap" }
+    expect(phase(waiting, { type: "LANDED" }, opts), "the cluster waits for its tap").toBe(waiting)
+    const dealing: Phase = { tag: "outro", variant: "stack-grid", step: "dealing" }
+    expect(phase(dealing, { type: "TAP" }, opts)).toBe(dealing)
+  })
+
+  it("sends rounds 3 to 49 as soon as each is ready, the next prompt starting with the send", () => {
+    const opts = { rounds: 50, variant: "stack-grid" } as const
+    let p: Phase = { tag: "intro", round: round(3), step: "typing", auto: true }
+    for (let r = 3; r < 50; r++) {
+      p = phase(phase(p, { type: "TYPED" }, opts), { type: "SEND" }, opts)
+      expect(p).toEqual({ tag: "intro", round: r + 1, step: "typing", auto: true })
+    }
+    for (const type of ["TYPED", "SEND", "SENT", "DEVELOPED"] as const) p = phase(p, { type }, opts)
+    expect(p).toEqual({ tag: "outro", variant: "stack-grid", step: "running" })
   })
 })
 

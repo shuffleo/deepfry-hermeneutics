@@ -1,0 +1,170 @@
+/* The intro's Gemini skin: shadcn's token names, one set per scheme (IN13), for the vendored prompt-kit parts. */
+@theme inline {
+  --color-page: var(--page);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --font-gemini: "Google Sans Flex", "Google Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
+:root {
+  --gemini-page-light: #ffffff;
+  --gemini-page-dark: #131314;
+}
+
+[data-skin="gemini"] {
+  --page: var(--gemini-page-light);
+  --background: #f0f4f9;
+  --foreground: #1f1f1f;
+  --primary: #1f1f1f;
+  --primary-foreground: #ffffff;
+  --secondary: #e9eef6;
+  --muted-foreground: #575b5f;
+  --input: transparent;
+  --ring: #0b57d0;
+  /* DL2's gradient, in Gemini's own colors. */
+  --glow: conic-gradient(from 0deg, #4285f4, #9b72cb, #d96570, #4285f4);
+  color-scheme: light;
+}
+
+[data-skin="gemini"][data-scheme="dark"] {
+  --page: var(--gemini-page-dark);
+  --background: #1e1f20;
+  --foreground: #e3e3e3;
+  --primary: #e3e3e3;
+  --primary-foreground: #131314;
+  --secondary: #333537;
+  --muted-foreground: #a2a9b0;
+  --ring: #a8c7fa;
+  color-scheme: dark;
+}
+
+@layer base {
+  /* LK9 before any script runs: the intro's surface in the system's scheme behind the first paint, unless the
+     address opens the editor (index.html marks it). The intro and the editor then set it themselves. */
+  html:not([data-phase="editor"]) {
+    background: var(--gemini-page-light);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    html:not([data-phase="editor"]) {
+      background: var(--gemini-page-dark);
+    }
+  }
+
+  :where([data-skin="gemini"]),
+  :where([data-skin="gemini"]) :where(*, ::before, ::after) {
+    box-sizing: border-box;
+  }
+
+  :where([data-skin="gemini"]) :where(p, h1, h2) {
+    margin: 0;
+  }
+
+  :where([data-skin="gemini"]) :where(button) {
+    border: 0;
+    font: inherit;
+    color: inherit;
+    background: none;
+    padding: 0;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :where([data-skin="gemini"]) :where(img) {
+    display: block;
+    max-width: none;
+  }
+}
+
+/* IN3: the caret sits before the first character until one shows, then after the last one typed. It holds while
+   the prompt types and blinks once it has. */
+[data-caret-style="line"] {
+  --caret-top: 0.15em;
+  --caret-h: 1.2em;
+  --caret-w: 2px;
+  --caret-opacity: 1;
+}
+
+[data-caret-style="block"] {
+  --caret-top: 0.15em;
+  --caret-h: 1.2em;
+  --caret-w: 0.55em;
+  --caret-opacity: 0.45;
+}
+
+[data-caret-style="underscore"] {
+  --caret-top: 1.2em;
+  --caret-h: 2px;
+  --caret-w: 0.55em;
+  --caret-opacity: 1;
+}
+
+[data-part="prompt-text"] .intro-char,
+.intro-caret {
+  position: relative;
+}
+
+.intro-caret {
+  display: none;
+  width: 0;
+  height: 1em;
+}
+
+[data-part="prompt-text"][data-caret="start"] > .intro-caret[data-at="start"],
+[data-part="prompt-text"][data-caret="end"] > .intro-caret[data-at="end"] {
+  display: inline-block;
+}
+
+.intro-caret::after,
+[data-part="prompt-text"] .intro-char[data-caret]::after {
+  content: "";
+  position: absolute;
+  top: var(--caret-top);
+  left: 100%;
+  width: var(--caret-w);
+  height: var(--caret-h);
+  margin-left: 1px;
+  opacity: var(--caret-opacity);
+  background: currentColor;
+  pointer-events: none;
+}
+
+.intro-caret::after {
+  top: calc(var(--caret-top) - 0.15em);
+  left: 0;
+}
+
+[data-caret-blink] .intro-caret::after,
+[data-caret-blink] .intro-char[data-caret]::after {
+  animation: intro-caret calc(var(--caret-ms) * 2) steps(1, end) infinite;
+}
+
+@keyframes intro-caret {
+  50% {
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-caret-blink] .intro-caret::after,
+  [data-caret-blink] .intro-char[data-caret]::after {
+    animation: none;
+  }
+}
+
+/* IN5: the develop's band, sharp above a soft lower edge `--band` tall, so the sharp image shows through it as it
+   comes down. */
+[data-layer="band"] {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--band)), transparent);
+}
+
+/* The outro's planes stand over the chat's images from their first frame, and the images hide beneath. */
+[data-part="intro"][data-outro] [data-part="reply"] {
+  visibility: hidden;
+}
