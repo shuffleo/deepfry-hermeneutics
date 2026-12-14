@@ -16,6 +16,8 @@ const SCRUB_LIMIT = {
   desktop: { firstMs: 50, fps: 30, delayMs: 50, settleMs: 100 },
   touch: { firstMs: 80, fps: 24, delayMs: 80, settleMs: 150 },
 }
+const STEP_MS = { desktop: 50, touch: 80 }
+const SHUTTLE_LIMIT = { fps: 24, ageMs: 100 }
 
 const $ = (id) => document.getElementById(id)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -534,6 +536,98 @@ async function scrub(view, name) {
   })
 }
 
+// step and shuttle. Fifty steps, 25 forward and 25 back, each timed from the input to the first frame presented at its
+// target. Then a 2 s shuttle each way from the middle, which ramps through 4× on its way to shuttle.maxRate.
+async function transport(view, name) {
+  if (!view) return { skipped: "view not in this build" }
+  const starts = startsOf(view.manifest)
+  return inEditor(view, async (engine, win) => {
+    const now = () => win.performance.now()
+    const settle = (at) =>
+      waitFor(
+        () => {
+          const f = engine.presented().at(-1)
+          return engine.position().tag === "paused" && f?.source === "still" && f.shown === at ? f : null
+        },
+        30_000,
+        `the still at ${at}`,
+      )
+
+    engine.send({ type: "TAP", to: 13 })
+    await settle(starts[12])
+    const steps = []
+    let r = 13
+    for (let i = 0; i < 50; i++) {
+      progress(`${name}: step ${i + 1} of 50`)
+      const dir = i < 25 ? 1 : -1
+      r += dir
+      const target = starts[r - 1]
+      engine.reset()
+      const t0 = now()
+      engine.send({ type: "STEP", dir })
+      await settle(target)
+      const first = engine.presented().find((f) => f.shown === target)
+      // A frame carries its clock tick's time, which can fall a little before the send that drew it.
+      // A blank draw means neither the frame's still nor its thumb was in memory, so the last picture stayed up.
+      steps.push({ ms: Math.max(0, first.ts - t0), source: first.source, waited: engine.metrics().blank > 0 })
+    }
+    const stepLimit = touch ? STEP_MS.touch : STEP_MS.desktop
+    const step = {
+      steps: steps.length,
+      p95Ms: round1(quantile(steps.map((s) => s.ms), 0.95)),
+      maxMs: round1(Math.max(...steps.map((s) => s.ms))),
+      thumbs: steps.filter((s) => s.source === "thumb").length,
+      unloaded: steps.filter((s) => s.waited).length,
+    }
+    step.pass = step.p95Ms <= stepLimit
+
+    // How long ago, in wall time, the playhead was where a presented frame shows.
+    const ageOf = (frames, f, dir) => {
+      const reached = frames.find((p) => (dir > 0 ? p.requested >= f.shown : p.requested <= f.shown))
+      return reached ? Math.max(0, f.ts - reached.ts) : f.ts - frames[0].ts
+    }
+    const hold = async (dir) => {
+      progress(`${name}: shuttle ${dir > 0 ? "forward" : "back"}`)
+      engine.send({ type: "TAP", to: 25 })
+      await settle(starts[24])
+      engine.reset()
+      engine.send({ type: "SHUTTLE_START", dir })
+      await sleep(2000)
+      const to = now()
+      engine.send({ type: "SHUTTLE_END" })
+      // The release settles onto a frame, and scrub-end marks the landing.
+      const landing = await waitFor(() => engine.transport().find((t) => t.type === "scrub-end"), 30_000, "the landing")
+      const end = await settle(landing.at)
+      const ran = engine.transport()
+      const from = ran.find((t) => t.type === "scrub-start").ts
+      const frames = engine.presented().filter((f) => f.ts >= from && f.ts <= to)
+      let distinct = 0
+      let prev = null
+      for (const f of frames) {
+        if (prev && f.shown === prev.shown) continue
+        distinct++
+        prev = f
+      }
+      const run = {
+        ms: Math.round(to - from),
+        travelledMs: Math.round(Math.abs(frames.at(-1).requested - frames[0].requested)),
+        maxRate: Math.max(...ran.filter((t) => t.type === "scrub-start" || t.type === "rate").map((t) => Math.abs(t.rate))),
+        fps: round1((distinct / (to - from)) * 1000),
+        maxAgeMs: round1(Math.max(...frames.map((f) => ageOf(frames, f, dir)))),
+        maxStaleMs: Math.round(Math.max(...frames.map((f) => Math.abs(f.requested - f.shown)))),
+        thumbShare: Math.round((frames.filter((f) => f.source === "thumb").length / Math.max(1, frames.length)) * 100) / 100,
+        blank: engine.metrics().blank,
+        landedMs: round1(end.ts - to),
+      }
+      run.pass = run.fps >= SHUTTLE_LIMIT.fps && run.maxAgeMs <= SHUTTLE_LIMIT.ageMs && run.blank === 0
+      return run
+    }
+    const forward = await hold(1)
+    const back = await hold(-1)
+    return { step, shuttle: { forward, back, pass: forward.pass && back.pass } }
+  })
+}
+
 const SCENARIOS = {
   webgl: async () => webgl(),
   decoders: async (v) => decoders(v.video),
@@ -543,6 +637,8 @@ const SCENARIOS = {
   "play-video": async (v) => play(v.video, "video"),
   "scrub-image": async (v) => scrub(v.image, "scrub image"),
   "scrub-video": async (v) => scrub(v.video, "scrub video"),
+  "transport-image": async (v) => transport(v.image, "transport image"),
+  "transport-video": async (v) => transport(v.video, "transport video"),
 }
 
 async function run() {

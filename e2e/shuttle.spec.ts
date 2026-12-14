@@ -4,6 +4,7 @@ import { round } from "../src/model/types"
 import { DEFAULTS } from "../src/settings/file"
 import { expect, test, VIEWS } from "./fixtures"
 import { engine, manifestOf } from "./probes/engine"
+import { PERF_PROJECTS, runProbe, type TransportResult } from "./probes/perf"
 import { longPress } from "./probes/press"
 import { stillDistance } from "./probes/still"
 import { SETTLE_MS, settledOn, timelineOf } from "./probes/timeline"
@@ -58,6 +59,23 @@ test.describe("@shuttle", () => {
       const { tier } = (await e.stage())!
       const still = path.join(PUBLIC, "media", manifest.frames[landed.round - 1]!.F_Src[tier])
       expect(await stillDistance(await canvas.screenshot(), still), `R${landed.round}: dHash distance from the ${tier} still`).toBeLessThanOrEqual(DHASH_MAX)
+    }
+  })
+})
+
+test.describe("@perf", () => {
+  test("step and shuttle, both directions", async ({ page, media }, info) => {
+    test.skip(!PERF_PROJECTS.some((p) => info.project.name.startsWith(`${p}:`)), "perf runs on the perf projects")
+    test.setTimeout(330_000)
+    const run = await runProbe<TransportResult>(page, `transport-${media}`, { throttle: info.project.name.startsWith("touch-throttled:") })
+    await info.attach(`perf-transport-${info.project.name.replace(":", "-")}.json`, { body: JSON.stringify(run, null, 2), contentType: "application/json" })
+    const { step, shuttle } = run.play
+    expect.soft(step.p95Ms, "step: input to the frame presented, p95 over 50").toBeLessThanOrEqual(run.touch ? 80 : 50)
+    for (const [way, r] of Object.entries({ forward: shuttle.forward, back: shuttle.back })) {
+      expect.soft(r.maxRate, `shuttle ${way}: the ramp passes 4×`).toBeGreaterThanOrEqual(4)
+      expect.soft(r.fps, `shuttle ${way}: distinct frames per second`).toBeGreaterThanOrEqual(24)
+      expect.soft(r.maxAgeMs, `shuttle ${way}: oldest frame presented`).toBeLessThanOrEqual(100)
+      expect.soft(r.blank, `shuttle ${way}: blank frames`).toBe(0)
     }
   })
 })
