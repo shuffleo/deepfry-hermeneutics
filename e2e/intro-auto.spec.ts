@@ -33,6 +33,26 @@ async function recordLive(page: Page) {
   return () => page.evaluate(() => [...(window as unknown as { __said: { text: string; t: number }[] }).__said])
 }
 
+// Each reply as it enters the page, and whether its thumb had loaded by then. A reply whose thumb loads after it
+// shows paints an empty box first, too briefly for a pixel probe to be sure of catching.
+async function recordArrivals(page: Page) {
+  await page.addInitScript(() => {
+    const arrived: { round: number; loaded: boolean }[] = []
+    ;(window as unknown as { __arrived: typeof arrived }).__arrived = arrived
+    new MutationObserver((records) => {
+      for (const node of records.flatMap((r) => [...r.addedNodes])) {
+        if (!(node instanceof HTMLElement)) continue
+        const replies = node.matches('[data-part="reply"]') ? [node] : [...node.querySelectorAll<HTMLElement>('[data-part="reply"]')]
+        for (const reply of replies) {
+          const thumb = reply.querySelector<HTMLImageElement>('img[data-layer="thumb"]')
+          arrived.push({ round: Number(reply.dataset.round), loaded: !!thumb && thumb.complete && thumb.naturalWidth > 0 })
+        }
+      }
+    }).observe(document, { subtree: true, childList: true })
+  })
+  return () => page.evaluate(() => [...(window as unknown as { __arrived: { round: number; loaded: boolean }[] }).__arrived])
+}
+
 // Sends rounds 1 and 2 by hand, as soon as each prompt has typed out.
 async function sendTwo(page: Page, info: TestInfo) {
   const ui = intro(page)
@@ -57,6 +77,7 @@ test.describe("@intro auto", () => {
     const last = m.view.V_Rounds
     const rec = await recordIntro(page)
     const said = await recordLive(page)
+    const arrivals = await recordArrivals(page)
     await pausedClock(page)
     await openIntro()
     const ui = intro(page)
@@ -93,6 +114,9 @@ test.describe("@intro auto", () => {
     }
     expect(empty).toEqual([])
     expect([...probed].sort((a, b) => a - b)).toEqual(Array.from({ length: last - FIRST_AUTO + 1 }, (_, i) => i + FIRST_AUTO))
+    const arrived = await arrivals()
+    expect(new Set(arrived.map((a) => a.round)).size, "every round's reply arrived").toBe(last)
+    expect(arrived.filter((a) => !a.loaded).map((a) => a.round), "replies that showed before their thumb had loaded").toEqual([])
 
     // In order, one image per round.
     const names = await ui.root.getByRole("img").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")))
