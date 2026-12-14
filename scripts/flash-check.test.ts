@@ -11,7 +11,11 @@ function frame(fill: (x: number, y: number) => [number, number, number]) {
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       const [r, g, b] = fill(x, y)
-      px.set([r, g, b, 255], (y * W + x) * 4)
+      const i = (y * W + x) * 4
+      px[i] = r
+      px[i + 1] = g
+      px[i + 2] = b
+      px[i + 3] = 255
     }
   }
   return px
@@ -78,13 +82,15 @@ describe("the WCAG 2.3.1 flash check", () => {
   it("counts a field's transitions only when a quarter of it moves the same way in the same capture", () => {
     // A wipe that takes ten captures to cross the screen never moves a quarter of any field at once.
     const check = new FlashCheck(W, H)
+    const wipe = (on: boolean) =>
+      Array.from({ length: 10 }, (_, k) => {
+        const edge = ((k + 1) / 10) * W
+        return frame((x) => ((x < edge) === on ? [255, 255, 255] : [0, 0, 0]))
+      })
+    const wipes = [wipe(true), wipe(false)]
     let i = 0
     for (let cycle = 0; cycle < 8; cycle++) {
-      for (let k = 1; k <= 10; k++) {
-        const edge = (k / 10) * W
-        const on = cycle % 2 === 0
-        check.push(frame((x) => ((x < edge) === on ? [255, 255, 255] : [0, 0, 0])), at(i++))
-      }
+      for (const f of wipes[cycle % 2]!) check.push(f, at(i++))
     }
     expect(check.report().worst.flashes).toBe(0)
   })
