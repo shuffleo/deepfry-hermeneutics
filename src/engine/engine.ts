@@ -75,7 +75,14 @@ export function createPlayer(manifest: ViewManifest, { clock = rafClock, setting
 
   const api: Player = {
     mount(canvas) {
-      const mounted = mountStage(canvas, { manifest, tl, settings, snapshot: () => snap, pause: () => send({ type: "PAUSE" }), invalidate: schedule })
+      let mounted: MountedStage
+      try {
+        mounted = mountStage(canvas, { manifest, tl, settings, snapshot: () => snap, pause: () => send({ type: "PAUSE" }), invalidate: schedule })
+      } catch (e) {
+        // No WebGL context (Lockdown Mode, a blocked driver): the stage keeps its poster and the rest of the editor runs.
+        console.warn("stage: no WebGL context, the stage keeps its poster", e)
+        return () => {}
+      }
       stage = mounted
       const log: (TransportEvent & { ts: number })[] = []
       // The time of the event itself: stage.sync() runs first and can block on play().

@@ -100,6 +100,8 @@ Every play reached its end with no blank frame and no context loss. Only desktop
 - **Firefox lands late in the editor.** It shows R2's clip 3 frames past a paused seek, with `currentTime` on target. No smaller page reproduces this, so Firefox alone gets 3 frames of tolerance.
 - **Paused seeks.** `requestVideoFrameCallback` does not fire for paused elements in Chromium or Firefox, so a paused seek waits on `seeked`.
 - **First clip on the iPhone profile.** Under the full suite on 2 workers, the first clip took over 15 s to present: WebKit refused the Blob, then loaded the clip again over HTTP, behind the stills still being prefetched. The whole iPhone suite passed alone, 51 of 51. The waits for a clip's first frame are now 30 s, in the specs and in the probe's frames scenario.
+- **Firefox without a display.** Headless Firefox on a runner with no X display blocks WebGL2 ("AllowWebgl2:false"), and forcing it on exhausts its GL drivers. CI runs `pnpm check` under `xvfb-run`, where it gets a context.
+- **No WebGL at all.** Where the renderer can't get a context, as in Safari's Lockdown Mode, the engine logs a warning and the stage keeps its poster, frame 01's thumb. The rest of the editor runs: with `getContext` stubbed to return no WebGL in Chromium, the editor loaded and played to 0:02.5 over the poster, with no page error.
 
 ## The probe page
 

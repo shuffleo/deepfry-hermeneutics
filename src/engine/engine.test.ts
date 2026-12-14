@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { hkManifest } from "@/model/fixtures"
 import { createSettingsStore } from "@/settings/store"
 import type { Clock } from "./clock"
@@ -86,6 +86,25 @@ describe("the player", () => {
     advance(1000)
     expect(calls).toBe(after)
     expect(pending()).toBe(0)
+  })
+
+  it("keeps playing when the stage gets no WebGL context, leaving the canvas hidden over its poster", () => {
+    const { player, advance } = setup()
+    vi.spyOn(console, "error").mockImplementation(() => {})
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+    const canvas = document.createElement("canvas")
+    vi.spyOn(canvas, "getContext").mockReturnValue(null)
+
+    let unmount = () => {}
+    expect(() => (unmount = player.mount(canvas))).not.toThrow()
+    expect(canvas.style.visibility).toBe("hidden")
+    expect(warn).toHaveBeenCalledOnce()
+
+    player.send({ type: "PLAY" })
+    advance(1000)
+    expect(player.snapshot().at).toBe(1000)
+    unmount()
+    vi.restoreAllMocks()
   })
 
   it("emits play, pause and ended in order with the right anchors", () => {
