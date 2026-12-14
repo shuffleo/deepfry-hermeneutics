@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest"
+import lockJson from "../../analysis/ground/models.lock.json"
+import metricsJson from "../../content/metrics.json"
 import registryJson from "../../content/registry.json"
 import framesJson from "../../content/hk.nano-banana-pro/frames.json"
 import measuresJson from "../../content/hk.nano-banana-pro/measures.json"
@@ -7,15 +9,32 @@ import statsJson from "../../content/hk.nano-banana-pro/stats.json"
 import tagsJson from "../../content/hk.nano-banana-pro/tags.json"
 import viewJson from "../../content/hk.nano-banana-pro/view.json"
 import { formatAnchor } from "./anchor"
+import { fixtureRun } from "./fixtures"
+import { metricsOn } from "./metrics"
 import { ContentError, parseContent, parseContentRegistry, parseManifest, parseRegistry } from "./schema"
 
+const hashOf = (r: number) => String(r % 10).repeat(64)
 const frame = (r: number, w = 1600, h = 900) => ({
   F_Round: r,
   F_Prompt: `prompt ${r}`,
   F_NatW: w,
   F_NatH: h,
-  F_Hash: `hash${r}`,
+  F_Hash: hashOf(r),
   F_Src: { thumb: `t${r}`, mid: `m${r}`, full: `f${r}`, zoom: `z${r}` },
+})
+const spec = (G_Id: string, G_Tab: string, G_Order: number) => ({
+  G_Id,
+  G_Name: G_Id,
+  G_Tab,
+  G_Order,
+  G_Unit: "",
+  G_Digits: 2,
+  G_Color: "#f2f2ee",
+  G_What: "what",
+  G_Formula: "formula",
+  G_High: "high",
+  G_Low: "low",
+  G_Cite: "cite",
 })
 const clip = { C_W: 1280, C_H: 720, C_Fps: 24, C_Frames: 48, C_Src: { av1: "a.mp4" }, C_Hash: "c" }
 const cue = { A_Id: "rain", A_Src: "rain.m4a", A_From: "R01", A_Gain: 0.5, A_OnScrub: "mute" }
@@ -37,9 +56,18 @@ function manifest() {
     notes: [
       { N_Id: "n001", N_At: "R02+0.50", N_Kind: "shown", N_Body: "Placeholder", N_Area: { x: 0.5, y: 0.5, r: 0.2, zoom: 2 } },
     ],
-    statLabels: [{ L_Id: "neon", L_Name: "Neon", L_Kind: "count", L_Src: "hand", L_Color: "#ff00aa" }],
-    stats: [{ S_Label: "neon", S_At: "R03", S_Box: { x: 0.1, y: 0.1, w: 0.5, h: 0.5 } }],
-    measures: [{ G_Id: "noise", G_Name: "Noise", G_Method: "m", G_Src: "script", G_Color: "#888888", G_Values: [1, 2, 3, 4, 5] }],
+    statLabels: [
+      { L_Id: "neon", L_Name: "Neon", L_Kind: "count", L_Src: "hand", L_Prompt: "neon sign", L_Color: "#ff00aa" } as Record<string, unknown>,
+      { L_Id: "tag:sign", L_Name: "sign", L_NameZh: "标志", L_Kind: "tag", L_Src: "ram", L_Prompt: "sign", L_Color: "#3e63dd" },
+    ],
+    stats: [{ S_Label: "neon", S_At: "R03", S_Box: { x: 0.1, y: 0.1, w: 0.5, h: 0.5 }, S_Conf: 0.4, S_Src: "gdino" } as Record<string, unknown>],
+    measures: [
+      { G_Id: "noise", G_Method: "m", G_Src: "script", G_Values: [1, 2, 3, 4, 5] } as Record<string, unknown>,
+      { G_Id: "harmony", G_Method: "m", G_Src: "script", G_Values: [1, 1, 1, 1, 1], G_Fit: ["X", "X", "T", "X", "X"] },
+    ],
+    metrics: [spec("harmony", "color", 1), spec("noise", "hidden", 1)],
+    frameTags: [1, 2, 3, 4, 5].map((r) => ({ E_At: `R0${r}`, E_Hash: hashOf(r), E_Tags: [{ id: "tag:sign", score: 0.9 }] })),
+    run: { ...fixtureRun, D_Distract: { neon: ["person"] } } as Record<string, unknown>,
   }
 }
 
@@ -94,6 +122,60 @@ describe("parseManifest", () => {
     rejects(m, "measures.0.G_Values: 4 values for 5 rounds")
   })
 
+  it("rejects harmony's fits with the wrong length or a template Matsuda has no name for", () => {
+    const short = manifest()
+    short.measures[1]!.G_Fit = ["X", "X"]
+    rejects(short, "measures.1.G_Fit: 2 templates for 5 rounds")
+    const odd = manifest()
+    odd.measures[1]!.G_Fit = ["X", "X", "Z", "X", "X"]
+    rejects(odd, "measures.1.G_Fit.2")
+  })
+
+  it("rejects a metric spec with no measure, a measure with no spec and two metrics in one place on a tab", () => {
+    const ghost = manifest()
+    ghost.metrics.push(spec("ghost", "decay", 1))
+    rejects(ghost, 'metrics.2.G_Id: "ghost" is not a measure; run pnpm analysis:measure')
+    const unnamed = manifest()
+    unnamed.metrics.pop()
+    rejects(unnamed, 'metrics: measure "noise" has no spec in content/metrics.json')
+    const clash = manifest()
+    clash.metrics[1] = spec("noise", "color", 1)
+    rejects(clash, "metrics.1.G_Order: 1 is taken on the color tab")
+  })
+
+  it("rejects a frame tag scored above 1, naming no tag label, or missing a frame", () => {
+    const high = manifest()
+    high.frameTags[1]!.E_Tags[0]!.score = 1.2
+    rejects(high, "frameTags.1.E_Tags.0.score: 1.2 is outside 0..1")
+    const ghost = manifest()
+    ghost.frameTags[0]!.E_Tags.push({ id: "tag:ghost", score: 0.7 })
+    rejects(ghost, 'frameTags.0.E_Tags.1.id: "tag:ghost" is not a tag label')
+    const short = manifest()
+    short.frameTags.pop()
+    rejects(short, "frameTags: 4 rows for 5 rounds")
+  })
+
+  it("fails, naming pnpm analysis, when a still is not the one the analysis ran on", () => {
+    const m = manifest()
+    m.frames[2] = { ...frame(3, 1280, 720), F_Hash: hashOf(9) }
+    rejects(m, "frameTags.2.E_Hash: R03's still is not the one the analysis ran on; run pnpm analysis")
+  })
+
+  it("rejects a run that pins a model by branch, and a distractor on a label that is not a count", () => {
+    const branch = manifest()
+    branch.run.D_Detector = "IDEA-Research/grounding-dino-base@main:model.safetensors"
+    rejects(branch, 'run.D_Detector: "IDEA-Research/grounding-dino-base@main:model.safetensors" does not pin a 40-character commit hash')
+    const tag = manifest()
+    tag.run.D_Distract = { "tag:sign": ["person"] }
+    rejects(tag, 'run.D_Distract: "tag:sign" is not a count label')
+  })
+
+  it("rejects a count label with no Grounding DINO phrase", () => {
+    const m = manifest()
+    delete m.statLabels[0]!.L_Prompt
+    rejects(m, 'statLabels.0.L_Prompt: count label "neon" needs a Grounding DINO phrase')
+  })
+
   it("rejects frames off the view's ratio, out of order or missing", () => {
     const off = manifest()
     off.frames[1] = frame(2, 1600, 1000)
@@ -108,7 +190,7 @@ describe("parseManifest", () => {
 
   it("rejects unresolved labels and kinds, boxes outside the frame and confidence above 1", () => {
     const m = manifest()
-    m.stats.push({ S_Label: "bus", S_At: "R01" } as never)
+    m.stats.push({ S_Label: "bus", S_At: "R01", S_Src: "hand" } as never)
     m.notes[0]!.N_Kind = "ghost"
     m.stats[0]!.S_Box = { x: 0.8, y: 0, w: 0.4, h: 0.1 }
     ;(m.stats[0] as Record<string, unknown>).S_Conf = 1.2
@@ -144,15 +226,18 @@ describe("parseRegistry", () => {
   })
 })
 
+const committed = {
+  view: viewJson,
+  frames: framesJson,
+  notes: notesJson,
+  stats: statsJson,
+  tags: tagsJson,
+  measures: measuresJson,
+  metrics: metricsJson,
+}
+
 describe("parseContent view.json", () => {
-  const files = (view: Record<string, unknown>) => ({
-    view: { ...viewJson, ...view },
-    frames: framesJson,
-    notes: notesJson,
-    stats: statsJson,
-    tags: tagsJson,
-    measures: measuresJson,
-  })
+  const files = (view: Record<string, unknown>) => ({ ...committed, view: { ...viewJson, ...view } })
 
   it("re-times single transitions with V_TMsAt, keyed by the frame each one leaves", () => {
     const { view } = parseContent(files({ V_TMsAt: { R10: 2000, R30: 5000 } }))
@@ -187,14 +272,7 @@ describe("parseContentRegistry", () => {
 })
 
 describe("content/hk.nano-banana-pro", () => {
-  const content = parseContent({
-    view: viewJson,
-    frames: framesJson,
-    notes: notesJson,
-    stats: statsJson,
-    tags: tagsJson,
-    measures: measuresJson,
-  })
+  const content = parseContent(committed, { lock: lockJson })
 
   it("lists its place and model in content/registry.json", () => {
     const reg = parseContentRegistry(registryJson)
@@ -223,14 +301,51 @@ describe("content/hk.nano-banana-pro", () => {
     expect(content.notes.filter((n) => n.N_Area).map((n) => n.N_At.round)).toEqual([11, 36])
   })
 
-  it("seeds Leo's four labels with fixture events", () => {
-    expect(content.statLabels.map((l) => [l.L_Id, l.L_Name])).toEqual([
-      ["neon-sign", "Neon 招牌"],
-      ["chinese-chars", "Chinese characters"],
-      ["delivery-worker", "Food delivery worker"],
-      ["lion-dance", "舞獅 Lion dance"],
+  it("holds Leo's four labels with their phrases, boxed by Grounding DINO", () => {
+    const counts = content.statLabels.filter((l) => l.L_Kind === "count")
+    expect(counts.map((l) => [l.L_Id, l.L_Name, l.L_Prompt])).toEqual([
+      ["neon-sign", "Neon 招牌", "neon sign"],
+      ["chinese-chars", "Chinese characters", "chinese characters"],
+      ["delivery-worker", "Food delivery worker", "food delivery worker"],
+      ["lion-dance", "舞獅 Lion dance", "lion dance"],
     ])
-    expect(content.statsFixture).toBe(true)
-    expect(content.stats.length).toBeGreaterThan(0)
+    for (const label of counts) expect(content.stats.some((s) => s.S_Label === label.L_Id), label.L_Id).toBe(true)
+    for (const s of content.stats) {
+      expect(s.S_Src).toBe("gdino")
+      expect(s.S_Conf).toBeGreaterThanOrEqual(content.run.D_BoxThr)
+      expect(s.S_Box!.w * s.S_Box!.h).toBeLessThanOrEqual(content.run.D_MaxArea)
+    }
+  })
+
+  it("names every other label after a RAM++ tag, with its Chinese name, and tags every frame", () => {
+    const tags = content.statLabels.filter((l) => l.L_Kind === "tag")
+    expect(tags.length).toBeGreaterThan(0)
+    for (const l of tags) {
+      expect(l).toMatchObject({ L_Src: "ram", L_Id: `tag:${l.L_Name.replaceAll(" ", "-")}` })
+      expect(l.L_NameZh, l.L_Id).toBeTruthy()
+    }
+    expect(content.frameTags.map((e) => e.E_At.round)).toEqual(content.frames.map((f) => f.F_Round))
+  })
+
+  it("rejects a run whose model revisions differ from analysis/ground/models.lock.json", () => {
+    const D_Detector = tagsJson.run.D_Detector.replace(/@[0-9a-f]{40}/, `@${"0".repeat(40)}`)
+    const files = { ...committed, tags: { ...tagsJson, run: { ...tagsJson.run, D_Detector } } }
+    expect(() => parseContent(files, { lock: lockJson })).toThrow(
+      `tags.json run.D_Detector: "${D_Detector}" is not analysis/ground/models.lock.json's "${tagsJson.run.D_Detector}"; run pnpm analysis:ground`,
+    )
+  })
+
+  it("rejects a measure series of the wrong length and a box outside the frame", () => {
+    const measures = { measures: measuresJson.measures.map((g, i) => (i ? g : { ...g, G_Values: g.G_Values.slice(1) })) }
+    expect(() => parseContent({ ...committed, measures })).toThrow("measures.json measures.0.G_Values: 49 values for 50 rounds")
+    const stats = { ...statsJson, stats: statsJson.stats.map((s, i) => (i ? s : { ...s, S_Box: { ...s.S_Box, x: 0.9, w: 0.2 } })) }
+    expect(() => parseContent({ ...committed, stats })).toThrow("stats.json stats.0.S_Box")
+  })
+
+  it("puts Figma's six metrics on COLOR and DECAY in Figma's order, and the narrative's six on no tab", () => {
+    const ids = (tab: "color" | "decay" | "hidden") => metricsOn(content.metrics, tab).map((s) => s.G_Id)
+    expect(ids("color")).toEqual(["colorfulness", "harmony", "colorEntropy"])
+    expect(ids("decay")).toEqual(["drift", "similarity", "quality"])
+    expect(ids("hidden").sort()).toEqual(["chroma", "nearBlack", "noise", "redCast", "rmsContrast", "stepSsim"])
   })
 })

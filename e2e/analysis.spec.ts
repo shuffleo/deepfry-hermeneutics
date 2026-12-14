@@ -1,0 +1,118 @@
+import type { Page } from "@playwright/test"
+import { FIT, frameToStage } from "../src/model/geometry"
+import type { ViewManifest } from "../src/model/types"
+import { expect, test, VIEW } from "./fixtures"
+import { manifestOf } from "./probes/engine"
+
+const ROUNDS = [1, 13, 32, 50]
+const at = (manifest: ViewManifest, r: number) => `R${String(r).padStart(2, "0")} of ${manifest.view.V_Rounds}`
+
+async function openAt(page: Page, manifest: ViewManifest, r: number) {
+  await page.goto(`/dev/analysis/?${new URLSearchParams({ v: VIEW, r: String(r) })}`)
+  await expect(page.locator('[data-part="at"]')).toHaveText(at(manifest, r))
+}
+
+type Drawn = { label: string; x: number; y: number; width: number; height: number }
+
+// Each box of frame r as frameToStage puts it over the figure, which holds the frame at its own aspect ratio.
+function expectedBoxes(manifest: ViewManifest, r: number, figure: { x: number; y: number; width: number; height: number }): Drawn[] {
+  const frame = { x: figure.x, y: figure.y, w: figure.width, h: figure.height }
+  return manifest.stats
+    .filter((s) => s.S_At.round === r && s.S_Box)
+    .map(({ S_Label, S_Box: b }) => {
+      const a = frameToStage({ x: b!.x, y: b!.y }, frame, FIT)
+      const z = frameToStage({ x: b!.x + b!.w, y: b!.y + b!.h }, frame, FIT)
+      return { label: S_Label, x: a.x, y: a.y, width: z.x - a.x, height: z.y - a.y }
+    })
+}
+
+test.describe("@analysis", () => {
+  test("shows every metric's stored value at frames 1, 13, 32 and 50", async ({ page }) => {
+    const manifest = await manifestOf(page, VIEW)
+    for (const r of ROUNDS) {
+      await openAt(page, manifest, r)
+      await expect(page.locator("[data-metric]")).toHaveCount(manifest.measures.length)
+      for (const g of manifest.measures) {
+        await expect(page.locator(`[data-metric="${g.G_Id}"] [data-part="value"]`), `${g.G_Id} on R${r}`).toHaveText(String(g.G_Values[r - 1]))
+      }
+    }
+  })
+
+  test("draws every box of frames 1, 13, 32 and 50 where frameToStage puts it, within 1 px", async ({ page }) => {
+    const manifest = await manifestOf(page, VIEW)
+    for (const r of ROUNDS) {
+      await openAt(page, manifest, r)
+      const { figure, drawn } = await page.locator('[data-part="frame"]').evaluate((fig) => ({
+        figure: fig.getBoundingClientRect().toJSON() as DOMRect,
+        drawn: [...fig.querySelectorAll<HTMLElement>('[data-part="frame-boxes"] [data-part="box"]')].map((el) => {
+          const { x, y, width, height } = el.getBoundingClientRect()
+          return { label: el.dataset.label!, x, y, width, height }
+        }),
+      }))
+      const want = expectedBoxes(manifest, r, figure)
+      expect(want.length, `R${r} has boxes in stats.json`).toBeGreaterThan(0)
+      expect(drawn.length, `R${r}: boxes`).toBe(want.length)
+      const order = (a: Drawn, b: Drawn) => a.label.localeCompare(b.label) || a.y - b.y || a.x - b.x || a.width - b.width
+      const [d, w] = [drawn.toSorted(order), want.toSorted(order)]
+      for (const [i, box] of d.entries()) {
+        expect(box.label, `R${r}: box ${i + 1}`).toBe(w[i]!.label)
+        for (const k of ["x", "y", "width", "height"] as const) {
+          expect(Math.abs(box[k] - w[i]![k]), `R${r}: ${box.label} box ${i + 1} ${k} within 1 px`).toBeLessThanOrEqual(1)
+        }
+      }
+      await expect(page.locator('[data-part="box-rows"] tbody tr')).toHaveCount(want.length)
+    }
+  })
+
+  test("lists every RAM++ tag of frames 1, 13, 32 and 50 with its score, and the run", async ({ page }) => {
+    const manifest = await manifestOf(page, VIEW)
+    for (const r of ROUNDS) {
+      await openAt(page, manifest, r)
+      const tags = manifest.frameTags[r - 1]!.E_Tags
+      const rows = page.locator('[data-part="tag-rows"] tbody tr')
+      await expect(rows).toHaveCount(tags.length)
+      expect((await rows.evaluateAll((els) => els.map((el) => el.getAttribute("data-tag")))).toSorted()).toEqual(tags.map((t) => t.id).toSorted())
+      for (const t of tags) await expect(page.locator(`[data-tag="${t.id}"] td`).nth(1), `${t.id} on R${r}`).toHaveText(String(t.score))
+    }
+    const run = page.locator('[data-part="run"]')
+    for (const k of ["D_Tagger", "D_Detector", "D_Device", "D_At"] as const) {
+      await expect(run.locator("div").filter({ has: page.getByText(k, { exact: true }) }).locator("dd")).toHaveText(manifest.run[k])
+    }
+  })
+
+  test("steps frames by button, slider and arrow key, keeping ?r= in step", async ({ page }) => {
+    const manifest = await manifestOf(page, VIEW)
+    const value = (r: number) => String(manifest.measures[0]!.G_Values[r - 1])
+    const shown = page.locator(`[data-metric="${manifest.measures[0]!.G_Id}"] [data-part="value"]`)
+    await openAt(page, manifest, 1)
+    await expect(page.getByRole("button", { name: "Previous frame" })).toBeDisabled()
+    await expect(page.locator('[data-part="frame"] img')).toHaveJSProperty("complete", true)
+    expect(await page.locator('[data-part="frame"] img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+
+    await page.getByRole("button", { name: "Next frame" }).click()
+    await expect(page.locator('[data-part="at"]')).toHaveText(at(manifest, 2))
+    await expect(shown).toHaveText(value(2))
+    await expect(page).toHaveURL(/[?&]r=2(&|$)/)
+
+    await page.getByRole("slider", { name: "Frame" }).fill(String(manifest.view.V_Rounds))
+    await expect(page.locator('[data-part="at"]')).toHaveText(at(manifest, manifest.view.V_Rounds))
+    await expect(page.getByRole("button", { name: "Next frame" })).toBeDisabled()
+
+    await page.locator("h1").click()
+    await page.keyboard.press("ArrowLeft")
+    await expect(page.locator('[data-part="at"]')).toHaveText(at(manifest, manifest.view.V_Rounds - 1))
+    await expect(shown).toHaveText(value(manifest.view.V_Rounds - 1))
+    await page.reload()
+    await expect(page.locator('[data-part="at"]'), "?r= reopens the frame").toHaveText(at(manifest, manifest.view.V_Rounds - 1))
+  })
+
+  test("nothing overflows sideways", async ({ page }) => {
+    const manifest = await manifestOf(page, VIEW)
+    await openAt(page, manifest, 13)
+    const { scrollWidth, clientWidth } = await page.evaluate(() => {
+      const { scrollWidth, clientWidth } = document.documentElement
+      return { scrollWidth, clientWidth }
+    })
+    expect(scrollWidth).toBeLessThanOrEqual(clientWidth)
+  })
+})

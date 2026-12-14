@@ -17,6 +17,7 @@ export function NoiseChart() {
   const track = useRef<HTMLSpanElement>(null)
   const captionId = useId()
   const measure = manifest.measures.find((m) => m.G_Id === chosen) ?? manifest.measures[0]
+  const spec = manifest.metrics.find((s) => s.G_Id === measure?.G_Id)
   const total = rounds(timeline)
 
   useEffect(() => {
@@ -30,9 +31,9 @@ export function NoiseChart() {
   if (!measure) return <p data-part="empty">No measures on this view yet.</p>
   const value = measure.G_Values[reached - 1]
   return (
-    <figure data-part="noise-chart" aria-labelledby={captionId} style={{ "--measure": measure.G_Color } as CSSProperties}>
+    <figure data-part="noise-chart" aria-labelledby={captionId} style={{ "--measure": spec?.G_Color } as CSSProperties}>
       <figcaption id={captionId}>
-        <span data-part="chart-name">{measure.G_Name}</span>
+        <span data-part="chart-name">{spec?.G_Name ?? measure.G_Id}</span>
         <span data-part="chart-value">
           {value === undefined ? "" : `${formatValue(value)} on frame ${reached}`}
         </span>

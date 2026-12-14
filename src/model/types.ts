@@ -88,28 +88,83 @@ export interface Note {
   N_Area?: Area
 }
 
+// A count is one of Leo's labels, named by hand; a tag is a RAM++ tag, with an id like "tag:neon-light".
 export interface StatLabel {
   L_Id: string
   L_Name: string
+  L_NameZh?: string
   L_Kind: "count" | "tag"
-  L_Src: "hand" | "yolo26"
+  L_Src: "hand" | "ram"
+  // Grounding DINO's phrase, English and lowercase. Every count has one.
+  L_Prompt?: string
   L_Color: string
 }
 
+// One box on a frame. A rerun of analysis/ground/run.py replaces only the "gdino" events.
 export interface StatEvent {
   S_Label: string
   S_At: Anchor
   S_Box?: Box
   S_Conf?: number
+  S_Src: "gdino" | "hand"
 }
 
+export type Template = "i" | "V" | "L" | "I" | "T" | "Y" | "X"
+
+// One metric's value on every frame, index round - 1. Its label, tab and hover-card text are its MetricSpec.
 export interface Measure {
   G_Id: string
-  G_Name: string
   G_Method: string
   G_Src: "script" | "hand"
-  G_Color: string
   G_Values: number[]
+  // Harmony's winning Matsuda template on each frame.
+  G_Fit?: Template[]
+}
+
+export type MetricTab = "color" | "decay" | "contrast" | "hidden"
+
+// content/metrics.json: how the panel shows a measure, the same for every view.
+export interface MetricSpec {
+  G_Id: string
+  G_Name: string
+  G_Tab: MetricTab
+  G_Order: number
+  G_Unit: "" | "%" | "bits"
+  G_Digits: number
+  G_Color: string
+  G_What: string
+  G_Formula: string
+  G_High: string
+  G_Low: string
+  G_Cite: string
+  // The artistic narrative's name for it, for panel.names.
+  G_Alias?: string
+}
+
+// Who tagged and boxed the frames: each model as "repo@revision", the weights file after a colon.
+export interface DetectRun {
+  D_Tagger: string
+  D_TagCode: string
+  D_TagSize: number
+  D_TagTok: string
+  D_Detector: string
+  D_BoxThr: number
+  D_TextThr: number
+  D_NmsIou: number
+  // Boxes over this share of the frame are dropped.
+  D_MaxArea: number
+  // Phrases grounded beside a count label's own, whose boxes are dropped: { "delivery-worker": ["person"] }.
+  D_Distract: Record<string, string[]>
+  D_Libs: Record<string, string>
+  D_Device: "cpu" | "cuda" | "mps"
+  D_At: string
+}
+
+// Every RAM++ tag above its threshold on one frame, and the master it ran on.
+export interface FrameTags {
+  E_At: Anchor
+  E_Hash: string
+  E_Tags: { id: string; score: number }[]
 }
 
 export interface ViewManifest {
@@ -121,4 +176,7 @@ export interface ViewManifest {
   statLabels: StatLabel[]
   stats: StatEvent[]
   measures: Measure[]
+  metrics: MetricSpec[]
+  frameTags: FrameTags[]
+  run: DetectRun
 }

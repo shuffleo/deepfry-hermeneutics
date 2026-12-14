@@ -2,10 +2,13 @@ import { readdir, readFile } from "node:fs/promises"
 import path from "node:path"
 import { parseContent, parseContentRegistry, type ContentRegistry, type ViewContent } from "../../src/model/schema"
 import { exists } from "./derive"
-import { CONTENT_DIR, STILLS_DIR } from "./paths"
+import { CONTENT_DIR, ROOT, STILLS_DIR } from "./paths"
 
 // Where each source view's JPEG masters live. Views with V_From borrow their source's masters.
 const MASTERS: Record<string, string> = { "hk.nano-banana-pro": STILLS_DIR }
+
+// The model revisions analysis/ground/run.py downloads; every tags.json run block must name them.
+const MODELS_LOCK = path.join(ROOT, "analysis/ground/models.lock.json")
 
 const readJson = async (file: string): Promise<unknown> => JSON.parse(await readFile(file, "utf8"))
 
@@ -20,7 +23,8 @@ export async function listViewKeys(): Promise<string[]> {
   return keys.sort()
 }
 
-// A view's own view.json, with the rest of its content from V_From's folder when it borrows.
+// A view's own view.json, with the rest of its content from V_From's folder when it borrows, and the metric specs
+// every view shares.
 export async function loadContent(key: string): Promise<ViewContent> {
   const view = (await readJson(path.join(CONTENT_DIR, key, "view.json"))) as { V_From?: string }
   const from = view.V_From ?? key
@@ -28,14 +32,18 @@ export async function loadContent(key: string): Promise<ViewContent> {
     throw new Error(`${key} borrows from ${from}, which borrows in turn; V_From must name a view with its own content`)
   }
   const dir = path.join(CONTENT_DIR, from)
-  return parseContent({
-    view,
-    frames: await readJson(path.join(dir, "frames.json")),
-    notes: await readJson(path.join(dir, "notes.json")),
-    stats: await readJson(path.join(dir, "stats.json")),
-    tags: await readJson(path.join(dir, "tags.json")),
-    measures: await readJson(path.join(dir, "measures.json")),
-  })
+  return parseContent(
+    {
+      view,
+      frames: await readJson(path.join(dir, "frames.json")),
+      notes: await readJson(path.join(dir, "notes.json")),
+      stats: await readJson(path.join(dir, "stats.json")),
+      tags: await readJson(path.join(dir, "tags.json")),
+      measures: await readJson(path.join(dir, "measures.json")),
+      metrics: await readJson(path.join(CONTENT_DIR, "metrics.json")),
+    },
+    { lock: await readJson(MODELS_LOCK) },
+  )
 }
 
 export function sourceKey(content: ViewContent): string {

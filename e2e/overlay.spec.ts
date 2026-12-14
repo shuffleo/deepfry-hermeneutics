@@ -10,6 +10,9 @@ import { SETTLE_MS, settledOn } from "./probes/timeline"
 
 const LABEL = "neon-sign"
 
+// The label's boxes on frame r, which is both what the stage marks and what the inspector counts on that frame.
+const onFrame = (manifest: ViewManifest, r: number) => manifest.stats.filter((s) => s.S_Label === LABEL && s.S_At.round === r && s.S_Box).length
+
 // Each box of the label on frame r, as the stage should draw it: frameToStage over the canvas, which is the frame at fit.
 async function expectedBoxes(page: Page, manifest: ViewManifest, r: number) {
   const canvas = (await page.locator('[data-region="stage"] canvas').boundingBox())!
@@ -56,9 +59,9 @@ async function goTo(page: Page, tl: Timeline, r: number, browserName: string) {
 
 test.describe("@overlay", () => {
 
-  // ST7 to ST9: boxes at the fixture's positions, carried through a step, hidden between frames, cleared on a second
+  // ST7 to ST9: boxes where Grounding DINO put them, carried through a step, hidden between frames, cleared on a second
   // tap, and a frame with none of a label says so in its row.
-  test("a tapped label marks its boxes where the fixture puts them, carries them through steps, and says when there are none", async ({ page, open, browserName }, info) => {
+  test("a tapped label marks its boxes where Grounding DINO put them, carries them through steps, and says when there are none", async ({ page, open, browserName }, info) => {
     const manifest = await manifestOf(page, VIEW)
     const tl = timelineFor(manifest)
     const p = inspector(page)
@@ -72,7 +75,7 @@ test.describe("@overlay", () => {
     await expect(p.boxes).toBeVisible()
     expectWithin(await drawnBoxes(page), await expectedBoxes(page, manifest, 20), "frame 20")
     const name = manifest.statLabels.find((l) => l.L_Id === LABEL)!.L_Name
-    await expect(page.getByRole("status").filter({ hasText: name })).toHaveText(`${name}: 3 marked on frame 20.`)
+    await expect(page.getByRole("status").filter({ hasText: name })).toHaveText(`${name}: ${onFrame(manifest, 20)} marked on frame 20.`)
 
     await engine(page).send({ type: "STEP", dir: 1 })
     await settledOn(page, tl, 21, SETTLE_MS[browserName === "webkit" ? "webkit" : "default"])
@@ -89,8 +92,12 @@ test.describe("@overlay", () => {
     await expect(row).toHaveAttribute("aria-pressed", "false")
     await expect(p.boxes, "a second tap clears them").toBeHidden()
 
-    const empty = manifest.statLabels.find((l) => l.L_Kind === "count" && !manifest.stats.some((s) => s.S_Label === l.L_Id && s.S_At.round === 1))!
-    await goTo(page, tl, 1, browserName)
+    const counts = manifest.statLabels.filter((l) => l.L_Kind === "count")
+    const rounds = Array.from({ length: manifest.view.V_Rounds }, (_, i) => i + 1)
+    const [empty, r] = rounds
+      .flatMap((r) => counts.map((l) => [l, r] as const))
+      .find(([l, r]) => !manifest.stats.some((s) => s.S_Label === l.L_Id && s.S_At.round === r))!
+    await goTo(page, tl, r, browserName)
     if (isPhone(info)) await page.getByRole("button", { name: "All stats" }).click()
     const none = (isPhone(info) ? p.sheet : p.region).locator(`[data-part="stat-row"][data-label="${empty.L_Id}"]`)
     await none.click()
@@ -141,7 +148,7 @@ test.describe("@overlay", () => {
             - button "Open the full list"
             - list:
               - listitem:
-                - button /${name(LABEL)}, 3 on this frame, \\d+ so far/ [pressed]
+                - button /${name(LABEL)}, ${onFrame(manifest, 20)} on this frame, \\d+ so far/ [pressed]
             - button "All stats"
       `)
     } else {
@@ -154,7 +161,7 @@ test.describe("@overlay", () => {
             - heading "Counts" [level=2]
             - list:
               - listitem:
-                - button /${name(LABEL)}, 3 on this frame, \\d+ so far/ [pressed]
+                - button /${name(LABEL)}, ${onFrame(manifest, 20)} on this frame, \\d+ so far/ [pressed]
             - heading "Noise" [level=2]
             - figure /Noise/
       `)

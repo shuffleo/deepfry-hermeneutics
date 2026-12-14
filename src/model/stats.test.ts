@@ -5,7 +5,7 @@ import { buildTimeline } from "./timeline"
 import { ms, round, type Note, type StatEvent } from "./types"
 
 const on = (r: number) => ({ round: round(r), pos: 0 })
-const ev = (label: string, r: number, box?: StatEvent["S_Box"]): StatEvent => ({ S_Label: label, S_At: on(r), S_Box: box })
+const ev = (label: string, r: number, box?: StatEvent["S_Box"]): StatEvent => ({ S_Label: label, S_At: on(r), S_Box: box, S_Src: "hand" })
 
 // Hand-counted: neon 2 on R01, 1 on R03, 3 on R04; lion 1 on R02, 1 on R05.
 const stats: StatEvent[] = [

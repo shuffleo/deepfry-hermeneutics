@@ -11,12 +11,19 @@ Two offline scripts write the analyzer's data, and the site reads only what they
 and hover-card text from Leo's Figma annotations, plus the narrative's name in `G_Alias`.
 
 ```sh
-analysis/setup.sh                                          # needs uv; builds both git-ignored venvs on Python 3.12
-analysis/.venv/bin/python analysis/measure.py              # --view hk.nano-banana-pro
+pnpm analysis:setup                                        # needs uv; builds both git-ignored venvs on Python 3.12
+pnpm analysis:measure                                      # measure.py on hk.nano-banana-pro
+pnpm analysis:ground                                       # ground/run.py on hk.nano-banana-pro
+pnpm analysis                                              # both, then pnpm media:stills and pnpm media:verify
 analysis/.venv/bin/python analysis/measure.py --check-narrative
 analysis/.venv/bin/python -m pytest analysis/tests         # the metrics; the ground tests skip here
 analysis/ground/.venv/bin/python -m pytest analysis/tests  # the models; the metric tests skip here
 ```
+
+The manifest build checks what the scripts committed: every `E_Hash` in `tags.json` must be the sha256 of the master
+the build reads, so a still that changes after the analysis ran fails the build until `pnpm analysis` reruns, and the
+run block's model pins must equal `ground/models.lock.json`. `/dev/analysis/` shows one frame at a time with its
+boxes, every metric's raw value and curve, its tags and the run.
 
 RAM++ pins transformers 4.55.4 and numpy 1, and the metrics use numpy 2, so the two scripts run in separate
 environments. Every package in both `requirements.txt` files is pinned; PyTorch comes from its CPU wheel index.
