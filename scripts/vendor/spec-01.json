@@ -21,7 +21,8 @@
     "drawer",
     "dialog",
     "tooltip",
-    "scroll-area"
+    "scroll-area",
+    "hover-card"
   ],
   "drop": {
     "files": ["lib/sound.ts"],
