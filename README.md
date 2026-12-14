@@ -1,7 +1,43 @@
 # HK-Maxxing / *Damnatio memoriae*
 
-HK-Maxxing (*Damnatio memoriae*) is a sequence of Nano Banana Pro images from Gemini that pile on Hong Kong aesthetics until the model glitches — “50” answering 五十年不變 — and may then pile on China-ness until Hong Kong is overwritten. This private repo will hold the forensic player for that overwrite; it is not the Réel Yau Ma Tei explorer.
+Rome punished its enemies with *damnatio memoriae*: names chiselled off monuments, faces scraped out of portraits. HK-Maxxing erases a city the other way, by adding to it.
 
-The 50 Gemini stills from Drive (folder `hk-maxxing damnatio_memori`, 8 Dec 2026) are in [stills/](stills/) as `01.jpeg`–`50.jpeg`, oldest Google Drive `createdTime` first. Original Gemini hashes are not round IDs. Planning: [planning/hk-maxxing-plan-2026-12.md](planning/hk-maxxing-plan-2026-12.md).
+Leo gave Gemini's Nano Banana Pro one prompt, "A maximalist kitsch of Hong Kong aesthetics and symbolism. 極致港風. HK-maxxing.", then sent the same reply 49 times: "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong". Fifty images came back. Fifty answers 五十年不變, the Basic Law's promise that Hong Kong's way of life would "remain unchanged for 50 years".
 
-Web copies (WebP q95, native resolution; JPEGs stay the masters) are in [stills/webp/](stills/webp/), built by [scripts/stills-to-webp.sh](scripts/stills-to-webp.sh).
+The site replays the fifty rounds as a Gemini chat, then opens them in an analyzer that tracks the decay. It is live at [hk-maxxing.shuffleo.workers.dev](https://hk-maxxing.shuffleo.workers.dev).
+
+## The work
+
+**A mean image to begin with.** Round one is already a cliché: neon, red, signage, crowds. Hito Steyerl calls what these models make *mean images*, statistical averages that "replace likenesses with likelinesses". Asked for Hong Kong, the model draws the likeliest Hong Kong, the one cyberpunk and tourism projected onto the city long before any model learned it.
+
+**A telephone game with one player.** Each round copies the one before. In serial-reproduction experiments, from Bartlett's drawings in 1932 to chains of language models today, every retelling drifts toward what the teller already believes, and open instructions drift furthest. "Try harder" is as open as an instruction gets. The image doesn't sharpen into more Hong Kong. It sinks into the model's idea of it.
+
+**Deep-fried, then poor.** Like a meme run through filter after filter, the image bakes. Across the 50 stills colour saturation rises by about 60%, the cast swings toward red, and noise climbs by about 75%. The night sky, the only empty space in the frame, fills with signs until about a fifth of its darkness is left. Contrast falls as the darks fill, and the street breaks into blocky glitter. This is Steyerl's *poor image*, "a copy in motion" that loses matter with each copy, except that nothing here was ripped or compressed. The copying alone does it.
+
+**Hyperbaroque slop.** The result is slop on purpose: mass-produced and engagement-shaped, made by a machine told only to do more. Its wall-to-wall gilded overload sits close to the "hyperbaroque" aesthetic that late-2026 meme culture built from parodies of AI posters. Here no person styles the excess. After the first prompt the only instruction is "try harder", and the machine supplies the rest.
+
+**A simulacrum with no original.** By round 50 the frame keeps almost none of round one's structure (SSIM 0.06), yet it still reads at a glance as Hong Kong. Baudrillard's phases of the image play out in order: the picture reflects a street, then denatures it, then hides that no street is left, and finally keeps only the signs. The drift comes in ruptures, at rounds 13, 32, 40 and 45, with plateaus in between, the way a transmission chain lurches from one attractor to the next. Played in order, the fifty frames form a *hyperreel*: a reel whose frames come from the frame before, not from the world.
+
+**Disappearance by substitution.** Ackbar Abbas wrote that Hong Kong's disappearance "is not a matter of effacement but of replacement and substitution". The symbols the model piles on, neon 招牌, 舞獅 and Chinese characters, are the ones the streets are losing: M+ salvages neon signs the government marks for removal. The piece shows no act of erasure, only a place overwritten by an exaggerated version of itself, which is how a place ends up remembered as its caricature.
+
+**An analyzer, not a gallery.** Slop is made to be scrolled past. Here one batch of it is held still and treated as evidence: scrub the overwrite, magnify any corner, count the signs, the characters and the lion dancers as they rise and fall, and read Leo's notes on what each frame shows and what it has lost. Standard image-quality scores rate this kind of decay as an improvement. The system that makes the images can't see what they lose. A person with a loupe can.
+
+## Sources
+
+- Hito Steyerl, "[Mean Images](https://newleftreview.org/issues/ii140/articles/hito-steyerl-mean-images)", *New Left Review* 140/141, 2023.
+- Hito Steyerl, "[In Defense of the Poor Image](https://www.e-flux.com/journal/10/61362/in-defense-of-the-poor-image/)", *e-flux journal* #10, 2009.
+- Jean Baudrillard, *Simulacra and Simulation*, Galilée, 1981; trans. Sheila Faria Glaser, University of Michigan Press, 1994.
+- Ackbar Abbas, *Hong Kong: Culture and the Politics of Disappearance*, University of Minnesota Press and HKU Press, 1997.
+- Jérémy Perez et al., "[When LLMs Play the Telephone Game](https://arxiv.org/abs/2407.04503)", ICLR 2025.
+- Tang et al., "[Banana100](https://arxiv.org/abs/2604.03400)": 100 rounds of Nano Banana Pro self-replication, 2026.
+- Simon Willison, "[Slop is the new name for unwanted AI-generated content](https://simonwillison.net/2024/May/8/slop/)", 2024.
+- Valentina Tanni, "[Code Rot, Artificial Hellsthetics and Shit Furniture](https://loadingpleasewait.substack.com/p/code-rot-artificial-hellsthetics)", 2026.
+- [Basic Law, Chapter I](https://www.basiclaw.gov.hk/en/basiclaw/chapter1.html), Article 5.
+
+The full research, with every source and the measurements behind the figures above, is in [planning/artistic-narrative.md](planning/artistic-narrative.md).
+
+## Repository
+
+The 50 Gemini stills from Drive (folder `hk-maxxing damnatio_memori`, 8 Dec 2026) are in [stills/](stills/) as `01.jpeg`–`50.jpeg`, oldest Google Drive `createdTime` first. Original Gemini hashes are not round IDs. Web copies (WebP q95, native resolution; the JPEGs stay the masters) are in [stills/webp/](stills/webp/), built by [scripts/stills-to-webp.sh](scripts/stills-to-webp.sh).
+
+The plan is [planning/hk-maxxing-plan-2026-12.md](planning/hk-maxxing-plan-2026-12.md), and [AGENTS.md](AGENTS.md) lists the commands. This repo is the analyzer for HK-Maxxing; it is not the Réel Yau Ma Tei explorer.
