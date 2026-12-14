@@ -357,34 +357,43 @@ test.describe("@layout", () => {
 })
 
 test.describe("@perf", () => {
-  // Chromium reports layout shifts; the rotation is the phone's own, so it runs on the touch-throttled profile.
-  test("nothing shifts during load or across a rotation", async ({ page, open, browserName }, info) => {
-    test.skip(browserName !== "chromium" || info.project.name !== "touch-throttled", "layout-shift entries are Chromium's")
-    const cdp = await page.context().newCDPSession(page)
-    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 })
-    await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 100, downloadThroughput: (10e6 / 8) | 0, uploadThroughput: (10e6 / 8) | 0 })
-    await page.addInitScript(() => {
-      const w = window as unknown as { __cls: { value: number; sources: string[] } }
-      w.__cls = { value: 0, sources: [] }
-      new PerformanceObserver((list) => {
-        for (const e of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean; sources?: { node?: Node }[] })[]) {
-          if (e.hadRecentInput) continue
-          w.__cls.value += e.value
-          for (const s of e.sources ?? []) w.__cls.sources.push((s.node as Element | undefined)?.outerHTML?.slice(0, 120) ?? "?")
-        }
-      }).observe({ type: "layout-shift", buffered: true })
+  // Chromium reports layout shifts, so the touch-throttled profile turns the iPhone and the iPad at their own sizes:
+  // the iPhone from the sheet to its landscape split, the iPad from the sheet in portrait to the split in landscape.
+  for (const [portrait, landscape] of [
+    ["iPhone 16", "iPhone 16 landscape"],
+    ["iPad Pro 11", "iPad Pro 11 landscape"],
+  ] as const) {
+    test(`nothing shifts during load or across a rotation of the ${portrait}`, async ({ page, open, browserName }, info) => {
+      test.skip(browserName !== "chromium" || info.project.name !== "touch-throttled", "layout-shift entries are Chromium's")
+      // At 10 Mbps the iPad's larger image tier takes most of a minute to load.
+      test.setTimeout(120_000)
+      const cdp = await page.context().newCDPSession(page)
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 })
+      await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 100, downloadThroughput: (10e6 / 8) | 0, uploadThroughput: (10e6 / 8) | 0 })
+      await page.addInitScript(() => {
+        const w = window as unknown as { __cls: { value: number; sources: string[] } }
+        w.__cls = { value: 0, sources: [] }
+        new PerformanceObserver((list) => {
+          for (const e of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean; sources?: { node?: Node }[] })[]) {
+            if (e.hadRecentInput) continue
+            w.__cls.value += e.value
+            for (const s of e.sources ?? []) w.__cls.sources.push((s.node as Element | undefined)?.outerHTML?.slice(0, 120) ?? "?")
+          }
+        }).observe({ type: "layout-shift", buffered: true })
+      })
+      const cls = () => page.evaluate(() => (window as unknown as { __cls: { value: number; sources: string[] } }).__cls)
+
+      await page.setViewportSize(devices[portrait].viewport)
+      await open()
+      await expect(page.locator('[data-layout="sheet"]')).toBeVisible()
+      await expect.poll(() => page.locator('[data-region="stage"] canvas').evaluate((c) => (c as HTMLCanvasElement).width), { timeout: 30_000 }).toBeGreaterThan(0)
+      await page.waitForLoadState("networkidle")
+      expect(await cls(), "during load").toEqual({ value: 0, sources: [] })
+
+      await page.setViewportSize(devices[landscape].viewport)
+      await expect(page.locator('[data-layout="split"]')).toBeVisible()
+      await page.waitForTimeout(1000)
+      expect(await cls(), "across the rotation").toEqual({ value: 0, sources: [] })
     })
-    const cls = () => page.evaluate(() => (window as unknown as { __cls: { value: number; sources: string[] } }).__cls)
-
-    await page.setViewportSize(devices["iPhone 16"].viewport)
-    await open()
-    await expect.poll(() => page.locator('[data-region="stage"] canvas').evaluate((c) => (c as HTMLCanvasElement).width), { timeout: 30_000 }).toBeGreaterThan(0)
-    await page.waitForLoadState("networkidle")
-    expect(await cls(), "during load").toEqual({ value: 0, sources: [] })
-
-    await page.setViewportSize(devices["iPhone 16 landscape"].viewport)
-    await expect(page.locator('[data-layout="split"]')).toBeVisible()
-    await page.waitForTimeout(1000)
-    expect(await cls(), "across the rotation").toEqual({ value: 0, sources: [] })
-  })
+  }
 })

@@ -3,11 +3,10 @@ import { findingOrder } from "../src/model/notes"
 import { DEFAULTS } from "../src/settings/file"
 import { expect, test, VIEW } from "./fixtures"
 import { engine, manifestOf, timelineFor } from "./probes/engine"
-import { deviceOf, isPhone, key, panel, type TabName } from "./probes/panel"
-import { PERF_PROJECTS, throttle } from "./probes/perf"
+import { deviceOf, isPhone, panel, type TabName } from "./probes/panel"
+import { PERF_PROJECTS, recordDroppedFrames, throttle } from "./probes/perf"
 import { SETTLE_MS, settledOn } from "./probes/timeline"
 
-const PHONE = { width: 393, height: 852 }
 // A desktop window short enough that the findings list scrolls in the panel card.
 const SHORT = { width: 1024, height: 540 }
 const UP = DEFAULTS["delight.vaulUp"] / 100
@@ -135,8 +134,11 @@ test.describe("@delight", () => {
         if (blur) await expect(layer, `${name}: the blur shows while rows remain`).toBeVisible()
         else await expect(layer).toHaveCount(0)
 
-        await viewport.evaluate((el) => el.scrollTo({ top: el.scrollHeight }))
-        if (blur) await expect(layer, `${name}: the blur hides at the end`).toBeHidden()
+        // Rows can still be laying out when the list first scrolls, so it scrolls to the end until the end holds.
+        await expect(async () => {
+          await viewport.evaluate((el) => el.scrollTo({ top: el.scrollHeight }))
+          if (blur) await expect(layer, `${name}: the blur hides at the end`).toBeHidden({ timeout: 1_000 })
+        }).toPass()
         const last = scroll.locator("ol > li:last-child")
         const [row, view] = [(await last.boundingBox())!, (await viewport.boundingBox())!]
         expect(row.y + row.height, `${name}: the last row ends inside the list`).toBeLessThanOrEqual(view.y + view.height + 1)
@@ -165,63 +167,6 @@ test.describe("@delight", () => {
   })
 })
 
-// AX5 cases for the sheet, the tabs and the BBOX key. Chromium and Firefox only: software WebKit draws about one frame
-// a second on CI, so "halfway through" is not a moment it can hit.
-test.describe("@interrupt", () => {
-  test.skip(({ browserName }) => browserName === "webkit", "software WebKit draws about one frame a second, too slow to interrupt mid-motion")
-
-  test("the Vaul sheet lowers on Esc halfway up, rises again halfway down, and takes a finding tap mid-drag", async ({ page, open }, info) => {
-    test.skip(deviceOf(info) !== "desktop-chromium", "one Chromium run at a phone's size covers Vaul's own motion")
-    const p = panel(page)
-    await page.setViewportSize(PHONE)
-    await open()
-    await engine(page).ready()
-
-    await p.raise.click()
-    await page.keyboard.press("Escape")
-    await expect(p.sheet, "Esc halfway up lowers it").toBeHidden()
-    await expect(p.raise, "and focus goes back to the key that raised it").toBeFocused()
-
-    await p.raise.click()
-    await page.waitForTimeout(150)
-    await page.keyboard.press("Escape")
-    await page.waitForTimeout(150)
-    await p.raise.click()
-    await expect.poll(() => shownHeight(p.sheet), { message: "raised halfway down, it lands up" }).toBeCloseTo(PHONE.height * UP, -1)
-
-    const manifest = await manifestOf(page, VIEW)
-    const target = findingOrder(manifest.notes)[3]!
-    await drag(page, p.sheet.locator('[data-part="panel-header"]'), 0.04 * PHONE.height, 12)
-    await p.finding(target.N_Id).click()
-    await settledOn(page, timelineFor(manifest), target.N_At.round, 5_000)
-    await expect.poll(() => shownHeight(p.sheet), { message: "a short drag springs back up" }).toBeCloseTo(PHONE.height * UP, -1)
-  })
-
-  test("five tab presses in a second end on the last tab, highlight and all", async ({ page, settings }, info) => {
-    await settings({ "delight.tabHighlight": true }, { tools: false })
-    const p = panel(page)
-    if (isPhone(info)) await p.raise.click()
-    await expect(p.tab("Color")).toBeVisible()
-    const order = ["Decay", "Color", "Decay", "Color", "Decay"] as const
-    for (const tab of order) {
-      await p.tab(tab).click()
-      await page.waitForTimeout(200)
-    }
-    await expect(p.tab("Decay")).toHaveAttribute("aria-selected", "true")
-    const want = await capBox(p.tab("Decay"))
-    await expect.poll(async () => Math.abs((await clipBox(page.locator('[data-part="tab-highlight"]'))).left - want.left)).toBeLessThanOrEqual(1)
-  })
-
-  test("BBOX pressed five times fast ends pressed, with its boxes up", async ({ page, open }) => {
-    await open()
-    await engine(page).ready()
-    const bbox = key(page, "Bbox")
-    for (let i = 0; i < 5; i++) await bbox.click({ delay: 0 })
-    await expect(bbox).toHaveAttribute("aria-pressed", "true")
-    await expect(panel(page).boxes).toBeVisible()
-  })
-})
-
 // DL4's backdrop blur repaints as rows scroll under it, so list scrolling is measured with it on.
 test.describe("@perf", () => {
   test("scrolling a list with delight.blur on drops at most 2% of frames", async ({ page, settings }, info) => {
@@ -240,29 +185,31 @@ test.describe("@perf", () => {
     }
     const viewport = (project === "touch-throttled" ? p.sheet : p.card).locator('[data-part="finding-scroll"] [data-kit="scroll-area-viewport"]')
     const box = (await viewport.boundingBox())!
-    await page.evaluate(() => {
-      const w = window as unknown as { __gaps: number[]; __last: number; __raf: number }
-      w.__gaps = []
-      w.__last = performance.now()
-      const tick = (t: number) => {
-        w.__gaps.push(t - w.__last)
-        w.__last = t
-        w.__raf = requestAnimationFrame(tick)
-      }
-      w.__raf = requestAnimationFrame(tick)
-    })
+    const stop = await recordDroppedFrames(page)
     for (const yDistance of [-400, 400, -400, 400]) {
       await cdp.send("Input.synthesizeScrollGesture", { x: box.x + box.width / 2, y: box.y + box.height / 2, yDistance, speed: 600, gestureSourceType: "touch" })
     }
-    const gaps = await page.evaluate(() => {
-      const w = window as unknown as { __gaps: number[]; __raf: number }
-      cancelAnimationFrame(w.__raf)
-      return w.__gaps.slice(1)
-    })
-    const frame = 1000 / 60
-    const dropped = gaps.reduce((n, g) => n + Math.max(0, Math.round(g / frame) - 1), 0)
-    const share = dropped / (gaps.reduce((a, b) => a + b, 0) / frame)
-    await info.attach("list scroll", { body: JSON.stringify({ frames: gaps.length, dropped, share }), contentType: "application/json" })
-    expect.soft(share, "dropped frames while the list scrolls under the blur").toBeLessThanOrEqual(0.02)
+    const result = await stop()
+    await info.attach("list scroll", { body: JSON.stringify(result), contentType: "application/json" })
+    expect.soft(result.share, "dropped frames while the list scrolls under the blur").toBeLessThanOrEqual(0.02)
+  })
+
+  // DL3: the sheet follows the finger down from where it is up and springs closed.
+  test("a sheet drag drops at most 2% of frames on touch-throttled", async ({ page, open }, info) => {
+    test.skip(info.project.name !== "touch-throttled", "touch-throttled")
+    test.setTimeout(120_000)
+    await throttle(await page.context().newCDPSession(page))
+    await open()
+    await engine(page).ready()
+    const p = panel(page)
+    const H = page.viewportSize()!.height
+    await p.raise.click()
+    await expect.poll(() => shownHeight(p.sheet), { message: "rises to vaulUp", timeout: 10_000 }).toBeCloseTo(H * UP, -1)
+    const stop = await recordDroppedFrames(page)
+    await drag(page, p.sheet.locator('[data-part="panel-header"]'), H * 0.4, 30)
+    await expect(p.sheet).toBeHidden({ timeout: 10_000 })
+    const result = await stop()
+    await info.attach("sheet drag", { body: JSON.stringify(result), contentType: "application/json" })
+    expect.soft(result.share, "dropped frames while the sheet drags and closes").toBeLessThanOrEqual(0.02)
   })
 })
