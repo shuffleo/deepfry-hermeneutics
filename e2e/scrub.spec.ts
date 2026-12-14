@@ -121,11 +121,12 @@ test.describe("@demo @scrub", () => {
       await page.mouse.down()
       await page.mouse.up()
     }
+    // Playback leaves the tapped frame after one frame's hold, so the poll samples often enough to catch it there.
     await expect
       .poll(async () => {
         const { tag, at } = await e.position()
         return { tag, past: at > startOf(tl, target), within: at < startOf(tl, target + 1) }
-      }, { timeout: SETTLE_MS.webkit })
+      }, { timeout: SETTLE_MS.webkit, intervals: [50] })
       .toEqual({ tag: "playing", past: true, within: true })
     await expect(play).toHaveAttribute("aria-pressed", "true")
   })

@@ -4,7 +4,7 @@ import { DEFAULTS } from "../src/settings/file"
 import { expect, test, VIEW } from "./fixtures"
 import { engine, manifestOf, timelineFor } from "./probes/engine"
 import { deviceOf, isPhone, panel, type TabName } from "./probes/panel"
-import { PERF_PROJECTS, throttle } from "./probes/perf"
+import { PERF_PROJECTS, recordDroppedFrames, throttle } from "./probes/perf"
 import { SETTLE_MS, settledOn } from "./probes/timeline"
 
 // A desktop window short enough that the findings list scrolls in the panel card.
@@ -185,29 +185,31 @@ test.describe("@perf", () => {
     }
     const viewport = (project === "touch-throttled" ? p.sheet : p.card).locator('[data-part="finding-scroll"] [data-kit="scroll-area-viewport"]')
     const box = (await viewport.boundingBox())!
-    await page.evaluate(() => {
-      const w = window as unknown as { __gaps: number[]; __last: number; __raf: number }
-      w.__gaps = []
-      w.__last = performance.now()
-      const tick = (t: number) => {
-        w.__gaps.push(t - w.__last)
-        w.__last = t
-        w.__raf = requestAnimationFrame(tick)
-      }
-      w.__raf = requestAnimationFrame(tick)
-    })
+    const stop = await recordDroppedFrames(page)
     for (const yDistance of [-400, 400, -400, 400]) {
       await cdp.send("Input.synthesizeScrollGesture", { x: box.x + box.width / 2, y: box.y + box.height / 2, yDistance, speed: 600, gestureSourceType: "touch" })
     }
-    const gaps = await page.evaluate(() => {
-      const w = window as unknown as { __gaps: number[]; __raf: number }
-      cancelAnimationFrame(w.__raf)
-      return w.__gaps.slice(1)
-    })
-    const frame = 1000 / 60
-    const dropped = gaps.reduce((n, g) => n + Math.max(0, Math.round(g / frame) - 1), 0)
-    const share = dropped / (gaps.reduce((a, b) => a + b, 0) / frame)
-    await info.attach("list scroll", { body: JSON.stringify({ frames: gaps.length, dropped, share }), contentType: "application/json" })
-    expect.soft(share, "dropped frames while the list scrolls under the blur").toBeLessThanOrEqual(0.02)
+    const result = await stop()
+    await info.attach("list scroll", { body: JSON.stringify(result), contentType: "application/json" })
+    expect.soft(result.share, "dropped frames while the list scrolls under the blur").toBeLessThanOrEqual(0.02)
+  })
+
+  // DL3: the sheet follows the finger down from where it is up and springs closed.
+  test("a sheet drag drops at most 2% of frames on touch-throttled", async ({ page, open }, info) => {
+    test.skip(info.project.name !== "touch-throttled", "touch-throttled")
+    test.setTimeout(120_000)
+    await throttle(await page.context().newCDPSession(page))
+    await open()
+    await engine(page).ready()
+    const p = panel(page)
+    const H = page.viewportSize()!.height
+    await p.raise.click()
+    await expect.poll(() => shownHeight(p.sheet), { message: "rises to vaulUp", timeout: 10_000 }).toBeCloseTo(H * UP, -1)
+    const stop = await recordDroppedFrames(page)
+    await drag(page, p.sheet.locator('[data-part="panel-header"]'), H * 0.4, 30)
+    await expect(p.sheet).toBeHidden({ timeout: 10_000 })
+    const result = await stop()
+    await info.attach("sheet drag", { body: JSON.stringify(result), contentType: "application/json" })
+    expect.soft(result.share, "dropped frames while the sheet drags and closes").toBeLessThanOrEqual(0.02)
   })
 })

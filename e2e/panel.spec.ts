@@ -47,6 +47,12 @@ test.describe("@panel", () => {
         const labels = manifest.statLabels.filter((l) => l.L_Src !== "ram")
         await press(p.tab("Counts"), info)
         await expect(p.tabPanel.locator('[data-part="readout"]')).toHaveCount(labels.length)
+        if (!info.project.use.hasTouch) {
+          // With nothing focusable inside, the panel itself is the next tab stop, and its focus shows.
+          await page.keyboard.press("Tab")
+          await expect(p.tabPanel).toBeFocused()
+          await expect(p.tabPanel).toHaveCSS("outline-style", "solid")
+        }
       }
     })
   }
