@@ -1,13 +1,15 @@
 import { devices, type Page, type TestInfo } from "@playwright/test"
 import AxeBuilder from "@axe-core/playwright"
+import { screenTabs } from "../src/model/metrics"
 import { parseManifest, parseRegistry } from "../src/model/schema"
-import type { ViewManifest } from "../src/model/types"
+import type { Registry, ViewManifest } from "../src/model/types"
 import { DEFAULTS } from "../src/settings/file"
 import { DEVICES, IPAD_VIEWPORT, type DeviceName } from "./devices"
 import { expect, test, VIEW } from "./fixtures"
+import { panel } from "./probes/panel"
 
 type Size = { width: number; height: number }
-type Layout = "phone" | "tablet" | "desktop" | "short"
+type Layout = "split" | "sheet"
 
 // Every profile at its own size and its landscape size, and the desktops at two more window sizes.
 const SIZES: Record<string, (device: DeviceName) => Size | null> = {
@@ -18,21 +20,21 @@ const SIZES: Record<string, (device: DeviceName) => Size | null> = {
   "1920 × 1080": (d) => (d.startsWith("desktop") ? { width: 1920, height: 1080 } : null),
 }
 
+const TAB_LABEL = { color: "Color", decay: "Decay", contrast: "Contrast", counts: "Counts", logs: "Logs" } as const
+
 function deviceOf(info: TestInfo): DeviceName {
   return info.project.name as DeviceName
 }
 
-// L1, from the registry's breakpoints and the profile's pointer.
-function expectedLayout(app: Size, coarse: boolean): Layout {
-  if (app.width < DEFAULTS["layout.phoneMaxW"]) return "phone"
-  if (app.height < DEFAULTS["layout.shortMaxH"]) return "short"
-  return coarse ? "tablet" : "desktop"
+// L1: split once the app is at least splitMinW wide and at least splitMinAspect times as wide as it is tall.
+function expectedLayout(app: Size): Layout {
+  return app.width >= DEFAULTS["layout.splitMinW"] && app.width >= DEFAULTS["layout.splitMinAspect"] * app.height ? "split" : "sheet"
 }
 
-async function manifestOf(page: Page, view: string): Promise<ViewManifest> {
+async function viewOf(page: Page, view: string): Promise<{ registry: Registry; manifest: ViewManifest }> {
   const registry = parseRegistry(await (await page.request.get("/media/registry.json")).json())
   const entry = registry.views.find((v) => v.V_Key === view)!
-  return parseManifest(await (await page.request.get(`/media/${entry.V_Manifest}`)).json())
+  return { registry, manifest: parseManifest(await (await page.request.get(`/media/${entry.V_Manifest}`)).json()) }
 }
 
 type Box = { x: number; y: number; width: number; height: number }
@@ -43,7 +45,12 @@ function measure(page: Page) {
     const box = (el: Element | null): Box | null => {
       if (!el) return null
       const r = el.getBoundingClientRect()
-      return { x: r.x, y: r.y, width: r.width, height: r.height }
+      return r.width > 0 || r.height > 0 ? { x: r.x, y: r.y, width: r.width, height: r.height } : null
+    }
+    const q = (selector: string) => box(document.querySelector(selector))
+    const radius = (selector: string) => {
+      const el = document.querySelector(selector)
+      return el ? parseFloat(getComputedStyle(el).borderTopLeftRadius) : null
     }
     const root = document.querySelector<HTMLElement>('[data-part="editor"]')!
     const cs = getComputedStyle(root)
@@ -54,42 +61,75 @@ function measure(page: Page) {
       width: rootBox.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight),
       height: rootBox.height - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom),
     }
-    const regions = Object.fromEntries(
-      ["top", "stage", "transport", "timeline", "inspector"].map((name) => [name, box(document.querySelector(`[data-region="${name}"]`))]),
-    ) as Record<"top" | "stage" | "transport" | "timeline" | "inspector", Box>
     const visible = (el: Element) => {
       const r = el.getBoundingClientRect()
       return r.width > 1 && r.height > 1 && getComputedStyle(el).visibility !== "hidden"
     }
-    const controls = [...document.querySelectorAll('[data-part="editor"] :is(button, [role="tab"])')].filter(visible).map((el) => ({
-      name: el.getAttribute("aria-label") ?? el.textContent?.trim() ?? "",
+    // A control's active area: its box, or a larger absolutely placed ::before or ::after over it.
+    const target = (el: Element) => {
+      const r = el.getBoundingClientRect()
+      let [width, height] = [r.width, r.height]
+      for (const pseudo of ["::before", "::after"]) {
+        const p = getComputedStyle(el, pseudo)
+        if (p.content === "none" || p.position !== "absolute") continue
+        width = Math.max(width, parseFloat(p.width) || 0)
+        height = Math.max(height, parseFloat(p.height) || 0)
+      }
+      return { width, height }
+    }
+    const name = (el: Element) => el.getAttribute("aria-label") ?? el.textContent?.trim() ?? ""
+    const controls = [...root.querySelectorAll('button, [role="tab"]')].filter(visible).map((el) => ({ name: name(el), ...target(el) }))
+    const keys = [...root.querySelectorAll('[data-part="key"]')].filter(visible).map((el) => ({
+      name: name(el),
+      side: el.closest("[data-group]")?.getAttribute("data-group") ?? null,
       ...box(el)!,
     }))
-    const about = document.querySelector('[aria-label="About"]')
     return {
       layout: root.dataset.layout,
       pointer: root.dataset.pointer,
-      scroll: { page: document.documentElement.scrollWidth - document.documentElement.clientWidth, root: root.scrollWidth - root.clientWidth },
+      scroll: {
+        x: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        y: document.documentElement.scrollHeight - document.documentElement.clientHeight,
+        rootX: root.scrollWidth - root.clientWidth,
+        rootY: root.scrollHeight - root.clientHeight,
+      },
       app,
-      regions,
-      display: box(document.querySelector('[data-kit="display"]'))!,
-      bezel: box(document.querySelector('[data-kit="display-bezel"]'))!,
-      screen: box(document.querySelector('[data-kit="display-screen"]'))!,
-      canvas: box(document.querySelector('[data-region="stage"] canvas'))!,
-      aboutIn: about?.closest("[data-region]")?.getAttribute("data-region") ?? null,
-      tabsList: box(document.querySelector('[data-region="inspector"] [role="tablist"]'))!,
-      tabPanel: box(document.querySelector('[data-region="inspector"] [role="tabpanel"]'))!,
-      wheel: box(document.querySelector('[data-part="pagewheel"]')),
+      top: q('[data-region="top"]'),
+      player: q('[data-part="player-card"]'),
+      stage: q('[data-region="stage"]'),
+      timeline: q('[data-region="timeline"]'),
+      card: q('[data-part="panel-card"]'),
+      header: q('[data-part="panel-card"] [data-part="panel-header"]'),
+      screen: q('[data-part="panel-card"] [data-part="screen"]'),
+      findings: q('[data-part="panel-card"] [data-part="findings"]'),
+      toolbar: q('[data-part="panel-card"] [data-part="toolbar"]'),
+      chart: q('[data-part="chart"]'),
+      peek: q('[data-part="sheet-peek"]'),
+      peekHeading: q('[data-part="sheet-peek"] h2'),
+      radius: { player: radius('[data-part="player-card"]'), card: radius('[data-part="panel-card"]'), bezel: radius('[data-region="stage"] [data-kit="display-bezel"]') },
+      bezel: q('[data-region="stage"] [data-kit="display-bezel"]')!,
+      image: q('[data-region="stage"] [data-kit="display-screen"]')!,
+      canvas: q('[data-region="stage"] canvas')!,
+      wheel: q('[data-part="pagewheel"]'),
       demoParts: document.querySelectorAll('[data-part="strip"], [data-part="reel"], [data-part="skimmer"], [data-tile]').length,
       controls,
+      keys,
     }
   })
 }
 
 type Measured = Awaited<ReturnType<typeof measure>>
 
+// An ARIA snapshot template as a tree: a node, or a node with its children.
+type Aria = string | [string, Aria[]]
+const aria = (nodes: Aria[], depth = 0): string =>
+  nodes
+    .map((n) => (typeof n === "string" ? `${"  ".repeat(depth)}- ${n}` : `${"  ".repeat(depth)}- ${n[0]}:\n${aria(n[1], depth + 1)}`))
+    .join("\n")
+
 const right = (b: Box) => b.x + b.width
 const bottom = (b: Box) => b.y + b.height
+const centerX = (b: Box) => b.x + b.width / 2
 
 function overlap(a: Box, b: Box) {
   const w = Math.min(right(a), right(b)) - Math.max(a.x, b.x)
@@ -97,83 +137,111 @@ function overlap(a: Box, b: Box) {
   return w > 0.5 && h > 0.5
 }
 
-// L2, L4, L5, L6, PN1 and TL1: the arrangement the layout table gives each class.
-function checkArrangement(m: Measured, layout: Layout) {
-  const { top, stage, transport, timeline, inspector } = m.regions
-  const below = (a: Box, b: Box) => expect(a.y, "below").toBeGreaterThanOrEqual(bottom(b) - 0.5)
+const near = (got: number, want: number, what: string, within = 1) => expect(Math.abs(got - want), `${what}: ${got} for ${want}`).toBeLessThanOrEqual(within)
+const below = (a: Box, b: Box, what: string) => expect(a.y, what).toBeGreaterThanOrEqual(bottom(b) - 0.5)
+const keyNames = (m: Measured, side: string) => m.keys.filter((k) => k.side === side).sort((a, b) => a.x - b.x).map((k) => k.name)
 
-  if (layout === "phone") {
-    for (const r of [top, stage, transport, timeline, inspector]) expect(r.x + r.width / 2).toBeCloseTo(m.app.x + m.app.width / 2, -1)
-    below(stage, top)
-    below(transport, stage)
-    below(timeline, transport)
-    below(inspector, timeline)
-    expect(bottom(m.tabsList), "tabs sit at the bottom edge").toBeCloseTo(bottom(m.app), 0)
-    expect(m.tabsList.y).toBeGreaterThanOrEqual(bottom(m.tabPanel) - 0.5)
-    expect(m.display.height, "L3 caps the stage").toBeLessThanOrEqual((m.app.height * DEFAULTS["layout.phone.stageMaxH"]) / 100 + 0.5)
-    expect(m.aboutIn).toBe("top")
-  } else {
-    expect(inspector.x, "inspector beside the stage").toBeGreaterThanOrEqual(right(stage) - 0.5)
-    below(transport, stage)
-    expect(transport.x).toBeLessThan(right(stage))
-    expect(right(transport)).toBeGreaterThan(stage.x)
-    below(timeline, transport)
-    below(timeline, inspector)
-    expect(timeline.width, "timeline across the full width").toBeGreaterThan(m.app.width * 0.9)
-    const share = (m.app.width * DEFAULTS["layout.panel.vw"]) / 100
-    const panel = Math.min(Math.max(share, DEFAULTS["layout.panel.minW"]), DEFAULTS["layout.panel.maxW"])
-    expect(inspector.width, "L5").toBeCloseTo(panel, 0)
-    expect(m.tabPanel.y, "tabs head the panel").toBeGreaterThanOrEqual(bottom(m.tabsList) - 0.5)
-    if (layout === "short") {
-      expect(m.regions.top.height, "no top bar").toBeLessThanOrEqual(1)
-      expect(m.aboutIn).toBe("transport")
-    } else {
-      below(stage, top)
-      expect(m.aboutIn).toBe("top")
-    }
+// L3 to L7, L11, PN12: the two cards side by side.
+function checkSplit(m: Measured, fine: boolean) {
+  const { app, player, card, stage, timeline, header, screen, findings, toolbar } = m
+  for (const [what, b] of Object.entries({ player, card, stage, timeline, header, screen, findings, toolbar })) expect(b, what).not.toBeNull()
+  expect(m.top, "no top bar").toBeNull()
+  expect(m.peek, "no sheet").toBeNull()
+
+  near(player!.height, card!.height, "L3: the cards are equally tall")
+  expect(m.radius.player, "L3").toBe(32)
+  expect(m.radius.card, "L3").toBe(32)
+  near((player!.x + right(card!)) / 2, centerX(app), "L3: the pair is centred")
+
+  near(player!.y - app.y, DEFAULTS["layout.padTop"], "L4: padTop")
+  near(bottom(app) - bottom(player!), DEFAULTS["layout.pad"], "L4: pad below")
+  expect(player!.x - app.x, "L4: pad at the sides").toBeGreaterThanOrEqual(DEFAULTS["layout.pad"] - 0.5)
+  near(card!.x - right(player!), DEFAULTS["layout.cardGap"], "L4: cardGap")
+
+  expect(m.radius.bezel, "L5").toBe(28)
+  near(m.image.x - m.bezel.x, 11, "L5: the 11 px bezel")
+  near(stage!.y - player!.y, 16, "L5: padding above the stage")
+  near(centerX(stage!), centerX(player!), "L5: the stage is centred in its card")
+  near(timeline!.y - bottom(stage!), 15, "L5: the gap over the wheel row")
+  near(bottom(player!) - bottom(timeline!), 8, "L5: padding below the wheel row")
+
+  near(card!.width, DEFAULTS["layout.panelW"], "L6")
+
+  below(screen!, header!, "L7: the screen under the header")
+  below(findings!, screen!, "L7: the findings under the screen")
+  below(toolbar!, findings!, "L7: the toolbar row last")
+  near(header!.y - card!.y, 14, "L7: padding above")
+  near(header!.x - card!.x, 16, "L7: padding at the sides")
+  near(bottom(card!) - bottom(toolbar!), 18, "L7: padding below")
+
+  // PN12, LP1: LOUPE (fine pointers only), BBOX and ABOUT at the end of the toolbar row, 62 × 48.
+  expect(keyNames(m, "end")).toEqual([...(fine ? ["Loupe"] : []), "Bbox", "About"])
+  for (const k of m.keys) {
+    expect(k.width, `${k.name} width`).toBeCloseTo(62, 0)
+    expect(k.height, `${k.name} height`).toBeCloseTo(48, 0)
   }
+  near(Math.max(...m.keys.map(right)), right(card!) - 16, "the toggle group ends at the card's padding")
 
-  // TL1: the page wheel is the timeline on every layout, and no strip, reel or tile is left in the analyzer.
-  expect(m.wheel, "the page wheel").not.toBeNull()
-  expect(m.demoParts, "strip, reel, skimmer or tiles").toBe(0)
+  expect(!!m.chart, "L11: the chart shows once the app is chartMinH tall").toBe(app.height >= DEFAULTS["layout.chartMinH"])
+}
+
+// L8, L10, L11, DL3: the top bar, the stage at up to 82% of the width over the wheel row, and the peeking sheet.
+function checkSheet(m: Measured, fine: boolean) {
+  const { app, top, stage, timeline, peek } = m
+  for (const [what, b] of Object.entries({ top, stage, timeline, peek })) expect(b, what).not.toBeNull()
+  expect(m.card, "no panel card").toBeNull()
+
+  near(top!.y, app.y, "L8: the top bar at the top")
+  near(top!.height, DEFAULTS["layout.topBarH"], "L10: topBarH")
+  expect(keyNames(m, "start"), "L8: BBOX and LOUPE at the left").toEqual(["Bbox", ...(fine ? ["Loupe"] : [])])
+  expect(keyNames(m, "end"), "L8: ABOUT at the right").toEqual(["About"])
+  if (stage!.width >= app.width * 0.82 - 1) near(Math.min(...m.keys.map((k) => k.x)), stage!.x, "the left key lines up with the stage")
+
+  expect(stage!.width, "L8: the stage at most 82% of the width").toBeLessThanOrEqual(app.width * 0.82 + 1)
+  near(centerX(stage!), centerX(app), "L8: the stage is centred")
+  below(stage!, top!, "L8: the stage under the top bar")
+  below(timeline!, stage!, "L8: the wheel row under the stage")
+  near(timeline!.height, DEFAULTS["layout.wheelRowH"], "L10: wheelRowH")
+
+  near(peek!.height, DEFAULTS["delight.vaulPeek"], "DL3: vaulPeek")
+  near(bottom(peek!), bottom(app), "DL3: the sheet peeks at the bottom edge")
+  near(peek!.x - app.x, 4, "the sheet spans the width less 4 px a side")
+  expect(m.peekHeading, "the peek shows the panel's header").not.toBeNull()
+  expect(bottom(timeline!), "the wheel row clears the peek").toBeLessThanOrEqual(peek!.y + 0.5)
+
+  expect(m.chart, `L11: no chart in the sheet while panel.phoneChart is ${DEFAULTS["panel.phoneChart"]}`).toBeNull()
 }
 
 test.describe("@layout", () => {
   for (const [label, sizeOf] of Object.entries(SIZES)) {
-    test(`arranges the editor at the ${label} size`, async ({ page, open }, info) => {
+    test(`arranges the analyzer at the ${label} size`, async ({ page, open }, info) => {
       const device = deviceOf(info)
       const size = sizeOf(device)
       test.skip(!size, `${device} has no ${label} size`)
       await page.setViewportSize(size!)
-      const manifest = await manifestOf(page, VIEW)
+      const { manifest } = await viewOf(page, VIEW)
       await open()
       await expect(page.locator("[data-layout]")).toBeVisible()
       await expect.poll(() => page.locator('[data-region="stage"] canvas').evaluate((c) => (c as HTMLCanvasElement).width)).toBeGreaterThan(0)
 
       const m = await measure(page)
-      const coarse = !!info.project.use.hasTouch
-      const layout = expectedLayout(m.app, coarse)
+      const fine = !info.project.use.hasTouch
+      const layout = expectedLayout(m.app)
       expect(m.layout).toBe(layout)
-      expect(m.pointer).toBe(coarse ? "coarse" : "fine")
+      expect(m.pointer).toBe(fine ? "fine" : "coarse")
 
-      expect(m.scroll.page, "the page overflows sideways").toBeLessThanOrEqual(0)
-      expect(m.scroll.root, "the app overflows sideways").toBeLessThanOrEqual(0)
+      // L12: the page never scrolls.
+      for (const [axis, overflow] of Object.entries(m.scroll)) expect(overflow, `the page overflows (${axis})`).toBeLessThanOrEqual(0)
 
       const { V_AspectW, V_AspectH } = manifest.view
-      expect(Math.abs((m.screen.width * V_AspectH) / V_AspectW - m.screen.height), "image ratio").toBeLessThanOrEqual(1)
-      for (const [a, b] of [
-        [m.canvas.x, m.screen.x],
-        [m.canvas.y, m.screen.y],
-        [m.canvas.width, m.screen.width],
-        [m.canvas.height, m.screen.height],
-      ]) {
-        expect(Math.abs(a! - b!)).toBeLessThanOrEqual(1)
-      }
-      expect(m.screen.x).toBeGreaterThanOrEqual(m.bezel.x)
-      expect(m.screen.y).toBeGreaterThanOrEqual(m.bezel.y)
-      expect(right(m.screen)).toBeLessThanOrEqual(right(m.bezel))
-      expect(bottom(m.screen)).toBeLessThanOrEqual(bottom(m.bezel))
+      expect(Math.abs((m.image.width * V_AspectH) / V_AspectW - m.image.height), "image ratio").toBeLessThanOrEqual(1)
+      for (const k of ["x", "y", "width", "height"] as const) expect(Math.abs(m.canvas[k] - m.image[k]), `canvas ${k}`).toBeLessThanOrEqual(1)
+      expect(m.image.x).toBeGreaterThanOrEqual(m.bezel.x)
+      expect(m.image.y).toBeGreaterThanOrEqual(m.bezel.y)
+      expect(right(m.image)).toBeLessThanOrEqual(right(m.bezel))
+      expect(bottom(m.image)).toBeLessThanOrEqual(bottom(m.bezel))
 
+      // LK5: every control's active area is at least minTarget each way.
       const min = DEFAULTS["look.minTarget"]
       expect(m.controls.length).toBeGreaterThan(3)
       for (const c of m.controls) {
@@ -182,44 +250,109 @@ test.describe("@layout", () => {
       }
       expect(m.wheel!.height).toBeGreaterThanOrEqual(min)
 
-      const regions = Object.entries(m.regions).filter(([, b]) => b.width > 1 && b.height > 1)
+      const regions = Object.entries({ top: m.top, player: m.player, card: m.card, peek: m.peek }).flatMap(([k, b]) => (b ? [[k, b] as const] : []))
       for (const [i, [a, ra]] of regions.entries()) {
         for (const [b, rb] of regions.slice(i + 1)) expect(overlap(ra, rb), `${a} overlaps ${b}`).toBe(false)
       }
 
-      checkArrangement(m, layout)
+      if (layout === "split") checkSplit(m, fine)
+      else checkSheet(m, fine)
+
+      // TL1: the page wheel is the timeline everywhere, and no strip, reel or tile is left in the analyzer.
+      expect(m.wheel, "the page wheel").not.toBeNull()
+      expect(m.demoParts, "strip, reel, skimmer or tiles").toBe(0)
       await info.attach(`${device} ${size!.width}x${size!.height}`, { body: await page.screenshot(), contentType: "image/png" })
     })
   }
 
-  test("the editor's accessibility tree", async ({ page, open }) => {
-    const manifest = await manifestOf(page, VIEW)
+  // L9, DL3: raised, the sheet takes vaulUp of the height, the top bar goes, and the stage shrinks above it with the
+  // wheel row still in reach.
+  test("raises the sheet over a smaller stage", async ({ page, open }, info) => {
+    test.skip(deviceOf(info) !== "iphone-16" && deviceOf(info) !== "ipad-pro-11", "the sheet arrangement is the iPhone's and the iPad's in portrait")
     await open()
-    await expect(page.locator('[data-part="editor"]')).toMatchAriaSnapshot(`
-      - banner:
-        - heading "HK-Maxxing" [level=1]
-      - main:
-        - figure /Round 1 of ${manifest.view.V_Rounds}\\./
-        - group "Transport"
-        - navigation "Frames":
-          - button "Previous page"
-          - slider "Frames"
-          - button "Next page"
-        - region "Inspector":
-          - tablist "Inspector":
-            - tab "Notes" [selected]
-            - tab "Stats"
-          - tabpanel "Notes"
-    `)
+    const p = panel(page)
+    const before = (await page.locator('[data-region="stage"]').boundingBox())!
+    await p.raise.click()
+    await expect(p.sheet).toBeVisible()
+    await expect(page.locator('[data-region="top"]'), "L9: the top bar hides").toBeHidden()
+    await expect(p.peek).toBeHidden()
+
+    const H = page.viewportSize()!.height
+    await expect.poll(async () => H - (await p.sheet.boundingBox())!.y, { message: "vaulUp of the height" }).toBeCloseTo((H * DEFAULTS["delight.vaulUp"]) / 100, -1)
+    const sheetTop = (await p.sheet.boundingBox())!.y
+    const stage = (await page.locator('[data-region="stage"]').boundingBox())!
+    const wheel = (await page.locator('[data-region="timeline"]').boundingBox())!
+    expect(stage.height, "the stage shrinks").toBeLessThan(before.height)
+    expect(bottom(wheel), "the wheel row stays above the sheet").toBeLessThanOrEqual(sheetTop + 0.5)
+    near(centerX(stage), page.viewportSize()!.width / 2, "the stage stays centred")
+
+    const close = (await p.close.boundingBox())!
+    expect([close.width, close.height], "the round 40 px Close key").toEqual([40, 40])
+    await expect(p.tabs).toBeVisible()
+    await expect(p.findings).toBeVisible()
+    await expect(p.chart, "no chart in the sheet").toHaveCount(0)
+  })
+
+  test("the analyzer's accessibility tree", async ({ page, open }, info) => {
+    const { registry, manifest } = await viewOf(page, VIEW)
+    const tag = registry.models.find((m) => m.M_Id === manifest.view.V_Model)!.M_Tag!
+    const tabs = screenTabs(DEFAULTS["panel.third"]).map((t) => `tab "${TAB_LABEL[t]}"${t === "color" ? " [selected]" : ""}`)
+    const loupe = info.project.use.hasTouch ? [] : ['button "Loupe"']
+    const viewer: Aria = [
+      'region "Viewer"',
+      [`figure "Round 1 of ${manifest.view.V_Rounds}."`, ['navigation "Frames"', ['button "Previous page"', 'slider "Frames"', 'button "Next page"']]],
+    ]
+    const screen: Aria[] = [['tablist "Measures"', tabs], `text: ${tag}`, 'tabpanel "Color"', 'list "Findings"']
+    await open()
+    const editor = page.locator("[data-layout]")
+    await expect(editor).toBeVisible()
+
+    if ((await editor.getAttribute("data-layout")) === "split") {
+      await expect(editor).toMatchAriaSnapshot(
+        aria([
+          'heading "HK-Maxxing" [level=1]',
+          [
+            "main",
+            [
+              viewer,
+              ['region "AI-50 Hermeneutics"', ['heading "AI-50 Hermeneutics" [level=2]', ...screen, ['toolbar "View"', [...loupe, 'button "Bbox"', 'button "About"']]]],
+            ],
+          ],
+        ]),
+      )
+    } else {
+      await expect(editor).toMatchAriaSnapshot(
+        aria([
+          'heading "HK-Maxxing" [level=1]',
+          ["banner", [['toolbar "View"', ['button "Bbox"', ...loupe]], ['toolbar "Tools"', ['button "About"']]]],
+          ["main", [viewer]],
+          'heading "AI-50 Hermeneutics" [level=2]',
+          'button "Show the analysis"',
+        ]),
+      )
+      await panel(page).raise.click()
+      await expect(editor).toMatchAriaSnapshot(
+        aria([["main", [viewer]], ['dialog "AI-50 Hermeneutics"', ['heading "AI-50 Hermeneutics" [level=2]', 'button "Close"', ...screen]]]),
+      )
+    }
     await expect(page.getByRole("slider", { name: "Frames" })).toHaveAttribute("aria-valuemax", String(manifest.view.V_Rounds))
     await expect(page.getByRole("button", { name: /^(Play|Previous frame|Next frame)$/ })).toHaveCount(0)
   })
 
-  test("axe finds nothing", async ({ page, open }) => {
+  test("axe finds nothing, with the sheet down and up", async ({ page, open }) => {
     await open()
     await expect(page.locator("[data-layout]")).toBeVisible()
-    const { violations } = await new AxeBuilder({ page }).include('[data-part="editor"]').analyze()
-    expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([])
+    const check = async (when: string) => {
+      const { violations } = await new AxeBuilder({ page }).include('[data-part="editor"]').analyze()
+      expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), when).toEqual([])
+    }
+    await check("as it opens")
+    const p = panel(page)
+    if (await p.peek.isVisible()) {
+      await p.raise.click()
+      await expect(p.sheet).toBeVisible()
+      await check("with the sheet up")
+    }
   })
 })
 
@@ -250,7 +383,7 @@ test.describe("@perf", () => {
     expect(await cls(), "during load").toEqual({ value: 0, sources: [] })
 
     await page.setViewportSize(devices["iPhone 16 landscape"].viewport)
-    await expect(page.locator('[data-layout="short"]')).toBeVisible()
+    await expect(page.locator('[data-layout="split"]')).toBeVisible()
     await page.waitForTimeout(1000)
     expect(await cls(), "across the rotation").toEqual({ value: 0, sources: [] })
   })
