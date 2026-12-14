@@ -78,6 +78,8 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
   let dirty = true
   let pending = false
   let fading = false
+  // The last frame stood in with thumbs, so the stage draws once more when the scrub slows, even if it stopped.
+  let thumbed = false
   let disposed = false
   const recent: Round[] = []
   let windowKey = ""
@@ -137,14 +139,15 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
   const layerOf = (p: Picture<ImageBitmap>): Layer => ({ source: p.bitmap, width: p.bitmap.width, height: p.bitmap.height })
 
   // Image mode, and video mode on a settled frame or while its clip is not ready: a still, or two stills mixed.
-  const stillFrame = (at: Ms, s: Readonly<Settings>): Frame | null => {
+  const stillFrame = (at: Ms, s: Readonly<Settings>, standIn: boolean): Frame | null => {
     const { round: r, pos } = anchorAt(tl, at)
-    const a = media.still(r)
+    const pick = (r: Round) => (standIn && media.thumb(r)) || media.still(r)
+    const a = pick(r)
     if (pos === 0 || r >= last) {
       if (!a) return null
       return { pass: { a: layerOf(a), b: null, mix: 0, ...style(s) }, source: a.tier === "stage" ? "still" : "thumb", shown: startOf(tl, r) }
     }
-    const b = media.still(round(r + 1))
+    const b = pick(round(r + 1))
     if (!a || !b) return null
     const mix = cubicBezier(s["image.ease"])(pos)
     const sharp = a.tier === "stage" && b.tier === "stage"
@@ -265,29 +268,34 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
       // stand in while the shown position crosses frames faster than seeks can follow (TL15).
       const skimming = at !== snap.at
       const fast = speed(now, axisOf(anchor)) > s["scrub.thumbAboveFps"]
-      follow(at)
+      const settled = anchor.pos === 0 && (!playing || skimming)
+      // A settled frame always draws sharp, though the speed still remembers the motion that brought it there.
+      const standIn = fast && !settled
+      if (!standIn) follow(at)
       crossfades(snap, s, now)
       fade.step(now)
       const leavingByScrub = snap.skim?.tag === "leaving" && s["skim.leave"] === "scrub"
-      if (snap === drawn && !dirty && !pending && !fading && !leavingByScrub) return
+      if (snap === drawn && !dirty && !pending && !fading && !leavingByScrub && !(thumbed && !standIn)) return
       drawn = snap
       dirty = false
-      const settled = anchor.pos === 0 && (!playing || skimming)
+      // A settle wants its frame's still next, as a tap does, whatever brought it there.
+      if (settled && !playing && media.still(anchor.round)?.tier !== "stage") media.jump(anchor.round)
       // Settled on a still, the clip leaving it loads, so Play starts on video.
       if (s1 && settled && !playing && anchor.round < last) s1.prepare(anchor.round - 1)
       const fromVideo = !!s1 && !settled && !(playing && skimming) && !fast
       let frame = fromVideo ? videoFrame(at, s, playing) : null
       pending = fromVideo && !frame
       if (fromVideo && !frame && playing) counts.underruns++
-      frame ??= stillFrame(at, s)
+      frame ??= stillFrame(at, s, standIn)
       if (!frame) {
         counts.blank++
         return
       }
       if (frame.source === "thumb") counts.underruns++
+      thumbed = standIn
       present(frame, at, now)
     },
-    busy: () => dirty || pending || fading || fade.active(),
+    busy: () => dirty || pending || fading || thumbed || fade.active(),
     sync() {
       if (!s1) return
       const { state, at } = deps.snapshot()

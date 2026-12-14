@@ -16,6 +16,8 @@ const SCRUB_LIMIT = {
   desktop: { firstMs: 50, fps: 30, delayMs: 50, settleMs: 100 },
   touch: { firstMs: 80, fps: 24, delayMs: 80, settleMs: 150 },
 }
+// `settle` allows its limit on top of scrub.idleMs: this origin's saved value, else the default in src/settings/defaults.json.
+const idleMs = () => JSON.parse(localStorage.getItem("hk-maxxing:settings") ?? "{}").values?.["scrub.idleMs"] ?? 120
 
 const $ = (id) => document.getElementById(id)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -452,16 +454,20 @@ async function scrub(view, name) {
       maxHoldMs: round1(Math.max(...taps.map((t) => t.holdMs))),
       late: taps.filter((t) => t.lateMs > 100).length,
       offTarget: taps.filter((t) => !t.on).length,
+      runs: taps.map((t) => ({ ...t, firstMs: round1(t.firstMs), fps: round1(t.fps), holdMs: round1(t.holdMs), lateMs: round1(t.lateMs) })),
     }
     tap.pass = tap.firstFrameP95Ms <= limit.firstMs && tap.minFps >= limit.fps && tap.maxHoldMs <= 100 && tap.late === 0 && tap.offTarget === 0
 
     // A live scrub that moves `axesPerSecond` frames a second from `fromAxis`, one input per display frame.
     const sweep = async (kind, fromAxis, toAxis, axesPerSecond) => {
       progress(`${name}: ${kind} ${fromAxis}→${toAxis}`)
+      // A real drag or skim starts under the pointer, so the jump from the last tap to the start is left uncounted.
+      if (kind === "drag") engine.send({ type: "SCRUB_START", via: "drag" })
+      engine.send(kind === "drag" ? { type: "SCRUB_MOVE", at: atAxis(fromAxis) } : { type: "SKIM", at: atAxis(fromAxis) })
+      await sleep(500)
       engine.reset()
       const inputs = []
       const t0 = now()
-      if (kind === "drag") engine.send({ type: "SCRUB_START", via: "drag" })
       for (;;) {
         const axis = Math.min(toAxis, fromAxis + ((now() - t0) / 1000) * axesPerSecond)
         const at = atAxis(axis)
@@ -505,9 +511,13 @@ async function scrub(view, name) {
     drag.pass =
       [slow.run, fast.run, skim.run].every((r) => r.p95DelayMs <= limit.delayMs && r.blank === 0) && slow.run.fps >= limit.fps && slow.run.thumbShare <= 0.1
 
-    // The wheel over the strip, or the reel's own scroll on touch, then the idle timer and the settle.
+    // The wheel over the strip, or the reel's own scroll on touch, then the idle timer and the settle. It starts at
+    // frame 20, so it has room to move forward. In reel mode the Slider stays in the page, hidden, for keys.
+    engine.send({ type: "TAP", to: 20 })
+    await settle()
     const doc = win.document
-    const strip = doc.querySelector('[data-part="strip"]')
+    const reelMode = doc.querySelector('[data-part="timeline"]')?.getAttribute("data-mode") === "reel"
+    const strip = reelMode ? null : doc.querySelector('[data-part="strip"]')
     const reel = doc.querySelector('[data-part="reel-scroller"]')
     const target = strip ?? reel
     const box = target.getBoundingClientRect()
@@ -523,13 +533,8 @@ async function scrub(view, name) {
       await frame()
     }
     const wheelEnd = await settle()
-    const idleEnd = engine.transport().find((t) => t.type === "scrub-end")?.ts ?? last
-    const settleResult = {
-      dragMs: round1(dragSettle),
-      wheelIdleMs: round1(idleEnd - last),
-      wheelMs: round1(wheelEnd.ts - idleEnd),
-    }
-    settleResult.pass = settleResult.dragMs <= limit.settleMs && settleResult.wheelMs <= limit.settleMs
+    const settleResult = { idleMs: idleMs(), dragMs: round1(dragSettle), wheelMs: round1(wheelEnd.ts - last) }
+    settleResult.pass = Math.max(settleResult.dragMs, settleResult.wheelMs) - settleResult.idleMs <= limit.settleMs
     return { tap, drag, settle: settleResult }
   })
 }

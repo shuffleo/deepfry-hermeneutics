@@ -25,10 +25,13 @@ export type PlayResult = {
 export type DragRun = { inputs: number; p95DelayMs: number; fps: number; thumbShare: number; blank: number }
 
 // What the probe page prints for one scrub scenario: tap-scrub, drag-scrub and settle.
+export type TapRun = { to: number; firstMs: number; fps: number; holdMs: number; lateMs: number; on: boolean }
+
 export type ScrubResult = {
-  tap: { taps: number; firstFrameP95Ms: number; minFps: number; maxHoldMs: number; late: number; offTarget: number; pass: boolean }
+  tap: { taps: number; firstFrameP95Ms: number; minFps: number; maxHoldMs: number; late: number; offTarget: number; runs: TapRun[]; pass: boolean }
   drag: { slow: DragRun; fast: DragRun; skim: DragRun; pass: boolean }
-  settle: { dragMs: number; wheelIdleMs: number; wheelMs: number; pass: boolean }
+  // From pointer up and from the last wheel event to the still; the limit applies past idleMs.
+  settle: { idleMs: number; dragMs: number; wheelMs: number; pass: boolean }
 }
 
 // The 4x CPU throttle and the 10 Mbps, 100 ms network of the touch-throttled project.
