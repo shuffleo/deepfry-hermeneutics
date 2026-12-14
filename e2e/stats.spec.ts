@@ -2,7 +2,7 @@ import { buildTimeline } from "../src/model/timeline"
 import { round } from "../src/model/types"
 import { expect, test, VIEWS } from "./fixtures"
 import { engine, manifestOf } from "./probes/engine"
-import { inspector, isPhone } from "./probes/panel"
+import { deviceOf, inspector, isPhone, WEBKIT_DUPLICATE } from "./probes/panel"
 import { PERF_PROJECTS, throttle } from "./probes/perf"
 import { SETTLE_MS, settledOn } from "./probes/timeline"
 
@@ -11,6 +11,7 @@ test.describe("@stats", () => {
 
   // ST2, ST3, ST5: the counts at the playhead's frame and the noise marker at its share of the line.
   test("at frame 20 each count row shows its hand count and the noise marker sits on frame 20", async ({ page, open, media, browserName }, info) => {
+    test.skip(deviceOf(info) === "desktop-webkit", WEBKIT_DUPLICATE)
     const manifest = await manifestOf(page, VIEWS[media])
     const tl = buildTimeline(manifest.transitions)
     const p = inspector(page)

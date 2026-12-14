@@ -5,7 +5,7 @@ import { buildTimeline, type Timeline } from "../src/model/timeline"
 import { round, type ViewManifest } from "../src/model/types"
 import { expect, test, VIEWS } from "./fixtures"
 import { engine, manifestOf } from "./probes/engine"
-import { inspector, isPhone } from "./probes/panel"
+import { deviceOf, inspector, isPhone, WEBKIT_DUPLICATE } from "./probes/panel"
 import { SETTLE_MS, settledOn } from "./probes/timeline"
 
 const LABEL = "neon-sign"
@@ -57,8 +57,9 @@ async function goTo(page: Page, tl: Timeline, r: number, browserName: string) {
 test.describe("@overlay", () => {
   test.skip(({ media }) => media === "video", "boxes sit in frame units over either medium alike")
 
-  // ST7, ST8: boxes at the fixture's positions, carried through a step, hidden between frames, cleared on a second tap.
-  test("a tapped label marks its boxes where the fixture puts them and carries them through steps", async ({ page, open, media, browserName }, info) => {
+  // ST7 to ST9: boxes at the fixture's positions, carried through a step, hidden between frames, cleared on a second
+  // tap, and a frame with none of a label says so in its row.
+  test("a tapped label marks its boxes where the fixture puts them, carries them through steps, and says when there are none", async ({ page, open, media, browserName }, info) => {
     const manifest = await manifestOf(page, VIEWS[media])
     const tl = buildTimeline(manifest.transitions)
     const p = inspector(page)
@@ -88,27 +89,19 @@ test.describe("@overlay", () => {
     await row.click()
     await expect(row).toHaveAttribute("aria-pressed", "false")
     await expect(p.boxes, "a second tap clears them").toBeHidden()
-  })
 
-  // ST9: a frame with none of the label says so in its row.
-  test("a label with no boxes on the frame says so in its row", async ({ page, open, media, browserName }, info) => {
-    const manifest = await manifestOf(page, VIEWS[media])
-    const tl = buildTimeline(manifest.transitions)
     const empty = manifest.statLabels.find((l) => l.L_Kind === "count" && !manifest.stats.some((s) => s.S_Label === l.L_Id && s.S_At.round === 1))!
-    await open()
-    await engine(page).ready()
     await goTo(page, tl, 1, browserName)
-    await inspector(page).tab("Stats").click()
     if (isPhone(info)) await page.getByRole("button", { name: "All stats" }).click()
-    const scope = isPhone(info) ? inspector(page).sheet : inspector(page).region
-    const row = scope.locator(`[data-part="stat-row"][data-label="${empty.L_Id}"]`)
-    await row.click()
-    await expect(row).toContainText("No boxes on this frame")
-    await expect(inspector(page).boxes).toBeHidden()
+    const none = (isPhone(info) ? p.sheet : p.region).locator(`[data-part="stat-row"][data-label="${empty.L_Id}"]`)
+    await none.click()
+    await expect(none).toContainText("No boxes on this frame")
+    await expect(p.boxes).toBeHidden()
   })
 
   // At 393 px every name and count shows whole, CJK included; contrast passes with boxes drawn; the tree reads right.
   test("every label and count shows whole, contrast passes and the inspector's tree reads right", async ({ page, open, media, browserName }, info) => {
+    test.skip(deviceOf(info) === "desktop-webkit", WEBKIT_DUPLICATE)
     const manifest = await manifestOf(page, VIEWS[media])
     const tl = buildTimeline(manifest.transitions)
     await open()

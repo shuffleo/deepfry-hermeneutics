@@ -114,10 +114,13 @@ test.describe("@delight", () => {
   for (const blur of [true, false]) {
     test(`the last row clears the blur at the end of each list, delight.blur ${blur ? "on" : "off"}`, async ({ page, settings }, info) => {
       test.skip(isPhone(info), "the lists sit in the inspector on wider layouts")
+      test.skip(deviceOf(info) === "desktop-webkit", "the iPad covers the blur on WebKit")
+      test.skip(!blur && deviceOf(info) !== "desktop-chromium", "without the blur the list is the kit's own, so one browser covers it")
       const requested = vaulRequests(page)
       await page.setViewportSize(SHORT)
       await settings({ "delight.blur": blur }, { tools: false })
       const p = inspector(page)
+      await expect(p.region.locator('[data-part="tab-highlight"]'), "DL5 is off by default, so no highlight").toHaveCount(0)
       for (const tab of ["Notes", "Stats"] as const) {
         await p.tab(tab).click()
         const panel = p.region.getByRole("tabpanel")
@@ -138,8 +141,9 @@ test.describe("@delight", () => {
     })
   }
 
-  // DL5: the highlight's clip lands on the chosen tab; off, there is no highlight and the kit's own indicator stays.
-  test("the tab highlight follows the chosen tab with delight.tabHighlight on", async ({ page, settings, browserName }) => {
+  // DL5: the highlight's clip lands on the chosen tab. The blur test above finds none while it is off.
+  test("the tab highlight follows the chosen tab with delight.tabHighlight on", async ({ page, settings, browserName }, info) => {
+    test.skip(deviceOf(info) === "desktop-webkit" || deviceOf(info) === "ipad-pro-11", "the iPhone covers the highlight on WebKit")
     await settings({ "delight.tabHighlight": true }, { tools: false })
     const p = inspector(page)
     const highlight = p.region.locator('[data-part="tab-highlight"]')
@@ -153,12 +157,6 @@ test.describe("@delight", () => {
         }, { message: `the highlight lands on ${tab}`, timeout: waitFor(browserName) })
         .toBeLessThanOrEqual(1)
     }
-  })
-
-  test("with delight.tabHighlight off there is no highlight", async ({ page, open }) => {
-    await open()
-    await expect(inspector(page).tab("Notes")).toBeVisible()
-    await expect(inspector(page).region.locator('[data-part="tab-highlight"]')).toHaveCount(0)
   })
 })
 

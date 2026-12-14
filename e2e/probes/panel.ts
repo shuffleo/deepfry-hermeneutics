@@ -3,6 +3,9 @@ import type { DeviceName } from "../devices"
 
 export const deviceOf = (info: TestInfo) => info.project.name.split(":")[0] as DeviceName | "touch-throttled"
 export const isPhone = (info: TestInfo) => deviceOf(info) === "iphone-16"
+// Each test on CI's software WebKit costs about half a minute, and the iPhone and the iPad run WebKit too, so a check
+// that reads the same at every desktop size skips desktop WebKit.
+export const WEBKIT_DUPLICATE = "the iPhone and the iPad cover this on WebKit"
 
 // The inspector's parts, wherever the layout puts them: the panel on desktops and tablets, the card and the sheet on phones.
 export function inspector(page: Page) {

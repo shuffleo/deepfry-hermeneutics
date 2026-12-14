@@ -13,6 +13,12 @@ Measured on a 4-core, 15 GB Linux VM against `pnpm preview` with Playwright 1.66
 | `@scrub`, `@notes`, `@stats`, `@overlay`, `@delight` and `@interrupt` on all 10 projects after merging pr-05 at `2a18be6` (`7c6f7fa`) | 110 passed, 100 skipped, none failed in 11.2 min |
 | After merging pr-05 at `504b19f` (`6a9386e`), which defers fetch-failure reports: `@devmode` on all 10 projects, `@engine` and `@notes` on Firefox | 30 passed; 11 passed, 5 skipped |
 
+### CI time
+
+CI's 3 shards each get 30 minutes, and each WebKit test there costs about half a minute. pr-05's own runs already reach the limit: at `2a18be6` its shards took 21.2, 29.6 and 19.7 min, and at `504b19f` 30.3 (timed out installing browsers), 29.3 and 28.7 min. At `c4b1c2a` this branch added 60 runs, 33 of them on WebKit, and shard 2 timed out with its tests still running after 27.7 min; shards 1 and 3 took 22.4 and 26.5 min.
+
+So each panel check now runs once per WebKit layout. Desktop WebKit skips the checks that read the same at every desktop size, since the iPhone and the iPad run WebKit too. A note tap in video mode skips WebKit, since `@scrub` taps in video mode there. ST9's empty-frame check joins ST7's test, the off half of DL5 joins the blur test, and the blur-off list runs on desktop Chromium only. That leaves 38 runs, 16 of them on WebKit. Locally on all 10 projects: 38 passed, 92 skipped in 1.5 min on 2 workers.
+
 ### pr-05's fast scrub on Firefox was flaky under load
 
 `@scrub › a fast scrub races through the transitions between and lands on the tapped frame` wants the race to show at least 3 frames between. At pr-05's `19f9ce2` the race took 560 ms, so the count hung on the frame rate. Repeated 20 times on desktop-firefox:video with 2 workers:

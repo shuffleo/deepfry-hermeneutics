@@ -2,7 +2,7 @@ import { buildTimeline, msOf, type Timeline } from "../src/model/timeline"
 import { round, type Anchor } from "../src/model/types"
 import { expect, test, VIEWS } from "./fixtures"
 import { engine, manifestOf } from "./probes/engine"
-import { inspector, isPhone } from "./probes/panel"
+import { deviceOf, inspector, isPhone, WEBKIT_DUPLICATE } from "./probes/panel"
 import { PERF_PROJECTS, throttle } from "./probes/perf"
 import { SETTLE_MS, settledOn } from "./probes/timeline"
 
@@ -18,6 +18,7 @@ async function setup(page: Parameters<typeof manifestOf>[0], media: keyof typeof
 test.describe("@notes", () => {
   // PN3: the row's tap is the strip's tap, a fast scrub to the note's anchor (TL7).
   test("tapping n003 fast-scrubs to its frame", async ({ page, open, media, browserName }, info) => {
+    test.skip(media === "video" && browserName === "webkit", "@scrub taps in video mode on WebKit, and a row sends the same TAP")
     const { tl, note } = await setup(page, media)
     const n003 = note("n003")
     const p = inspector(page)
@@ -33,6 +34,7 @@ test.describe("@notes", () => {
   // PN2: the active note changes exactly at each anchor, the list keeps it in view, and the phone card shows it.
   test("during play the active note changes at its anchor", async ({ page, open, media, browserName }, info) => {
     test.skip(media === "video", "notes and anchors are the same in both modes; the tap above runs in video mode")
+    test.skip(deviceOf(info) === "desktop-webkit", WEBKIT_DUPLICATE)
     const { tl, note } = await setup(page, media)
     const [before, next] = [note("n009"), note("n010")]
     const p = inspector(page)
