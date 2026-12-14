@@ -1,4 +1,5 @@
 import {
+  type IUniform,
   LinearFilter,
   LinearMipmapLinearFilter,
   LinearSRGBColorSpace,
@@ -28,7 +29,12 @@ export type Pass = { a: Layer; b: Layer | null; mix: number; style: Style; push:
 export type BasePass = {
   setSize(width: number, height: number): void
   draw(pass: Pass): void
+  // The base pass alone, at the source's size: overlays stay out of it.
   capture(pass: Pass, rows?: number): Capture
+  // The base pass's uniforms, for an overlay that draws the same picture through `baseColor`.
+  uniforms: Record<string, IUniform>
+  // Adds a mesh drawn over the base pass in the same render, until the returned function removes it.
+  overlay(mesh: Mesh): () => void
   dispose(): void
 }
 
@@ -46,7 +52,7 @@ const styleIndex = (style: Style) => {
 }
 
 // Textures arrive top row first (flipY off, which ImageBitmap needs), so the plane flips v.
-const vertexShader = /* glsl */ `
+export const PLANE_VERTEX = /* glsl */ `
 varying vec2 vUv;
 void main() {
   vUv = vec2(uv.x, 1.0 - uv.y);
@@ -54,30 +60,37 @@ void main() {
 }`
 
 // MD2. push: a crossfade where the outgoing still grows by uPush and the incoming one settles from that size to its
-// own. displace: each still's sampling is pushed by the other's luminance, fading out as it arrives.
-const fragmentShader = /* glsl */ `
+// own. displace: each still's sampling is pushed by the other's luminance, fading out as it arrives. Overlays sample
+// the same picture anywhere through baseColor.
+export const BASE_COLOR = /* glsl */ `
 uniform sampler2D uA;
 uniform sampler2D uB;
 uniform float uMix;
 uniform int uStyle;
 uniform float uPush;
 uniform float uDisplace;
-varying vec2 vUv;
 vec2 scaled(vec2 uv, float s) { return (uv - 0.5) / s + 0.5; }
 float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
-void main() {
-  vec2 ua = vUv;
-  vec2 ub = vUv;
+vec4 baseColor(vec2 uv) {
+  vec2 ua = uv;
+  vec2 ub = uv;
   if (uStyle == 1) {
-    ua = scaled(vUv, 1.0 + uPush * uMix);
-    ub = scaled(vUv, 1.0 + uPush * (1.0 - uMix));
+    ua = scaled(uv, 1.0 + uPush * uMix);
+    ub = scaled(uv, 1.0 + uPush * (1.0 - uMix));
   } else if (uStyle == 2) {
-    float la = luma(texture2D(uA, vUv).rgb);
-    float lb = luma(texture2D(uB, vUv).rgb);
-    ua = vUv + (lb - 0.5) * uDisplace * uMix;
-    ub = vUv - (la - 0.5) * uDisplace * (1.0 - uMix);
+    float la = luma(texture2D(uA, uv).rgb);
+    float lb = luma(texture2D(uB, uv).rgb);
+    ua = uv + (lb - 0.5) * uDisplace * uMix;
+    ub = uv - (la - 0.5) * uDisplace * (1.0 - uMix);
   }
-  gl_FragColor = mix(texture2D(uA, ua), texture2D(uB, ub), uMix);
+  return mix(texture2D(uA, ua), texture2D(uB, ub), uMix);
+}`
+
+const fragmentShader = /* glsl */ `
+${BASE_COLOR}
+varying vec2 vUv;
+void main() {
+  gl_FragColor = baseColor(vUv);
 }`
 
 // The stage's base pass: one plane, two textures and a mix uniform. Colors pass through untouched, so a settled frame
@@ -87,7 +100,7 @@ export function createBasePass(canvas: HTMLCanvasElement): BasePass {
   renderer.setPixelRatio(1)
   renderer.outputColorSpace = LinearSRGBColorSpace
   const material = new ShaderMaterial({
-    vertexShader,
+    vertexShader: PLANE_VERTEX,
     fragmentShader,
     depthTest: false,
     depthWrite: false,
@@ -96,6 +109,7 @@ export function createBasePass(canvas: HTMLCanvasElement): BasePass {
   const geometry = new PlaneGeometry(2, 2)
   const scene = new Scene().add(new Mesh(geometry, material))
   const camera = new OrthographicCamera()
+  const overlays = new Set<Mesh>()
   const textures = new Map<Layer["source"], { texture: Texture; width: number; height: number; frame: number | null }>()
 
   const textureOf = (layer: Layer) => {
@@ -160,8 +174,11 @@ export function createBasePass(canvas: HTMLCanvasElement): BasePass {
       const take = Math.min(rows ?? height, height)
       const target = new WebGLRenderTarget(width, height, { depthBuffer: false, generateMipmaps: false })
       bind(pass)
+      const shown = [...overlays].filter((m) => m.visible)
+      for (const m of shown) m.visible = false
       renderer.setRenderTarget(target)
       renderer.render(scene, camera)
+      for (const m of shown) m.visible = true
       const pixels = new Uint8Array(width * take * 4)
       renderer.readRenderTargetPixels(target, 0, 0, width, take, pixels)
       renderer.setRenderTarget(null)
@@ -170,6 +187,15 @@ export function createBasePass(canvas: HTMLCanvasElement): BasePass {
       const data: number[] = []
       for (let y = take - 1; y >= 0; y--) data.push(...pixels.subarray(y * width * 4, (y + 1) * width * 4))
       return { width, height: take, data }
+    },
+    uniforms: material.uniforms,
+    overlay(mesh) {
+      overlays.add(mesh)
+      scene.add(mesh)
+      return () => {
+        overlays.delete(mesh)
+        scene.remove(mesh)
+      }
     },
     dispose() {
       canvas.removeEventListener("webglcontextlost", forget)

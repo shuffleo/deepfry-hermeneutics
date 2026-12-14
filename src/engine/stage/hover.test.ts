@@ -10,7 +10,7 @@ const cfg: HoverConfig = {
 }
 const FRAME_MS = 1000 / 60
 
-// The offset of the cell under a frame point, in frame units.
+// The offset of the cell under a frame point, in frame units. Cells are 32-bit floats, as the texture takes them.
 const at = (field: ReturnType<typeof createHoverField>, x: number, y: number) => {
   const i = Math.min(field.grid - 1, Math.floor(x * field.grid))
   const j = Math.min(field.grid - 1, Math.floor(y * field.grid))
@@ -36,7 +36,7 @@ describe("the hover cue's field (HV1, HV3)", () => {
     field.move({ x: 0.1, y: 0.5 }, cfg)
     for (let i = 0; i < 20; i++) field.move({ x: i % 2 ? 0.1 : 0.9, y: 0.5 }, cfg)
     const reach = cfg.radius / cfg.grid
-    for (let k = 0; k < field.cells.length; k++) expect(Math.abs(field.cells[k]!)).toBeLessThanOrEqual(reach + 1e-9)
+    for (let k = 0; k < field.cells.length; k++) expect(Math.abs(field.cells[k]!)).toBeLessThanOrEqual(reach + 1e-6)
   })
 
   it("settles by the trail factor per 60 Hz frame, whatever the frame rate", () => {
@@ -50,8 +50,8 @@ describe("the hover cue's field (HV1, HV3)", () => {
     a.step(FRAME_MS, cfg)
     b.step(FRAME_MS / 2, cfg)
     b.step(FRAME_MS / 2, cfg)
-    expect(at(a, 0.53, 0.5).x).toBeCloseTo(before * cfg.trail, 10)
-    expect(at(b, 0.53, 0.5).x).toBeCloseTo(before * cfg.trail, 10)
+    expect(at(a, 0.53, 0.5).x).toBeCloseTo(before * cfg.trail, 6)
+    expect(at(b, 0.53, 0.5).x).toBeCloseTo(before * cfg.trail, 6)
   })
 
   it("comes back to exactly zero once the trail fades", () => {
