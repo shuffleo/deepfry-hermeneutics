@@ -7,51 +7,47 @@ Measured on a 4-core, 15 GB Linux VM against `pnpm preview` with Playwright 1.66
 | Step | Result |
 | --- | --- |
 | `tsc -b` | clean |
-| Vitest | 283 tests in 37 files pass |
+| Vitest | 285 tests in 37 files pass after merging pr-05 at `2a18be6` (283 before) |
 | `pnpm size` | 67.7 KB initial JS (limit 120 KB), 35.8 KB editor CSS (limit 60 KB). Vaul and Radix Dialog load in their own `VaulSheet` chunk, 21.7 KB gzip, only on phones with `delight.vaul` on |
-| Playwright, all 10 projects, 2 workers | 406 passed, 203 skipped, 1 failed in 26.6 min. The failure is pr-05's `@scrub` fast scrub on desktop-firefox:video, below |
+| Playwright, all 10 projects, 2 workers, at `f70c736` | 406 passed, 203 skipped, 1 failed in 26.6 min. The failure was pr-05's flaky fast scrub, below |
+| `@scrub`, `@notes`, `@stats`, `@overlay`, `@delight` and `@interrupt` on all 10 projects after the merge (`7c6f7fa`) | 110 passed, 100 skipped, none failed in 11.2 min |
 
-### pr-05's fast scrub on Firefox is flaky under load
+### pr-05's fast scrub on Firefox was flaky under load
 
-`@scrub › a fast scrub races through the transitions between and lands on the tapped frame` wants the race to show at least 3 frames between, which depends on the frame rate. Repeated 20 times on desktop-firefox:video with 2 workers:
+`@scrub › a fast scrub races through the transitions between and lands on the tapped frame` wants the race to show at least 3 frames between. At pr-05's `19f9ce2` the race took 560 ms, so the count hung on the frame rate. Repeated 20 times on desktop-firefox:video with 2 workers:
 
 | Build | Mean frames between | Runs under 3 |
 | --- | --- | --- |
-| pr-05's head (`19f9ce2`) | 3.7 | 5 of 20 |
-| This branch | 3.4 | 5 of 20 |
-| This branch, `delight.blur` off | 3.8 | 3 of 20 |
-| This branch, `panel.follow` off | 3.15 | 5 of 20 |
+| pr-05 at `19f9ce2` | 3.7 | 5 of 20 |
+| This branch before the merge | 3.4 | 5 of 20 |
+| The same, `delight.blur` off | 3.8 | 3 of 20 |
+| The same, `panel.follow` off | 3.15 | 5 of 20 |
+| This branch after the merge, with pr-05's 2 s race (`1f50ed3`) | | 0 of 20 |
 
-Alone on one worker it passes 6 of 6 on this branch. Firefox plays at the same rate with the blur on or off, 19 fps idle and 12 to 14 fps with three cores busy. CI retries a failure once.
+Firefox plays at the same rate with the blur on or off: 19 fps idle and 12 to 14 fps with three cores busy.
 
 ## Perf
 
-`@perf` is opt-in (`PW_TAGS=@perf`). Each check runs on the perf projects; the frame-counting ones skip software WebKit, which draws about one frame a second here, and list scrolling runs in image mode only, since the list scrolls the same over either medium.
+`@perf` is opt-in (`PW_TAGS=@perf`). Each check runs on the perf projects. The frame-counting ones skip software WebKit, which draws about one frame a second here. List scrolling runs in image mode only, since the list scrolls the same over either medium. Note taps and `seam` are after the merge (`7c6f7fa`); list scrolling is from `f70c736`, which the merge doesn't touch.
 
 | Check | Project | Result |
 | --- | --- | --- |
-| A note tap meets `tap-scrub` (17 taps through the rows, forward then back) | desktop-chromium:image | pass: first frame p95 21 ms, at least 33.7 distinct fps, longest hold 50 ms, none late |
-| | desktop-chromium:video | fail: p95 70 ms, 7.2 fps at worst |
-| | touch-throttled:image | fail on the forward taps only: 3.9 to 13.4 fps and 0.6 to 3.3 s late; the same taps back run at 30 to 35 fps, none late |
-| | touch-throttled:video | fail the same way, worse |
-| `seam` while the counts tween during 9.5 s of play | desktop-chromium:image | pass: 565 frames, longest gap 33 ms, no gap over 62.5 ms, none blank |
-| | touch-throttled:image | pass: 502 frames, longest gap 50 ms, none blank |
-| | desktop-chromium:video | fail: 2 gaps over 62.5 ms, longest 200 ms |
-| | touch-throttled:video | fail: longest gap 150 ms |
+| A note tap meets `tap-scrub` (17 taps through the rows, forward then back) | desktop-chromium:image | at the bar: 2 of 4 runs pass (at least 31.8 distinct fps, longest hold 67 ms, none late). The misses: the first tap's first frame at 51.2 ms against 50, and one tap at 29.8 fps against 30 |
+| | desktop-chromium:video | fail: first frame p95 66 ms, 8 to 31 fps, longest hold 167 ms |
+| | touch-throttled:image | fail on the forward taps only: 4.3 to 13.3 fps and 0.55 to 3 s late; the same taps back run at 42 to 54 fps, none late |
+| | touch-throttled:video | fail the same way: forward taps up to 8.2 s late; back at 39 to 53 fps |
+| `seam` while the counts tween during 9.5 s of play | desktop-chromium:image | pass: 564 frames, longest gap 33 ms, none blank |
+| | desktop-chromium:video | pass: 516 frames, longest gap 50 ms, none blank |
+| | touch-throttled:image | fail: longest gap 66.7 ms, none blank |
+| | touch-throttled:video | fail: longest gap 66.7 ms, none blank |
 | List scroll under the blur (4 CDP touch flings) | desktop-chromium:image, 1024 × 540 | pass: 1 of 205 frames dropped (0.5%) |
 | | touch-throttled:image, sheet at full | pass: 2 of 202 frames dropped (1.0%) |
 
 ### The failures are this VM's, not the panel's
 
-pr-05's own `tap-scrub` probe drives the same editor in a frame. Run on pr-05's head (`19f9ce2`) and on this branch, same VM, same build of the media:
+pr-05's own evidence at `2a18be6` (`pr-05-scrub.md`) records the same misses for its strip taps on this VM class. Desktop Chromium video misses `tap-scrub` with a first-frame p95 of 63.5 ms. touch-throttled lands 9 of 20 taps late in image mode and 15 of 20 in video, over its 10 Mbps, 100 ms link. Its throttled video play has 35 gaps over 62.5 ms, the longest 317 ms. Throttled image play sits at the bar: no gap over 62.5 ms in pr-05's run, 3 in pr-04's, and here none before the merge (longest 50 ms) and one of 66.7 ms after it. The note taps that fail here are the first visits to frames 06 to 46, whose stills are still on their way; the same taps back over stills that have arrived pass.
 
-| Project | pr-05's head | This branch |
-| --- | --- | --- |
-| desktop-chromium:video | fail: first frame p95 103.9 ms, 9.2 fps at worst, longest hold 233 ms | fail: p95 76.4 ms, 9 fps, longest hold 183 ms |
-| touch-throttled:image | fail: the probe times out waiting for a settle | the same |
-| touch-throttled:video | fail: the probe times out waiting for a settle | the same |
-
-pr-04's evidence (`pr-04-perf.json`) records the same projects failing `seam` for a whole play here: 998 gaps over 62 ms on desktop-chromium:video and 34 on touch-throttled:video. The note taps that fail are the first visits to frames 06 to 46, whose stills are fetched and decoded on the way; the same taps back over warm stills pass.
+Before the merge, pr-05's `tap-scrub` probe ran on pr-05's `19f9ce2` and on this branch, same VM: desktop-chromium:video failed on both (first frame p95 103.9 ms on pr-05, 76.4 ms here; 9.2 and 9 fps at worst), and touch-throttled timed out waiting for a settle on both.
 
 ## Interruptions
 
