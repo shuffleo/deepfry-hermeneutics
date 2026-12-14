@@ -32,7 +32,10 @@
   "pnpm": {
     "onlyBuiltDependencies": [
       "esbuild"
-    ]
+    ],
+    "patchedDependencies": {
+      "vaul@1.1.2": "patches/vaul@1.1.2.patch"
+    }
   },
   "dependencies": {
     "@gsap/react": "2.1.2",
