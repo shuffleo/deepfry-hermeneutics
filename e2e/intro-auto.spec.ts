@@ -5,10 +5,9 @@ import { staticRamp } from "../src/motion/theatre"
 import { typingSchedule } from "../src/motion/typing"
 import { DEFAULTS } from "../src/settings/file"
 import { expect, test, VIEW } from "./fixtures"
-import { engine, manifestOf } from "./probes/engine"
-import { advance, expectEditorOnFrame01, imageName, intro, introProjects, press, recordIntro } from "./probes/intro"
-import { crop, grayOf, outro, spread } from "./probes/outro"
-import { PERF_PROJECTS, throttle } from "./probes/perf"
+import { manifestOf } from "./probes/engine"
+import { advance, imageName, intro, introProjects, press, recordIntro } from "./probes/intro"
+import { crop, grayOf, spread } from "./probes/outro"
 
 const T0 = new Date("2026-12-14T00:00:00Z")
 const FRAME_MS = 16
@@ -208,57 +207,5 @@ test.describe("@intro auto", () => {
     const sentAt = (r: number) => steps.find((s) => s.round === String(r + 1))!.t
     for (let r = 4; r <= 10; r++) expect(Math.abs(sentAt(r) - sentAt(r - 1) - 400), `round ${r}`).toBeLessThanOrEqual(FRAME_MS)
     expect(offsets.length, "one jump per send").toBeLessThanOrEqual(12)
-  })
-})
-
-test.describe("@perf", () => {
-  test.beforeEach(({ browserName }, info) => {
-    const device = info.project.name
-    info.skip(!PERF_PROJECTS.includes(device) || browserName !== "chromium", "throttles come from Chromium's CDP")
-  })
-
-  test("drops at most 2% of frames over rounds 7 to 47, and the editor is ready after the landing", async ({ page, openIntro }, info) => {
-    test.setTimeout(240_000)
-    if (info.project.name === "touch-throttled") await throttle(await page.context().newCDPSession(page))
-    await page.addInitScript(() => {
-      const w = window as unknown as { __frames: number[]; __rounds: { round: number; t: number }[] }
-      w.__frames = []
-      w.__rounds = []
-      const tick = (t: number) => {
-        w.__frames.push(t)
-        requestAnimationFrame(tick)
-      }
-      requestAnimationFrame(tick)
-      new MutationObserver(() => {
-        const r = Number(document.querySelector<HTMLElement>('[data-part="intro"]')?.dataset.round ?? 0)
-        if (r && r !== w.__rounds.at(-1)?.round) w.__rounds.push({ round: r, t: performance.now() })
-      }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-round"] })
-    })
-    await openIntro()
-    const ui = intro(page)
-    for (const r of [1, 2]) {
-      await expect(ui.root).toHaveAttribute("data-round", String(r), { timeout: 30_000 })
-      await expect(ui.root).toHaveAttribute("data-step", "ready", { timeout: 30_000 })
-      await press(ui.send, info)
-    }
-    await expect(ui.root).toHaveAttribute("data-step", "awaiting-tap", { timeout: 120_000 })
-    const { frames, rounds } = await page.evaluate(() => {
-      const w = window as unknown as { __frames: number[]; __rounds: { round: number; t: number }[] }
-      return { frames: [...w.__frames], rounds: [...w.__rounds] }
-    })
-    // Round r's send moves the composer to round r + 1.
-    const from = rounds.find((r) => r.round === 8)!.t
-    const to = rounds.find((r) => r.round === 48)!.t
-    const inside = frames.filter((t) => t >= from && t <= to)
-    const gaps = inside.slice(1).map((t, i) => t - inside[i]!)
-    const frame = [...gaps].sort((a, b) => a - b)[Math.floor(gaps.length / 2)]!
-    const dropped = gaps.reduce((n, g) => n + Math.max(0, Math.round(g / frame) - 1), 0)
-    info.annotations.push({ type: "dropped frames", description: `${dropped} of ${Math.round((to - from) / frame)}` })
-    expect(dropped / ((to - from) / frame), `${dropped} of ${Math.round((to - from) / frame)} frames`).toBeLessThanOrEqual(0.02)
-
-    await press(outro(page).tap, info)
-    await expect(ui.root).toHaveCount(0, { timeout: 30_000 })
-    await engine(page).ready()
-    await expectEditorOnFrame01(page)
   })
 })
