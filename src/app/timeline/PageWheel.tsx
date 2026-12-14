@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef } from "react"
+import { useEffect, useMemo, useRef, useSyncExternalStore } from "react"
 import { holdPointer, transportHold } from "@/engine/shuttle"
 import { PageWheel as Wheel } from "@/kit/ui/page-wheel"
 import type { Dir } from "@/model/hold"
 import { anchorAt } from "@/model/timeline"
 import { round } from "@/model/types"
 import { settingsStore } from "@/settings/store"
-import { useEditor, usePlayhead } from "../context"
+import { useEditor } from "../context"
 import "./pagewheel.css"
 
 // The kit's previous and next keys, first and last in its row.
@@ -22,7 +22,8 @@ function keyDir(row: HTMLElement, target: EventTarget): Dir | null {
 // and lands on a still (TR4). A click with no pointer press behind it (Enter, Space, a screen reader) steps once.
 export function PageWheel() {
   const { manifest, timeline, player } = useEditor()
-  const snapshot = usePlayhead()
+  // The round alone, so playback renders the wheel once a frame rather than on every tick.
+  const page = useSyncExternalStore(player.subscribe, () => anchorAt(timeline, player.snapshot().at).round)
   const hold = useMemo(() => transportHold(player, settingsStore()), [player])
   const letGo = useRef(() => {})
   const pressed = useRef(false)
@@ -60,7 +61,7 @@ export function PageWheel() {
     >
       <Wheel
         pageCount={manifest.view.V_Rounds}
-        page={anchorAt(timeline, snapshot.at).round}
+        page={page}
         onPageChange={(page) => player.send({ type: "TAP", to: round(page) })}
         label="Frames"
       />

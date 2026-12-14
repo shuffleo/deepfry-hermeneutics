@@ -12,8 +12,9 @@ import "@/dev/pane.css"
 import { DEMO_KEYS, DEMO_ROWS, type DemoKey, type DemoSettings, type DemoStore } from "./settings"
 import { demoStore } from "./store"
 
-// TL7: the demo's rows in a pane of their own, under ?devmode=true on /demo/ only. It sits opposite the developer
-// mode pane, which still holds the register's rows, play.frameMs and image.fadeMs among them.
+// TL7: the demo's rows in a pane of their own, under ?devmode=true on /demo/ only. It takes the side the analyzer's
+// pane doesn't, so the two never read as one; the analyzer's pane keeps the register's rows, play.frameMs and
+// image.fadeMs among them.
 export default function DemoPane() {
   const [side] = useState(() => (settingsStore().get()["dev.paneSide"] === "right" ? "left" : "right"))
   const [open, setOpen] = useState(() => settingsStore().get()["dev.paneOpen"])

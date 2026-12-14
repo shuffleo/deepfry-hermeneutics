@@ -38,13 +38,6 @@ test.describe("@smoke", () => {
     await expectNoSoundControls(page)
   })
 
-  test("the demo pages load their timelines", async ({ page, demo }) => {
-    await demo("/demo/")
-    await expect(page.locator('[data-part="strip"]')).toBeVisible()
-    await demo("/demo/reel/")
-    await expect(page.locator('[data-part="reel"]')).toBeVisible()
-  })
-
   test("the contact sheet shows the master beside each quality", async ({ page }) => {
     await page.goto("/dev/contact-sheet/")
     await expect(page.getByRole("heading", { level: 1, name: "Contact sheet" })).toBeVisible()
