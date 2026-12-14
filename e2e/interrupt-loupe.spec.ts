@@ -2,11 +2,13 @@ import type { Page } from "@playwright/test"
 import { DEFAULTS } from "../src/settings/file"
 import { expect, test } from "./fixtures"
 import { engine } from "./probes/engine"
-import { imageBox, lens, loupeKey, magnifier, motionEngines, onImage, onePixel, waitHidden, waitShown } from "./probes/loupe"
+import { imageBox, loupeKey, magnifier, motionEngines, onImage, onePixel, waitHidden, waitShown } from "./probes/loupe"
 
 const IN_MS = DEFAULTS["loupe.inMs"]
 const OUT_MS = DEFAULTS["loupe.outMs"]
 const FADE_MS = 600
+// The longest scale-out the setting allows.
+const SLOW_OUT_MS = 600
 
 // The lens's scale or opacity on every frame from now until stop(). Each trace has its own id, so a stopped loop
 // whose next frame is already queued cannot write into the next trace.
@@ -62,18 +64,26 @@ test.describe("@interrupt", () => {
     for (let i = 1; i < falling.length; i++) expect(falling[i], "it scales out from where it stood, without a jump back").toBeLessThanOrEqual(falling[i - 1]! + 1e-9)
   })
 
-  test("the key reversed halfway through the scale-out scales it back in to full size", async ({ page, open }) => {
-    await open()
+  test("the key reversed during the scale-out scales it back in to full size from where it was", async ({ page, settings }) => {
+    // The scale-out eases out, so at the default length a late click can land after it ends; this one cannot.
+    await settings({ "loupe.outMs": SLOW_OUT_MS }, { tools: false })
     await engine(page).ready()
     const key = loupeKey(page)
     await key.click()
     await waitShown(page)
+    const stop = await trace(page)
     await key.click()
-    await page.waitForTimeout(OUT_MS / 2)
-    const mid = (await lens(page))?.scale ?? 0
+    await page.waitForTimeout(SLOW_OUT_MS / 4)
     await key.click({ force: true })
-    expect((await lens(page))?.scale ?? 0, "it turns from where it was").toBeGreaterThanOrEqual(mid - 0.35)
     await rests(page, true, "key")
+    const seen = await stop()
+    expect(seen, "it never went away").not.toContain(null)
+    const scales = seen as number[]
+    const low = scales.indexOf(Math.min(...scales))
+    expect(scales[low], "it turned before it vanished").toBeGreaterThan(0)
+    expect(scales[low], "it scaled out before it turned").toBeLessThan(1)
+    const back = scales.slice(low, scales.indexOf(Math.max(...scales.slice(low)), low) + 1)
+    for (let i = 1; i < back.length; i++) expect(back[i], "it scales back in from where it stood, without a jump").toBeGreaterThanOrEqual(back[i - 1]! - 1e-9)
   })
 
   test("under reduced motion it fades in at full size, and a press halfway fades it back out from where it was", async ({ page, settings }) => {
