@@ -152,7 +152,11 @@ export function Outro({ phase, frames, aspect, root, motion, editorReady, still,
         landed: (i) => layer.probe.landed.push(context.landings[i]!.key),
       }
       const variant = VARIANTS[variantId]
-      const resize = new ResizeObserver(() => layer.resize({ width: el.clientWidth, height: el.clientHeight }))
+      // The stack recentres in a resized intro, and "Start Analysis" goes with it.
+      const resize = new ResizeObserver(() => {
+        layer.resize({ width: el.clientWidth, height: el.clientHeight })
+        if (run.current?.breath) setTap(bounds(planes, 1.04, layer.group, layer.offset))
+      })
       resize.observe(el)
       run.current = { layer, context, variant, breath: null, resize, landings }
       el.dataset.outro = ""
@@ -208,19 +212,25 @@ export function Outro({ phase, frames, aspect, root, motion, editorReady, still,
   )
 
   if (!tap || phase.tag !== "outro" || phase.step !== "awaiting-tap") return null
+  // The whole stack is the button, with its label under it.
   return (
     <button
       ref={tapButton}
       type="button"
       data-part="outro-tap"
       onClick={() => dispatch({ type: "TAP" })}
-      className="text-muted-foreground focus-visible:outline-ring absolute z-[2] flex items-end justify-center rounded-3xl pb-0 text-sm focus-visible:outline-2 focus-visible:outline-offset-4"
-      style={{ left: tap.x, top: tap.y, width: tap.width, height: tap.height + 36 }}
+      className="focus-visible:outline-ring group absolute z-[2] flex items-end justify-center rounded-3xl text-sm focus-visible:outline-2 focus-visible:outline-offset-4"
+      style={{ left: tap.x, top: tap.y, width: tap.width, height: tap.height + LABEL_PX }}
     >
-      Open the editor
+      <span data-part="outro-label" className="bg-primary text-primary-foreground rounded-full px-5 py-2.5 font-medium transition-transform duration-150 group-active:scale-95">
+        Start Analysis
+      </span>
     </button>
   )
 }
+
+// Room under the stack for the label.
+const LABEL_PX = 60
 
 function handover(r: Run, dispatch: Dispatch<HomeEvent>, gsap: Motion["gsap"]) {
   gsap.ticker.remove(r.layer.render)

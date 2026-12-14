@@ -46,6 +46,35 @@ test.describe("@interrupt", () => {
       await expect(outro(page).canvas).toHaveCount(0)
     })
 
+    for (const moment of ["the thinking", "the loader", "the glide"] as const) {
+      test(`${how} during ${moment} lands on frame 01 in the editor and sends no more rounds`, async ({ page, openIntro }, info) => {
+        test.setTimeout(240_000)
+        await pausedClock(page)
+        await openIntro()
+        const ui = intro(page)
+        await advance(page, async () => (await ui.root.getAttribute("data-step")) === "ready")
+        await press(ui.send, info)
+        if (moment === "the thinking") {
+          await advance(page, async () => (await ui.root.getAttribute("data-step")) === "developing", { stepMs: FRAME_MS })
+          await expect(ui.reply(1)).toHaveAttribute("data-stage", "thinking")
+        } else if (moment === "the loader") {
+          await advance(page, async () => (await ui.reply(1).getAttribute("data-stage")) === "loading", { stepMs: FRAME_MS })
+        } else {
+          await advance(page, async () => (await ui.root.getAttribute("data-round")) === "2" && (await ui.root.getAttribute("data-step")) === "ready")
+          await press(ui.send, info)
+          const smear = () => page.locator('[data-part="thread"] > div').evaluate((el) => Number((el as HTMLElement).style.getPropertyValue("--smear") || 0))
+          await advance(page, async () => (await smear()) > 0.3, { stepMs: FRAME_MS, maxMs: 60_000 })
+        }
+        await interrupt(page, info, how)
+        const at = await page.locator('[data-part="reply"]').count()
+        await page.clock.runFor(3000)
+        expect(await page.locator('[data-part="reply"]').count(), "no round sends after the skip").toBeLessThanOrEqual(at)
+        await page.clock.resume()
+        await expect(ui.root).toHaveCount(0, ENDS)
+        await expectEditorOnFrame01(page)
+      })
+    }
+
     for (const moment of ["the grid", "the deal"] as const) {
       test(`${how} during ${moment} of the outro lands on frame 01 with every plane disposed`, async ({ page, settings, browserName }, info) => {
         test.skip(browserName === "webkit", "WebKit draws the outro's layer about once a second here")

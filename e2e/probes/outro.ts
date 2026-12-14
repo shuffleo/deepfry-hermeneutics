@@ -16,7 +16,7 @@ export type Target = { round: number; kind: "stage" | "tile"; rect: Rect }
 export function outro(page: Page) {
   return {
     canvas: page.locator('[data-part="outro-canvas"]'),
-    tap: page.getByRole("button", { name: "Open the editor" }),
+    tap: page.getByRole("button", { name: "Start Analysis" }),
     probe: () => page.evaluate(() => (window.__hkOutro ? { ...window.__hkOutro, landed: [...window.__hkOutro.landed] } : null)),
   }
 }

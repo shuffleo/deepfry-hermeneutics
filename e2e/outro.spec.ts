@@ -3,7 +3,7 @@ import type { Settings } from "../src/settings/registry"
 import { expect, test, VIEW } from "./fixtures"
 import { engine, manifestOf } from "./probes/engine"
 import { advance, ENDS, expectEditorOnFrame01, intro, introProjects, motionEngines, press } from "./probes/intro"
-import { crop, difference, expected, grayOf, inView, outro, spread, targetsOf, type Gray, type Target } from "./probes/outro"
+import { crop, difference, expected, grayOf, inView, outro, spread, targetsOf, type Gray, type Rect, type Target } from "./probes/outro"
 
 const T0 = new Date("2026-12-14T00:00:00Z")
 const FRAME_MS = 16
@@ -94,6 +94,59 @@ test.describe("@outro", () => {
     const shot = await grayOf(await page.screenshot({ scale: "css", animations: "allow" }))
     expect(difference(crop(shot, stage.rect), want)).toBeLessThanOrEqual(MATCH)
     expect((await layer.probe())!.disposed).toBe(true)
+  })
+
+  test("Start Analysis sits under the stack, the whole stack is its button, both follow a resize, and a tap on the stack deals", async ({ page, settings }, info) => {
+    test.setTimeout(120_000)
+    await pausedClock(page)
+    await settings({}, { intro: true, tools: false, query: { intro: "outro" } })
+    const ui = intro(page)
+    const layer = outro(page)
+    await awaitingTap(page)
+    await expect(layer.tap).toHaveText("Start Analysis")
+
+    // What the layer draws, read from the capture: nothing past the button but its focus ring, and the stack within it.
+    const stackUnder = async () => {
+      const [button, label, skip] = await Promise.all([layer.tap.boundingBox(), ui.root.locator('[data-part="outro-label"]').boundingBox(), ui.skip.boundingBox()])
+      const shot = await grayOf(await page.screenshot({ scale: "css", animations: "allow" }))
+      const bg = shot.px[0]!
+      const inside = (r: Rect, x: number, y: number, pad = 0) => x >= r.x - pad && x < r.x + r.width + pad && y >= r.y - pad && y < r.y + r.height + pad
+      let outside = 0
+      let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity]
+      for (let y = 0; y < shot.h; y++) {
+        for (let x = 0; x < shot.w; x++) {
+          if (Math.abs(shot.px[y * shot.w + x]! - bg) < 0.06 || inside(skip!, x, y, 2)) continue
+          if (!inside(button!, x, y, 8)) outside++
+          else if (!inside(label!, x, y, 2) && inside(button!, x, y)) {
+            x0 = Math.min(x0, x)
+            y0 = Math.min(y0, y)
+            x1 = Math.max(x1, x)
+            y1 = Math.max(y1, y)
+          }
+        }
+      }
+      return { button: button!, label: label!, outside, stack: { x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 } }
+    }
+    const check = (s: Awaited<ReturnType<typeof stackUnder>>, at: string) => {
+      expect(s.outside, `${at}: drawn past the button`).toBeLessThanOrEqual(20)
+      expect(s.stack.width, `${at}: the stack fills the button`).toBeGreaterThan(0.5 * s.button.width)
+      expect(Math.abs(s.label.x + s.label.width / 2 - (s.stack.x + s.stack.width / 2)), `${at}: the label centred under the stack`).toBeLessThanOrEqual(8)
+      expect(s.label.y, `${at}: the label below the stack`).toBeGreaterThanOrEqual(s.stack.y + s.stack.height - 4)
+    }
+    const before = await stackUnder()
+    check(before, "as it shows")
+
+    const view = page.viewportSize()!
+    await page.setViewportSize({ width: Math.round(view.width * 0.8), height: Math.round(view.height * 0.9) })
+    await page.clock.runFor(10 * FRAME_MS)
+    const after = await stackUnder()
+    check(after, "resized")
+    expect(Math.abs(after.button.x - before.button.x), "the button moved with the stack").toBeGreaterThan(4)
+
+    const s = after.stack
+    if (info.project.use.hasTouch) await page.touchscreen.tap(s.x + s.width / 2, s.y + s.height / 3)
+    else await page.mouse.click(s.x + s.width / 2, s.y + s.height / 3)
+    await expect(ui.root).toHaveAttribute("data-step", "dealing")
   })
 
   test("reduced motion crossfades to the editor with no layer and no tap", async ({ page, settings }) => {
