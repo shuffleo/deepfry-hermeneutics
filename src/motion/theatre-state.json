@@ -1,0 +1,18 @@
+{
+  "sheetsById": {
+    "Intro": {
+      "staticOverrides": {
+        "byObject": {
+          "turn": {
+            "sendMs": 420,
+            "sendEase": "power3.out",
+            "revealEase": "power1.inOut",
+            "bandShare": 0.18
+          }
+        }
+      }
+    }
+  },
+  "definitionVersion": "0.4.0",
+  "revisionHistory": []
+}
