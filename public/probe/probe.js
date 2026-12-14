@@ -12,6 +12,10 @@ const RUNNING = "hk-probe-running"
 // The pass predicates' thresholds, desktop and touch.
 const SEAM_GAP_MS = 62.5
 const MEMORY_MB = { desktop: 400, touch: 300 }
+const SCRUB_LIMIT = {
+  desktop: { firstMs: 50, fps: 30, delayMs: 50, settleMs: 100 },
+  touch: { firstMs: 80, fps: 24, delayMs: 80, settleMs: 150 },
+}
 
 const $ = (id) => document.getElementById(id)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -376,6 +380,160 @@ function analyse(engine, samples, end, stopAt) {
   }
 }
 
+const quantile = (xs, q) => {
+  const sorted = [...xs].sort((a, b) => a - b)
+  return sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * q))] : 0
+}
+const round1 = (x) => Math.round(x * 10) / 10
+
+// tap-scrub, drag-scrub and settle. Taps and drags go to the engine as the strip sends them; the wheel and the reel's
+// scroll go through the editor's own DOM, so the idle timer and the reel's ownership are in the measurement.
+async function scrub(view, name) {
+  if (!view) return { skipped: "view not in this build" }
+  const starts = startsOf(view.manifest)
+  const frames = starts.length
+  const fps = view.manifest.transitions.find((t) => t.T_Clip)?.T_Clip.C_Fps ?? 24
+  const atAxis = (axis) => {
+    const a = Math.min(frames - 1, Math.max(0, axis))
+    const r = Math.min(frames - 2, Math.floor(a))
+    return starts[r] + (a - r) * (starts[r + 1] - starts[r])
+  }
+  const limit = touch ? SCRUB_LIMIT.touch : SCRUB_LIMIT.desktop
+  return inEditor(view, async (engine, win) => {
+    const now = () => win.performance.now()
+    const frame = () => new Promise((r) => win.requestAnimationFrame(r))
+    const landed = () => {
+      const f = engine.presented().at(-1)
+      return engine.position().tag === "paused" && f?.source === "still" && starts.includes(f.shown) ? f : null
+    }
+    const settle = () => waitFor(landed, 30_000, "the settle")
+
+    // Distinct frames per second, and the longest a frame stayed up, between two clock times.
+    const motion = (from, to) => {
+      const shown = engine.presented().filter((f) => f.ts >= from && f.ts <= to)
+      let distinct = 0
+      let hold = 0
+      let prev = null
+      for (const f of shown) {
+        if (prev && f.shown === prev.shown) continue
+        if (prev) hold = Math.max(hold, f.ts - prev.ts)
+        distinct++
+        prev = f
+      }
+      return { fps: to > from ? (distinct / (to - from)) * 1000 : 0, holdMs: hold, shown }
+    }
+
+    // 20 random taps from wherever the last one landed.
+    const taps = []
+    let seed = 7
+    const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
+    let at = 1
+    for (let i = 0; i < 20; i++) {
+      progress(`${name}: tap ${i + 1} of 20`)
+      let to = at
+      while (to === at) to = 1 + Math.floor(rand() * frames)
+      const target = starts[to - 1]
+      const from = engine.position().at
+      engine.reset()
+      const t0 = now()
+      engine.send({ type: "TAP", to })
+      const end = await settle()
+      const ran = engine.transport()
+      const ranMs = (ran.find((t) => t.type === "scrub-end")?.ts ?? end.ts) - (ran.find((t) => t.type === "scrub-start")?.ts ?? t0)
+      const m = motion(t0, end.ts)
+      const first = m.shown.find((f) => Math.abs(f.shown - target) < Math.abs(from - target))
+      taps.push({ to, firstMs: first ? first.ts - t0 : Infinity, fps: m.fps, holdMs: m.holdMs, lateMs: end.ts - t0 - ranMs, on: end.shown === target })
+      at = to
+    }
+    const tap = {
+      taps: taps.length,
+      firstFrameP95Ms: round1(quantile(taps.map((t) => t.firstMs), 0.95)),
+      minFps: round1(Math.min(...taps.map((t) => t.fps))),
+      maxHoldMs: round1(Math.max(...taps.map((t) => t.holdMs))),
+      late: taps.filter((t) => t.lateMs > 100).length,
+      offTarget: taps.filter((t) => !t.on).length,
+    }
+    tap.pass = tap.firstFrameP95Ms <= limit.firstMs && tap.minFps >= limit.fps && tap.maxHoldMs <= 100 && tap.late === 0 && tap.offTarget === 0
+
+    // A live scrub that moves `axesPerSecond` frames a second from `fromAxis`, one input per display frame.
+    const sweep = async (kind, fromAxis, toAxis, axesPerSecond) => {
+      progress(`${name}: ${kind} ${fromAxis}→${toAxis}`)
+      engine.reset()
+      const inputs = []
+      const t0 = now()
+      if (kind === "drag") engine.send({ type: "SCRUB_START", via: "drag" })
+      for (;;) {
+        const axis = Math.min(toAxis, fromAxis + ((now() - t0) / 1000) * axesPerSecond)
+        const at = atAxis(axis)
+        inputs.push({ at, ts: now() })
+        engine.send(kind === "drag" ? { type: "SCRUB_MOVE", at } : { type: "SKIM", at })
+        if (axis >= toAxis) break
+        await frame()
+      }
+      await sleep(200)
+      const t1 = now()
+      const presented = engine.presented()
+      const tolerance = 1000 / fps
+      const delays = inputs.map((input, i) => {
+        const later = new Set(inputs.slice(i).map((x) => x.at))
+        const f = presented.find((f) => f.ts >= input.ts && later.has(f.requested) && Math.abs(f.shown - f.requested) <= tolerance)
+        return f ? f.ts - input.ts : Infinity
+      })
+      const m = motion(t0, inputs.at(-1).ts)
+      const run = {
+        inputs: inputs.length,
+        p95DelayMs: round1(quantile(delays, 0.95)),
+        fps: round1(m.fps),
+        thumbShare: Math.round((m.shown.filter((f) => f.source === "thumb").length / Math.max(1, m.shown.length)) * 100) / 100,
+        blank: engine.metrics().blank,
+      }
+      return { run, t1 }
+    }
+    const slow = await sweep("drag", 10.2, 18.2, 4)
+    progress(`${name}: drag release`)
+    engine.reset()
+    const released = now()
+    engine.send({ type: "SCRUB_END" })
+    const dragSettle = (await settle()).ts - released
+    const fast = await sweep("drag", 0, frames - 1, frames - 1)
+    engine.send({ type: "SCRUB_END" })
+    await settle()
+    const skim = await sweep("skim", 0, frames - 1, (frames - 1) / 2)
+    engine.send({ type: "SKIM_LEAVE" })
+    await sleep(1500)
+    const drag = { slow: slow.run, fast: fast.run, skim: skim.run }
+    drag.pass =
+      [slow.run, fast.run, skim.run].every((r) => r.p95DelayMs <= limit.delayMs && r.blank === 0) && slow.run.fps >= limit.fps && slow.run.thumbShare <= 0.1
+
+    // The wheel over the strip, or the reel's own scroll on touch, then the idle timer and the settle.
+    const doc = win.document
+    const strip = doc.querySelector('[data-part="strip"]')
+    const reel = doc.querySelector('[data-part="reel-scroller"]')
+    const target = strip ?? reel
+    const box = target.getBoundingClientRect()
+    const point = { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2, bubbles: true, cancelable: true }
+    engine.reset()
+    let last = now()
+    for (let i = 0; i < 12; i++) {
+      progress(`${name}: wheel ${i + 1} of 12`)
+      target.dispatchEvent(new win.WheelEvent("wheel", { ...point, deltaX: 0, deltaY: 37, deltaMode: 0 }))
+      // Whole tiles, since a snapping scroller pulls a programmatic scroll back to the nearest one.
+      if (!strip) reel.scrollLeft += reel.querySelector("[data-tile]").getBoundingClientRect().width
+      last = now()
+      await frame()
+    }
+    const wheelEnd = await settle()
+    const idleEnd = engine.transport().find((t) => t.type === "scrub-end")?.ts ?? last
+    const settleResult = {
+      dragMs: round1(dragSettle),
+      wheelIdleMs: round1(idleEnd - last),
+      wheelMs: round1(wheelEnd.ts - idleEnd),
+    }
+    settleResult.pass = settleResult.dragMs <= limit.settleMs && settleResult.wheelMs <= limit.settleMs
+    return { tap, drag, settle: settleResult }
+  })
+}
+
 const SCENARIOS = {
   webgl: async () => webgl(),
   decoders: async (v) => decoders(v.video),
@@ -383,6 +541,8 @@ const SCENARIOS = {
   frames: async (v) => frames(v.video),
   "play-image": async (v) => play(v.image, "image"),
   "play-video": async (v) => play(v.video, "video"),
+  "scrub-image": async (v) => scrub(v.image, "scrub image"),
+  "scrub-video": async (v) => scrub(v.video, "scrub video"),
 }
 
 async function run() {
