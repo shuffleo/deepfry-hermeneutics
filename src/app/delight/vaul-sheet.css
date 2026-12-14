@@ -51,21 +51,27 @@
   padding: 0 6px env(safe-area-inset-bottom);
 }
 
-/* At the full point the rest of the app dims, and a tap on it closes the sheet. */
+/* At the full point the rest of the app dims, and a tap on it closes the sheet. Hidden, it lets every press through. */
 [data-part="sheet-backdrop"] {
   position: fixed;
   inset: 0;
   z-index: 39;
   background: rgb(0 0 0 / 0.3);
-  animation: sheet-dim 240ms var(--ease-settle, ease-out);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 240ms var(--ease-settle, ease-out),
+    visibility 0s 240ms;
+
+  &[data-shown] {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition: opacity 240ms var(--ease-settle, ease-out);
+  }
 
   @media (prefers-reduced-motion: reduce) {
-    animation: none;
-  }
-}
-
-@keyframes sheet-dim {
-  from {
-    opacity: 0;
+    transition: none !important;
   }
 }

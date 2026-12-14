@@ -179,6 +179,7 @@ test.describe("@interrupt", () => {
     await all.click()
     await page.keyboard.press("Escape")
     await expect(p.sheet, "Esc halfway through opening closes it").toBeHidden()
+    await expect(all, "and focus goes back to the button that opened it").toBeFocused()
 
     await all.click()
     await page.waitForTimeout(150)

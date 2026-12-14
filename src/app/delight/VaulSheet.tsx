@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react"
+import { createPortal } from "react-dom"
 import { Drawer } from "vaul"
 import { useSetting } from "@/settings/store"
 import { Icon } from "../icons/Icon"
@@ -14,8 +15,14 @@ export default function VaulSheet({ panel, open, onOpenChange }: { panel: Panel;
   const [snap, setSnap] = useState<number | string | null>(half)
   const [root, setRoot] = useState<HTMLElement | null>(null)
   const anchor = useRef<HTMLSpanElement>(null)
+  const opener = useRef<HTMLElement | null>(null)
 
   useLayoutEffect(() => setRoot(anchor.current?.closest<HTMLElement>('[data-skin="hardware"]') ?? null), [])
+  // Radix hands focus back to its Trigger on close, and the card opens the sheet without one, so the sheet remembers
+  // what had focus as it opened.
+  useLayoutEffect(() => {
+    if (open) opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  }, [open])
   useEffect(() => {
     if (open) setSnap(half)
   }, [open, half])
@@ -32,6 +39,12 @@ export default function VaulSheet({ panel, open, onOpenChange }: { panel: Panel;
   return (
     <>
       <span hidden ref={anchor} />
+      {/* Mounted while the sheet can open, so it fades from wherever it is when the sheet moves between points. */}
+      {root &&
+        createPortal(
+          <div data-part="sheet-backdrop" data-shown={open && snap === full ? "" : undefined} aria-hidden onClick={() => onOpenChange(false)} />,
+          root,
+        )}
       {root && (
         <Drawer.Root
           open={open}
@@ -42,15 +55,20 @@ export default function VaulSheet({ panel, open, onOpenChange }: { panel: Panel;
           modal={false}
           noBodyStyles
           container={root}
+          // Radix hides the rest of the app from assistive tech while the sheet is open, so focus moves into it.
+          autoFocus
         >
           <Drawer.Portal>
-            {open && snap === full && <div data-part="sheet-backdrop" aria-hidden onClick={() => onOpenChange(false)} />}
             <Drawer.Content
               data-part="vaul-sheet"
               aria-describedby={undefined}
               style={{ "--sheet-full": full } as CSSProperties}
               // Esc closes the sheet and stops there, so it doesn't also clear the inspection.
               onEscapeKeyDown={(e) => e.stopPropagation()}
+              onCloseAutoFocus={(e) => {
+                e.preventDefault()
+                opener.current?.focus({ preventScroll: true })
+              }}
             >
               <div data-part="sheet-body">
                 <Drawer.Handle preventCycle />
