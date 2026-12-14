@@ -3,6 +3,7 @@ import { expect, pressSpace, test, VIEW } from "./fixtures"
 import { engine, manifestOf } from "./probes/engine"
 import { advance, ENDS, expectEditorOnFrame01, intro, introProjects, motionEngines, press } from "./probes/intro"
 import { crop, difference, expected, grayOf, inView, outro, scenesOf, targetsOf, type Rect, type Scenes } from "./probes/outro"
+import { PERF_PROJECTS, throttle } from "./probes/perf"
 
 const T0 = new Date("2026-12-14T00:00:00Z")
 const FRAME_MS = 16
@@ -135,5 +136,65 @@ test.describe("@outro landing", () => {
       const want = await expected(page, m.frames[t.round - 1]!, t.rect)
       expect(difference(crop(shot, t.rect), want), `${t.kind} ${t.round}`).toBeLessThanOrEqual(MATCH)
     }
+  })
+})
+
+type Recorded = { __frames: number[]; __moments: { moment: string; t: number }[] }
+
+test.describe("@perf", () => {
+  test.beforeEach(({ browserName }, info) => {
+    info.skip(!PERF_PROJECTS.includes(info.project.name) || browserName !== "chromium", "throttles come from Chromium's CDP")
+  })
+
+  test("drops at most 2% of frames over the gather and the pan, and the analyzer is ready after", async ({ page, settings }, info) => {
+    test.setTimeout(120_000)
+    if (info.project.name === "touch-throttled") await throttle(await page.context().newCDPSession(page))
+    await page.addInitScript(() => {
+      const w = window as unknown as Window & Recorded
+      w.__frames = []
+      w.__moments = []
+      const tick = (t: number) => {
+        w.__frames.push(t)
+        const moment = w.__hkOutro?.moment
+        if (moment && moment !== w.__moments.at(-1)?.moment) w.__moments.push({ moment, t })
+        requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    })
+    await settings({}, { intro: true, tools: false, query: { intro: "outro" } })
+    const ui = intro(page)
+    await expect(ui.root).toHaveAttribute("data-step", "resting", { timeout: 60_000 })
+    await press(outro(page).tap, info)
+    await expect(ui.root).toHaveCount(0, ENDS)
+    const read = () =>
+      page.evaluate(() => {
+        const w = window as unknown as Recorded
+        return { frames: [...w.__frames], moments: [...w.__moments] }
+      })
+    await expect.poll(async () => (await read()).moments.map((m) => m.moment)).toEqual(["gather", "rest", "pan", "landed"])
+    const { frames, moments } = await read()
+    const at = (moment: string) => moments.find((m) => m.moment === moment)!.t
+    const spans = [
+      { name: "gather", from: at("gather"), to: at("rest") },
+      { name: "pan", from: at("pan"), to: at("landed") },
+    ]
+    const gapsIn = (from: number, to: number) => {
+      const inside = frames.filter((t) => t >= from && t <= to)
+      return inside.slice(1).map((t, i) => t - inside[i]!)
+    }
+    const all = spans.flatMap((s) => gapsIn(s.from, s.to))
+    const frame = [...all].sort((a, b) => a - b)[Math.floor(all.length / 2)]!
+    let dropped = 0
+    let total = 0
+    for (const s of spans) {
+      const d = gapsIn(s.from, s.to).reduce((n, g) => n + Math.max(0, Math.round(g / frame) - 1), 0)
+      const n = Math.round((s.to - s.from) / frame)
+      info.annotations.push({ type: `dropped frames, ${s.name}`, description: `${d} of ${n}` })
+      dropped += d
+      total += n
+    }
+    expect(dropped / total, `${dropped} of ${total} frames`).toBeLessThanOrEqual(0.02)
+    await engine(page).ready()
+    await expectEditorOnFrame01(page)
   })
 })
