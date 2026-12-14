@@ -87,10 +87,11 @@ export async function touch(page: Page, type: "touchstart" | "touchend", at: { x
   )
 }
 
-// Waits for the playhead to rest on frame r with that frame's still on the stage.
+// Waits for the playhead to rest on frame r with that frame's still on the stage. It polls every 50 ms, since
+// expect.poll's backoff would add up to a second to each of @scrub's 50 taps.
 export async function settledOn(page: Page, tl: Timeline, r: number, timeout: number) {
   const e = engine(page)
   await expect
-    .poll(async () => ({ tag: (await e.position()).tag, last: await e.last() }), { message: `settles on R${r}`, timeout })
+    .poll(async () => ({ tag: (await e.position()).tag, last: await e.last() }), { message: `settles on R${r}`, timeout, intervals: [50] })
     .toMatchObject({ tag: "paused", last: { source: "still", shown: startOf(tl, r) } })
 }

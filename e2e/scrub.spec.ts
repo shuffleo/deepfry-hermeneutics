@@ -69,12 +69,13 @@ test.describe("@scrub", () => {
     if (touch) expect(await t.reelAxis(), "the reel lands with the frame under its playhead").toBeCloseTo(target - 1, 1)
 
     test.skip(browserName === "webkit", "software WebKit draws about one frame a second, too few to count the frames between")
-    // How many frames the race shows depends on the frame rate, which the tap-scrub perf predicate measures. Here the
-    // stage only has to move forward through the frames between, never back.
+    // How many frames the race shows depends on the frame rate, which the tap-scrub perf predicate measures; software
+    // Firefox on CI shows a handful in its 560 ms. Here the stage only has to move forward through frames between, where
+    // a cut would show none.
     const shown = (await e.presented()).map((f) => f.shown)
     expect(shown, "the race only moves forward").toEqual([...shown].sort((a, b) => a - b))
     const between = new Set(shown.map((at) => anchorAt(tl, at).round).filter((r) => r > 1 && r < target))
-    expect(between.size, "rounds the stage passed through on the way").toBeGreaterThanOrEqual(3)
+    expect(between.size, "rounds the stage passed through on the way").toBeGreaterThanOrEqual(2)
   })
 
   test("the Slider's keys fast-scrub to the frame they step to", async ({ page, open, media, browserName }) => {
