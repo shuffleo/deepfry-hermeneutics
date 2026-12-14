@@ -6,6 +6,7 @@ import { expect, test, VIEW } from "./fixtures"
 import { engine, manifestOf, timelineFor } from "./probes/engine"
 import { screencast, type RegionFrame } from "./probes/screencast"
 import { stillDistance } from "./probes/still"
+import { SETTLE_MS } from "./probes/timeline"
 
 const PUBLIC = path.resolve(import.meta.dirname, "../public")
 // The plan's bar for a settled frame against its still.
@@ -23,8 +24,11 @@ function randomRounds(n: number, rounds: number, seed: number): Round[] {
 }
 
 test.describe("@engine", () => {
-  test("lands on ten random frames with each one's still on the stage", async ({ page, open }) => {
-    test.setTimeout(120_000)
+  // Desktop WebKit's 2x screen takes the full tier at 1440 x 900 (MD6), and a runner's software WebKit can take
+  // seconds to decode a full still.
+  test("lands on ten random frames with each one's still on the stage", async ({ page, open, browserName }) => {
+    const webkit = browserName === "webkit"
+    test.setTimeout(webkit ? 300_000 : 120_000)
     const e = engine(page)
     await open()
     await e.ready()
@@ -34,7 +38,9 @@ test.describe("@engine", () => {
 
     for (const r of randomRounds(10, manifest.view.V_Rounds, 4)) {
       await e.send({ type: "TAP", to: r })
-      await expect.poll(() => e.last(), { message: `R${r} settles on its still` }).toMatchObject({ source: "still", shown: startOf(tl, r) })
+      await expect
+        .poll(() => e.last(), { message: `R${r} settles on its still`, timeout: webkit ? SETTLE_MS.webkit : SETTLE_MS.default })
+        .toMatchObject({ source: "still", shown: startOf(tl, r) })
       const { tier } = (await e.stage())!
       const still = path.join(PUBLIC, "media", manifest.frames[r - 1]!.F_Src[tier])
       const d = await stillDistance(await canvas.screenshot(), still)
@@ -75,14 +81,17 @@ test.describe("@engine", () => {
     expect(runs.map((r) => `${r.look}×${r.n}`).join(" "), `the stage, frame by frame (mean luminance ${means})`).toMatch(/^(frame 01×\d+ )?(page×\d+ )?frame 01×\d+$/)
   })
 
-  test("draws the frame again after the WebGL context is lost and restored", async ({ page, open }) => {
+  test("draws the frame again after the WebGL context is lost and restored", async ({ page, open, browserName }) => {
+    const webkit = browserName === "webkit"
+    if (webkit) test.setTimeout(120_000)
+    const settle = webkit ? SETTLE_MS.webkit : SETTLE_MS.default
     const e = engine(page)
     await open()
     await e.ready()
     const manifest = await manifestOf(page, VIEW)
     const tl = timelineFor(manifest)
     await e.send({ type: "TAP", to: round(7) })
-    await expect.poll(() => e.last()).toMatchObject({ source: "still", shown: startOf(tl, 7) })
+    await expect.poll(() => e.last(), { timeout: settle }).toMatchObject({ source: "still", shown: startOf(tl, 7) })
 
     const canvas = page.locator('[data-region="stage"] canvas')
     await canvas.evaluate((c) => {
@@ -93,12 +102,12 @@ test.describe("@engine", () => {
     await expect.poll(async () => (await e.metrics()).contextLosses).toBe(1)
     const before = (await e.presented()).length
     await page.evaluate(() => (window as unknown as { __lose: WEBGL_lose_context }).__lose.restoreContext())
-    await expect.poll(async () => (await e.presented()).length).toBeGreaterThan(before)
+    await expect.poll(async () => (await e.presented()).length, { timeout: settle }).toBeGreaterThan(before)
 
     const { tier } = (await e.stage())!
     const still = path.join(PUBLIC, "media", manifest.frames[6]!.F_Src[tier])
     await expect
-      .poll(async () => stillDistance(await canvas.screenshot(), still), { message: "R07 after the restore" })
+      .poll(async () => stillDistance(await canvas.screenshot(), still), { message: "R07 after the restore", timeout: settle })
       .toBeLessThanOrEqual(DHASH_MAX)
   })
 
