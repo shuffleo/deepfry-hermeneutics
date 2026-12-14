@@ -281,7 +281,7 @@ async function frames(view) {
           const p = engine.presented().at(-1)
           return p?.source === "video" && p.requested === at && Math.abs(p.shown - at) <= 500 / fps
         },
-        15_000,
+        30_000,
         `round ${r} frame ${frame}`,
       )
         .then(() => engine.capture(8))

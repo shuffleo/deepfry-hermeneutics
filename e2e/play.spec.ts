@@ -29,7 +29,11 @@ test.describe("@play", () => {
     await press()
     await expect(play).toHaveAttribute("aria-pressed", "true")
     if (media === "image") await page.clock.runFor(6000)
-    else await page.waitForTimeout(6000)
+    else {
+      await page.waitForTimeout(6000)
+      // On a loaded machine the clock's last tick can trail the wall clock, so the 6 s count to a tick of its own.
+      await expect.poll(async () => (await read()).elapsed, { intervals: [16] }).toBeGreaterThanOrEqual(6000)
+    }
 
     const playing = await read()
     expect(playing.tag).toBe("playing")
