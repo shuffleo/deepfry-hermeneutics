@@ -24,6 +24,26 @@ describe("collectParts", () => {
     expect(inSlot(parts, "end")).toHaveLength(2)
   })
 
+  it("takes several parts from a file that exports parts", () => {
+    const parts = collectParts(
+      {
+        "./Steps.tsx": {
+          parts: [
+            { slot: "center", order: 30, Component: C },
+            { slot: "center", order: 10, Component: C },
+          ],
+        },
+        "./Play.tsx": { part: { slot: "center", order: 20, Component: C } },
+      },
+      slots,
+    )
+    expect(parts.map((p) => p.order)).toEqual([10, 20, 30])
+    expect(() => collectParts({ "./A.tsx": { parts: [] } }, slots)).toThrow("./A.tsx does not export a part")
+    expect(() =>
+      collectParts({ "./A.tsx": { parts: [{ slot: "end", order: 1, Component: C }] }, "./B.tsx": { part: { slot: "end", order: 1, Component: C } } }, slots),
+    ).toThrow("./B.tsx and ./A.tsx both claim end at order 1")
+  })
+
   it("fails on a missing part, an unknown slot, a bad order or a clash", () => {
     expect(() => collectParts({ "./A.tsx": {} }, slots)).toThrow("./A.tsx does not export a part")
     expect(() => collectParts({ "./A.tsx": { part: { slot: "middle", order: 1, Component: C } } }, slots)).toThrow(

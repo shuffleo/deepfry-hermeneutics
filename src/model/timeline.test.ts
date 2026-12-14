@@ -6,6 +6,7 @@ import {
   buildTimeline,
   formatTime,
   frameNumber,
+  frameText,
   msOf,
   nearestFrame,
   nextFrame,
@@ -115,6 +116,12 @@ describe("readouts", () => {
     for (const t of [18_000, 19_500, 20_999]) expect(frameNumber(hk, ms(t))).toBe("07")
     expect(frameNumber(hk, ms(21_000))).toBe("08")
     expect(frameNumber(buildTimeline(evenTransitions(120, 1000)), ms(0))).toBe("001")
+  })
+
+  it("reads the timeline's value as the frame and the time", () => {
+    expect(frameText(hk, ms(0))).toBe("Frame 1 of 50, 0:00.0")
+    expect(frameText(hk, ms(18_000))).toBe("Frame 7 of 50, 0:18.0")
+    expect(frameText(hk, ms(19_500))).toBe("Frame 7 of 50, 0:19.5")
   })
 })
 

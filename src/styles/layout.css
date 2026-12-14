@@ -1,0 +1,376 @@
+/* The editor's arrangement (L1–L9) inside the one Hardware root. useLayoutClass sets data-layout from the
+   registry's breakpoints; the Layout and Look rows arrive as --layout-* and --look-* on :root. */
+
+html {
+  overscroll-behavior: none;
+}
+
+[data-skin="hardware"][data-part="editor"] {
+  --bezel: 11px;
+  --pad: 16px;
+  --gap: 16px;
+  --row-gap: 8px;
+  --top-h: var(--layout-topBarH-wide);
+  --transport-h: var(--layout-transportH-wide);
+  --panel-w: clamp(var(--layout-panel-minW), var(--panel-share) * 1cqw, var(--layout-panel-maxW));
+  --well: #1c1c1b;
+  box-sizing: border-box;
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  min-height: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  overflow: clip;
+  -webkit-tap-highlight-color: transparent;
+
+  &[data-layout="phone"] {
+    --pad: 12px;
+    --top-h: var(--layout-topBarH-phone);
+    --transport-h: var(--layout-transportH-phone);
+  }
+
+  &[data-layout="short"] {
+    --pad: 12px;
+    --gap: 12px;
+    --row-gap: 0px;
+  }
+}
+
+/* Top bar (L7), a banner beside main rather than inside it. */
+[data-region="top"] {
+  box-sizing: border-box;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: var(--top-h);
+  padding-inline: var(--pad);
+
+  & h1 {
+    margin: 0;
+    font: 500 13px/1 var(--sans);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  & [data-slot="keys"] {
+    display: flex;
+    gap: 8px;
+  }
+
+  [data-layout="short"] > & {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+[data-part="editor"] > main {
+  box-sizing: border-box;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--panel-w);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "deck inspector"
+    "timeline timeline";
+  gap: var(--row-gap) var(--gap);
+  padding: var(--row-gap) var(--pad) var(--pad);
+
+  /* L3: the stage is a share of the app's height, bezel included. */
+  [data-layout="phone"] > & {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: calc(var(--stage-share) * 1cqh + var(--transport-h)) auto minmax(0, 1fr);
+    grid-template-areas: "deck" "timeline" "inspector";
+    gap: 0;
+    padding: 0;
+  }
+
+  /* L6: the tablet grid with no top bar, and the reel across the full width as on phones. */
+  [data-layout="short"] > & {
+    padding: 6px var(--pad) 0;
+  }
+}
+
+/* The stage and the transport, one group centered in its area. The Display takes the largest size at the view's
+   ratio that leaves room for the transport below it, worked out from the deck's own size. */
+[data-region="deck"] {
+  grid-area: deck;
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  --img-h: min((100cqw - 2 * var(--bezel)) * var(--ar-h) / var(--ar-w), 100cqh - var(--transport-h) - 2 * var(--bezel));
+  --display-w: calc(var(--img-h) * var(--ar-w) / var(--ar-h) + 2 * var(--bezel));
+}
+
+[data-region="stage"] {
+  position: relative;
+  flex: none;
+  width: var(--display-w);
+
+  & [data-kit="display"] {
+    width: 100%;
+  }
+
+  & [data-kit="display-label"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  & [data-layer] {
+    position: absolute;
+    inset: 0;
+  }
+}
+
+/* Transport (TR1, L7). */
+[data-part="transport"] {
+  box-sizing: border-box;
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  min-width: var(--display-w);
+  max-width: 100%;
+  height: var(--transport-h);
+
+  [data-layout="phone"] & {
+    width: 100%;
+    padding-inline: var(--pad);
+  }
+
+  & > [data-slot] {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  & > [data-slot="center"] {
+    justify-content: center;
+  }
+
+  & > [data-slot="end"] {
+    justify-content: end;
+  }
+
+  & [data-kit="rocker-part"] {
+    min-width: var(--look-minTarget);
+    height: var(--look-minTarget);
+  }
+}
+
+/* LK11: figures that change in place keep their width. */
+[data-part="lcd"],
+[data-part="timecode"] {
+  font-variant-numeric: tabular-nums;
+}
+
+[data-part="lcd"] [data-kit="lcd-body"] {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+[data-part="meter"] {
+  padding: 6px 7px;
+  border-radius: calc(6px * var(--corner-scale, 1));
+  background: var(--screen-glass, var(--well));
+
+  & [data-kit="bar-graph"] {
+    width: 36px;
+  }
+}
+
+/* LK5: icon keys are square at the minimum target. */
+[data-skin="hardware"] :is([data-kit="button"][data-size="icon"], [data-part="transport"] [data-kit="toggle"]) {
+  display: grid;
+  place-items: center;
+  min-width: var(--look-minTarget);
+  width: var(--look-minTarget);
+  height: var(--look-minTarget);
+  padding: 0;
+}
+
+/* Timeline (TL1–TL4): the strip and the reel sit in a dark well, like the display's glass. */
+[data-region="timeline"] {
+  --tile-w: calc(var(--tile-h) * var(--ar-w) / var(--ar-h));
+  grid-area: timeline;
+  position: relative;
+  min-width: 0;
+
+  [data-layout="short"] & {
+    margin-inline: calc(-1 * var(--pad));
+  }
+}
+
+[data-part="strip"] {
+  position: relative;
+  display: block;
+  height: var(--strip-h);
+  border-radius: calc(6px * var(--corner-scale, 1));
+  overflow: hidden;
+  background: var(--well);
+  box-shadow:
+    inset 0 1px 2px rgb(0 0 0 / 0.5),
+    0 1px 0 #fff;
+}
+
+/* The track runs from the first tile's center to the last one's, so the playhead sits over its frame. The Slider
+   places the thumb along the track itself. */
+[data-part="strip-track"] {
+  height: 100%;
+  margin-inline: calc(50% / var(--tiles));
+}
+
+[data-part="playhead"] {
+  width: 2px;
+  height: 100%;
+  background: var(--look-playhead);
+  box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.35);
+
+  &:has(:focus-visible) {
+    outline: 2px solid var(--key-color);
+    outline-offset: 2px;
+  }
+}
+
+[data-part="strip"] > [data-part="tiles"] {
+  position: absolute;
+  inset: 0;
+  display: flex;
+
+  & img {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+[data-mode="reel"] [data-part="timeline-slider"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+[data-part="reel"] {
+  position: relative;
+  padding-block: 8px;
+  background: var(--well);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.5);
+
+  :is([data-layout="tablet"], [data-layout="desktop"]) > main & {
+    border-radius: calc(6px * var(--corner-scale, 1));
+  }
+
+  [data-mode="reel"]:has([data-part="timeline-slider"] :focus-visible) & {
+    outline: 2px solid var(--key-color);
+    outline-offset: 2px;
+  }
+}
+
+[data-part="reel-scroller"] {
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  padding-inline: calc(50% - var(--tile-w) / 2);
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  & > [data-part="tiles"] {
+    display: flex;
+    width: max-content;
+  }
+
+  & img {
+    width: var(--tile-w);
+    height: var(--tile-h);
+    object-fit: cover;
+  }
+}
+
+[data-part="reel-playhead"] {
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  width: 2px;
+  translate: -50% 0;
+  background: var(--look-playhead);
+  box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.35);
+  pointer-events: none;
+}
+
+/* Inspector (PN1, L5, L9): tabs on top, and at the bottom on phones. */
+[data-region="inspector"] {
+  grid-area: inspector;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+
+  [data-layout="phone"] & {
+    padding: var(--pad) var(--pad) 0;
+  }
+
+  & [data-kit="tabs"] {
+    flex: 1;
+    min-height: 0;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  [data-layout="phone"] & [data-kit="tabs"] {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  [data-layout="phone"] & [data-kit="tabs-list"] {
+    order: 1;
+  }
+
+  & [data-kit="tab-panel"] {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+[data-part="phone-card"] {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 12px;
+}
+
+/* The kit's --dim is too faint for body text on the panel; this keeps 4.5:1. */
+[data-part="empty"] {
+  margin: 0;
+  color: color-mix(in oklab, var(--ink) 65%, var(--paper));
+}
+
+[data-part="list-drawer"] [data-kit="drawer-content"] {
+  overscroll-behavior: contain;
+}

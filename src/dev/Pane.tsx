@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import * as Essentials from "@tweakpane/plugin-essentials"
 import { CubicBezier, type CubicBezierApi } from "@tweakpane/plugin-essentials"
 import { Pane as Tweakpane, type FolderApi } from "tweakpane"
 import { Drawer, DrawerClose, DrawerContent, DrawerTitle, DrawerTrigger } from "@ui-sdk/react/drawer"
 import { Icon } from "@/app/icons/Icon"
+import { useMedia } from "@/app/useMedia"
 import { Button } from "@/kit/ui/button"
 import { unreachable } from "@/model/unreachable"
 import { diffSettings, exportFileName, exportSettings, formatChange, parseSettingsText, sameValue, type Change } from "@/settings/file"
@@ -18,12 +19,19 @@ type Status = { message: string; lines?: string[] }
 
 // Survives the drawer unmounting its content on phones.
 const openFolders = new Set<string>()
+// Survives the key moving between the transport and the top bar, which remounts the pane. Without it, an open pane
+// that narrows a tablet to the phone layout would reopen on every remount and flip the layout back and forth.
+let openNow: boolean | undefined
 
 export default function Pane() {
   const phoneMaxW = useSetting("layout.phoneMaxW")
   const phone = useMedia(`(width < ${phoneMaxW}px)`)
-  const [open, setOpen] = useState(() => settingsStore().get()["dev.paneOpen"])
-  return phone ? <PhonePane open={open} onOpenChange={setOpen} /> : <SidePane open={open} onOpenChange={setOpen} />
+  const [open, setOpen] = useState(() => openNow ?? settingsStore().get()["dev.paneOpen"])
+  const onOpenChange = (next: boolean) => {
+    openNow = next
+    setOpen(next)
+  }
+  return phone ? <PhonePane open={open} onOpenChange={onOpenChange} /> : <SidePane open={open} onOpenChange={onOpenChange} />
 }
 
 type Shell = { open: boolean; onOpenChange: (open: boolean) => void }
@@ -299,17 +307,6 @@ function useTweakpane(host: HTMLElement | null, store: SettingsStore) {
       pane.dispose()
     }
   }, [host, store])
-}
-
-function useMedia(query: string): boolean {
-  return useSyncExternalStore(
-    (fn) => {
-      const mq = matchMedia(query)
-      mq.addEventListener("change", fn)
-      return () => mq.removeEventListener("change", fn)
-    },
-    () => matchMedia(query).matches,
-  )
 }
 
 function count(n: number, noun: string) {

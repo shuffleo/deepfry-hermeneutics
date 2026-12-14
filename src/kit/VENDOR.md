@@ -23,6 +23,8 @@ Do not edit these files. Change `scripts/vendor/spec-01.json` and run `pnpm vend
 ## Changes from upstream
 
 - Imports from `@/registry/hardware/` point at `@/kit/`.
+- `ui/hardware/skin.css` leaves out `hardware-dash.css`, `hardware-side-tabs.css`, `hardware-wheel.css`, `hardware-accordion.css`, `hardware-dials.css`, `hardware-dpad.css`, `hardware-navbar.css`, `hardware-slide-switch.css`, `hardware-menu.css`, which style kit pieces this app does not render; they are not vendored. A component whose skin file is left out renders unstyled, so take it off `skin.drop` before using it.
+- `ui/hardware/hardware-textures.css` points at PNG files in `ui/hardware/textures/` in place of base64 data URIs, so the tiles load as images instead of weighing on the CSS.
 - `ui/icon.tsx` is generated: it draws Material Symbols Outlined (weight 300, optical size 24) at 24 px in place of Carbon, and throws on a name it does not map.
 - The skin's `@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@200;300;400;500&display=block")` is replaced by `fonts.css`, the self-hosted Spec Mono faces from upstream's `index.html`, imported from `ui/hardware.tsx`. Spec Mono is upstream's subset of IBM Plex Mono, renamed because the OFL reserves "Plex"; its license is `public/fonts/OFL-SpecMono.txt`.
 
@@ -45,31 +47,22 @@ Do not edit these files. Change `scripts/vendor/spec-01.json` and run `pnpm vend
 ## Files
 
 - `ui/hardware.tsx`
-- `ui/hardware/hardware-accordion.css`
 - `ui/hardware/hardware-bar-graph.css`
-- `ui/hardware/hardware-dash.css`
 - `ui/hardware/hardware-date-setter.css`
-- `ui/hardware/hardware-dials.css`
 - `ui/hardware/hardware-display.css`
-- `ui/hardware/hardware-dpad.css`
 - `ui/hardware/hardware-extra.css`
 - `ui/hardware/hardware-field.css`
 - `ui/hardware/hardware-item-list.css`
 - `ui/hardware/hardware-lcd.css`
-- `ui/hardware/hardware-menu.css`
 - `ui/hardware/hardware-more.css`
-- `ui/hardware/hardware-navbar.css`
 - `ui/hardware/hardware-objects.css`
 - `ui/hardware/hardware-page-wheel.css`
 - `ui/hardware/hardware-rocker.css`
 - `ui/hardware/hardware-roles.css`
 - `ui/hardware/hardware-screens.css`
-- `ui/hardware/hardware-side-tabs.css`
-- `ui/hardware/hardware-slide-switch.css`
 - `ui/hardware/hardware-tabs.css`
 - `ui/hardware/hardware-textures.css`
 - `ui/hardware/hardware-touch.css`
-- `ui/hardware/hardware-wheel.css`
 - `ui/hardware/hardware.css`
 - `ui/hardware/layout.css`
 - `ui/hardware/skin.css`
@@ -94,6 +87,11 @@ Do not edit these files. Change `scripts/vendor/spec-01.json` and run `pnpm vend
 - `ui/dialog.tsx`
 - `ui/tooltip.tsx`
 - `ui/scroll-area.tsx`
+- `ui/hardware/textures/grain.png`
+- `ui/hardware/textures/matte.png`
+- `ui/hardware/textures/brushed.png`
+- `ui/hardware/textures/speckle.png`
+- `ui/hardware/textures/paper.png`
 - `ui/icon.tsx`
 - `fonts.css`
 

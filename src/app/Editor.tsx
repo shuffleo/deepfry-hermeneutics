@@ -1,39 +1,114 @@
-import { Button } from "@/kit/ui/button"
+import { useEffect, useMemo, useRef, type CSSProperties, type ReactNode, type RefObject } from "react"
+import type { Player } from "@/engine/player"
+import { createStillPlayer } from "@/engine/stills"
 import { Hardware } from "@/kit/ui/hardware"
+import { buildTimeline } from "@/model/timeline"
+import type { ViewManifest } from "@/model/types"
+import { unreachable } from "@/model/unreachable"
 import { useSettings } from "@/settings/store"
-import icons from "./icons/icons.json"
-import { Icon, type IconName } from "./icons/Icon"
+import "@/styles/layout.css"
+import { Editor as EditorContext } from "./context"
+import { Inspector } from "./inspector/Inspector"
 import { Keymap } from "./keymap"
+import { Stage } from "./Stage"
+import { Timeline } from "./timeline/Timeline"
+import { TopBar } from "./TopBar"
 import { Transport } from "./transport/Transport"
+import { useLayoutClass } from "./useLayoutClass"
 import { useView } from "./view"
-import "./editor.css"
 
-// The editor shell. pr-03 lays out the stage, timeline and inspector; until then it shows the kit with every icon.
 export default function Editor() {
-  const s = useSettings()
   const view = useView(location.search)
+  const manifest = view.status === "ready" ? view.view.manifest : null
+  const player = useMemo(() => manifest && createStillPlayer(manifest), [manifest])
+  switch (view.status) {
+    case "loading":
+      return <Shell />
+    case "error":
+      return (
+        <Shell>
+          <p role="alert">{view.error}</p>
+        </Shell>
+      )
+    case "ready":
+      return <EditorView manifest={view.view.manifest} player={player!} />
+    default:
+      return unreachable(view)
+  }
+}
+
+export function EditorView({ manifest, player }: { manifest: ViewManifest; player: Player }) {
+  const root = useRef<HTMLDivElement>(null)
+  const arrangement = useLayoutClass(root)
+  const timeline = useMemo(() => buildTimeline(manifest.transitions), [manifest])
+  const context = useMemo(() => ({ manifest, timeline, player, arrangement }), [manifest, timeline, player, arrangement])
+  const { V_Key, V_Mode, V_AspectW, V_AspectH } = manifest.view
   return (
-    <Hardware data-kit="sheet" keyColor={{ l: s["look.keyL"], c: s["look.keyC"], h: s["look.keyH"] }}>
-      <header data-kit="masthead">
-        <h1>HK-Maxxing</h1>
-        {view.status === "ready" && (
-          <p data-view={view.view.manifest.view.V_Key} data-mode={view.view.manifest.view.V_Mode}>
-            {view.view.manifest.view.V_Label}
-          </p>
-        )}
-        {view.status === "error" && <p role="alert">{view.error}</p>}
-      </header>
-      <ul data-part="icons" aria-label="Icons">
-        {(icons.names as IconName[]).map((name) => (
-          <li key={name}>
-            <Button data-size="icon" aria-label={name.replaceAll("_", " ")} title={name}>
-              <Icon name={name} />
-            </Button>
-          </li>
-        ))}
-      </ul>
-      <Transport />
-      <Keymap />
+    <Shell
+      root={root}
+      data-view={V_Key}
+      data-mode={V_Mode}
+      data-layout={arrangement.layout}
+      data-pointer={arrangement.pointer}
+      data-timeline={arrangement.timeline}
+      style={{ "--ar-w": V_AspectW, "--ar-h": V_AspectH } as CSSProperties}
+    >
+      <EditorContext value={context}>
+        <TopBar />
+        <main data-part="app">
+          <div data-region="deck">
+            <Stage />
+            <Transport />
+          </div>
+          <Timeline />
+          <Inspector />
+        </main>
+        <Keymap />
+      </EditorContext>
+    </Shell>
+  )
+}
+
+type ShellProps = { root?: RefObject<HTMLDivElement | null>; children?: ReactNode; style?: CSSProperties } & Record<`data-${string}`, string>
+
+// The one Hardware root, keyed by LK2's color, which also tints the browser chrome (LK9).
+function Shell({ root, children, style, ...data }: ShellProps) {
+  const s = useSettings()
+  const fallback = useRef<HTMLDivElement>(null)
+  const ref = root ?? fallback
+  useBrowserChrome(ref)
+  // L3 and L5 are shares of the app rather than the window, so the dev pane narrows the inspector before the stage,
+  // and the phone stage counts the top bar in the app's height.
+  const shares = { "--panel-share": s["layout.panel.vw"], "--stage-share": s["layout.phone.stageMaxH"] } as CSSProperties
+  return (
+    <Hardware
+      ref={ref}
+      data-kit="sheet"
+      data-part="editor"
+      keyColor={{ l: s["look.keyL"], c: s["look.keyC"], h: s["look.keyH"] }}
+      style={{ ...shares, ...style }}
+      {...data}
+    >
+      {children}
     </Hardware>
   )
+}
+
+// LK9: a light scheme, and the panel's own color for theme-color and the page behind it, since Safari 26 and later
+// tint the toolbars from the page background.
+function useBrowserChrome(root: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const el = root.current
+    if (!el) return
+    const html = document.documentElement
+    const panel = getComputedStyle(el).backgroundColor
+    let meta = document.head.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+    if (!meta) {
+      meta = Object.assign(document.createElement("meta"), { name: "theme-color" })
+      document.head.append(meta)
+    }
+    meta.content = panel
+    html.style.colorScheme = "light"
+    html.style.backgroundColor = panel
+  }, [root])
 }
