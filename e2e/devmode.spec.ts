@@ -59,9 +59,11 @@ test.describe("@devmode", () => {
     await expect(page.locator('[data-dev="stats"] canvas')).toHaveCount(await page.evaluate(() => ("memory" in performance ? 5 : 4)))
     await expect(pane).toBeVisible()
     await expect(pane).toHaveAttribute("data-side", sheet ? "bottom" : "right")
-    const folders = pane.locator(".tp-rotv_c > .tp-fldv")
+    // The settings' Tweakpane, not the Labels folder's in the findings section above it.
+    const settings = pane.locator("[data-pane-body] > [data-pane-tweakpane]")
+    const folders = settings.locator(".tp-rotv_c > .tp-fldv")
     await expect(folders.locator("> .tp-fldv_b .tp-fldv_t")).toHaveText(GROUPS.map((g) => g.title))
-    await expect(pane.locator(".tp-rotv_c > .tp-fldv.tp-fldv-expanded")).toHaveCount(0)
+    await expect(settings.locator(".tp-rotv_c > .tp-fldv.tp-fldv-expanded")).toHaveCount(0)
     const edges = async () => {
       const k = (await key.boundingBox())!
       const p = (await pane.boundingBox())!
