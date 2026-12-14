@@ -1,6 +1,6 @@
 import { EDITOR_START, INTRO_START, phase, type IntroStep, type Phase, type PhaseEvent, type PhaseOptions } from "@/model/phase"
 import { round } from "@/model/types"
-import { canSend, home, homeStart, introStart, onReplay, replayIntro, sentText } from "./machine"
+import { AUTO_TEXT, canSend, doneText, home, homeStart, introStart, onReplay, outroVariant, replayIntro, sentText } from "./machine"
 
 const OPTS: PhaseOptions = { rounds: 50, variant: "stack-grid" }
 const STEPS: IntroStep[] = ["typing", "ready", "sending", "developing"]
@@ -68,19 +68,25 @@ describe("the intro's phase", () => {
 
 describe("introStart", () => {
   it("plays on every visit unless the address skips it", () => {
-    expect(introStart("?v=hk.nano-banana-pro", { everyVisit: true, seen: true })).toEqual(INTRO_START)
-    expect(introStart("", { everyVisit: true, seen: false })).toEqual(INTRO_START)
-    expect(introStart("?v=hk.nano-banana-pro&intro=skip", { everyVisit: true, seen: false })).toEqual(EDITOR_START)
+    expect(introStart("?v=hk.nano-banana-pro", { everyVisit: true, seen: true, variant: "stack-grid" })).toEqual(INTRO_START)
+    expect(introStart("", { everyVisit: true, seen: false, variant: "stack-grid" })).toEqual(INTRO_START)
+    expect(introStart("?v=hk.nano-banana-pro&intro=skip", { everyVisit: true, seen: false, variant: "stack-grid" })).toEqual(EDITOR_START)
+  })
+
+  it("opens on the outro with `?intro=outro` and the developer flag only", () => {
+    const o = { everyVisit: true, seen: false, variant: "spiral" } as const
+    expect(introStart("?intro=outro&devmode=true", o)).toEqual({ tag: "outro", variant: "spiral", step: "running" })
+    expect(introStart("?intro=outro", o)).toEqual(INTRO_START)
   })
 
   it("plays once with intro.everyVisit off", () => {
-    expect(introStart("", { everyVisit: false, seen: false })).toEqual(INTRO_START)
-    expect(introStart("", { everyVisit: false, seen: true })).toEqual(EDITOR_START)
+    expect(introStart("", { everyVisit: false, seen: false, variant: "stack-grid" })).toEqual(INTRO_START)
+    expect(introStart("", { everyVisit: false, seen: true, variant: "stack-grid" })).toEqual(EDITOR_START)
   })
 })
 
 describe("home", () => {
-  const VISIT = { everyVisit: true, seen: false }
+  const VISIT = { everyVisit: true, seen: false, variant: "stack-grid" } as const
 
   it("opens on the intro, with no editor under it yet", () => {
     expect(homeStart("", VISIT)).toEqual({ phase: INTRO_START, run: 0, editor: false, intro: true })
@@ -99,6 +105,20 @@ describe("home", () => {
     expect(s).toEqual({ phase: EDITOR_START, run: 0, editor: true, intro: false })
   })
 
+  it("mounts the editor under the intro once the rounds send on their own, not before", () => {
+    let s = homeStart("", VISIT)
+    for (const r of [1, 2]) {
+      for (const type of ["TYPED", "SEND", "SENT"] as const) s = home(s, { type }, OPTS)
+      expect(s.editor, `round ${r}`).toBe(false)
+      s = home(s, { type: "DEVELOPED" }, OPTS)
+    }
+    expect(s).toEqual({ phase: introAt(3, "typing", true), run: 0, editor: true, intro: true })
+  })
+
+  it("opens the outro over a mounted editor", () => {
+    expect(homeStart("?intro=outro&devmode=true", VISIT)).toEqual({ phase: { tag: "outro", variant: "stack-grid", step: "running" }, run: 0, editor: true, intro: true })
+  })
+
   it("replays the intro from the start over the editor, which stays mounted", () => {
     const s = home(homeStart("?intro=skip", VISIT), { type: "REPLAY" }, OPTS)
     expect(s).toEqual({ phase: INTRO_START, run: 1, editor: true, intro: true })
@@ -109,6 +129,20 @@ describe("the live region", () => {
   it("names the prompt and the image each send develops", () => {
     expect(sentText(round(1))).toBe("Prompt 1 sent. Image 01 is developing.")
     expect(sentText(round(2))).toBe("Prompt 2 sent. Image 02 is developing.")
+  })
+
+  it("says when the rounds start sending on their own, and when the editor is ready, and nothing per round", () => {
+    expect(AUTO_TEXT).toBe("Rounds 3 to 50 now send on their own.")
+    expect(doneText(round(50))).toBe("Round 50. The editor is ready.")
+  })
+})
+
+describe("outroVariant", () => {
+  it("follows outro.variant, and `?outro=<id>` only with the developer flag", () => {
+    expect(outroVariant("", "stack-grid")).toBe("stack-grid")
+    expect(outroVariant("?outro=spiral", "stack-grid")).toBe("stack-grid")
+    expect(outroVariant("?outro=spiral&devmode=true", "stack-grid")).toBe("spiral")
+    expect(outroVariant("?outro=nope&devmode=true", "depth")).toBe("depth")
   })
 })
 
