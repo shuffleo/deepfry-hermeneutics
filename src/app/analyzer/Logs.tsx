@@ -5,7 +5,7 @@ import { useFollow } from "./follow"
 import { useReachedRound } from "./playhead"
 import { ScrollList } from "./ScrollList"
 
-// PN9: the 50 prompts in order, the current one lit and kept in view. A tap goes to that frame.
+// PN8: the 50 prompts in order, the current one lit and kept in view. A tap goes to that frame.
 export function Logs() {
   const { manifest, player } = useEditor()
   const reached = useReachedRound()
