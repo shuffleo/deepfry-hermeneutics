@@ -78,6 +78,15 @@ describe("the media store", () => {
     expect(onChange).toHaveBeenCalled()
   })
 
+  it("keeps handing out a frame's thumb after its stage still decodes, for a scrub too fast for stills", async () => {
+    const { store } = setup()
+    store.setWindow([round(3)])
+    store.start()
+    await settle()
+    expect(store.still(round(3))?.tier).toBe("stage")
+    expect(store.thumb(round(3))).toMatchObject({ tier: "thumb", bitmap: { width: SIZE.thumb[0] } })
+  })
+
   it("hands over a clip's bytes once fetched, moving a clip asked for early to the front", async () => {
     const { store, fetched } = setup(videoManifest)
     const blob = store.clip(37)

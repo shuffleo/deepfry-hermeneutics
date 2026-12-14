@@ -24,6 +24,8 @@ export type MediaStore<B extends Bitmap = Bitmap> = {
   jump(round: Round): void
   // The sharpest decoded picture of a frame: its stage-tier still, else its thumb.
   still(round: Round): Picture<B> | null
+  // Its thumb alone, which stands in while a scrub crosses frames faster than stills can follow (TL15).
+  thumb(round: Round): Picture<B> | null
   clip(transition: number): Promise<Blob | undefined>
   decodedBytes(): number
   dispose(): void
@@ -130,6 +132,11 @@ export function createMediaStore<B extends Bitmap>(o: Options<B>): MediaStore<B>
     return true
   }
 
+  const thumbOf = (r: Round): Picture<B> | null => {
+    const thumb = thumbs.get(r)
+    return thumb ? { bitmap: thumb, tier: "thumb" } : null
+  }
+
   return {
     start() {
       started = true
@@ -158,9 +165,9 @@ export function createMediaStore<B extends Bitmap>(o: Options<B>): MediaStore<B>
     still(round) {
       const sharp = stage.get(round)
       if (sharp) return { bitmap: sharp, tier: "stage" }
-      const thumb = thumbs.get(round)
-      return thumb ? { bitmap: thumb, tier: "thumb" } : null
+      return thumbOf(round)
     },
+    thumb: thumbOf,
     clip(transition) {
       const t = manifest.transitions[transition]
       if (!t?.T_Clip || disposed) return Promise.resolve(undefined)
