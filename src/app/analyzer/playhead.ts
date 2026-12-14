@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react"
 import { activeNote, findingsAt } from "@/model/notes"
 import { anchorAt } from "@/model/timeline"
 import type { Ms } from "@/model/types"
+import { useNotes } from "../annotate"
 import { useEditor } from "../context"
 
 // A value read from the playhead on every player change but rendered only when it changes, so the lists and rows
@@ -14,16 +15,18 @@ function usePlayheadValue<T extends string | number | null>(read: (at: Ms) => T)
 
 // PN2: the id of the note at the playhead.
 export function useActiveNote(): string | null {
-  const { manifest, timeline } = useEditor()
-  return usePlayheadValue((at) => activeNote(manifest.notes, timeline, at)?.N_Id ?? null)
+  const { timeline } = useEditor()
+  const notes = useNotes()
+  return usePlayheadValue((at) => activeNote(notes, timeline, at)?.N_Id ?? null)
 }
 
 // PN2: the ids of every finding on the anchor the playhead has reached, space-separated so the value compares equal
 // while it holds.
 export function useActiveFindings(): string {
-  const { manifest, timeline } = useEditor()
+  const { timeline } = useEditor()
+  const notes = useNotes()
   return usePlayheadValue((at) =>
-    findingsAt(manifest.notes, timeline, at)
+    findingsAt(notes, timeline, at)
       .map((n) => n.N_Id)
       .join(" "),
   )

@@ -2,7 +2,7 @@ import { compareAnchors } from "./anchor.ts"
 import { anchorAt, type Timeline } from "./timeline.ts"
 import type { Anchor, Area, Ms, Note, NoteKind, StatLabel } from "./types.ts"
 
-// Record makes a one-line finding; editing one in place may add paragraphs (DV5, default 8).
+// Record makes a one-line finding; editing one in place may add paragraphs (DV6, DV7, default 8).
 export type FieldMode = "record" | "edit"
 export type FieldKey = "save" | "cancel" | "paragraph"
 
@@ -101,10 +101,10 @@ export function labelId(name: string, labels: readonly StatLabel[]): string {
   for (let i = 2; ; i++) if (!taken.has(`${slug}-${i}`)) return `${slug}-${i}`
 }
 
-export type Annotations = { noteKinds: NoteKind[]; notes: Note[]; statLabels: StatLabel[] }
+export type AnnotationFiles = { noteKinds: NoteKind[]; notes: Note[]; statLabels: StatLabel[] }
 
 // FNV-1a over the committed findings and labels: a draft made against one commit is never applied over another.
-export function contentHash(files: Annotations): string {
+export function contentHash(files: AnnotationFiles): string {
   const text = JSON.stringify([files.noteKinds, files.notes, files.statLabels])
   let h = 0x811c9dc5
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193)

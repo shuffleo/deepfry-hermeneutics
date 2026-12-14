@@ -181,3 +181,46 @@
 [data-pane-tweakpane] {
   margin-inline: -4px;
 }
+
+/* DV8: Record's and the labels' saves, above the settings. */
+[data-pane-annotations] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #d2d2cc;
+
+  & h3 {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 500;
+  }
+}
+
+[data-pane-status][data-tone="error"] {
+  color: #b42318;
+}
+
+[data-pane-stale] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 6px;
+  background: #fff4d6;
+}
+
+/* DV5: in the split arrangement the cards make room for the side pane, centring in the width it leaves, so the
+   findings and Record stay in reach while Leo records. They move with the pane, together and on its timing; a
+   translate, so the stage keeps its size and nothing lays out during the slide. */
+[data-skin="hardware"][data-layout="split"] [data-part="app"] {
+  transition: translate 420ms var(--ease-settle, ease-out);
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+[data-skin="hardware"][data-layout="split"]:has(> aside[data-dev="pane"][data-open]) [data-part="app"] {
+  translate: calc(var(--dev-pane-w) / -2) 0;
+}

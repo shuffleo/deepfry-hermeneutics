@@ -3,6 +3,7 @@ import { FIT, frameToStage, type Rect } from "@/model/geometry"
 import { bboxesOn, bboxStatus } from "@/model/stats"
 import { round, type Box } from "@/model/types"
 import { useSetting } from "@/settings/store"
+import { useLabels } from "../annotate"
 import { useEditor } from "../context"
 import { useOnFrame } from "../analyzer/playhead"
 import { useBbox } from "../bbox"
@@ -61,10 +62,11 @@ function Boxes() {
   const fill = useSetting("overlay.fill")
   const chips = useSetting("overlay.chips")
   const onFrame = useOnFrame()
+  const labels = useLabels()
   const layer = useRef<HTMLDivElement>(null)
   const frame = useFrameRect(layer)
 
-  const drawn = on && onFrame > 0 ? bboxesOn(manifest.statLabels, manifest.stats, round(onFrame), show, minConf) : []
+  const drawn = on && onFrame > 0 ? bboxesOn(labels, manifest.stats, round(onFrame), show, minConf) : []
   const status = on && onFrame > 0 ? bboxStatus(drawn, round(onFrame)) : ""
 
   return (

@@ -2,6 +2,7 @@ import type { CSSProperties } from "react"
 import { tally } from "@/model/stats"
 import { round } from "@/model/types"
 import { useSetting } from "@/settings/store"
+import { useLabels } from "../annotate"
 import { useEditor } from "../context"
 import { useReachedRound } from "./playhead"
 
@@ -11,10 +12,11 @@ export function Counts() {
   const { manifest } = useEditor()
   const minConf = useSetting("bbox.minConf")
   const reached = useReachedRound()
+  const labels = useLabels()
   const counts = tally(manifest.stats, round(reached), minConf)
   return (
     <dl data-part="readouts" data-count>
-      {manifest.statLabels
+      {labels
         .filter((l) => l.L_Src !== "ram")
         .map((l) => (
           <div key={l.L_Id} data-part="readout" style={{ "--metric": l.L_Color } as CSSProperties}>

@@ -1,0 +1,189 @@
+/* DV5's entrance: support to the pane's 420 ms slide, starting with it. In, a 240 ms fade and a short scale on the
+   pane's --ease-settle; out, everything at once in 160 ms. Under reduced motion only the fade, at a11y.reducedFadeMs. */
+[data-part="entrance"] {
+  display: inline-flex;
+  opacity: 0;
+  scale: 0.92;
+  visibility: hidden;
+  transition:
+    opacity 160ms var(--ease-settle, ease-out),
+    scale 160ms var(--ease-settle, ease-out),
+    visibility 0s 160ms;
+
+  &[data-on] {
+    opacity: 1;
+    scale: 1;
+    visibility: visible;
+    transition:
+      opacity 240ms var(--ease-settle, ease-out),
+      scale 240ms var(--ease-settle, ease-out);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    scale: 1;
+    transition:
+      opacity var(--entrance-fade, 150ms) linear,
+      visibility 0s var(--entrance-fade, 150ms);
+
+    &[data-on] {
+      transition: opacity var(--entrance-fade, 150ms) linear;
+    }
+  }
+}
+
+/* DV5: Record, the kit's round key at Figma's 48 px, with the accent's dot. */
+[data-skin="hardware"] [data-part="record"][data-kit="button"]:not(#_):not(#_) {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+[data-part="record-dot"] {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--look-accent, #ff2d00);
+  box-shadow:
+    inset 0 -1px 1px rgb(0 0 0 / 0.25),
+    0 0 4px rgb(255 45 0 / 0.45);
+}
+
+/* DV6, DV7: an open finding keeps the list's grid and type. The field is the row's text, with a hairline under it. */
+[data-part="finding"][data-editing] {
+  cursor: auto;
+  color: var(--lcd-ink);
+}
+
+[data-part="finding-editor"] {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+[data-part="finding-field"] {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: calc(1.4em + 4px);
+  margin: 0;
+  padding: 0 0 3px;
+  overflow: hidden;
+  border: 0;
+  border-bottom: 1px solid currentColor;
+  border-radius: 0;
+  color: rgb(20 20 19 / 0.85);
+  font: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+  background: none;
+  resize: none;
+  caret-color: var(--look-accent, #ff2d00);
+
+  &:focus-visible {
+    outline: none;
+    border-bottom-color: var(--look-accent, #ff2d00);
+  }
+
+  &:read-only {
+    opacity: 0.6;
+  }
+}
+
+[data-part="finding-keys"],
+[data-part="finding-status"],
+[data-part="area-picker"] > p {
+  margin: 0;
+  color: var(--lcd-head);
+  font-size: calc(8 * var(--type, 1px));
+  letter-spacing: 0.04em;
+}
+
+[data-part="finding-status"] {
+  &:empty {
+    display: none;
+  }
+
+  & p,
+  & ul {
+    margin: 0;
+  }
+
+  & ul {
+    padding-left: 14px;
+    color: #9a1c00;
+  }
+}
+
+/* Each tool is a 40 × 40 target, as the minimum active area asks, drawn in the LCD's ink. */
+[data-part="finding-tools"],
+[data-part="area-actions"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  margin-left: -10px;
+}
+
+[data-part="finding-tools-gap"] {
+  flex: 1;
+}
+
+[data-part="finding-tool"],
+[data-part="area-action"] {
+  display: grid;
+  place-items: center;
+  min-width: var(--look-minTarget, 40px);
+  height: var(--look-minTarget, 40px);
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  color: rgb(20 20 19 / 0.75);
+  font: inherit;
+  font-size: calc(8 * var(--type, 1px));
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+
+  & svg {
+    width: 20px !important;
+    height: 20px !important;
+  }
+
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      background: rgb(20 20 19 / 0.08);
+    }
+  }
+
+  &:focus-visible {
+    outline: 1px solid currentColor;
+    outline-offset: -4px;
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  &[aria-pressed="true"],
+  &[data-confirming] {
+    color: var(--look-accent, #ff2d00);
+    background: rgb(255 45 0 / 0.1);
+  }
+}
+
+[data-part="finding-tool"] {
+  padding: 0;
+}
+
+[data-part="area-picker"] {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}

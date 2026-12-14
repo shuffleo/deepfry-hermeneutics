@@ -387,6 +387,8 @@
   color: var(--lcd-ink);
   font-size: calc(10 * var(--type));
   line-height: 1.4;
+  /* In developer mode a double tap opens a finding (DV7), which the browser must not take for a zoom. */
+  touch-action: manipulation;
 
   & [data-part="paragraph"] {
     display: block;

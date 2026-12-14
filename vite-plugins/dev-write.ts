@@ -12,7 +12,7 @@ const MAX_BODY = 1 << 20
 
 export type Reply = { status: number; body: SaveReply }
 
-// DV7: the dev server writes repo files for developer mode, under `pnpm dev` only and only after the parser passes:
+// DV8: the dev server writes repo files for developer mode, under `pnpm dev` only and only after the parser passes:
 // the settings defaults, and each view's notes.json and stats.json label list, at paths it works out itself.
 export function devWrite(): Plugin {
   return {

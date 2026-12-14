@@ -1,48 +1,14 @@
-import { lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore } from "react"
+import { lazy, Suspense, useCallback, useEffect, useState } from "react"
 import { createPortal } from "react-dom"
 import { Toggle } from "@ui-sdk/react/toggle"
 import { Icon } from "@/app/icons/Icon"
-import { DEVMODE_KEY } from "@/settings/storage"
-import { settingsStore } from "@/settings/store"
+import { devMode, useDevMode } from "./mode"
+import { useAnnotationSession } from "./session"
 import type { DevMetrics } from "./StatsPanels"
 import "./pane.css"
 
 const StatsPanels = lazy(() => import("./StatsPanels"))
 const Pane = lazy(() => import("./Pane"))
-
-function readOn(): boolean {
-  try {
-    const saved = localStorage.getItem(DEVMODE_KEY)
-    if (saved === "on" || saved === "off") return saved === "on"
-  } catch {
-    // Private browsing can refuse reads; dev.paneOpen decides.
-  }
-  return settingsStore().get()["dev.paneOpen"]
-}
-
-function saveOn(on: boolean) {
-  try {
-    localStorage.setItem(DEVMODE_KEY, on ? "on" : "off")
-  } catch {
-    // Private browsing can refuse writes; the key still works for this visit.
-  }
-}
-
-// One state for both keys, since the arrangement moves the key between the right edge and the top bar.
-let on: boolean | undefined
-const listeners = new Set<() => void>()
-const devMode = {
-  get: () => (on ??= readOn()),
-  set(next: boolean) {
-    on = next
-    saveOn(next)
-    for (const l of listeners) l()
-  },
-  subscribe(l: () => void) {
-    listeners.add(l)
-    return () => void listeners.delete(l)
-  },
-}
 
 export type DevKeyPlace = "edge" | "bar"
 
@@ -50,7 +16,8 @@ export type DevKeyPlace = "edge" | "bar"
 // again takes both away; the state persists. At the right edge it is a round chevron that rides the pane's edge and
 // turns to close it. In the phone's top bar it is DEV, and the pane is a bottom sheet.
 export default function DevKey({ metrics, place }: { metrics?: () => DevMetrics; place: DevKeyPlace }) {
-  const pressed = useSyncExternalStore(devMode.subscribe, devMode.get)
+  const pressed = useDevMode()
+  useAnnotationSession()
   const [root, setRoot] = useState<Element | null>(null)
   const [paneMounted, setPaneMounted] = useState(pressed)
   const findRoot = useCallback((el: HTMLElement | null) => setRoot(el?.closest('[data-skin="hardware"]') ?? null), [])

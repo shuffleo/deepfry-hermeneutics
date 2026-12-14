@@ -1,4 +1,4 @@
-// Lands findings and count labels in a view's content files: for the dev server's endpoint (DV7) and for
+// Lands findings and count labels in a view's content files: for the dev server's endpoint (DV8) and for
 // pnpm notes:import. Every write is the whole view's content passing parseContent first, in run.py's layout.
 import { readFile, stat, writeFile } from "node:fs/promises"
 import path from "node:path"
