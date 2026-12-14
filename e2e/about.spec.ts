@@ -53,7 +53,14 @@ test.describe("@about", () => {
     const before = await stage.boundingBox()
     await press(aboutKey(page), info)
     await waitSettledOpen(page)
-    expect(await page.locator('[data-part="app"]').evaluate((el) => el.closest("[inert]") !== null)).toBe(true)
+    // The dialog keeps live regions usable, so it marks the page's parts inert rather than one ancestor of them.
+    const behind = await page.evaluate(() => {
+      const dialog = document.querySelector('[data-part="about"]')!
+      const controls = [...document.querySelectorAll<HTMLElement>("a[href], button, input, select, textarea, summary, [tabindex], [contenteditable]")].filter((el) => !dialog.contains(el))
+      return { controls: controls.length, live: controls.filter((el) => !el.closest("[inert]")).map((el) => el.getAttribute("aria-label") ?? (el.textContent?.trim() || el.tagName)) }
+    })
+    expect(behind.controls, "controls behind the dialog").toBeGreaterThan(0)
+    expect(behind.live, "controls behind the dialog outside an inert ancestor").toEqual([])
     expect(await stage.boundingBox()).toEqual(before)
   })
 
