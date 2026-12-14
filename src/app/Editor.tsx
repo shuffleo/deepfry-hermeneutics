@@ -106,8 +106,13 @@ function Shell({ root, covered = false, children, style, ...data }: ShellProps) 
   const ref = root ?? fallback
   useBrowserChrome(ref, !covered)
   // L3 and L5 are shares of the app rather than the window, so the dev pane narrows the inspector before the stage,
-  // and the phone stage counts the top bar in the app's height.
-  const shares = { "--panel-share": s["layout.panel.vw"], "--stage-share": s["layout.phone.stageMaxH"] } as CSSProperties
+  // and the phone stage counts the top bar in the app's height. The phone grid gives the stage the height the page
+  // wheel frees from the reel.
+  const shares = {
+    "--panel-share": s["layout.panel.vw"],
+    "--stage-share": s["layout.phone.stageMaxH"],
+    "--reel-tile-phone": `${s["reel.tileH.phone"]}px`,
+  } as CSSProperties
   return (
     <Hardware
       ref={ref}

@@ -1,0 +1,254 @@
+{
+  "desktop-chromium-image": {
+    "scenario": "transport-image",
+    "touch": false,
+    "play": {
+      "step": {
+        "steps": 50,
+        "p95Ms": 14.4,
+        "maxMs": 18.9,
+        "thumbs": 1,
+        "unloaded": 0,
+        "pass": true
+      },
+      "shuttle": {
+        "forward": {
+          "ms": 2000,
+          "travelledMs": 11375,
+          "maxRate": 7.539200000000001,
+          "fps": 59,
+          "maxAgeMs": 0,
+          "maxStaleMs": 0,
+          "thumbShare": 0.02,
+          "blank": 0,
+          "landedMs": 217.7,
+          "pass": true
+        },
+        "back": {
+          "ms": 2000,
+          "travelledMs": 11472,
+          "maxRate": 7.522400000000001,
+          "fps": 59,
+          "maxAgeMs": 0,
+          "maxStaleMs": 0,
+          "thumbShare": 0.01,
+          "blank": 0,
+          "landedMs": 213.8,
+          "pass": true
+        },
+        "pass": true
+      }
+    },
+    "heapMb": 10
+  },
+  "desktop-chromium-video": {
+    "scenario": "transport-video",
+    "touch": false,
+    "play": {
+      "step": {
+        "steps": 50,
+        "p95Ms": 27.9,
+        "maxMs": 32.6,
+        "thumbs": 2,
+        "unloaded": 0,
+        "pass": true
+      },
+      "shuttle": {
+        "forward": {
+          "ms": 2007,
+          "travelledMs": 11483,
+          "maxRate": 7.612400000000001,
+          "fps": 52.8,
+          "maxAgeMs": 0,
+          "maxStaleMs": 0,
+          "thumbShare": 0.03,
+          "blank": 0,
+          "landedMs": 212.5,
+          "pass": true
+        },
+        "back": {
+          "ms": 2002,
+          "travelledMs": 11515,
+          "maxRate": 7.666799999995528,
+          "fps": 48,
+          "maxAgeMs": 0,
+          "maxStaleMs": 0,
+          "thumbShare": 0.02,
+          "blank": 0,
+          "landedMs": 214.8,
+          "pass": true
+        },
+        "pass": true
+      }
+    },
+    "heapMb": 10
+  },
+  "desktop-webkit-image": {
+    "scenario": "transport-image",
+    "touch": false,
+    "play": {
+      "step": {
+        "steps": 50,
+        "p95Ms": 152,
+        "maxMs": 155,
+        "thumbs": 0,
+        "unloaded": 0,
+        "pass": false
+      },
+      "shuttle": {
+        "forward": {
+          "ms": 2004,
+          "travelledMs": 10491,
+          "maxRate": 8,
+          "fps": 5,
+          "maxAgeMs": 0,
+          "maxStaleMs": 0,
+          "thumbShare": 0,
+          "blank": 0,
+          "landedMs": 285,
+          "pass": false
+        },
+        "back": {
+          "ms": 2002,
+          "travelledMs": 10139,
+          "maxRate": 7.848,
+          "fps": 5,
+          "maxAgeMs": 0,
+          "maxStaleMs": 0,
+          "thumbShare": 0,
+          "blank": 0,
+          "landedMs": 253,
+          "pass": false
+        },
+        "pass": false
+      }
+    },
+    "heapMb": null
+  },
+  "desktop-webkit-video": {
+    "scenario": "transport-video",
+    "touch": false,
+    "play": {
+      "step": {
+        "steps": 50,
+        "p95Ms": 219,
+        "maxMs": 224,
+        "thumbs": 0,
+        "unloaded": 0,
+        "pass": false
+      },
+      "shuttle": {
+        "forward": {
+          "ms": 2134,
+          "travelledMs": 11255,
+          "maxRate": 8,
+          "fps": 3.3,
+          "maxAgeMs": 0,
+          "maxStaleMs": 0,
+          "thumbShare": 0,
+          "blank": 0,
+          "landedMs": 214,
+          "pass": false
+        },
+        "back": {
+          "ms": 2013,
+          "travelledMs": 9865,
+          "maxRate": 7.812,
+          "fps": 3,
+          "maxAgeMs": 0,
+          "maxStaleMs": 0,
+          "thumbShare": 0,
+          "blank": 0,
+          "landedMs": 502,
+          "pass": false
+        },
+        "pass": false
+      }
+    },
+    "heapMb": null
+  },
+  "touch-throttled-image": {
+    "scenario": "transport-image",
+    "touch": true,
+    "play": {
+      "step": {
+        "steps": 50,
+        "p95Ms": 12.2,
+        "maxMs": 12.3,
+        "thumbs": 35,
+        "unloaded": 0,
+        "pass": true
+      },
+      "shuttle": {
+        "forward": {
+          "ms": 2017,
+          "travelledMs": 11576,
+          "maxRate": 7.516399999999994,
+          "fps": 51.1,
+          "maxAgeMs": 0,
+          "maxStaleMs": 0,
+          "thumbShare": 0.16,
+          "blank": 0,
+          "landedMs": 212,
+          "pass": true
+        },
+        "back": {
+          "ms": 2019,
+          "travelledMs": 11643,
+          "maxRate": 7.548000000002983,
+          "fps": 54.5,
+          "maxAgeMs": 0,
+          "maxStaleMs": 0,
+          "thumbShare": 0.02,
+          "blank": 0,
+          "landedMs": 218.2,
+          "pass": true
+        },
+        "pass": true
+      }
+    },
+    "heapMb": 11
+  },
+  "touch-throttled-video": {
+    "scenario": "transport-video",
+    "touch": true,
+    "play": {
+      "step": {
+        "steps": 50,
+        "p95Ms": 10.9,
+        "maxMs": 11.9,
+        "thumbs": 37,
+        "unloaded": 0,
+        "pass": true
+      },
+      "shuttle": {
+        "forward": {
+          "ms": 2028,
+          "travelledMs": 11698,
+          "maxRate": 7.5160000000059375,
+          "fps": 50.3,
+          "maxAgeMs": 0,
+          "maxStaleMs": 0,
+          "thumbShare": 0.16,
+          "blank": 0,
+          "landedMs": 301,
+          "pass": true
+        },
+        "back": {
+          "ms": 2005,
+          "travelledMs": 11540,
+          "maxRate": 7.542000000005937,
+          "fps": 48.4,
+          "maxAgeMs": 0,
+          "maxStaleMs": 0,
+          "thumbShare": 0.03,
+          "blank": 0,
+          "landedMs": 213.9,
+          "pass": true
+        },
+        "pass": true
+      }
+    },
+    "heapMb": 10
+  }
+}

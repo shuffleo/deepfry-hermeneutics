@@ -228,9 +228,9 @@ test.describe("@layout", () => {
         - group "Transport":
           - img "Ambient audio level"
           - group "Playback":
-            - button "Previous frame" [disabled]
+            - button "Previous frame"
             - button "Play" [pressed=false]
-            - button "Next frame" [disabled]
+            - button "Next frame"
           - button "Mute"
         - group:
           - slider "Timeline"

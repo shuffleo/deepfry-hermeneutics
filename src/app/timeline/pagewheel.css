@@ -1,0 +1,26 @@
+/* TL17: the page wheel sits on the panel in the filmstrip's place. Its region is shorter than the strip or the reel,
+   and the deck above takes the height it frees. */
+[data-part="editor"] {
+  --wheel-region-h: 68px;
+}
+
+[data-part="pagewheel"] {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  height: var(--wheel-region-h);
+  padding: 8px var(--pad);
+
+  [data-mode="pagewheel"]:has([data-part="timeline-slider"] :focus-visible) & {
+    outline: 2px solid var(--key-color);
+    outline-offset: -2px;
+  }
+}
+
+/* On phones the deck row is a share of the app's height (L3), so it grows here by what the reel took (its tiles and
+   its 8 px padding above and below) less the wheel's region. */
+[data-part="editor"][data-layout="phone"][data-timeline="pagewheel"] > main {
+  grid-template-rows:
+    calc(var(--stage-share) * 1cqh + var(--transport-h) + var(--reel-tile-phone) + 16px - var(--wheel-region-h))
+    auto minmax(0, 1fr);
+}

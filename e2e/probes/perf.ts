@@ -34,6 +34,28 @@ export type ScrubResult = {
   settle: { idleMs: number; dragMs: number; wheelMs: number; pass: boolean }
 }
 
+// One 2 s shuttle in the transport scenario, from SHUTTLE_START to the release.
+export type ShuttleRun = {
+  ms: number
+  travelledMs: number
+  maxRate: number
+  fps: number
+  // How long ago, in wall time, the playhead was where the oldest presented frame shows.
+  maxAgeMs: number
+  maxStaleMs: number
+  thumbShare: number
+  blank: number
+  landedMs: number
+  pass: boolean
+}
+
+// What the probe page prints for one transport scenario: step and shuttle.
+export type TransportResult = {
+  // unloaded: steps whose frame had neither its still nor its thumb in memory.
+  step: { steps: number; p95Ms: number; maxMs: number; thumbs: number; unloaded: number; pass: boolean }
+  shuttle: { forward: ShuttleRun; back: ShuttleRun; pass: boolean }
+}
+
 // The 4x CPU throttle and the 10 Mbps, 100 ms network of the touch-throttled project.
 export async function throttle(cdp: CDPSession) {
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 })

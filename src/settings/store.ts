@@ -4,6 +4,7 @@ import { changedKeys, DEFAULTS, isSettingKey, validateValue } from "./file.ts"
 import { registry, SETTING_KEYS, type SettingKey, type Settings } from "./registry.ts"
 import type { Unit } from "./spec.ts"
 import { SETTINGS_KEY } from "./storage.ts"
+import { urlSettings } from "./url.ts"
 
 export type SettingsStore = {
   get(): Readonly<Settings>
@@ -13,7 +14,8 @@ export type SettingsStore = {
   reset(): void
 }
 
-type Options = { devmode: boolean; storage?: Storage; root?: HTMLElement }
+// overrides come from the URL: they apply with devmode, for this load only, and are saved only once the pane sets them.
+type Options = { devmode: boolean; storage?: Storage; root?: HTMLElement; overrides?: Partial<Settings> }
 
 const CSS_GROUPS = new Set(["Layout", "Look"])
 const CSS_UNITS: Partial<Record<Unit, string>> = { px: "px", "%": "%", vw: "vw", ms: "ms" }
@@ -30,13 +32,17 @@ export function cssVariables(values: Readonly<Settings>): Record<string, string>
   return out
 }
 
-export function createSettingsStore({ devmode, storage = globalThis.localStorage, root }: Options): SettingsStore {
-  let values: Readonly<Settings> = devmode ? { ...DEFAULTS, ...load(storage) } : DEFAULTS
+export function createSettingsStore({ devmode, storage = globalThis.localStorage, root, overrides = {} }: Options): SettingsStore {
+  const saved: Readonly<Settings> = devmode ? { ...DEFAULTS, ...load(storage) } : DEFAULTS
+  let values: Readonly<Settings> = devmode ? { ...saved, ...overrides } : DEFAULTS
+  // URL values the pane has not set since the load; storage keeps the saved value for them.
+  const fromUrl = new Set(devmode ? (Object.keys(overrides) as SettingKey[]) : [])
   const listeners = new Set<() => void>()
 
-  const commit = (next: Readonly<Settings>) => {
+  const commit = (next: Readonly<Settings>, set: readonly SettingKey[]) => {
     values = next
-    if (devmode) persist(storage, next)
+    for (const key of set) fromUrl.delete(key)
+    if (devmode) persist(storage, fromUrl.size ? { ...next, ...pick(saved, fromUrl) } : next)
     if (root) paint(root, next)
     for (const fn of listeners) fn()
   }
@@ -50,15 +56,19 @@ export function createSettingsStore({ devmode, storage = globalThis.localStorage
       return () => listeners.delete(fn)
     },
     set(key, value) {
-      commit({ ...values, [key]: value })
+      commit({ ...values, [key]: value }, [key])
     },
     setMany(patch) {
-      commit({ ...values, ...patch })
+      commit({ ...values, ...patch }, Object.keys(patch) as SettingKey[])
     },
     reset() {
-      commit(DEFAULTS)
+      commit(DEFAULTS, SETTING_KEYS)
     },
   }
+}
+
+function pick(values: Readonly<Settings>, keys: Iterable<SettingKey>): Partial<Settings> {
+  return Object.fromEntries([...keys].map((k) => [k, values[k]]))
 }
 
 function load(storage: Storage | undefined): Partial<Settings> {
@@ -93,7 +103,7 @@ function paint(root: HTMLElement, values: Readonly<Settings>) {
 let shared: SettingsStore | undefined
 
 export function settingsStore(): SettingsStore {
-  shared ??= createSettingsStore({ devmode: devFlag(location.search), root: document.documentElement })
+  shared ??= createSettingsStore({ devmode: devFlag(location.search), root: document.documentElement, overrides: urlSettings(location.search) })
   return shared
 }
 
