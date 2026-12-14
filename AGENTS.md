@@ -5,7 +5,7 @@ The plan is `planning/hk-maxxing-plan-2026-12.md`. Each PR builds one box of its
 ## Commands
 
 - `pnpm check` runs everything CI runs: `tsc -b`, Vitest, the build, `pnpm size` and Playwright. It must be green before a push.
-- `pnpm dev` serves the editor with "Save as defaults" in the pane. `pnpm build && pnpm preview` serves what Pages serves, on port 4173.
+- `pnpm dev` serves the editor with "Save as defaults" in the pane. `pnpm build && pnpm preview` serves what a Workers preview serves, on port 4173. `pnpm preview:production` builds and serves what `main` deploys, with developer mode compiled out, on port 4174; `@launch` runs against it.
 - `pnpm e2e --project desktop-chromium` runs one Playwright project. `PW_TAGS=@perf` opts into `@perf` (and `@flash`) specs; `PW_SHARD=1/3` shards.
 - `pnpm analysis:setup` builds the two Python environments in `analysis/`; `pnpm analysis` reruns the metrics, RAM++ and Grounding DINO on the stills and rebuilds the manifests. The build fails when a still changed after the analysis ran.
 - `pnpm vendor`, `pnpm icons` and `pnpm fonts` regenerate vendored files from their pinned sources. `pnpm settings:import <file>` lands a settings file exported from the pane.
@@ -34,6 +34,7 @@ Parallel PRs add files instead of editing shared lists. Each collector validates
 - `src/model` and `src/settings` run in Node too (the dev server, scripts, Playwright), so they import each other by relative path with the `.ts` extension, never through `@/`.
 - The film strip, the reel and their motion live in `src/demo/`, served at `/demo/` and `/demo/reel/` on dev and preview builds with their own rows in `src/demo/settings.ts`. Nothing outside `src/demo/` imports it; `src/demo/boundary.test.ts` fails otherwise.
 - `src/dev/flag.ts` is the only developer mode file in the first chunk. Everything else in `src/dev` loads lazily behind `?devmode=true`; `pnpm size` and `@devmode` fail otherwise.
+- The production build (Workers Builds of `main`, or `HKM_PRODUCTION=1`) compiles developer mode out: `__HK_DEVMODE__` is false there. Every `import()` into `src/dev` sits behind that constant so its chunk is never emitted; `pnpm size` and `@launch` fail otherwise.
 - Data fields use short entity prefixes, as in `V_Rounds`, `F_Prompt`, `N_At` and `S_Conf`.
 - Switches over unions end in `unreachable(x)` from `src/model/unreachable.ts`.
 - Specs come first. Expected values come from the requirements, the registry or the manifest, not from the code under test.
