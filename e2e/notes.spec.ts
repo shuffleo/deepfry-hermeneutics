@@ -82,9 +82,10 @@ test.describe("@notes", () => {
 
 // tap-scrub through the note rows: the probe page's arithmetic, on taps the rows send.
 test.describe("@perf", () => {
-  test("a note tap meets tap-scrub", async ({ page, open, media }, info) => {
+  test("a note tap meets tap-scrub", async ({ page, open, media, browserName }, info) => {
     const project = info.project.name.split(":")[0]!
     test.skip(!PERF_PROJECTS.includes(project), "perf runs on the perf projects")
+    test.skip(browserName === "webkit", "software WebKit draws about one frame a second, too few to count the frames between")
     test.setTimeout(180_000)
     const touch = project === "touch-throttled"
     const { manifest, tl } = await setup(page, media)

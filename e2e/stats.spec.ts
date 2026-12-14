@@ -44,9 +44,10 @@ test.describe("@stats", () => {
 
 // seam while the counts tween: every count changes at each frame, so each join tweens the bars.
 test.describe("@perf", () => {
-  test("seam holds while the counts tween during play", async ({ page, open }, info) => {
+  test("seam holds while the counts tween during play", async ({ page, open, browserName }, info) => {
     const project = info.project.name.split(":")[0]!
     test.skip(!PERF_PROJECTS.includes(project), "perf runs on the perf projects")
+    test.skip(browserName === "webkit", "software WebKit draws about one frame a second, too few to count the gaps")
     test.setTimeout(120_000)
     const touch = project === "touch-throttled"
     if (touch) await throttle(await page.context().newCDPSession(page))

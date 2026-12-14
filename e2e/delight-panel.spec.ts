@@ -228,9 +228,10 @@ test.describe("@interrupt", () => {
 
 // DL4's backdrop blur repaints as rows scroll under it, so list scrolling is measured with it on.
 test.describe("@perf", () => {
-  test("scrolling a list with delight.blur on drops at most 2% of frames", async ({ page, settings }, info) => {
+  test("scrolling a list with delight.blur on drops at most 2% of frames", async ({ page, settings, media }, info) => {
     const project = info.project.name.split(":")[0]!
     test.skip(!PERF_PROJECTS.includes(project) || project === "desktop-webkit", "CDP's scroll gesture is Chromium's")
+    test.skip(media === "video", "the list scrolls the same over either medium")
     test.setTimeout(120_000)
     const cdp = await page.context().newCDPSession(page)
     if (project === "touch-throttled") await throttle(cdp)
