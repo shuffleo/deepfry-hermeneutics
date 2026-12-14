@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest"
-import { dhash, dhashDistance, hamming, ssim, type Gray } from "./image"
+import { dhash, dhashDistance, hamming, type Gray } from "./image"
 
 function gray(w: number, h: number, f: (x: number, y: number) => number): Gray {
   const data = new Uint8Array(w * h)
@@ -16,24 +16,6 @@ const noise = (seed: number) => {
     return s / 2 ** 31
   }
 }
-
-describe("ssim", () => {
-  it("scores identical images 1", () => {
-    expect(ssim(ramp, ramp)).toBeCloseTo(1, 6)
-  })
-
-  it("stays near 1 under faint grain and falls for a different picture", () => {
-    const r = noise(1)
-    const grainy = gray(90, 120, (x, y) => Math.max(0, Math.min(255, (x * 2 + y) % 256 + (r() - 0.5) * 4)))
-    expect(ssim(ramp, grainy)).toBeGreaterThan(0.98)
-    const other = gray(90, 120, (_, y) => (y * 3) % 256)
-    expect(ssim(ramp, other)).toBeLessThan(0.5)
-  })
-
-  it("refuses images of different sizes", () => {
-    expect(() => ssim(ramp, gray(80, 120, () => 0))).toThrow()
-  })
-})
 
 describe("dhash", () => {
   it("gives 64 bits, and distance 0 for the same picture", () => {

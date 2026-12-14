@@ -23,6 +23,48 @@
     "tooltip",
     "scroll-area"
   ],
+  "drop": {
+    "files": ["lib/sound.ts"],
+    "why": "the site makes no sound, so nothing may create an `AudioContext`. Haptics stay (`look.haptics`)."
+  },
+  "patches": [
+    {
+      "file": "lib/install.ts",
+      "why": "Installs no sounds.",
+      "from": "import { installSound } from \"@/kit/lib/sound\"\n",
+      "to": ""
+    },
+    {
+      "file": "lib/install.ts",
+      "why": "Installs no sounds.",
+      "from": "  installSound()\n",
+      "to": ""
+    },
+    {
+      "file": "lib/install.ts",
+      "why": "Installs no sounds.",
+      "from": "the block caret, haptics and\n// sounds, keyboard-only",
+      "to": "the block caret, haptics,\n// keyboard-only"
+    },
+    {
+      "file": "lib/haptics.ts",
+      "why": "A haptic plays no sound.",
+      "from": "import { soundFor } from \"@/kit/lib/sound\"\n",
+      "to": ""
+    },
+    {
+      "file": "lib/haptics.ts",
+      "why": "A haptic plays no sound.",
+      "from": "  // Every haptic also sounds (unless muted): see sound.ts.\n  soundFor(kind)\n",
+      "to": ""
+    },
+    {
+      "file": "ui/hardware.tsx",
+      "why": "Its comment no longer lists sounds.",
+      "from": "(haptics, sounds, keyboard-only",
+      "to": "(haptics, keyboard-only"
+    }
+  ],
   "skin": {
     "file": "ui/hardware/skin.css",
     "drop": [

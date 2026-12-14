@@ -1,7 +1,7 @@
 import type { Page, TestInfo } from "@playwright/test"
 import type { DeviceName } from "../devices"
 
-export const deviceOf = (info: TestInfo) => info.project.name.split(":")[0] as DeviceName | "touch-throttled"
+export const deviceOf = (info: TestInfo) => info.project.name as DeviceName | "touch-throttled"
 export const isPhone = (info: TestInfo) => deviceOf(info) === "iphone-16"
 // Each test on CI's software WebKit costs about half a minute, and the iPhone and the iPad run WebKit too, so a check
 // that reads the same at every desktop size skips desktop WebKit.

@@ -20,10 +20,8 @@ const gsapStep = (gap: number) => (gap > LAG_MS ? LAG_STEP_MS : gap)
 export const ENDS = { timeout: 30_000 }
 
 // For each About spec, as a beforeEach: a conditional test.slow() on a describe that reads a worker fixture triples
-// another timeout than the test's, then stops any later test.slow() from counting. About does not depend on the
-// media tier, so its specs run on the image projects.
+// another timeout than the test's, then stops any later test.slow() from counting.
 export function aboutProjects({ browserName }: { browserName: string }, info: TestInfo) {
-  info.skip(info.project.name.endsWith(":video"), "About does not depend on the media tier")
   info.slow(browserName === "webkit", "WebKit draws About's motion in software here, many times its length")
 }
 

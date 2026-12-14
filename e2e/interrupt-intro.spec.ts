@@ -20,12 +20,11 @@ async function interrupt(page: Page, info: TestInfo, how: "Skip intro" | "Esc") 
 // frame 01 and leave nothing of the outro behind. WebKit draws the layer too seldom here to step through it.
 test.describe("@interrupt", () => {
   test.beforeEach(({ browserName }, info) => {
-    info.skip(info.project.name.endsWith(":video") && browserName !== "chromium", "the landing on each tier is covered on Chromium")
     info.slow(browserName === "webkit", "WebKit draws the intro's blurred layers in software here, many times their length")
   })
 
   for (const how of ["Skip intro", "Esc"] as const) {
-    test(`${how} during the fast rounds lands on frame 01 in the editor and sends no more rounds`, async ({ page, openIntro, media }, info) => {
+    test(`${how} during the fast rounds lands on frame 01 in the editor and sends no more rounds`, async ({ page, openIntro }, info) => {
       test.setTimeout(240_000)
       await pausedClock(page)
       await openIntro()
@@ -41,14 +40,14 @@ test.describe("@interrupt", () => {
       expect(await page.locator('[data-part="reply"]').count(), "no round sends after the skip").toBeLessThanOrEqual(at)
       await page.clock.resume()
       await expect(ui.root).toHaveCount(0, ENDS)
-      await expectEditorOnFrame01(page, media)
+      await expectEditorOnFrame01(page)
       const probe = await outro(page).probe()
       expect(probe === null || probe.disposed, "no outro plane outlives the intro").toBe(true)
       await expect(outro(page).canvas).toHaveCount(0)
     })
 
     for (const moment of ["the grid", "the deal"] as const) {
-      test(`${how} during ${moment} of the outro lands on frame 01 with every plane disposed`, async ({ page, settings, media, browserName }, info) => {
+      test(`${how} during ${moment} of the outro lands on frame 01 with every plane disposed`, async ({ page, settings, browserName }, info) => {
         test.skip(browserName === "webkit", "WebKit draws the outro's layer about once a second here")
         test.setTimeout(120_000)
         await pausedClock(page)
@@ -71,7 +70,7 @@ test.describe("@interrupt", () => {
         const probe = (await layer.probe())!
         expect(probe.disposed).toBe(true)
         expect(probe.memory).toEqual({ geometries: 0, textures: 0 })
-        await expectEditorOnFrame01(page, media)
+        await expectEditorOnFrame01(page)
         await expect(page.locator('[data-part="editor"]')).toHaveCSS("opacity", "1")
       })
     }

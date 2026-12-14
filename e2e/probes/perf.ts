@@ -15,7 +15,7 @@ export type PlayResult = {
   playedMs: number
   frames: number
   sources: Record<string, number>
-  stall: { waiting: number; stalled: number; underruns: number; pass: boolean }
+  stall: { underruns: number; pass: boolean }
   seam: { maxGapMs: number; p95GapMs: number; gapsOver62ms: number; blank: number; maxStaleMs: number; pass: boolean }
   memory: { decodedMb: number; heapMb: number | null; contextLosses: number; pass: boolean }
   dropped: number

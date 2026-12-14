@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test"
 import { buildTimeline } from "../src/model/timeline"
 import { DEFAULTS } from "../src/settings/file"
-import { expect, test, VIEWS } from "./fixtures"
+import { expect, test, VIEW } from "./fixtures"
 import { engine, manifestOf } from "./probes/engine"
 import { deviceOf, inspector, isPhone } from "./probes/panel"
 import { PERF_PROJECTS, throttle } from "./probes/perf"
@@ -51,7 +51,6 @@ const capBox = (tab: Locator) =>
   })
 
 test.describe("@delight", () => {
-  test.skip(({ media }) => media === "video", "the delight parts never touch the media")
 
   // DL3, L9, ZM7: the sheet's snap points, its live stage at half, its drag and its touch-action.
   test("the Vaul sheet opens at half, drags to full, scrolls inside and closes on a downward drag", async ({ page, open, browserName }, info) => {
@@ -75,7 +74,7 @@ test.describe("@delight", () => {
       return c.closest('[data-region="stage"]')!.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))
     })
     expect(hit, "the stage's centre is not under the sheet").toBe(true)
-    const manifest = await manifestOf(page, VIEWS.image)
+    const manifest = await manifestOf(page, VIEW)
     await p.sheet.locator('[data-part="note-row"][data-note="n003"]').click()
     await settledOn(page, buildTimeline(manifest.transitions), manifest.notes.find((n) => n.N_Id === "n003")!.N_At.round, timeout)
 
@@ -163,7 +162,6 @@ test.describe("@delight", () => {
 // AX5 cases for the sheet, the tabs and the boxes. Chromium and Firefox only: software WebKit draws about one frame a
 // second on CI, so "halfway through" is not a moment it can hit.
 test.describe("@interrupt", () => {
-  test.skip(({ media }) => media === "video", "the delight parts never touch the media")
   test.skip(({ browserName }) => browserName === "webkit", "software WebKit draws about one frame a second, too slow to interrupt mid-motion")
 
   test("the Vaul sheet reverses mid-motion, closes on Esc halfway, and takes a note tap mid-snap", async ({ page, open }, info) => {
@@ -186,7 +184,7 @@ test.describe("@interrupt", () => {
     await all.click()
     await expect.poll(() => shownHeight(p.sheet), { message: "reopened halfway through closing, it lands at half" }).toBeCloseTo(PHONE.height * HALF, -1)
 
-    const manifest = await manifestOf(page, VIEWS.image)
+    const manifest = await manifestOf(page, VIEW)
     const tl = buildTimeline(manifest.transitions)
     await drag(page, p.sheet.locator("[data-vaul-handle]"), -0.2 * PHONE.height, 4)
     await p.sheet.locator('[data-part="note-row"][data-note="n004"]').click()
@@ -209,9 +207,9 @@ test.describe("@interrupt", () => {
     await expect.poll(async () => Math.abs((await clipBox(p.region.locator('[data-part="tab-highlight"]'))).left - want.left)).toBeLessThanOrEqual(1)
   })
 
-  test("a stat row pressed five times fast ends pressed, with its boxes up", async ({ page, open, media }, info) => {
+  test("a stat row pressed five times fast ends pressed, with its boxes up", async ({ page, open }, info) => {
     test.skip(isPhone(info), "the rows sit in the panel on wider layouts")
-    const manifest = await manifestOf(page, VIEWS[media])
+    const manifest = await manifestOf(page, VIEW)
     await open()
     await engine(page).ready()
     await engine(page).send({ type: "TAP", to: manifest.frames[19]!.F_Round })
@@ -227,10 +225,9 @@ test.describe("@interrupt", () => {
 
 // DL4's backdrop blur repaints as rows scroll under it, so list scrolling is measured with it on.
 test.describe("@perf", () => {
-  test("scrolling a list with delight.blur on drops at most 2% of frames", async ({ page, settings, media }, info) => {
-    const project = info.project.name.split(":")[0]!
+  test("scrolling a list with delight.blur on drops at most 2% of frames", async ({ page, settings }, info) => {
+    const project = info.project.name
     test.skip(!PERF_PROJECTS.includes(project) || project === "desktop-webkit", "CDP's scroll gesture is Chromium's")
-    test.skip(media === "video", "the list scrolls the same over either medium")
     test.setTimeout(120_000)
     const cdp = await page.context().newCDPSession(page)
     if (project === "touch-throttled") await throttle(cdp)

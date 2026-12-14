@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test"
 import { startOf, buildTimeline } from "../src/model/timeline"
 import { round } from "../src/model/types"
 import { DEFAULTS } from "../src/settings/file"
-import { expect, test, VIEWS } from "./fixtures"
+import { expect, test, VIEW } from "./fixtures"
 import { engine, manifestOf } from "./probes/engine"
 import { inspector, isPhone } from "./probes/panel"
 import { timeline } from "./probes/timeline"
@@ -197,11 +197,11 @@ test.describe("@loupe", () => {
     await page.getByRole("button", { name: "Play" }).click()
   })
 
-  test("on a settled frame the lens shows the zoom tier's own pixels, and never loads it for a frame no larger than the stage tier", async ({ page, open, media }) => {
+  test("on a settled frame the lens shows the zoom tier's own pixels, and never loads it for a frame no larger than the stage tier", async ({ page, open }) => {
     await open()
     const e = engine(page)
     await e.ready()
-    const manifest = await manifestOf(page, VIEWS[media])
+    const manifest = await manifestOf(page, VIEW)
     const tl = buildTimeline(manifest.transitions)
 
     await e.send({ type: "TAP", to: round(5) })
@@ -226,11 +226,11 @@ test.describe("@loupe", () => {
     expect(zoomFetches.map((u) => u.replace(/^.*\/frames\//, ""))).toEqual([frame.F_Src.zoom.replace(/^.*\/frames\//, "")])
   })
 
-  test("while a skim shows another frame, the lens magnifies that frame and not the playhead's", async ({ page, open, media }) => {
+  test("while a skim shows another frame, the lens magnifies that frame and not the playhead's", async ({ page, open }) => {
     await open()
     const e = engine(page)
     await e.ready()
-    const manifest = await manifestOf(page, VIEWS[media])
+    const manifest = await manifestOf(page, VIEW)
     const tl = buildTimeline(manifest.transitions)
     const r = round(20)
     await e.send({ type: "TAP", to: r })
@@ -281,7 +281,6 @@ test.describe("@loupe", () => {
 test.describe("@loupe on touch", () => {
   test("touch profiles find no loupe key, and a note with an area still shows its loupe", async ({ page, open }, info) => {
     test.skip(!info.project.use.hasTouch, "the loupe key is for fine pointers (LP1)")
-    test.skip(info.project.name.endsWith(":video"), "the loupe does not depend on the media tier")
     await open()
     await expect(page.getByRole("button", { name: "Play" })).toBeVisible()
     await expect(loupeKey(page)).toHaveCount(0)
@@ -339,13 +338,13 @@ test.describe("@delight", () => {
 })
 
 test.describe("@perf", () => {
-  test("loupe: dropped frames over a 2 s drag, and the zoom tier in the lens at 20 Mbps", async ({ page, open, media, browserName }, info) => {
-    test.skip(!["desktop-chromium", "desktop-webkit"].some((p) => info.project.name.startsWith(`${p}:`)), "the loupe's perf runs on the desktop perf projects")
+  test("loupe: dropped frames over a 2 s drag, and the zoom tier in the lens at 20 Mbps", async ({ page, open, browserName }, info) => {
+    test.skip(!["desktop-chromium", "desktop-webkit"].includes(info.project.name), "the loupe's perf runs on the desktop perf projects")
     test.setTimeout(120_000)
     await open()
     const e = engine(page)
     await e.ready()
-    const manifest = await manifestOf(page, VIEWS[media])
+    const manifest = await manifestOf(page, VIEW)
     const tl = buildTimeline(manifest.transitions)
     const r = round(20)
     await e.send({ type: "TAP", to: r })
@@ -378,7 +377,7 @@ test.describe("@perf", () => {
     const dropped = droppedShare(ts)
 
     const result = { project: info.project.name, toZoomMs: Math.round(toZoomMs), dropped: Number(dropped.toFixed(4)), rafFrames: ts.length }
-    await info.attach(`loupe-perf-${info.project.name.replace(":", "-")}.json`, { body: JSON.stringify(result, null, 2), contentType: "application/json" })
+    await info.attach(`loupe-perf-${info.project.name}.json`, { body: JSON.stringify(result, null, 2), contentType: "application/json" })
     expect.soft(dropped, "dropped frames over a 2 s drag").toBeLessThanOrEqual(0.02)
     expect.soft(toZoomMs, "settled frame to the zoom tier in the lens, ms").toBeLessThanOrEqual(300)
   })

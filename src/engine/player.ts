@@ -13,7 +13,7 @@ export type SkimInput = { type: "SKIM"; at: Ms } | { type: "SKIM_LEAVE" }
 // What callers send: the player stamps each event with its own clock.
 export type PlayerInput = DistributiveOmit<PlayerEvent, "now"> | SkimInput
 
-// The audio seam: the audio module, the probe and the tests read this one stream.
+// What the transport did, as the probe and the tests read it.
 export type TransportEvent = {
   type: "play" | "pause" | "seek" | "scrub-start" | "scrub-end" | "rate" | "ended"
   at: Ms

@@ -7,7 +7,8 @@ export type Timeline = {
   total: Ms
 }
 
-export const VIDEO_FRAME_MS = 1000 / 24
+// A playhead this close to a frame counts as on it when stepping; the specs time the playhead to it as well.
+export const FRAME_TOLERANCE_MS = 1000 / 24
 
 export function buildTimeline(transitions: readonly Transition[]): Timeline {
   const starts: Ms[] = [ms(0)]
@@ -41,12 +42,12 @@ export function anchorAt(tl: Timeline, t: Ms): Anchor {
   return { round: round(i + 1), pos: pos <= 0 ? 0 : pos }
 }
 
-export function nextFrame(tl: Timeline, t: Ms, tolMs = VIDEO_FRAME_MS): Round {
+export function nextFrame(tl: Timeline, t: Ms, tolMs = FRAME_TOLERANCE_MS): Round {
   const i = tl.starts.findIndex((s) => s > t + tolMs)
   return round(i === -1 ? rounds(tl) : i + 1)
 }
 
-export function prevFrame(tl: Timeline, t: Ms, tolMs = VIDEO_FRAME_MS): Round {
+export function prevFrame(tl: Timeline, t: Ms, tolMs = FRAME_TOLERANCE_MS): Round {
   for (let i = rounds(tl) - 1; i >= 0; i--) if (tl.starts[i]! < t - tolMs) return round(i + 1)
   return round(1)
 }

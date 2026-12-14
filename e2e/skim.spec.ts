@@ -10,13 +10,13 @@ test.describe("@skim", () => {
     test.slow(browserName === "webkit", "software WebKit draws about a frame a second")
   })
 
-  test("hovering shows frames on the stage while the playhead stays put, and leaving returns to the playhead", async ({ page, open, media, browserName }) => {
+  test("hovering shows frames on the stage while the playhead stays put, and leaving returns to the playhead", async ({ page, open, browserName }) => {
     const wait = { timeout: browserName === "webkit" ? SETTLE_MS.webkit : SETTLE_MS.default }
     const e = engine(page)
     const t = timeline(page)
     await open()
     await e.ready()
-    const { tl, rounds } = await timelineOf(page, media)
+    const { tl, rounds } = await timelineOf(page)
     const lcd = page.locator('[data-part="lcd"]')
     const skimmer = page.locator('[data-part="skimmer"]')
     const valueText = await t.slider.getAttribute("aria-valuetext")
@@ -69,13 +69,13 @@ test.describe("@skim", () => {
     await expect(fade).toHaveCount(0)
   })
 
-  test("a click commits the skim position and settles on the nearest frame without jumping back", async ({ page, open, media, browserName }) => {
+  test("a click commits the skim position and settles on the nearest frame without jumping back", async ({ page, open, browserName }) => {
     const wait = { timeout: browserName === "webkit" ? SETTLE_MS.webkit : SETTLE_MS.default }
     const e = engine(page)
     const t = timeline(page)
     await open()
     await e.ready()
-    const { tl, rounds } = await timelineOf(page, media)
+    const { tl, rounds } = await timelineOf(page)
     const p = await t.stripPoint(20.4, rounds)
     const { axis } = p
     await page.mouse.move(p.x, p.y, { steps: 4 })
@@ -91,13 +91,13 @@ test.describe("@skim", () => {
     expect(Math.min(...axes), "the stage never jumps back").toBeGreaterThanOrEqual(Math.min(axis, r - 1) - 0.01)
   })
 
-  test("Space while skimming plays from the skimmer", async ({ page, open, media, browserName }) => {
+  test("Space while skimming plays from the skimmer", async ({ page, open, browserName }) => {
     const wait = { timeout: browserName === "webkit" ? SETTLE_MS.webkit : SETTLE_MS.default }
     const e = engine(page)
     const t = timeline(page)
     await open()
     await e.ready()
-    const { tl, rounds } = await timelineOf(page, media)
+    const { tl, rounds } = await timelineOf(page)
     const p = await t.stripPoint(29, rounds)
     const skimAt = msOf(tl, anchorOfAxis(p.axis))
     await page.mouse.move(p.x, p.y, { steps: 4 })

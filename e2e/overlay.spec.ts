@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test"
 import { FIT, frameToStage } from "../src/model/geometry"
 import { buildTimeline, type Timeline } from "../src/model/timeline"
 import { round, type ViewManifest } from "../src/model/types"
-import { expect, test, VIEWS } from "./fixtures"
+import { expect, test, VIEW } from "./fixtures"
 import { engine, manifestOf } from "./probes/engine"
 import { deviceOf, inspector, isPhone, WEBKIT_DUPLICATE } from "./probes/panel"
 import { SETTLE_MS, settledOn } from "./probes/timeline"
@@ -55,12 +55,11 @@ async function goTo(page: Page, tl: Timeline, r: number, browserName: string) {
 }
 
 test.describe("@overlay", () => {
-  test.skip(({ media }) => media === "video", "boxes sit in frame units over either medium alike")
 
   // ST7 to ST9: boxes at the fixture's positions, carried through a step, hidden between frames, cleared on a second
   // tap, and a frame with none of a label says so in its row.
-  test("a tapped label marks its boxes where the fixture puts them, carries them through steps, and says when there are none", async ({ page, open, media, browserName }, info) => {
-    const manifest = await manifestOf(page, VIEWS[media])
+  test("a tapped label marks its boxes where the fixture puts them, carries them through steps, and says when there are none", async ({ page, open, browserName }, info) => {
+    const manifest = await manifestOf(page, VIEW)
     const tl = buildTimeline(manifest.transitions)
     const p = inspector(page)
     await open()
@@ -100,9 +99,9 @@ test.describe("@overlay", () => {
   })
 
   // At 393 px every name and count shows whole, CJK included; contrast passes with boxes drawn; the tree reads right.
-  test("every label and count shows whole, contrast passes and the inspector's tree reads right", async ({ page, open, media, browserName }, info) => {
+  test("every label and count shows whole, contrast passes and the inspector's tree reads right", async ({ page, open, browserName }, info) => {
     test.skip(deviceOf(info) === "desktop-webkit", WEBKIT_DUPLICATE)
-    const manifest = await manifestOf(page, VIEWS[media])
+    const manifest = await manifestOf(page, VIEW)
     const tl = buildTimeline(manifest.transitions)
     await open()
     await engine(page).ready()

@@ -57,7 +57,7 @@ describe("frame stepping", () => {
     expect(prevFrame(tl, ms(4500))).toBe(2)
   })
 
-  it("treats a playhead within one video frame of a frame as on it", () => {
+  it("treats a playhead within 1/24 s of a frame as on it", () => {
     expect(prevFrame(tl, ms(2000 + tol - 1))).toBe(1)
     expect(nextFrame(tl, ms(7000 - tol + 1))).toBe(4)
   })

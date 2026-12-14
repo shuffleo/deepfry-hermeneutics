@@ -1,7 +1,7 @@
 import path from "node:path"
 import { axisOf } from "../src/model/anchor"
 import { anchorAt, startOf } from "../src/model/timeline"
-import { expect, test, VIEWS } from "./fixtures"
+import { expect, test, VIEW } from "./fixtures"
 import { engine, manifestOf } from "./probes/engine"
 import { PERF_PROJECTS, runProbe, type ScrubResult } from "./probes/perf"
 import { stillDistance } from "./probes/still"
@@ -12,7 +12,7 @@ const PUBLIC = path.resolve(import.meta.dirname, "../public")
 const DHASH_MAX = 4
 
 test.describe("@scrub", () => {
-  test("fifty random taps each settle on the tapped frame's still", async ({ page, open, media, browserName }, info) => {
+  test("fifty random taps each settle on the tapped frame's still", async ({ page, open, browserName }, info) => {
     const touch = !!info.project.use.hasTouch
     const settle = browserName === "webkit" ? SETTLE_MS.webkit : SETTLE_MS.default
     test.setTimeout(browserName === "webkit" ? 900_000 : 300_000)
@@ -20,10 +20,10 @@ test.describe("@scrub", () => {
     const t = timeline(page)
     await open()
     await e.ready()
-    const { tl, rounds } = await timelineOf(page, media)
-    const manifest = await manifestOf(page, VIEWS[media])
+    const { tl, rounds } = await timelineOf(page)
+    const manifest = await manifestOf(page, VIEW)
     const canvas = page.locator('[data-region="stage"] canvas')
-    const picks = randomRounds(50, rounds, media === "image" ? 5 : 11)
+    const picks = randomRounds(50, rounds, 5)
 
     for (const [i, pick] of picks.entries()) {
       let r = pick
@@ -46,7 +46,7 @@ test.describe("@scrub", () => {
     }
   })
 
-  test("a fast scrub races through the transitions between and lands on the tapped frame", async ({ page, open, settings, media, browserName }, info) => {
+  test("a fast scrub races through the transitions between and lands on the tapped frame", async ({ page, open, settings, browserName }, info) => {
     const touch = !!info.project.use.hasTouch
     const e = engine(page)
     const t = timeline(page)
@@ -55,7 +55,7 @@ test.describe("@scrub", () => {
     if (touch) await open()
     else await settings({ "skim.enabled": false, "dev.paneOpen": false, "scrub.tapPerFrameMs": 50, "scrub.tapMaxMs": 2000 })
     await e.ready()
-    const { tl, rounds } = await timelineOf(page, media)
+    const { tl, rounds } = await timelineOf(page)
     await e.reset()
 
     let target = 37
@@ -78,12 +78,12 @@ test.describe("@scrub", () => {
     expect(between.size, "rounds the stage passed through on the way").toBeGreaterThanOrEqual(3)
   })
 
-  test("the Slider's keys fast-scrub to the frame they step to", async ({ page, open, media, browserName }) => {
+  test("the Slider's keys fast-scrub to the frame they step to", async ({ page, open, browserName }) => {
     const e = engine(page)
     const t = timeline(page)
     await open()
     await e.ready()
-    const { tl } = await timelineOf(page, media)
+    const { tl } = await timelineOf(page)
     const settle = browserName === "webkit" ? SETTLE_MS.webkit : SETTLE_MS.default
     await t.slider.focus()
     for (const [key, r] of [
@@ -99,13 +99,13 @@ test.describe("@scrub", () => {
     }
   })
 
-  test("a tap during playback keeps playing from the tapped frame", async ({ page, open, media }, info) => {
+  test("a tap during playback keeps playing from the tapped frame", async ({ page, open }, info) => {
     const touch = !!info.project.use.hasTouch
     const e = engine(page)
     const t = timeline(page)
     await open()
     await e.ready()
-    const { tl, rounds } = await timelineOf(page, media)
+    const { tl, rounds } = await timelineOf(page)
     const play = page.getByRole("button", { name: "Play" })
     if (touch) await play.tap()
     else await play.click()
@@ -130,13 +130,13 @@ test.describe("@scrub", () => {
     await expect(play).toHaveAttribute("aria-pressed", "true")
   })
 
-  test("the playhead follows playback: along the strip, or with the reel moving under it", async ({ page, open, media }, info) => {
+  test("the playhead follows playback: along the strip, or with the reel moving under it", async ({ page, open }, info) => {
     const touch = !!info.project.use.hasTouch
     const e = engine(page)
     const t = timeline(page)
     await open()
     await e.ready()
-    const { tl, rounds } = await timelineOf(page, media)
+    const { tl, rounds } = await timelineOf(page)
     await e.send({ type: "PLAY" })
     await expect.poll(async () => (await e.position()).at, { timeout: SETTLE_MS.webkit }).toBeGreaterThan(startOf(tl, 2))
     await e.send({ type: "PAUSE" })
@@ -156,13 +156,13 @@ test.describe("@scrub", () => {
     }
   })
 
-  test("a drag along the strip scrubs live and settles on the nearest frame at release", async ({ page, open, media, browserName }, info) => {
+  test("a drag along the strip scrubs live and settles on the nearest frame at release", async ({ page, open, browserName }, info) => {
     test.skip(!!info.project.use.hasTouch, "the strip is the fine pointer's timeline")
     const e = engine(page)
     const t = timeline(page)
     await open()
     await e.ready()
-    const { tl, rounds } = await timelineOf(page, media)
+    const { tl, rounds } = await timelineOf(page)
     const from = await t.stripPoint(9, rounds)
     const to = await t.stripPoint(20.3, rounds)
     await page.mouse.move(from.x, from.y)
@@ -182,11 +182,11 @@ test.describe("@scrub", () => {
 
 // tap-scrub, drag-scrub and settle through the probe page, which Leo also runs on his devices.
 test.describe("@perf", () => {
-  test("tap-scrub, drag-scrub and settle", async ({ page, media }, info) => {
-    test.skip(!PERF_PROJECTS.some((p) => info.project.name.startsWith(`${p}:`)), "perf runs on the perf projects")
+  test("tap-scrub, drag-scrub and settle", async ({ page }, info) => {
+    test.skip(!PERF_PROJECTS.includes(info.project.name), "perf runs on the perf projects")
     test.setTimeout(330_000)
-    const run = await runProbe<ScrubResult>(page, `scrub-${media}`, { throttle: info.project.name.startsWith("touch-throttled:") })
-    await info.attach(`perf-scrub-${info.project.name.replace(":", "-")}.json`, { body: JSON.stringify(run, null, 2), contentType: "application/json" })
+    const run = await runProbe<ScrubResult>(page, "scrub", { throttle: info.project.name === "touch-throttled" })
+    await info.attach(`perf-scrub-${info.project.name}.json`, { body: JSON.stringify(run, null, 2), contentType: "application/json" })
     const { tap, drag, settle } = run.play
     const phone = run.touch
     const ms = phone ? 80 : 50

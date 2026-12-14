@@ -1,12 +1,12 @@
 import { DEFAULTS } from "../src/settings/file"
-import { expect, test, VIEWS } from "./fixtures"
+import { expect, test, VIEW } from "./fixtures"
 import { manifestOf } from "./probes/engine"
 import { ENDS, intro, introProjects, motionEngines, sampleMotion } from "./probes/intro"
 
 test.describe("@delight", () => {
-  test("DL1 off: the prompt shows whole at once, and Send breathes from the start", async ({ page, settings, media, browserName }, info) => {
+  test("DL1 off: the prompt shows whole at once, and Send breathes from the start", async ({ page, settings, browserName }, info) => {
     introProjects({ browserName }, info)
-    const prompt = (await manifestOf(page, VIEWS[media])).frames[0]!.F_Prompt
+    const prompt = (await manifestOf(page, VIEW)).frames[0]!.F_Prompt
     await settings({ "delight.typing": false }, { tools: false, intro: true })
     const ui = intro(page)
     await expect(ui.root).toHaveAttribute("data-step", "ready")

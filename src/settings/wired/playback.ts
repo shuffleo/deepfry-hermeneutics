@@ -6,7 +6,6 @@ export const wired = [
   "image.pushScale",
   "image.displaceAmt",
   "image.ease",
-  "seam.fadeMs",
   "decode.radius.touch",
   "decode.radius.desktop",
   "decode.recent.touch",

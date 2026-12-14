@@ -10,7 +10,6 @@ import {
   Scene,
   ShaderMaterial,
   Texture,
-  VideoTexture,
   WebGLRenderer,
   WebGLRenderTarget,
 } from "three"
@@ -20,8 +19,8 @@ import type { Capture } from "../probe"
 
 export type Style = Settings["image.style"]
 
-// A picture for one of the two textures. A video layer names the frame it holds, and a new frame uploads again.
-export type Layer = { source: ImageBitmap; width: number; height: number } | { source: HTMLVideoElement; width: number; height: number; frame: number }
+// A picture for one of the two textures.
+export type Layer = { source: ImageBitmap; width: number; height: number }
 
 // What the base pass draws: `a`, or `a` mixed into `b` by `mix` in the MD2 style.
 export type Pass = { a: Layer; b: Layer | null; mix: number; style: Style; push: number; displace: number }
@@ -110,7 +109,7 @@ export function createBasePass(canvas: HTMLCanvasElement): BasePass {
   const scene = new Scene().add(new Mesh(geometry, material))
   const camera = new OrthographicCamera()
   const overlays = new Set<Mesh>()
-  const textures = new Map<Layer["source"], { texture: Texture; width: number; height: number; frame: number | null }>()
+  const textures = new Map<Layer["source"], { texture: Texture; width: number; height: number }>()
 
   const textureOf = (layer: Layer) => {
     let entry = textures.get(layer.source)
@@ -118,21 +117,16 @@ export function createBasePass(canvas: HTMLCanvasElement): BasePass {
       entry.texture.dispose()
       entry = undefined
     }
-    const frame = "frame" in layer ? layer.frame : null
     if (!entry) {
-      // VideoTexture uploads each new frame the element presents and sizes itself from the video, not the element.
-      const texture = layer.source instanceof HTMLVideoElement ? new VideoTexture(layer.source) : new Texture(layer.source)
+      const texture = new Texture(layer.source)
       texture.flipY = false
       texture.colorSpace = NoColorSpace
       texture.magFilter = LinearFilter
-      texture.generateMipmaps = frame === null
-      texture.minFilter = frame === null ? LinearMipmapLinearFilter : LinearFilter
+      texture.generateMipmaps = true
+      texture.minFilter = LinearMipmapLinearFilter
       texture.needsUpdate = true
-      entry = { texture, width: layer.width, height: layer.height, frame }
+      entry = { texture, width: layer.width, height: layer.height }
       textures.set(layer.source, entry)
-    } else if (frame !== entry.frame) {
-      entry.texture.needsUpdate = true
-      entry.frame = frame
     }
     return entry.texture
   }

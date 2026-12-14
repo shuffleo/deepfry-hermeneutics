@@ -1,17 +1,10 @@
 import { describe, expect, it, vi } from "vitest"
 import { hkManifest } from "@/model/fixtures"
-import { round, type Clip, type ViewManifest } from "@/model/types"
+import { round } from "@/model/types"
 import { createMediaStore, type Bitmap } from "./media"
 
 // Tier widths from the media pipeline, at the HK frame's 56:75.
 const SIZE = { thumb: [168, 225], mid: [1008, 1350] } as const
-
-const clip: Clip = { C_W: 1080, C_H: 1446, C_Fps: 24, C_Frames: 72, C_Src: { fwd: "c.mp4" }, C_Hash: "c" }
-const videoManifest: ViewManifest = {
-  ...hkManifest,
-  view: { ...hkManifest.view, V_Mode: "video" },
-  transitions: hkManifest.transitions.map((t) => ({ ...t, T_Clip: { ...clip, C_Src: { fwd: `clips/${t.T_From}.mp4` } } })),
-}
 
 function setup(manifest = hkManifest, { hold = new Set<string>() } = {}) {
   const fetched: string[] = []
@@ -87,32 +80,20 @@ describe("the media store", () => {
     expect(store.thumb(round(3))).toMatchObject({ tier: "thumb", bitmap: { width: SIZE.thumb[0] } })
   })
 
-  it("hands over a clip's bytes once fetched, moving a clip asked for early ahead of all but the thumbs", async () => {
-    const { store, fetched } = setup(videoManifest)
-    const blob = store.clip(37)
+  it("fetches a tapped frame's thumb and still first", async () => {
+    const { store, fetched } = setup()
+    store.jump(round(38))
     store.start()
-    expect(await (await blob)!.text()).toBe("/media/clips/38.mp4")
+    await settle()
     const f38 = hkManifest.frames[37]!.F_Src
     expect(fetched.slice(0, 2)).toEqual([`/media/${f38.thumb}`, `/media/${f38.mid}`])
-    expect(fetched.slice(2, 51).every((url) => url.includes("/thumb/"))).toBe(true)
-    expect(fetched[51]).toBe("/media/clips/38.mp4")
   })
 
-  it("fetches clips no further than the range ahead of the playhead, and moves on as the playhead does", async () => {
-    const { store, fetched } = setup(videoManifest)
-    store.setClipRange(round(1), 10)
+  it("fetches each frame's thumb and stage still once, and nothing else", async () => {
+    const { store, fetched } = setup()
     store.start()
     await settle()
-    const clips = () => fetched.filter((u) => u.includes("/clips/"))
-    expect(clips()).toEqual(Array.from({ length: 11 }, (_, i) => `/media/clips/${i + 1}.mp4`))
-
-    store.setClipRange(round(5), 10)
-    await settle()
-    expect(clips().length).toBe(15)
-
-    // The clip leaving frame 3 is behind the range now, so it was let go and comes back only when asked for.
-    expect(await (await store.clip(2))!.text()).toBe("/media/clips/3.mp4")
-    expect(clips().filter((u) => u === "/media/clips/3.mp4").length).toBe(2)
+    expect([...fetched].sort()).toEqual(hkManifest.frames.flatMap((f) => [`/media/${f.F_Src.thumb}`, `/media/${f.F_Src.mid}`]).sort())
   })
 
   it("closes everything on dispose", async () => {

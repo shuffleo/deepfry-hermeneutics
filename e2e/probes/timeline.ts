@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test"
 import { buildTimeline, startOf, type Timeline } from "../../src/model/timeline"
 import { round, type Round } from "../../src/model/types"
-import { VIEWS } from "../fixtures"
+import { VIEW } from "../fixtures"
 import { engine, manifestOf } from "./engine"
 
 // A frame settles on its still within the longest fast scrub (TL7's cap) plus a slow frame or two. Software WebKit on
@@ -20,8 +20,8 @@ export function randomRounds(n: number, rounds: number, seed: number): Round[] {
   return out
 }
 
-export async function timelineOf(page: Page, media: keyof typeof VIEWS): Promise<{ tl: Timeline; rounds: number }> {
-  const manifest = await manifestOf(page, VIEWS[media])
+export async function timelineOf(page: Page): Promise<{ tl: Timeline; rounds: number }> {
+  const manifest = await manifestOf(page, VIEW)
   return { tl: buildTimeline(manifest.transitions), rounds: manifest.view.V_Rounds }
 }
 

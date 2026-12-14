@@ -1,18 +1,17 @@
 import { buildTimeline } from "../src/model/timeline"
 import { round } from "../src/model/types"
-import { expect, test, VIEWS } from "./fixtures"
+import { expect, test, VIEW } from "./fixtures"
 import { engine, manifestOf } from "./probes/engine"
 import { deviceOf, inspector, isPhone, WEBKIT_DUPLICATE } from "./probes/panel"
 import { PERF_PROJECTS, throttle } from "./probes/perf"
 import { SETTLE_MS, settledOn } from "./probes/timeline"
 
 test.describe("@stats", () => {
-  test.skip(({ media }) => media === "video", "stats and measures are the same in both modes")
 
   // ST2, ST3, ST5: the counts at the playhead's frame and the noise marker at its share of the line.
-  test("at frame 20 each count row shows its hand count and the noise marker sits on frame 20", async ({ page, open, media, browserName }, info) => {
+  test("at frame 20 each count row shows its hand count and the noise marker sits on frame 20", async ({ page, open, browserName }, info) => {
     test.skip(deviceOf(info) === "desktop-webkit", WEBKIT_DUPLICATE)
-    const manifest = await manifestOf(page, VIEWS[media])
+    const manifest = await manifestOf(page, VIEW)
     const tl = buildTimeline(manifest.transitions)
     const p = inspector(page)
     await open()
@@ -46,7 +45,7 @@ test.describe("@stats", () => {
 // seam while the counts tween: every count changes at each frame, so each join tweens the bars.
 test.describe("@perf", () => {
   test("seam holds while the counts tween during play", async ({ page, open, browserName }, info) => {
-    const project = info.project.name.split(":")[0]!
+    const project = info.project.name
     test.skip(!PERF_PROJECTS.includes(project), "perf runs on the perf projects")
     test.skip(browserName === "webkit", "software WebKit draws about one frame a second, too few to count the gaps")
     test.setTimeout(120_000)

@@ -13,7 +13,7 @@ describe("collectParts", () => {
   it("sorts by slot, then order", () => {
     const parts = collectParts(
       {
-        "./Mute.tsx": { part: { slot: "end", order: 10, Component: C } },
+        "./Loupe.tsx": { part: { slot: "end", order: 10, Component: C } },
         "./Lcd.tsx": { part: { slot: "start", order: 10, Component: C } },
         "./DevKey.tsx": { part: { slot: "end", order: 90, Component: C } },
         "./Keys.tsx": { part: { slot: "center", order: 10, Component: C } },

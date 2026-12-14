@@ -1,0 +1,27 @@
+import { bool, defineRows, ms, num, opt, pct, px } from "../spec.ts"
+
+export const rows = defineRows({
+  "delight.typing": bool("DL1", "Typed prompts", true),
+  "delight.glow": bool("DL2", "Send glow", true),
+  "delight.glowMode": opt("DL2", "Send glow mode", ["breathe", "rotate"], "breathe"),
+  "delight.glowBlurPx": num("DL2", "Send glow blur", px(0, 20, 0.5), 8),
+  "delight.vaul": bool("DL3", "Vaul sheet", true),
+  "delight.vaulHalf": num("DL3", "Sheet half point", pct(30, 80), 55),
+  "delight.vaulFull": num("DL3", "Sheet full point", pct(60, 100), 92),
+  "delight.blur": bool("DL4", "List end blur", true),
+  "delight.blurHeight": num("DL4", "Blur height", pct(5, 50), 25),
+  "delight.blurMaxPx": num("DL4", "Blur strongest layer", px(0, 20, 0.5), 16),
+  "delight.tabHighlight": bool("DL5", "Sliding tab highlight", false),
+  "delight.tabMs": num("DL5", "Tab slide", ms(1000), 300),
+  "delight.tabOvershoot": num("DL5", "Tab overshoot", { min: 1, max: 2, step: 0.05 }, 1.2),
+  "delight.plusCursor": bool("DL6", "Plus cursor", false),
+  "delight.plusOffsetPx": num("DL6", "Plus offset", px(0, 48), 16),
+  "delight.plusLagMs": num("DL6", "Plus lag", ms(500), 150),
+  "delight.morph": bool("DL7", "About morph", true),
+  "delight.morphOvershoot": num("DL7", "Morph overshoot", { min: 1, max: 2, step: 0.05 }, 1.1),
+  "delight.morphFadeMs": num("DL7", "Morph content fade", ms(500), 120),
+  "delight.scramble": bool("DL8", "About scramble", true),
+  "delight.scrambleMs": num("DL8", "Scramble", ms(3000, 50, 100), 900),
+  "delight.scrambleLetters": num("DL8", "Scrambled letters", { min: 1, max: 12, step: 1 }, 4),
+  "delight.scrambleOffsetMs": num("DL8", "Scramble between blocks", ms(400), 80),
+})

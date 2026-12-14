@@ -19,7 +19,6 @@
 // values, like a detent, a wheel row or a switch position, is `selection`.
 // Outcomes are `success`, `warning` and `error`. Weight shows only where the
 // Vibration API plays durations; on iOS every tap is the switch's one tick.
-import { soundFor } from "@/kit/lib/sound"
 
 type Haptic = "selection" | "light" | "medium" | "heavy" | "soft" | "rigid" | "success" | "warning" | "error"
 
@@ -74,8 +73,6 @@ function haptic(kind: Haptic) {
   const now = performance.now()
   if (now - last < 30) return
   last = now
-  // Every haptic also sounds (unless muted): see sound.ts.
-  soundFor(kind)
   if (canVibrate()) {
     navigator.vibrate(patterns[kind])
   } else if (hasSwitch()) {

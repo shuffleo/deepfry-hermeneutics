@@ -67,7 +67,6 @@ export function createPlayer(
     const prev = state
     state = next
     publish(now)
-    stage?.sync()
     for (const e of transportEvents(prev, next, snap.at, tl)) for (const fn of transports) fn(e)
     if (wanted() || stage) schedule()
     else unschedule()
@@ -113,7 +112,7 @@ export function createPlayer(
     mount(canvas) {
       let mounted: MountedStage
       try {
-        mounted = mountStage(canvas, { manifest, tl, settings, snapshot: () => snap, pause: () => send({ type: "PAUSE" }), invalidate: schedule })
+        mounted = mountStage(canvas, { manifest, tl, settings, snapshot: () => snap, invalidate: schedule })
       } catch (e) {
         // No WebGL context (Lockdown Mode, a blocked driver): the stage keeps its poster and the rest of the editor runs.
         console.warn("stage: no WebGL context, the stage keeps its poster", e)
@@ -122,7 +121,7 @@ export function createPlayer(
       stage = mounted
       mounted.input(overlay)
       const log: (TransportEvent & { ts: number })[] = []
-      // The time of the event itself: stage.sync() runs first and can block on play().
+      // The time of the event itself.
       const unlog = onTransport((e) => log.push({ ...e, ts: snapNow }))
       const probe: EngineProbe = {
         position: () => ({ at: snap.at, now: snapNow, tag: state.tag }),
@@ -139,7 +138,6 @@ export function createPlayer(
         },
       }
       window.__hkEngine = probe
-      mounted.sync()
       schedule()
       return () => {
         unlog()
