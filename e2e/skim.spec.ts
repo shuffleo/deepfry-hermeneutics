@@ -49,13 +49,16 @@ test.describe("@skim", () => {
     test.skip(browserName === "webkit", "software WebKit draws about one frame a second, too few to see a 120 ms fade")
     const e = engine(page)
     const t = timeline(page)
-    await page.clock.install()
+    // The pause lands ten minutes after a fixed start, past any point the test reaches before its timeout, so a slow
+    // runner never asks the clock to pause in the past.
+    const start = Date.UTC(2026, 0, 1)
+    await page.clock.install({ time: start })
     await open()
     await e.ready()
     const box = await t.stripBox()
     await page.mouse.move(box.x + box.width * 0.6, box.y + box.height / 2, { steps: 2 })
     await expect.poll(async () => (await e.last())?.requested).toBeGreaterThan(0)
-    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+    await page.clock.pauseAt(start + 10 * 60_000)
     await page.mouse.move(box.x + box.width / 2, box.y - 120)
     const fade = page.locator('[data-part="stage-fade"]')
     await page.clock.runFor(60)
