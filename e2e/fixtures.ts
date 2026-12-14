@@ -7,7 +7,7 @@ export const VIEW = "hk.nano-banana-pro"
 
 type Open = (query?: Record<string, string>) => Promise<void>
 type SeedSettings = (values: Partial<Settings>, options?: { devmode?: boolean; tools?: boolean; intro?: boolean; query?: Record<string, string> }) => Promise<void>
-export type DemoPage = "/demo/" | "/demo/reel/"
+export type DemoPage = "/demo/" | "/demo/reel/" | "/demo/outro/"
 type OpenDemo = (path?: DemoPage, seed?: { demo?: Partial<DemoSettings>; settings?: Partial<Settings> }) => Promise<void>
 
 // The demo a profile's own pointer would use: the strip under a hovering mouse, the reel under a finger.

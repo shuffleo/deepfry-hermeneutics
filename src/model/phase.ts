@@ -2,16 +2,14 @@ import type { PlayerState } from "./player.ts"
 import { ms, round, type Round } from "./types.ts"
 import { unreachable } from "./unreachable.ts"
 
-export const OUTRO_VARIANTS = ["stack-grid", "magnify-trail", "spiral", "depth", "contact-sheet", "mahjong", "crt-off"] as const
-export type OutroVariant = (typeof OUTRO_VARIANTS)[number]
-
 export type IntroStep = "typing" | "ready" | "sending" | "developing"
-// The outro runs, waits for a tap where its variant asks for one (OT5), then deals the images into the editor.
-export type OutroStep = "running" | "awaiting-tap" | "dealing"
+// The images gather into one stack (OT1, OT4), rest under "Start Analysis" until a tap (OT2), then the camera pans
+// down to the analyzer (OT3).
+export type OutroStep = "gathering" | "resting" | "panning"
 
 export type Phase =
   | { tag: "intro"; round: Round; step: IntroStep; auto: boolean }
-  | { tag: "outro"; variant: OutroVariant; step: OutroStep }
+  | { tag: "outro"; step: OutroStep }
   | { tag: "editor"; panel: "notes" | "stats"; aboutOpen: boolean; playedThrough: boolean }
 
 export type PhaseEvent =
@@ -27,12 +25,13 @@ export type PhaseEvent =
   | { type: "PANEL"; panel: "notes" | "stats" }
   | { type: "ABOUT"; open: boolean }
 
-export type PhaseOptions = { rounds: number; variant: OutroVariant }
+export type PhaseOptions = { rounds: number }
 
 // Rounds 1 and 2 are sent by hand; auto sending starts after the second send.
 const MANUAL_ROUNDS = 2
 
 export const INTRO_START: Phase = { tag: "intro", round: round(1), step: "typing", auto: false }
+export const OUTRO_START: Phase = { tag: "outro", step: "gathering" }
 export const EDITOR_START: Phase = { tag: "editor", panel: "notes", aboutOpen: false, playedThrough: false }
 
 export function phase(p: Phase, e: PhaseEvent, opts: PhaseOptions): Phase {
@@ -49,16 +48,17 @@ export function phase(p: Phase, e: PhaseEvent, opts: PhaseOptions): Phase {
       return p.tag === "intro" && p.step === "sending" ? { ...p, step: "developing" } : p
     case "DEVELOPED": {
       if (p.tag !== "intro" || p.step !== "developing") return p
-      if (p.round >= opts.rounds) return { tag: "outro", variant: opts.variant, step: "running" }
+      if (p.round >= opts.rounds) return OUTRO_START
       const next = round(p.round + 1)
       return { tag: "intro", round: next, step: "typing", auto: next > MANUAL_ROUNDS }
     }
     case "OUTRO_DONE":
-      return p.tag === "outro" && p.step === "running" ? { ...p, step: "awaiting-tap" } : p
+      return p.tag === "outro" && p.step === "gathering" ? { ...p, step: "resting" } : p
     case "TAP":
-      return p.tag === "outro" && p.step === "awaiting-tap" ? { ...p, step: "dealing" } : p
+      return p.tag === "outro" && p.step === "resting" ? { ...p, step: "panning" } : p
+    // Under reduced motion the outro lands from the gather, as its crossfade; otherwise only the pan lands.
     case "LANDED":
-      return p.tag === "outro" && p.step !== "awaiting-tap" ? EDITOR_START : p
+      return p.tag === "outro" && p.step !== "resting" ? EDITOR_START : p
     case "ENDED":
       return p.tag === "editor" && !p.playedThrough ? { ...p, playedThrough: true } : p
     case "PANEL":
