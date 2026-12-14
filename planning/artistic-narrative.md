@@ -1,6 +1,6 @@
 # HK-Maxxing: artistic narrative
 
-Research and copy for HK-Maxxing (*Damnatio memoriae*): 50 Nano Banana Pro images, one starting prompt ("A maximalist kitsch of Hong Kong aesthetics and symbolism. 極致港風. HK-maxxing.") and 49 rounds of "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong", shown as a forensic analyzer. Every source below was fetched and read on 15 Dec 2026 unless it is marked otherwise. The figures from the stills come from a one-off pass over `stills/01.jpeg`–`50.jpeg` at 448 × 600. They are not in the repo's `measures.json`.
+Research and copy for HK-Maxxing (*Damnatio memoriae*): 50 Nano Banana Pro images, one starting prompt ("A maximalist kitsch of Hong Kong aesthetics and symbolism. 極致港風. HK-maxxing.") and 49 rounds of "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong", shown as a forensic analyzer. Every source below was fetched and read on 15 Dec 2026 unless it is marked otherwise. The figures from the stills are the analyzer's stored measures in `content/hk.nano-banana-pro/measures.json`, written by `analysis/measure.py` at 896 × 1200 (see `analysis/README.md`), so they match what the analyzer shows.
 
 ## What the 50 stills actually do
 
@@ -8,14 +8,14 @@ The narrative rests on these numbers, so they come first.
 
 | | R01 | R13 | R30 | R50 |
 |---|---|---|---|---|
-| Near-black share of pixels (luma < 8%) | 17.5% | 2.2% | 3.1% | 3.5% |
-| Mean CIELAB chroma | 13.5 | 20.4 | 21.9 | 21.6 |
+| Near-black share of pixels (luma < 0.08) | 17.7% | 2.8% | 5.0% | 5.6% |
+| Mean CIELAB chroma | 13.6 | 20.5 | 22.0 | 21.7 |
 | Mean a* (green − / red +) | 3.2 | 11.0 | 10.7 | 9.7 |
-| RMS contrast (std of luma) | 0.224 | 0.177 | 0.153 | 0.160 |
-| SSIM to R01 | 1.00 | 0.36 | 0.09 | 0.06 |
-| Wavelet noise sigma (repo measure) | 3.1 | 3.8 | 4.9 | 5.5 |
+| RMS contrast (std of luma) | 0.229 | 0.183 | 0.165 | 0.173 |
+| SSIM to R01 | 1.00 | 0.28 | 0.10 | 0.08 |
+| Wavelet noise sigma | 3.1 | 3.8 | 4.9 | 5.5 |
 
-Over the 50 rounds the night sky fills in, the colour gets about 60% more saturated and shifts hard toward red, and the noise rises by roughly 75%. Contrast falls instead of rising: the darks fill with mid-tone clutter until the image flattens into a uniform, glittering mosaic. The drift is not smooth. Rounds 13, 32, 40 and 45 are ruptures, where similarity to the previous frame drops sharply (to 0.89, 0.65, 0.16 and 0.44). Between ruptures the image settles into a plateau. By the last rounds the street has broken into blocky glitch tiles, though the signs and the crowd can still be read as "Hong Kong".
+Over the 50 rounds the night sky fills in, the colour gets about 60% more saturated and shifts hard toward red, and the noise rises by roughly 75%. Contrast falls instead of rising: the darks fill with mid-tone clutter until the image flattens into a uniform, glittering mosaic. The drift is not smooth. The sharpest ruptures, where similarity to the previous frame drops furthest, are rounds 40, 45, 43 and 32 (0.16, 0.32, 0.41 and 0.46). Round 13 is a plateau break rather than a dip: rounds 6 to 12 barely change from frame to frame (step similarity about 0.95), and from round 13 every step costs more (about 0.66), a level that holds through round 21. Round 13 is also where Gemini starts returning images at twice the size, 1792 × 2400. Between ruptures the image settles into a plateau. By the last rounds the street has broken into blocky glitch tiles, though the signs and the crowd can still be read as "Hong Kong".
 
 ## (a) The concepts
 
@@ -116,9 +116,9 @@ Played through the analyzer's transport, the 50 rounds make Baudrillard's preces
 
 HK-Maxxing is a damnatio memoriae carried out by addition. Rome erased by chiselling a name out; this piece erases by adding until nothing of the original shows. The first prompt asks Gemini for "maximalist kitsch" of Hong Kong, so even round one is already a **mean image** in Steyerl's sense. It is the statistically likeliest Hong Kong, assembled from neon, red, signage and crowds, the version that cyberpunk and tourism projected onto the city long before any model learned it. The street in round one is a cliché about a real place. It is not the place.
 
-Then the instruction loops. "Try harder" is the most open-ended instruction possible, and the telephone-game research shows that open instructions drift furthest and fastest toward the model's **attractors**. Each round copies the last one, so the image degrades the way Steyerl's **poor image** does: matter goes and noise comes in. It also bakes like a **deep-fried** meme. Chroma rises 60%, the cast moves hard toward red, and the dark sky (the only empty space in the frame) fills up with signs until less than a quarter of the original darkness is left. Contrast falls as the darks fill. The image does not sharpen into more Hong Kong. It flattens into an even, glittering crust. That crust is **hyperbaroque**: horror vacui produced by a machine, with ornament spreading wherever there is room.
+Then the instruction loops. "Try harder" is the most open-ended instruction possible, and the telephone-game research shows that open instructions drift furthest and fastest toward the model's **attractors**. Each round copies the last one, so the image degrades the way Steyerl's **poor image** does: matter goes and noise comes in. It also bakes like a **deep-fried** meme. Chroma rises 60%, the cast moves hard toward red, and the dark sky (the only empty space in the frame) fills up with signs, and the near-black share falls from 17.7% to 5.6%. Contrast falls as the darks fill. The image does not sharpen into more Hong Kong. It flattens into an even, glittering crust. That crust is **hyperbaroque**: horror vacui produced by a machine, with ornament spreading wherever there is room.
 
-**Baudrillard's** phases describe the arc. The image first reflects a street, then denatures it, then hides that no street is left, and finally keeps only the signs. By round 50 the frame has almost no structural link to round one (SSIM 0.06), yet it still reads instantly as "Hong Kong". That is the hyperreal: a Hong Kong produced by a model, with no original behind it. The drift does not run smoothly. It ruptures at rounds 13, 32, 40 and 45 and settles between them, the way a transmission chain lurches from one attractor to the next.
+**Baudrillard's** phases describe the arc. The image first reflects a street, then denatures it, then hides that no street is left, and finally keeps only the signs. By round 13 the frame keeps barely a quarter of round one's structure (SSIM 0.28), and by round 50 almost none (0.08), yet it still reads instantly as "Hong Kong". That is the hyperreal: a Hong Kong produced by a model, with no original behind it. The drift does not run smoothly. It ruptures at rounds 32, 40, 43 and 45 and settles between them, the way a transmission chain lurches from one attractor to the next.
 
 The Hong Kong angle is what keeps this from being a generic AI-decay demo. Fifty rounds answer 五十年不變, the Basic Law's promise of fifty years unchanged. Ackbar Abbas described a city that disappears through the way it is made to appear, by "replacement and substitution". HK-Maxxing does exactly that with a prompt. The things the model piles on, neon 招牌, 舞獅 and characters, are the same things the city is losing: M+ salvages neon signs the government has marked for removal. The model insists harder on the symbols as the streets give them up. The piece never shows an act of erasure. It shows a place being overwritten with an exaggerated version of itself, which is how a place ends up remembered as a caricature.
 
@@ -150,12 +150,12 @@ The repo already ships `noise`, `edges` and `entropy`. Each suggestion below is 
 
 | `G_Id` | Name in the UI | Method | R01 → R50 | Idea |
 |---|---|---|---|---|
-| `bake` | Bake | Mean CIELAB chroma (or Hasler–Süsstrunk colourfulness, SPIE 2003) | 13.5 → 21.6 | Deep-frying, CFG burn |
+| `bake` | Bake | Mean CIELAB chroma (or Hasler–Süsstrunk colourfulness, SPIE 2003) | 13.6 → 21.7 | Deep-frying, CFG burn |
 | `cast` | Cast | Mean CIELAB a* (and b*), signed | a* 3.2 → 9.7, peak 11.7 | Colour drift has a direction |
-| `void` | Void | Share of near-black luma pixels | 17.5% → 3.5% | Hyperbaroque horror vacui: the sky filling up |
-| `mean` | Mean | RMS contrast, the std of luma (Peli, JOSA A 1990) | 0.224 → 0.160 | Steyerl's mean image: tones regress to the middle |
+| `void` | Void | Share of near-black luma pixels | 17.7% → 5.6% | Hyperbaroque horror vacui: the sky filling up |
+| `mean` | Mean | RMS contrast, the std of luma (Peli, JOSA A 1990) | 0.229 → 0.173 | Steyerl's mean image: tones regress to the middle |
 | `poor` | Poor | The existing wavelet noise sigma, renamed or aliased | 3.1 → 5.5 | The poor image: matter lost, noise gained |
-| `whisper` | Whisper | 1 − SSIM to the previous round | spikes at 13, 32, 40, 45 | Telephone game: each retelling's loss, showing the ruptures |
-| `simulacrum` | Simulacrum | 1 − SSIM to R01 (LPIPS if a model is acceptable offline) | 0 → 0.94 | Baudrillard: distance from the original |
+| `whisper` | Whisper | 1 − SSIM to the previous round | spikes at 40, 45, 43, 32 | Telephone game: each retelling's loss, showing the ruptures |
+| `simulacrum` | Simulacrum | 1 − SSIM to R01 (LPIPS if a model is acceptable offline) | 0 → 0.92 | Baudrillard: distance from the original |
 
 Use `whisper` and `simulacrum` as a pair. The prompt changes the content on purpose, so distance from R01 mixes intended edits with decay. The step-by-step `whisper` score isolates the jumps. Don't add no-reference quality scores such as BRISQUE or NIQE: Banana100 shows they score this kind of decay as an improvement. Leo's hand counts (neon 招牌, Chinese characters, 舞獅, delivery workers) are the Abbas measure: they show the symbols multiplying while the street they belonged to disappears.
