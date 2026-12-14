@@ -126,14 +126,17 @@ test.describe("@interrupt", () => {
     })
   })
 
-  // DV2, DV4: the chevron and the side pane slide on every press, from wherever they are.
+  // DV2, DV4: the chevron and the side pane slide on every press, from wherever they are. The key crosses the pane's
+  // width in 420 ms, so a pointer press mid-slide lifts off the key and makes no click; the five presses come from the
+  // keyboard on the focused key, and the last press, once it rests, from the pointer.
   test("the dev key pressed five times in a second ends with the pane in, the key on its edge, and once more ends out", async ({ page, open }) => {
     await open({ devmode: "true" })
     const key = page.getByRole("button", { name: "Developer mode" }).and(page.locator("[aria-pressed]"))
     const pane = page.locator('aside[data-dev="pane"]')
     const viewport = page.viewportSize()!
+    await key.focus()
     for (let i = 0; i < 5; i++) {
-      await key.click({ force: true })
+      await page.keyboard.press("Enter")
       await page.waitForTimeout(150)
     }
     await expect(key).toHaveAttribute("aria-pressed", "true")
@@ -143,7 +146,7 @@ test.describe("@interrupt", () => {
     const gap = async () => Math.round((await pane.boundingBox())!.x) - right((await key.boundingBox())!)
     await expect.poll(gap, "the key rides the pane's edge").toBeLessThanOrEqual(16)
     expect(await gap()).toBeGreaterThanOrEqual(0)
-    await key.click({ force: true })
+    await key.click()
     await expect(key).toHaveAttribute("aria-pressed", "false")
     await expect(pane).toBeHidden()
     await expect.poll(async () => viewport.width - right((await key.boundingBox())!), "the key back at the right edge").toBeLessThanOrEqual(16)
