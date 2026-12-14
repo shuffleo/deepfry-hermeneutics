@@ -1,0 +1,55 @@
+{
+  "name": "spec-01",
+  "repo": "https://github.com/shuding/spec-01",
+  "commit": "b8f91b6646d9280d9de8e0f5b2c6453cb4f237cb",
+  "license": "LICENSE",
+  "registry": "registry.json",
+  "dest": "src/kit",
+  "strip": "registry/hardware/",
+  "rewrite": { "@/registry/hardware/": "@/kit/" },
+  "items": [
+    "hardware",
+    "button",
+    "button-group",
+    "toolbar",
+    "display",
+    "lcd",
+    "tabs",
+    "bar-graph",
+    "page-wheel",
+    "slider",
+    "drawer",
+    "dialog",
+    "tooltip",
+    "scroll-area"
+  ],
+  "icon": {
+    "item": "icon",
+    "file": "ui/icon.tsx",
+    "map": {
+      "prev": "chevron_left",
+      "next": "chevron_right",
+      "chevron-down": "expand_more",
+      "info": "info",
+      "close": "close",
+      "plus": "add",
+      "minus": "remove",
+      "more": "more_horiz",
+      "check": "check",
+      "filter": "filter_list",
+      "erase": "ink_eraser"
+    }
+  },
+  "fonts": {
+    "item": "hardware",
+    "family": "Spec Mono",
+    "faces": "index.html",
+    "files": "public/fonts",
+    "to": "public/fonts",
+    "css": "fonts.css",
+    "importFrom": "ui/hardware.tsx",
+    "importAs": "@/kit/fonts.css",
+    "license": "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/ibmplexmono/OFL.txt",
+    "licenseAs": "OFL-SpecMono.txt"
+  }
+}

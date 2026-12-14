@@ -1,0 +1,13 @@
+name = "hk-maxxing"
+compatibility_date = "2026-12-14"
+workers_dev = true
+preview_urls = true
+# `wrangler preview` (Workers Builds' command for non-production branches) refuses to run without this block.
+previews = {}
+
+[build]
+command = "pnpm install --frozen-lockfile && pnpm build"
+
+[assets]
+directory = "./dist"
+not_found_handling = "single-page-application"

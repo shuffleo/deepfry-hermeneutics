@@ -1,0 +1,26 @@
+{
+  "noteKinds": [
+    {
+      "K_Id": "shown",
+      "K_Label": "Shown",
+      "K_Color": "#30a46c"
+    },
+    {
+      "K_Id": "absent",
+      "K_Label": "Absent",
+      "K_Color": "#f76b15"
+    }
+  ],
+  "notes": [
+    {"N_Id":"n001","N_At":"R01","N_Kind":"shown","N_Body":"Placeholder note for R01. Leo writes what this frame shows."},
+    {"N_Id":"n002","N_At":"R06","N_Kind":"absent","N_Body":"Placeholder note for R06. Leo writes what this frame leaves out."},
+    {"N_Id":"n003","N_At":"R11","N_Kind":"shown","N_Body":"Placeholder note for R11. Leo writes what this frame shows.","N_Area":{"x":0.5,"y":0.35,"r":0.16,"zoom":2.5}},
+    {"N_Id":"n004","N_At":"R16","N_Kind":"absent","N_Body":"Placeholder note for R16. Leo writes what this frame leaves out."},
+    {"N_Id":"n005","N_At":"R21","N_Kind":"shown","N_Body":"Placeholder note for R21. Leo writes what this frame shows."},
+    {"N_Id":"n006","N_At":"R26","N_Kind":"absent","N_Body":"Placeholder note for R26. Leo writes what this frame leaves out."},
+    {"N_Id":"n007","N_At":"R31","N_Kind":"shown","N_Body":"Placeholder note for R31. Leo writes what this frame shows."},
+    {"N_Id":"n008","N_At":"R36","N_Kind":"absent","N_Body":"Placeholder note for R36. Leo writes what this frame leaves out.","N_Area":{"x":0.3,"y":0.6,"r":0.2,"zoom":3}},
+    {"N_Id":"n009","N_At":"R41","N_Kind":"shown","N_Body":"Placeholder note for R41. Leo writes what this frame shows."},
+    {"N_Id":"n010","N_At":"R46","N_Kind":"absent","N_Body":"Placeholder note for R46. Leo writes what this frame leaves out."}
+  ]
+}

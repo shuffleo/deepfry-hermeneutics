@@ -1,0 +1,33 @@
+# AGENTS.md
+
+The plan is `planning/hk-maxxing-plan-2026-12.md`. Each PR builds one box of its Delivery section.
+
+## Commands
+
+- `pnpm check` runs everything CI runs: `tsc -b`, Vitest, the build, `pnpm size` and Playwright. It must be green before a push.
+- `pnpm dev` serves the editor with "Save as defaults" in the pane. `pnpm build && pnpm preview` serves what Pages serves, on port 4173.
+- `pnpm e2e --project "desktop-chromium:image"` runs one Playwright project. `PW_TAGS=@perf` opts into `@perf` (and `@flash`) specs; `PW_SHARD=1/3` shards.
+- `pnpm vendor`, `pnpm icons` and `pnpm fonts` regenerate vendored files from their pinned sources. `pnpm settings:import <file>` lands a settings file exported from the pane.
+
+## Libraries
+
+- ui-sdk: read `node_modules/@ui-sdk/react/docs/llms.txt` before using a component. Parts are unstyled; the kit styles them through `data-kit` attributes.
+- The kit in `src/kit/` is vendored from spec-01 by `scripts/vendor.ts`. Never edit it; change `scripts/vendor/spec-01.json` and run `pnpm vendor`. `src/kit/VENDOR.md` lists what changed from upstream.
+- Icons are Material Symbols Outlined, weight 300, optical size 24, drawn at 24 px. Add a name to `src/app/icons/icons.json` and run `pnpm icons`. A kit icon name needs an entry in the vendor file's `icon.map`.
+
+## Seams
+
+Parallel PRs add files instead of editing shared lists. Each collector validates its files at startup and in `src/app/parts.test.ts`.
+
+- `src/app/transport/*.tsx` export `part: { slot: "start" | "center" | "end", order, Component }`.
+- `src/app/stage/*.tsx` export `part: { slot: "image" | "stage", order, Component }`.
+- `src/app/keys/*.{ts,tsx}` export `part: { order, Component }`, where the component registers shortcuts and renders nothing.
+- `src/settings/wired/*.ts` export `wired: SettingKey[]`. Every decision row is registered in `src/settings/registry.ts` with its default in `defaults.json`; a PR makes a row live in the pane by listing it here, never by editing the registry side by side.
+
+## Rules
+
+- `src/model` and `src/settings` run in Node too (the dev server, scripts, Playwright), so they import each other by relative path with the `.ts` extension, never through `@/`.
+- `src/dev/flag.ts` is the only developer mode file in the first chunk. Everything else in `src/dev` loads lazily behind `?devmode=true`; `pnpm size` and `@devmode` fail otherwise.
+- Data fields use short entity prefixes, as in `V_Rounds`, `F_Prompt`, `N_At` and `S_Conf`.
+- Switches over unions end in `unreachable(x)` from `src/model/unreachable.ts`.
+- Specs come first. Expected values come from the requirements, the registry or the manifest, not from the code under test.
