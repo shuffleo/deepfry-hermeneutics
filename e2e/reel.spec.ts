@@ -55,7 +55,7 @@ test.describe("@demo @reel", () => {
     })
     const r = await landed(page, tl, browserName === "webkit" ? SETTLE_MS.webkit : SETTLE_MS.default)
     expect(r, "the flick carried the reel several frames on").toBeGreaterThan(5)
-    expect(await e.last()).toMatchObject({ source: "still", shown: startOf(tl, r) })
+    await expect.poll(() => e.last(), { message: "the landing crossfades to the frame's still" }).toMatchObject({ source: "still", shown: startOf(tl, r) })
   })
 
   test("a touch during playback takes over, and playback resumes after the settle", async ({ page, demo }, info) => {

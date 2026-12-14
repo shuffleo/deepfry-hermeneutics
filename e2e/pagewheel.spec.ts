@@ -56,8 +56,12 @@ test.describe("@pagewheel", () => {
       expect(seek, "a tap is a seek").toMatchObject({ at: startOf(tl, want) })
       const presented = await e.presented()
       const still = presented.find((f) => f.source === "still" && f.layers.length === 1 && f.layers[0]!.round === want)!
-      // Software WebKit on CI draws about once a second; the time to the still is the devices' and the other engines' to show.
-      if (!webkit) expect(still.ts - seek!.ts, `R${want}: tap to the still alone on the stage, ms`).toBeLessThanOrEqual(fadeMs + 50)
+      const fading = presented.find((f) => f.source === "blend")!
+      const after = presented.find((f) => f.ts >= fading.ts + fadeMs)
+      expect(after, `R${want}: the first frame drawn image.fadeMs into the crossfade`).toMatchObject({ source: "still", layers: [{ round: want, weight: 1 }] })
+      // Software Firefox and WebKit draw 1 to 30 frames a second here, so the time to the still on screen is Chromium's
+      // to show and the devices'.
+      if (browserName === "chromium") expect(still.ts - seek!.ts, `R${want}: tap to the still alone on the stage, ms`).toBeLessThanOrEqual(fadeMs + 50)
       expect(presented.some((f) => f.source === "thumb"), "no thumb drawn for a page tap").toBe(false)
 
       const { tier } = (await e.stage())!
