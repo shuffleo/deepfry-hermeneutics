@@ -67,7 +67,8 @@ jobs:
           key: ${{ needs.media.outputs.cache-key }}
           fail-on-cache-miss: true
       - run: pnpm exec playwright install --with-deps chromium webkit firefox
-      - run: pnpm check
+      # Headless Firefox still needs an X display for a GL context, and so for WebGL2, which three.js needs.
+      - run: xvfb-run -a pnpm check
         env:
           PW_SHARD: ${{ matrix.shard }}
       - if: failure()
