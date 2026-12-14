@@ -59,6 +59,8 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
   const { manifest, tl, settings } = deps
   const mode = manifest.view.V_Mode
   const last = rounds(tl)
+  // An opaque context reads black until its first draw, so the stage's poster shows until then.
+  canvas.style.visibility = "hidden"
   const base = createBasePass(canvas)
   const meter = createFrameMeter()
   const counts = { underruns: 0, blank: 0, waiting: 0, stalled: 0, refusedBlobs: 0, contextLosses: 0, droppedFrom: 0 }
@@ -196,6 +198,7 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
       resize()
     }
     base.draw(frame.pass)
+    if (!shown) canvas.style.visibility = ""
     shown = frame
     presented.push({ requested, shown: frame.shown, source: frame.source, ts: now })
     if (presented.length > PRESENTED_MAX) presented = presented.slice(-PRESENTED_MAX / 2)
@@ -294,6 +297,7 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
       videos.remove()
       media.dispose()
       base.dispose()
+      canvas.style.visibility = ""
     },
   }
 }

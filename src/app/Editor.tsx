@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, type CSSProperties, type ReactNode, type RefObject } from "react"
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react"
 import { createPlayer } from "@/engine/engine"
 import type { Player } from "@/engine/player"
+import { decodePoster, posterOf } from "@/engine/poster"
 import { Hardware } from "@/kit/ui/hardware"
 import { buildTimeline } from "@/model/timeline"
 import type { ViewManifest } from "@/model/types"
@@ -17,10 +18,30 @@ import { Transport } from "./transport/Transport"
 import { useLayoutClass } from "./useLayoutClass"
 import { useView } from "./view"
 
+// How long the editor waits on the stage's poster before it shows anyway.
+const POSTER_WAIT_MS = 1000
+
+// The editor shows once the stage's poster has decoded, so its first paint has the picture on the stage, not the
+// screen's black.
+function usePosterReady(manifest: ViewManifest | null, player: Player | null) {
+  const poster = manifest && player ? posterOf(manifest, player.snapshot().at) : null
+  const [decoded, setDecoded] = useState<string | null>(null)
+  useEffect(() => {
+    if (!poster) return
+    let live = true
+    void decodePoster(poster, POSTER_WAIT_MS).then(() => live && setDecoded(poster))
+    return () => {
+      live = false
+    }
+  }, [poster])
+  return poster === undefined || decoded === poster
+}
+
 export default function Editor() {
   const view = useView(location.search)
   const manifest = view.status === "ready" ? view.view.manifest : null
   const player = useMemo(() => manifest && createPlayer(manifest), [manifest])
+  const posterReady = usePosterReady(manifest, player)
   switch (view.status) {
     case "loading":
       return <Shell />
@@ -31,7 +52,7 @@ export default function Editor() {
         </Shell>
       )
     case "ready":
-      return <EditorView manifest={view.view.manifest} player={player!} />
+      return posterReady ? <EditorView manifest={view.view.manifest} player={player!} /> : <Shell />
     default:
       return unreachable(view)
   }
