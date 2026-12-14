@@ -278,6 +278,8 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
       if (snap === drawn && !dirty && !pending && !fading && !leavingByScrub && !(thumbed && !standIn)) return
       drawn = snap
       dirty = false
+      // A settle wants its frame's still next, as a tap does, whatever brought it there.
+      if (settled && !playing && media.still(anchor.round)?.tier !== "stage") media.jump(anchor.round)
       // Settled on a still, the clip leaving it loads, so Play starts on video.
       if (s1 && settled && !playing && anchor.round < last) s1.prepare(anchor.round - 1)
       const fromVideo = !!s1 && !settled && !(playing && skimming) && !fast
