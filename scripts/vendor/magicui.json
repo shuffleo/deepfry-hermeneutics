@@ -1,0 +1,22 @@
+{
+  "kind": "files",
+  "name": "magicui",
+  "repo": "https://github.com/magicuidesign/magicui",
+  "commit": "56da040f33c58a697d7c39bff9ea1d5eb50646d3",
+  "license": "LICENSE.md",
+  "dest": "src/vendor/magicui",
+  "rewrite": {
+    "@/lib/utils": "@/vendor/cn"
+  },
+  "files": {
+    "apps/www/registry/magicui/progressive-blur.tsx": "progressive-blur.tsx"
+  },
+  "patches": [
+    {
+      "file": "progressive-blur.tsx",
+      "why": "Leaves out the Next.js `\"use client\"` directive, which Vite drops with a warning.",
+      "from": "\"use client\"\n\n",
+      "to": ""
+    }
+  ]
+}

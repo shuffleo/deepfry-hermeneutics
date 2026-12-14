@@ -1,0 +1,39 @@
+/* ST8: the inspected label's boxes in its color, with a chip naming the label at each box's corner. */
+[data-part="box-layer"] {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+[data-part="boxes"] {
+  position: absolute;
+  inset: 0;
+
+  & svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  & rect {
+    fill: var(--box);
+    stroke: var(--box);
+  }
+}
+
+/* Its height is CHIP_H in Boxes.tsx. */
+[data-part="chip"] {
+  position: absolute;
+  box-sizing: border-box;
+  height: 18px;
+  padding: 0 5px;
+  overflow: hidden;
+  border-radius: 0 0 4px 0;
+  background: var(--box);
+  color: var(--box-ink);
+  font: 500 11px/18px var(--sans, system-ui);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
