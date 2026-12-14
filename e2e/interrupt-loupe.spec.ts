@@ -1,0 +1,147 @@
+import type { Page } from "@playwright/test"
+import { DEFAULTS } from "../src/settings/file"
+import { expect, test } from "./fixtures"
+import { engine } from "./probes/engine"
+import { imageBox, lens, loupeKey, magnifier, motionEngines, onImage, waitHidden, waitShown } from "./probes/loupe"
+
+const IN_MS = DEFAULTS["loupe.inMs"]
+const OUT_MS = DEFAULTS["loupe.outMs"]
+
+// The lens's scale on every frame from now until stop().
+async function traceScale(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { __scales?: (number | null)[]; __tracing?: boolean }
+    w.__scales = []
+    w.__tracing = true
+    const tick = () => {
+      if (!w.__tracing) return
+      w.__scales!.push(window.__hkEngine!.overlays().lens?.scale ?? null)
+      requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+  })
+  return () =>
+    page.evaluate(() => {
+      const w = window as unknown as { __scales?: (number | null)[]; __tracing?: boolean }
+      w.__tracing = false
+      return w.__scales!
+    })
+}
+
+// The end state: shown at full size or gone, nothing inert, the key's pressed state matching, and focus where the
+// last input put it.
+async function rests(page: Page, shown: boolean, focus: "key" | "loupe" | null) {
+  if (shown) await waitShown(page)
+  else await waitHidden(page)
+  await expect(loupeKey(page)).toHaveAttribute("aria-pressed", String(shown))
+  await expect(magnifier(page)).toHaveCount(shown ? 1 : 0)
+  expect(await page.locator("[inert]").count(), "nothing left inert").toBe(0)
+  if (focus === "key") await expect(loupeKey(page)).toBeFocused()
+  if (focus === "loupe") await expect(magnifier(page)).toBeFocused()
+}
+
+test.describe("@interrupt", () => {
+  test.beforeEach(motionEngines)
+
+  test("the key reversed halfway through the scale-in scales it back out from where it was", async ({ page, open }) => {
+    await open()
+    await engine(page).ready()
+    const key = loupeKey(page)
+    const stop = await traceScale(page)
+    await key.click()
+    await page.waitForTimeout(IN_MS / 2)
+    await key.click({ force: true })
+    await rests(page, false, "key")
+    const scales = (await stop()).filter((s): s is number => s !== null)
+    const peak = scales.indexOf(Math.max(...scales))
+    expect(scales[peak], "it never reached full size").toBeLessThan(1.2)
+    const falling = scales.slice(peak)
+    for (let i = 1; i < falling.length; i++) expect(falling[i], "it scales out from where it stood, without a jump back").toBeLessThanOrEqual(falling[i - 1]! + 1e-9)
+  })
+
+  test("the key reversed halfway through the scale-out scales it back in to full size", async ({ page, open }) => {
+    await open()
+    await engine(page).ready()
+    const key = loupeKey(page)
+    await key.click()
+    await waitShown(page)
+    await key.click()
+    await page.waitForTimeout(OUT_MS / 2)
+    const mid = (await lens(page))?.scale ?? 0
+    await key.click({ force: true })
+    expect((await lens(page))?.scale ?? 0, "it turns from where it was").toBeGreaterThanOrEqual(mid - 0.35)
+    await rests(page, true, "key")
+  })
+
+  test("five presses of the loupe key in one second end where the last one says", async ({ page, open }) => {
+    await open()
+    await engine(page).ready()
+    const key = loupeKey(page)
+    for (let i = 0; i < 5; i++) {
+      await key.click({ force: true })
+      await page.waitForTimeout(150)
+    }
+    await rests(page, true, "key")
+    await key.click({ force: true })
+    await rests(page, false, "key")
+  })
+
+  test("Esc halfway through the scale-in hides it and gives focus back to the loupe key", async ({ page, open }) => {
+    await open()
+    await engine(page).ready()
+    await page.keyboard.press("l")
+    await expect(magnifier(page)).toBeFocused()
+    await page.waitForTimeout(IN_MS / 2)
+    await page.keyboard.press("Escape")
+    await rests(page, false, "key")
+  })
+
+  test("a click on the image while it scales out brings it back there", async ({ page, open }) => {
+    await open()
+    await engine(page).ready()
+    await page.keyboard.press("l")
+    await waitShown(page)
+    await page.keyboard.press("l")
+    await page.waitForTimeout(OUT_MS / 2)
+    const p = onImage(await imageBox(page), { x: 0.25, y: 0.3 })
+    await page.mouse.click(p.x, p.y)
+    await waitShown(page, { x: 0.25, y: 0.3 })
+    await rests(page, true, null)
+  })
+
+  test("Play during the scale-in leaves it scaling in to full size while playback starts", async ({ page, open }) => {
+    await open()
+    const e = engine(page)
+    await e.ready()
+    await loupeKey(page).click()
+    await page.waitForTimeout(IN_MS / 4)
+    const play = page.getByRole("button", { name: "Play" })
+    await play.click({ force: true })
+    await rests(page, true, null)
+    await expect(play).toHaveAttribute("aria-pressed", "true")
+    await expect.poll(async () => (await e.position()).tag).toBe("playing")
+    await play.click()
+  })
+
+  test("the pointer in and out while the + label eases leaves it where the last move put it", async ({ page, settings }) => {
+    await settings({ "delight.plusCursor": true }, { tools: false })
+    await engine(page).ready()
+    const label = page.locator('[data-part="plus-label"]')
+    const b = await imageBox(page)
+    const inside = onImage(b, { x: 0.4, y: 0.5 })
+    const outside = { x: b.x + b.width / 2, y: b.y - 60 }
+    await page.mouse.move(inside.x, inside.y, { steps: 3 })
+    await page.mouse.move(outside.x, outside.y)
+    await page.mouse.move(inside.x + 20, inside.y + 10)
+    await page.waitForTimeout(DEFAULTS["delight.plusLagMs"] * 3)
+    await expect(label).toBeVisible()
+    expect(await label.evaluate((el) => getComputedStyle(el).opacity)).toBe("1")
+    const box = (await label.boundingBox())!
+    expect(Math.abs(box.x - (inside.x + 20 + DEFAULTS["delight.plusOffsetPx"])), "settled on the last pointer").toBeLessThanOrEqual(1)
+
+    await page.mouse.move(inside.x - 30, inside.y)
+    await page.mouse.move(outside.x, outside.y)
+    await page.waitForTimeout(DEFAULTS["delight.plusLagMs"])
+    await expect(label).toBeHidden()
+  })
+})
