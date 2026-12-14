@@ -38,8 +38,6 @@ describe("the intro's Theatre sheet", () => {
 
   it("keeps every duration and share in range", () => {
     const t = staticTurn()
-    expect(t.sendMs).toBeGreaterThan(0)
-    expect(t.sendMs).toBeLessThanOrEqual(2000)
     expect(t.bandShare).toBeGreaterThan(0)
     expect(t.bandShare).toBeLessThanOrEqual(0.5)
   })

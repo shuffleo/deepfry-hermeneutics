@@ -1,5 +1,5 @@
 import { DEFAULTS } from "@/settings/file"
-import { GLIDE_TURNS_PER_S, glideStep, smearOf, speedOf, warpOf } from "./speed"
+import { GLIDE, GLIDE_TURNS_PER_S, glideStep, smearOf, speedOf, warpOf } from "./speed"
 
 const FROM = DEFAULTS["intro.speedFrom"]
 const TOP = 1000 / DEFAULTS["intro.minIntervalMs"]
@@ -41,23 +41,37 @@ describe("speed (IN21)", () => {
     expect(warpOf(speedOf(50, TOP, off), WARP)).toEqual({ scaleY: 1, skewY: -0 })
   })
 
-  it("glides at most GLIDE_TURNS_PER_S, and skips a whole turn when more than one behind", () => {
+  it("glides into the next turn from rest and comes to rest on it, never faster than GLIDE_TURNS_PER_S", () => {
     const frame = 1000 / 60
-    expect(glideStep(3, 4, frame)).toEqual({ at: 3 + GLIDE_TURNS_PER_S / 60, skipped: false })
-    expect(glideStep(3.99, 4, frame)).toEqual({ at: 4, skipped: false })
-    const skip = glideStep(3, 5.5, frame)
-    expect(skip.skipped).toBe(true)
-    expect(skip.at).toBeCloseTo(5 + GLIDE_TURNS_PER_S / 60)
-    // At IN12's floor a round comes every 200 ms: the glide keeps within a turn of the newest and never runs faster.
-    let at = 7
+    let g = { at: 4, speed: 0 }
+    const speeds: number[] = []
+    for (let t = 0; t < 3000 && g.at < 5; t += frame) {
+      const next = glideStep(g, 5, frame)
+      expect(next.skipped).toBe(0)
+      speeds.push(((next.glide.at - g.at) * 1000) / frame)
+      g = next.glide
+    }
+    expect(g).toEqual({ at: 5, speed: 0 })
+    expect(speeds[0]).toBeLessThanOrEqual(GLIDE.accel * (frame / 1000) + 1e-9)
+    expect(Math.max(...speeds)).toBeLessThanOrEqual(GLIDE_TURNS_PER_S + 1e-9)
+    expect(speeds.length * frame, "a turn takes about half a second").toBeLessThan(1000)
+  })
+
+  it("skips whole turns when more than one behind, and keeps within a turn of the fastest rounds", () => {
+    const frame = 1000 / 60
+    const skip = glideStep({ at: 3, speed: GLIDE_TURNS_PER_S }, 5.5, frame)
+    expect(skip.skipped).toBe(2)
+    expect(skip.glide.at).toBeCloseTo(5 + GLIDE_TURNS_PER_S / 60)
+    // At IN12's floor a round comes every 200 ms.
+    let g = { at: 7, speed: 0 }
     let target = 7
     let most = 0
     for (let t = 0; t < 10_000; t += frame) {
       if (Math.floor(t / 200) !== Math.floor((t - frame) / 200)) target++
-      const next = glideStep(at, target, frame)
-      if (!next.skipped) most = Math.max(most, ((next.at - at) * 1000) / frame)
-      at = next.at
-      expect(target - at).toBeLessThanOrEqual(1 + 1e-9)
+      const next = glideStep(g, target, frame)
+      most = Math.max(most, ((next.glide.at - g.at - next.skipped) * 1000) / frame)
+      g = next.glide
+      expect(target - g.at).toBeLessThanOrEqual(1 + 1e-9)
     }
     expect(most).toBeLessThanOrEqual(GLIDE_TURNS_PER_S + 1e-9)
   })

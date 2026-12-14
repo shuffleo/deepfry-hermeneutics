@@ -37,15 +37,30 @@ export function warpOf(speed: number, w: { stretchMax: number; leanMax: number }
   return { scaleY: 1 + (w.stretchMax - 1) * s, skewY: -w.leanMax * s }
 }
 
-// One frame of the glide, in turns: the thread runs toward the newest turn at `cap` turns a second, and when it is
-// more than a turn behind it skips one turn at once.
-export function glideStep(at: number, target: number, dtMs: number, cap = GLIDE_TURNS_PER_S): { at: number; skipped: boolean } {
-  let skipped = false
-  let next = at
-  while (target - next > 1) {
-    next += 1
-    skipped = true
+// The glide, in turns: where the thread is, counting the newest turn's resting place as its round, and how fast it runs.
+export type Glide = { at: number; speed: number }
+export const GLIDE = {
+  cap: GLIDE_TURNS_PER_S,
+  // It slows into the newest turn at this many turns a second for each turn it has left, never under `least`.
+  gain: 6,
+  least: 0.4,
+  // Turns a second gained or lost in a second.
+  accel: 16,
+}
+
+// One frame of the glide: the thread runs toward the newest turn at most `cap` turns a second, and when it is more than
+// a turn behind it skips whole turns at once, `skipped` of them.
+export function glideStep(g: Glide, target: number, dtMs: number, o = GLIDE): { glide: Glide; skipped: number } {
+  const dt = Math.max(0, dtMs) / 1000
+  let at = g.at
+  let skipped = 0
+  while (target - at > 1) {
+    at += 1
+    skipped++
   }
-  next = Math.min(target, next + (cap * Math.max(0, dtMs)) / 1000)
-  return { at: next, skipped }
+  const left = target - at
+  const want = left <= 0 ? 0 : Math.min(o.cap, Math.max(o.least, left * o.gain))
+  const speed = Math.min(g.speed + o.accel * dt, Math.max(g.speed - o.accel * dt, want))
+  at = Math.min(target, at + speed * dt)
+  return { glide: { at, speed: at >= target ? 0 : speed }, skipped }
 }

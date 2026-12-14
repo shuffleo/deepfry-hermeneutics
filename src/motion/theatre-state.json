@@ -4,15 +4,12 @@
       "staticOverrides": {
         "byObject": {
           "turn": {
-            "sendMs": 420,
-            "sendEase": "power3.out",
             "revealEase": "power1.inOut",
             "bandShare": 0.18
           },
           "ramp": {
             "holdMs": 600,
-            "pressMs": 140,
-            "flipMs": 160
+            "pressMs": 140
           }
         }
       },

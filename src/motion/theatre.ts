@@ -4,18 +4,18 @@ import committed from "./theatre-state.json" with { type: "json" }
 export const EASES = ["none", "power1.out", "power2.out", "power3.out", "power1.inOut", "power2.inOut", "sine.inOut", "expo.out"] as const
 export type Ease = (typeof EASES)[number]
 
-// A turn of the conversation: the sent prompt's move from the composer into the thread, which carries the thread
-// with it, and the develop's sweep down the image under a soft edge `bandShare` of its height.
-export type Turn = { sendMs: number; sendEase: Ease; revealEase: Ease; bandShare: number }
+// A turn of the conversation: the develop's sweep down the image under a soft edge `bandShare` of its height. The sent
+// prompt's move into the thread is IN17's, in the pane.
+export type Turn = { revealEase: Ease; bandShare: number }
 
 // The Theatre object's defaults. theatre-state.json, exported from the studio, overrides them.
-export const TURN: Turn = { sendMs: 420, sendEase: "power3.out", revealEase: "power1.inOut", bandShare: 0.18 }
+export const TURN: Turn = { revealEase: "power1.inOut", bandShare: 0.18 }
 
 // IN8's speed ramp, keyed by round on the sheet's sequence, whose positions are rounds: the beat from an auto round's
 // prompt being ready to its send, which IN12 floors, and its develop's length. Held flat: the hold after round 50
-// develops, the auto-tap's press on Send, and the round counter's flip.
-export type Ramp = { intervalMs: number; revealMs: number; holdMs: number; pressMs: number; flipMs: number }
-export const RAMP: Ramp = { intervalMs: 500, revealMs: 700, holdMs: 600, pressMs: 140, flipMs: 160 }
+// develops, and the auto-tap's press on Send.
+export type Ramp = { intervalMs: number; revealMs: number; holdMs: number; pressMs: number }
+export const RAMP: Ramp = { intervalMs: 500, revealMs: 700, holdMs: 600, pressMs: 140 }
 const SEQUENCED = ["intervalMs", "revealMs"] as const satisfies readonly (keyof Ramp)[]
 
 type Keyframe = { id: string; position: number; value: unknown; handles: readonly [number, number, number, number]; connectedRight: boolean; type?: "bezier" | "hold" }
@@ -129,8 +129,6 @@ export function loadTheatre(): Promise<IntroTheatre> {
     const eases = Object.fromEntries(EASES.map((e) => [e, e])) as Record<Ease, Ease>
     const sheet = project.sheet("Intro")
     const turn = sheet.object("turn", {
-      sendMs: core.types.number(TURN.sendMs, { range: [0, 2000] }),
-      sendEase: core.types.stringLiteral(TURN.sendEase, eases),
       revealEase: core.types.stringLiteral(TURN.revealEase, eases),
       bandShare: core.types.number(TURN.bandShare, { range: [0, 0.5] }),
     })
@@ -140,7 +138,6 @@ export function loadTheatre(): Promise<IntroTheatre> {
       revealMs: core.types.number(RAMP.revealMs, { range: [0, 3000] }),
       holdMs: core.types.number(RAMP.holdMs, { range: [0, 3000] }),
       pressMs: core.types.number(RAMP.pressMs, { range: [0, 500] }),
-      flipMs: core.types.number(RAMP.flipMs, { range: [0, 500] }),
     })
     await project.ready
     live = {

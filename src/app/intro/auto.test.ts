@@ -32,7 +32,7 @@ const FIXTURE: TheatreState = {
 }
 
 const RAMP = rampFrom(FIXTURE)
-const CONFIG: CadenceConfig = { first: 3, last: 50, minIntervalMs: 200, still: false }
+const CONFIG: CadenceConfig = { first: 3, last: 50, minIntervalMs: 200, still: false, thinkMs: 0 }
 
 // A clock the test moves by hand, and a Cadence on it. Its sends and reveals land in `log`. Unless told to wait, each
 // image has decoded and Theatre has loaded from the start, each send's rise lands at once with the next prompt whole
@@ -144,6 +144,28 @@ describe("the automatic rounds' cadence", () => {
     const h = harness({ ...CONFIG, still: true })
     h.run(120_000)
     for (const [r, gap] of gaps(h.log.sent)) expect(gap, `round ${r}`).toBe(STILL_INTERVAL_MS)
+  })
+
+  it("thinks for intro.thinkAutoMs between each send landing and its develop, and never sends sooner for it", () => {
+    const thinkMs = 200
+    const h = harness({ ...CONFIG, thinkMs })
+    h.run(120_000)
+    for (let r = 3; r <= 50; r++) expect(h.log.revealed.get(r)!.at - h.log.sent.get(r)!, `round ${r}`).toBe(thinkMs)
+    for (const [r, gap] of gaps(h.log.sent)) {
+      expect(gap, `round ${r}`).toBeGreaterThanOrEqual(Math.max(CONFIG.minIntervalMs, Math.round(RAMP(r).intervalMs)))
+      expect(h.log.sent.get(r)!, `round ${r} waits for round ${r - 1}'s develop`).toBeGreaterThanOrEqual(h.log.revealed.get(r - 1)!.at)
+    }
+    expect(h.log.done).not.toBeNull()
+  })
+
+  it("develops nothing more once stopped mid-thought", () => {
+    const h = harness({ ...CONFIG, thinkMs: 200 })
+    h.run(1000)
+    expect(h.log.sent.has(3)).toBe(true)
+    expect(h.log.revealed.has(3)).toBe(false)
+    h.cadence.stop()
+    h.run(60_000)
+    expect(h.log.revealed.size).toBe(0)
   })
 
   it("sends nothing more once stopped", () => {
