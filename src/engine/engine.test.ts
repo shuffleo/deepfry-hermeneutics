@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 import { hkManifest } from "@/model/fixtures"
+import { ms, round } from "@/model/types"
 import { createSettingsStore } from "@/settings/store"
 import type { Clock } from "./clock"
 import { createPlayer } from "./engine"
@@ -30,13 +31,13 @@ function fakeClock(frameMs = 1000 / 60) {
   return { clock, advance, pending: () => queued.length }
 }
 
-function setup() {
+function setup({ reducedMotion = false } = {}) {
   const fake = fakeClock()
   const settings = createSettingsStore({ devmode: false })
-  const player = createPlayer(hkManifest, { clock: fake.clock, settings })
+  const player = createPlayer(hkManifest, { clock: fake.clock, settings, reducedMotion: () => reducedMotion })
   const events: TransportEvent[] = []
   player.onTransport((e) => events.push(e))
-  return { ...fake, player, events }
+  return { ...fake, player, events, settings }
 }
 
 describe("the player", () => {
@@ -121,5 +122,102 @@ describe("the player", () => {
       { type: "play", at: 4500, anchor: { round: 2, pos: 0.5 }, rate: 1 },
       { type: "ended", at: 147_000, anchor: { round: 50, pos: 0 }, rate: 0 },
     ])
+  })
+
+  it("brackets a tap's fast scrub and a drag with scrub-start and scrub-end, and playback carries on through them", () => {
+    const { player, advance, events } = setup()
+    player.send({ type: "PLAY" })
+    advance(1000)
+    player.send({ type: "TAP", to: round(5) })
+    advance(1000)
+    expect(player.snapshot().state.tag).toBe("playing")
+    player.send({ type: "PAUSE" })
+    player.send({ type: "SCRUB_START", via: "drag" })
+    player.send({ type: "SCRUB_MOVE", at: ms(20_000) })
+    player.send({ type: "SCRUB_END" })
+    advance(1000)
+    expect(events.map((e) => e.type)).toEqual(["play", "scrub-start", "scrub-end", "pause", "scrub-start", "scrub-end"])
+    expect(events[1]).toMatchObject({ at: 1000, rate: 0 })
+    expect(events[2]).toMatchObject({ at: 12_000, anchor: { round: 5, pos: 0 }, rate: 1 })
+    expect(events.at(-1)).toMatchObject({ at: 21_000, rate: 0 })
+  })
+
+  it("cuts a tap to its frame under reduced motion", () => {
+    const { player } = setup({ reducedMotion: true })
+    player.send({ type: "TAP", to: round(37) })
+    expect(player.snapshot()).toEqual({ state: { tag: "paused", at: 108_000 }, at: 108_000 })
+  })
+})
+
+describe("the skim", () => {
+  it("shows the frame under the pointer beside the playhead, and no skim event changes PlayerState", () => {
+    const { player, advance } = setup()
+    player.send({ type: "TAP", to: round(4) })
+    advance(1000)
+    const state = player.snapshot().state
+    player.send({ type: "SKIM", at: ms(10_400) })
+    expect(player.snapshot()).toEqual({ state, at: 9000, skim: { tag: "on", at: 10_400 } })
+    player.send({ type: "SKIM", at: ms(30_000) })
+    expect(player.snapshot().skim).toEqual({ tag: "on", at: 30_000 })
+    player.send({ type: "SKIM_LEAVE" })
+    advance(1000)
+    expect(player.snapshot().state).toBe(state)
+    expect(player.snapshot().at).toBe(9000)
+  })
+
+  it("fades back to the playhead over skim.leaveMs, and cuts instead under reduced motion", () => {
+    const { player, advance, settings } = setup()
+    const leaveMs = settings.get()["skim.leaveMs"]
+    player.send({ type: "SKIM", at: ms(10_400) })
+    advance(100)
+    player.send({ type: "SKIM_LEAVE" })
+    expect(player.snapshot().skim).toEqual({ tag: "leaving", from: 10_400, startedAt: 100 })
+    advance(leaveMs - 1)
+    expect(player.snapshot().skim?.tag).toBe("leaving")
+    advance(1)
+    expect(player.snapshot().skim).toBeUndefined()
+
+    const reduced = setup({ reducedMotion: true }).player
+    reduced.send({ type: "SKIM", at: ms(10_400) })
+    reduced.send({ type: "SKIM_LEAVE" })
+    expect(reduced.snapshot().skim).toBeUndefined()
+  })
+
+  it("keeps playing underneath a skim, and stays off during playback when skim.whilePlaying is off", () => {
+    const { player, advance, settings } = setup()
+    player.send({ type: "PLAY" })
+    player.send({ type: "SKIM", at: ms(60_000) })
+    advance(1000)
+    expect(player.snapshot()).toMatchObject({ at: 1000, skim: { tag: "on", at: 60_000 } })
+    player.send({ type: "SKIM_LEAVE" })
+    settings.set("skim.whilePlaying", "off")
+    player.send({ type: "SKIM", at: ms(60_000) })
+    expect(player.snapshot().skim).toBeUndefined()
+  })
+
+  it("commits on a click: the playhead takes the skim position and settles on the nearest frame", () => {
+    const { player, advance, settings } = setup()
+    player.send({ type: "SKIM", at: ms(10_400) })
+    player.send({ type: "SEEK", at: ms(10_400) })
+    expect(player.snapshot()).toMatchObject({ at: 10_400, state: { tag: "settling", to: 9000 } })
+    expect(player.snapshot().skim).toBeUndefined()
+    advance(settings.get()["scrub.settleMs"])
+    expect(player.snapshot()).toEqual({ state: { tag: "paused", at: 9000 }, at: 9000 })
+  })
+
+  it("plays from the skimmer on Play", () => {
+    const { player, advance } = setup()
+    player.send({ type: "SKIM", at: ms(10_400) })
+    player.send({ type: "PLAY" })
+    expect(player.snapshot().skim).toBeUndefined()
+    advance(1000)
+    expect(player.snapshot()).toMatchObject({ state: { tag: "playing" }, at: 11_400 })
+  })
+
+  it("ends when a drag starts on the strip", () => {
+    const { player } = setup()
+    player.send({ type: "SKIM", at: ms(10_400) })
+    player.send({ type: "SCRUB_START", via: "drag" })
+    expect(player.snapshot().skim).toBeUndefined()
   })
 })

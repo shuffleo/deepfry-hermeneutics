@@ -22,6 +22,7 @@ const cfg: PlayerConfig = {
   maxRate: 8,
   rampMs: 1500,
   release: "next",
+  reducedMotion: false,
 }
 const ctx = { tl, cfg }
 
@@ -105,6 +106,57 @@ describe("PlayerState", () => {
     expect(s).toMatchObject({ tag: "settling", resume: false })
     expect(s.tag === "settling" && s.to % 3000).toBe(0)
     expect(s.tag === "settling" && s.to > at).toBe(true)
+  })
+
+  it("retargets a tap during a scrub from where the scrub has reached", () => {
+    const first = player({ tag: "paused", at: ms(0) }, { type: "TAP", to: round(11), now: 0 }, ctx)
+    expect(first).toMatchObject({ tag: "settling", to: 30_000, durationMs: 300 })
+    const reached = positionOf(first, 150, ctx)
+    const second = player(first, { type: "TAP", to: round(3), now: 150 }, ctx)
+    expect(second).toMatchObject({ tag: "settling", from: reached, to: 6000, startedAt: 150, resume: false })
+
+    const dragging = player(player(playing, { type: "SCRUB_START", via: "drag", now: 2000 }, ctx), { type: "SCRUB_MOVE", at: ms(40_000) }, ctx)
+    expect(player(dragging, { type: "TAP", to: round(2), now: 2100 }, ctx)).toMatchObject({ tag: "settling", from: 40_000, to: 3000, resume: true })
+  })
+
+  it("settles a wheel or reel scrub on the nearest frame when the scroll goes idle", () => {
+    for (const via of ["wheel", "reel"] as const) {
+      let s = player({ tag: "paused", at: ms(9000) }, { type: "SCRUB_START", via, now: 0 }, ctx)
+      s = player(s, { type: "SCRUB_MOVE", at: ms(10_600) }, ctx)
+      expect(player(s, { type: "SCRUB_END", now: 500 }, ctx)).toEqual({ tag: "settling", from: 10_600, to: 12_000, startedAt: 500, durationMs: 150, resume: false })
+    }
+  })
+
+  it("lands at once when the scrub already rests on a frame, as a snapped reel does", () => {
+    let s = player(playing, { type: "SCRUB_START", via: "reel", now: 2000 }, ctx)
+    s = player(s, { type: "SCRUB_MOVE", at: ms(21_000) }, ctx)
+    expect(player(s, { type: "SCRUB_END", now: 2500 }, ctx)).toEqual({ tag: "playing", from: 21_000, startedAt: 2500 })
+    const paused = player({ tag: "paused", at: ms(21_000) }, { type: "SCRUB_START", via: "reel", now: 0 }, ctx)
+    expect(player(paused, { type: "SCRUB_END", now: 100 }, ctx)).toEqual({ tag: "paused", at: 21_000 })
+  })
+
+  it("cuts to the tapped frame with no scrub tween under reduced motion", () => {
+    const reduced = { tl, cfg: { ...cfg, reducedMotion: true } }
+    expect(player({ tag: "paused", at: ms(0) }, { type: "TAP", to: round(37), now: 10 }, reduced)).toEqual({ tag: "paused", at: 108_000 })
+    expect(player(playing, { type: "TAP", to: round(37), now: 4000 }, reduced)).toEqual({ tag: "playing", from: 108_000, startedAt: 4000 })
+  })
+
+  it("commits a skim position and settles it on the nearest frame, keeping playback running", () => {
+    expect(player({ tag: "paused", at: ms(0) }, { type: "SEEK", at: ms(10_400), now: 500 }, ctx)).toEqual({
+      tag: "settling",
+      from: 10_400,
+      to: 9000,
+      startedAt: 500,
+      durationMs: 150,
+      resume: false,
+    })
+    expect(player(playing, { type: "SEEK", at: ms(10_400), now: 2000 }, ctx)).toMatchObject({ tag: "settling", from: 10_400, resume: true })
+  })
+
+  it("plays from a given position, as Space does from the skimmer", () => {
+    for (const s of [{ tag: "paused", at: ms(0) }, { tag: "ended" }, playing] satisfies PlayerState[])
+      expect(player(s, { type: "PLAY", at: ms(10_400), now: 7000 }, ctx)).toEqual({ tag: "playing", from: 10_400, startedAt: 7000 })
+    expect(player({ tag: "paused", at: ms(0) }, { type: "PLAY", at: tl.total, now: 7000 }, ctx)).toEqual({ tag: "playing", from: 0, startedAt: 7000 })
   })
 
   it("eases a settle along the tap curve", () => {

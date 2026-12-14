@@ -23,7 +23,8 @@ const JUMP_ORDER: readonly NeedKind[] = ["thumb", "stage", "clip"]
 export type PrefetchQueue = {
   next(): Need | undefined
   push(need: Need): void
-  // A tapped target goes to the front: its thumb if it is still waiting, its still, then the clip that leaves it.
+  // A tapped target goes to the front: its thumb if it is still waiting and its still. The clip that leaves it follows
+  // the thumbs still waiting.
   jump(round: Round): void
 }
 
@@ -34,7 +35,11 @@ export function createPrefetchQueue(needs: readonly Need[]): PrefetchQueue {
     push: (need) => void waiting.push(need),
     jump(round) {
       const target = waiting.filter((n) => n.round === round).sort((a, b) => JUMP_ORDER.indexOf(a.kind) - JUMP_ORDER.indexOf(b.kind))
-      waiting = [...target, ...waiting.filter((n) => n.round !== round)]
+      const rest = waiting.filter((n) => n.round !== round)
+      // Thumbs are tiny and every scrub falls back on them (TL15), so a clip never jumps ahead of one still waiting.
+      const thumbsEnd = rest.findLastIndex((n) => n.kind === "thumb") + 1
+      const clips = target.filter((n) => n.kind === "clip")
+      waiting = [...target.filter((n) => n.kind !== "clip"), ...rest.slice(0, thumbsEnd), ...clips, ...rest.slice(thumbsEnd)]
     },
   }
 }

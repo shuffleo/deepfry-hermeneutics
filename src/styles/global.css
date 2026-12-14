@@ -1,7 +1,8 @@
 @import "@ui-sdk/core/layer.css";
 @import "./tailwind.css";
+@import "./gemini.css";
 
-/* IN14. The preload joins in pr-12 with the intro. */
+/* IN14, preloaded by index.html for the intro. */
 @font-face {
   font-family: "Google Sans Flex";
   font-style: normal;
