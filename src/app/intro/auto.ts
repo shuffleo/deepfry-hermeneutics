@@ -17,12 +17,13 @@ export type CadenceHooks = {
   done(): void
 }
 
-type Progress = { readyAt?: number; decoded: boolean; landed: boolean; thinking: boolean; revealing: boolean }
+type Progress = { readyAt?: number; decoded: boolean; landed: boolean; thinking: boolean; shown: boolean }
 
 // IN8 and IN12: when each auto round sends and develops. A round sends its Theatre interval, clamped to the floor,
-// after its prompt is ready, and not before its image has decoded, the round before has started its develop, and, for
+// after its prompt is ready, and not before its image has decoded, the round before has shown its image, and, for
 // the first, Theatre's core has loaded. A round thinks for IN22's beat once its send has landed and its image has
-// decoded, then develops. After the last develops and Theatre's hold, the rounds are done.
+// decoded, then develops, which a typed round starts with IN16's loader. After the last develops and Theatre's hold,
+// the rounds are done.
 export class Cadence {
   private readonly rounds = new Map<number, Progress>()
   private next: number
@@ -41,7 +42,7 @@ export class Cadence {
 
   private at(round: number): Progress {
     let p = this.rounds.get(round)
-    if (!p) this.rounds.set(round, (p = { decoded: false, landed: false, thinking: false, revealing: false }))
+    if (!p) this.rounds.set(round, (p = { decoded: false, landed: false, thinking: false, shown: false }))
     return p
   }
 
@@ -73,6 +74,12 @@ export class Cadence {
     this.tick()
   }
 
+  // The round's image shows, past any loader, so the next round's image cannot show before it.
+  shown(round: number) {
+    this.at(round).shown = true
+    this.tick()
+  }
+
   revealed(round: number) {
     if (this.stopped || round !== this.config.last || this.ending) return
     this.ending = this.hooks.later(Math.round(this.hooks.ramp(round).holdMs), () => this.hooks.done())
@@ -87,8 +94,7 @@ export class Cadence {
     this.timer = null
   }
 
-  private reveal(round: number, p: Progress) {
-    p.revealing = true
+  private reveal(round: number) {
     this.hooks.reveal(round, Math.round(this.hooks.ramp(round).revealMs))
   }
 
@@ -98,13 +104,13 @@ export class Cadence {
       if (!p.landed || !p.decoded || p.thinking) continue
       p.thinking = true
       if (this.config.thinkMs <= 0) {
-        this.reveal(round, p)
+        this.reveal(round)
         continue
       }
       const cancel = this.hooks.later(this.config.thinkMs, () => {
         this.thinking.delete(cancel)
         if (this.stopped) return
-        this.reveal(round, p)
+        this.reveal(round)
         this.tick()
       })
       this.thinking.add(cancel)
@@ -113,7 +119,7 @@ export class Cadence {
     if (round > this.config.last) return
     const p = this.at(round)
     if (p.readyAt === undefined || !p.decoded) return
-    if (round === this.config.first ? !this.theatreLoaded : !this.at(round - 1).revealing) return
+    if (round === this.config.first ? !this.theatreLoaded : !this.at(round - 1).shown) return
     const wait = p.readyAt + this.intervalOf(round) - this.hooks.now()
     if (wait > 0) {
       if (this.timer?.round === round) return

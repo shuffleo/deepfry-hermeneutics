@@ -158,9 +158,9 @@ test.describe("@intro polish", () => {
         const rowStyle = getComputedStyle(row)
         return {
           text: { left: b.left + parseFloat(pad.paddingLeft), top: b.top + parseFloat(pad.paddingTop) },
-          bubble: getComputedStyle(bubble).transform,
           fill: Number(getComputedStyle(bubble.querySelector('[data-layer="fill"]')!).opacity),
-          row: { transform: rowStyle.transform, origin: rowStyle.transformOrigin, opacity: Number(rowStyle.opacity) },
+          row: { transform: rowStyle.transform, scale: [new DOMMatrix(rowStyle.transform).a, new DOMMatrix(rowStyle.transform).d], origin: rowStyle.transformOrigin, opacity: Number(rowStyle.opacity) },
+          bubbleMoved: !new DOMMatrix(getComputedStyle(bubble).transform).isIdentity,
           step: document.querySelector<HTMLElement>('[data-part="intro"]')!.dataset.step,
           now: performance.now(),
         }
@@ -170,9 +170,8 @@ test.describe("@intro polish", () => {
     expect(Math.abs(start.text.top - from.top), "and at its top").toBeLessThanOrEqual(1.5)
     expect(start.fill, "the bubble's fill fades in around it").toBe(0)
     expect(start.row.opacity).toBe(0)
-    const scale = new DOMMatrix(start.row.transform)
-    expect(scale.a).toBeCloseTo(DEFAULTS["intro.rowScale"], 3)
-    expect(scale.d).toBeCloseTo(DEFAULTS["intro.rowScale"], 3)
+    expect(start.row.scale[0]).toBeCloseTo(DEFAULTS["intro.rowScale"], 3)
+    expect(start.row.scale[1]).toBeCloseTo(DEFAULTS["intro.rowScale"], 3)
     expect(start.row.origin, "from its top left").toBe("0px 0px")
 
     let landed = 0
@@ -188,7 +187,7 @@ test.describe("@intro polish", () => {
     expect(landed - sent, "the send lands after intro.flipMs").toBeGreaterThanOrEqual(DEFAULTS["intro.flipMs"] - FRAME_MS)
     expect(landed - sent).toBeLessThanOrEqual(DEFAULTS["intro.flipMs"] + 3 * FRAME_MS)
     const end = await read()
-    expect(new DOMMatrix(end.bubble).isIdentity).toBe(true)
+    expect(end.bubbleMoved).toBe(false)
     expect(end.fill).toBe(1)
     expect(end.row.opacity).toBe(1)
     expect(end.row.transform).toBe("none")
@@ -218,7 +217,8 @@ test.describe("@intro polish", () => {
     for (const p of corners.parts) {
       expect(p.radius, p.sel).toBe(`${DEFAULTS["intro.radius"]}px`)
       expect(p.all, p.sel).toEqual([p.radius, p.radius, p.radius])
-      if (corners.squircle) expect(p.shape, p.sel).toBe("squircle")
+      // Chrome serializes the squircle keyword as its superellipse.
+      if (corners.squircle) expect(["squircle", "superellipse(2)"], p.sel).toContain(p.shape)
     }
   })
 })
@@ -231,18 +231,17 @@ test.describe("@intro polish motion", () => {
     const ui = intro(page)
     await expect(ui.root).toHaveAttribute("data-step", "ready", { timeout: 30_000 })
     await press(ui.send, info)
-    const animated = new Set<string>()
-    for (const moment of ["send", "thinking", "loading"] as const) {
-      if (moment === "thinking") await expect(ui.reply(1)).toHaveAttribute("data-stage", "thinking")
-      if (moment === "loading") await expect(ui.reply(1)).toHaveAttribute("data-stage", "loading", { timeout: 10_000 })
-      const motion = await sampleMotion(page, 10)
-      for (const p of motion.animated) animated.add(p)
-      expect(motion.changed.filter, `${moment}: filter changes`).toBe(0)
-      expect(motion.changed.boxShadow, `${moment}: box-shadow changes`).toBe(0)
-    }
+    // From the send through the thinking and the loader to the develop's first frames.
+    const motion = await sampleMotion(page, Math.ceil((DEFAULTS["intro.flipMs"] + DEFAULTS["intro.thinkMs"] + DEFAULTS["intro.loaderMs"]) / FRAME_MS) + 20)
+    await expect(ui.reply(1)).toHaveAttribute("data-revealing", "")
+    expect(motion.changed.filter, "filter changes").toBe(0)
+    expect(motion.changed.boxShadow, "box-shadow changes").toBe(0)
+    const animated = new Set(motion.animated)
     const meta = new Set(["offset", "computedOffset", "easing", "composite"])
     const props = [...animated].filter((p) => !meta.has(p))
-    expect(props, "the shimmer runs").toContain("backgroundPosition")
-    expect(props.filter((p) => !["opacity", "transform", "backgroundPosition"].includes(p))).toEqual([])
+    // Engines report the shimmer's keyframes as background-position or as its longhands.
+    const repaint = ["backgroundPosition", "backgroundPositionX", "backgroundPositionY"]
+    expect(props.some((p) => repaint.includes(p)), "the shimmer runs").toBe(true)
+    expect(props.filter((p) => !["opacity", "transform", ...repaint].includes(p))).toEqual([])
   })
 })

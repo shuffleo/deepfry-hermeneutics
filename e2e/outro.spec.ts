@@ -117,7 +117,8 @@ test.describe("@outro", () => {
         for (let x = 0; x < shot.w; x++) {
           if (Math.abs(shot.px[y * shot.w + x]! - bg) < 0.06 || inside(skip!, x, y, 2)) continue
           if (!inside(button!, x, y, 8)) outside++
-          else if (!inside(label!, x, y, 2) && inside(button!, x, y)) {
+          // Inset past the focus ring, whose rounded corners cut inside the button's box.
+          else if (!inside(label!, x, y, 2) && inside(button!, x, y, -8)) {
             x0 = Math.min(x0, x)
             y0 = Math.min(y0, y)
             x1 = Math.max(x1, x)

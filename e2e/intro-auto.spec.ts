@@ -85,27 +85,44 @@ test.describe("@intro auto", () => {
     await advance(page, async () => (await ui.root.getAttribute("data-round")) === String(FIRST_AUTO))
     await expect(ui.root).toHaveAttribute("data-auto", "")
 
-    // One pixel probe per auto round, once its turn is on screen: its bubble shows text and its reply an image.
+    // One pixel probe per auto round's reply as its develop starts, and per bubble once it is wholly in view: the
+    // bubble shows text and the reply an image. From IN21's round the thread glides behind the fastest rounds, so a
+    // bubble can still be below the composer when its reply starts.
     const probed = new Set<number>()
+    const bubbles = new Set<number>()
     const empty: string[] = []
     const probeEngine = info.project.use.browserName !== "webkit"
     // A reply starts its develop once its send has landed and before the next send, so it is the newest turn then.
     for (let t = 0; t < 120_000; t += FRAME_MS) {
-      const state = await page.evaluate(() => ({
-        phase: document.querySelector<HTMLElement>('[data-part="intro"]')?.dataset.phase,
-        started: [...document.querySelectorAll<HTMLElement>('[data-part="reply"]:is([data-revealing], [data-developed])')].map((el) => Number(el.dataset.round)),
-      }))
+      const state = await page.evaluate(() => {
+        const top = document.querySelector('[data-part="thread"]')!.getBoundingClientRect().top
+        const bottom = document.querySelector('[data-part="composer"]')!.getBoundingClientRect().top
+        return {
+          phase: document.querySelector<HTMLElement>('[data-part="intro"]')?.dataset.phase,
+          started: [...document.querySelectorAll<HTMLElement>('[data-part="reply"]:is([data-revealing], [data-developed])')].map((el) => Number(el.dataset.round)),
+          inView: [...document.querySelectorAll<HTMLElement>('[data-part="turn"]')]
+            .filter((turn) => {
+              const r = turn.querySelector('[data-part="bubble"]')!.getBoundingClientRect()
+              return r.top >= top && r.bottom <= bottom
+            })
+            .map((turn) => Number(turn.dataset.round)),
+        }
+      })
       const newest = Math.max(0, ...state.started)
-      if (newest >= FIRST_AUTO && !probed.has(newest)) {
-        probed.add(newest)
-        if (probeEngine) {
-          const turn = page.locator(`[data-part="turn"][data-round="${newest}"]`)
-          const [bubble, reply] = await Promise.all([turn.locator('[data-part="bubble"]').boundingBox(), turn.locator('[data-part="reply"]').boundingBox()])
-          const shot = await grayOf(await page.screenshot({ scale: "css", animations: "allow" }))
+      const fresh = state.inView.filter((r) => r >= FIRST_AUTO && !bubbles.has(r))
+      const reply = newest >= FIRST_AUTO && !probed.has(newest)
+      if (reply) probed.add(newest)
+      for (const r of fresh) bubbles.add(r)
+      if (probeEngine && (reply || fresh.length)) {
+        const shot = await grayOf(await page.screenshot({ scale: "css", animations: "allow" }))
+        for (const r of fresh) {
+          const box = await page.locator(`[data-part="turn"][data-round="${r}"] [data-part="bubble"]`).boundingBox()
+          if (spread(crop(shot, box!, 2)) < 0.03) empty.push(`round ${r}: bubble`)
+        }
+        if (reply) {
+          const box = await page.locator(`[data-part="turn"][data-round="${newest}"] [data-part="reply"]`).boundingBox()
           const view = page.viewportSize()!
-          const visible = (r: { x: number; y: number; width: number; height: number }) => ({ ...r, y: Math.max(0, r.y), height: Math.min(view.height, r.y + r.height) - Math.max(0, r.y) })
-          if (spread(crop(shot, visible(bubble!), 2)) < 0.03) empty.push(`round ${newest}: bubble`)
-          const shown = visible(reply!)
+          const shown = { ...box!, y: Math.max(0, box!.y), height: Math.min(view.height, box!.y + box!.height) - Math.max(0, box!.y) }
           if (shown.height > 24 && spread(crop(shot, shown, 2)) < 0.03) empty.push(`round ${newest}: reply`)
         }
       }
@@ -113,7 +130,9 @@ test.describe("@intro auto", () => {
       await page.clock.runFor(FRAME_MS)
     }
     expect(empty).toEqual([])
-    expect([...probed].sort((a, b) => a - b)).toEqual(Array.from({ length: last - FIRST_AUTO + 1 }, (_, i) => i + FIRST_AUTO))
+    const autoRounds = Array.from({ length: last - FIRST_AUTO + 1 }, (_, i) => i + FIRST_AUTO)
+    expect([...probed].sort((a, b) => a - b)).toEqual(autoRounds)
+    expect([...bubbles].sort((a, b) => a - b), "every bubble comes into view").toEqual(autoRounds)
     const arrived = await arrivals()
     expect(new Set(arrived.map((a) => a.round)).size, "every round's reply arrived").toBe(last)
     expect(arrived.filter((a) => !a.loaded).map((a) => a.round), "replies that showed before their thumb had loaded").toEqual([])

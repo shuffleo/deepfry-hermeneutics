@@ -294,7 +294,10 @@ export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
           cadence.current?.sent(r)
           if (r === last) dispatch({ type: "SENT" })
         }}
-        onShown={() => setImageShown(true)}
+        onShown={(r) => {
+          setImageShown(true)
+          if (auto.has(r)) cadence.current?.shown(r)
+        }}
         onDeveloped={(r) => {
           if (!auto.has(r)) return dispatch({ type: "DEVELOPED" })
           setTurn(r, { state: "done" })
