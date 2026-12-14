@@ -132,7 +132,11 @@ test.describe("@intro auto", () => {
     expect(empty).toEqual([])
     const autoRounds = Array.from({ length: last - FIRST_AUTO + 1 }, (_, i) => i + FIRST_AUTO)
     expect([...probed].sort((a, b) => a - b)).toEqual(autoRounds)
-    expect([...bubbles].sort((a, b) => a - b), "every bubble comes into view").toEqual(autoRounds)
+    // From IN21's round the glide skips whole turns when it falls more than one behind, and on a small screen a
+    // skipped turn's bubble can leave the view within a frame. Before that round, and on the last, where the thread
+    // comes to rest, each bubble comes wholly into view.
+    const resting = autoRounds.filter((r) => r < DEFAULTS["intro.speedFrom"] || r === last)
+    expect(resting.filter((r) => !bubbles.has(r)), "bubbles that never came wholly into view").toEqual([])
     const arrived = await arrivals()
     expect(new Set(arrived.map((a) => a.round)).size, "every round's reply arrived").toBe(last)
     expect(arrived.filter((a) => !a.loaded).map((a) => a.round), "replies that showed before their thumb had loaded").toEqual([])

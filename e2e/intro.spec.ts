@@ -133,7 +133,8 @@ test.describe("@intro", () => {
       const frame = m.frames[r - 1]!
       await expect(ui.root).toHaveAttribute("data-round", String(r))
       await expect(ui.root).toHaveAttribute("data-step", "typing")
-      expect(await ui.prompt.ariaSnapshot()).toContain(frame.F_Prompt)
+      // WebKit can update the accessibility tree a frame after the DOM.
+      await expect.poll(() => ui.prompt.ariaSnapshot()).toContain(frame.F_Prompt)
 
       // Send is inactive while the prompt types.
       await expect(ui.send).toHaveAttribute("aria-disabled", "true")
