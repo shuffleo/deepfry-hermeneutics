@@ -1,5 +1,5 @@
 import { DEFAULTS } from "@/settings/file"
-import { clusterOf, gridOf, spreadDelays, stackGridParams, stackOf } from "./stackGrid"
+import { clusterOf, gridOf, spreadDelays, stackGridParams, stackOf, stackOrder, TOP_CARDS, TOP_GAP } from "./stackGrid"
 
 const P = stackGridParams(DEFAULTS)
 const VIEW = { width: 1440, height: 900 }
@@ -55,6 +55,30 @@ describe("stack-grid", () => {
       expect(b.x + b.w / 2).toBeLessThanOrEqual(VIEW.width + cell.w)
     })
     expect(new Set(grid.map((b) => b.rot)).size, "no two tilts alike").toBe(50)
+  })
+
+  it("shuffles the stack from the seed, frame 01 always on top and the cards under it far apart in the run", () => {
+    for (let seed = 1; seed <= 100; seed++) {
+      const depth = stackOrder(50, seed)
+      expect([...depth].sort((a, b) => a - b), `seed ${seed}`).toEqual(Array.from({ length: 50 }, (_, i) => i))
+      expect(depth[0], `seed ${seed}`).toBe(0)
+      const top = Array.from({ length: TOP_CARDS }, (_, d) => depth.indexOf(d))
+      for (const a of top) for (const b of top) if (a !== b) expect(Math.abs(a - b), `seed ${seed}: frames ${a + 1} and ${b + 1}`).toBeGreaterThanOrEqual(TOP_GAP)
+    }
+    expect(stackOrder(50, P.seed)).toEqual(stackOrder(50, P.seed))
+    expect(stackOrder(50, P.seed + 1)).not.toEqual(stackOrder(50, P.seed))
+    expect(stackOrder(50, P.seed).slice(1, TOP_CARDS)).not.toEqual([1, 2, 3, 4, 5])
+  })
+
+  it("stacks and clusters each frame at its shuffled depth", () => {
+    const depth = stackOrder(50, P.seed)
+    const stack = stackOf(50, VIEW, SIZE, depth)
+    const cluster = clusterOf(50, VIEW, SIZE, P, depth)
+    for (let f = 0; f < 50; f++) {
+      expect(stack[f]!.z).toBe(50 - depth[f]!)
+      expect(cluster[f]!.z).toBe(50 - depth[f]!)
+    }
+    expect(cluster[0]).toMatchObject({ x: VIEW.width / 2, y: VIEW.height / 2, rot: 0 })
   })
 
   it("gathers a cluster at the centre, frame 01 on top", () => {

@@ -1,4 +1,4 @@
-import { bool, defineRows, ms, num, opt, px, readonly, share } from "../spec.ts"
+import { bool, defineRows, ms, num, opt, px, readonly, share, times } from "../spec.ts"
 
 export const rows = defineRows({
   "intro.typeCps": num("IN2", "Characters per second", { min: 5, max: 120, step: 1 }, 28),
@@ -16,4 +16,18 @@ export const rows = defineRows({
   "intro.everyVisit": bool("IN9", "Every visit", true),
   "intro.minIntervalMs": num("IN12", "Auto interval floor", ms(2000, 1, 167), 200),
   "intro.scheme": opt("IN13", "Color scheme", ["system", "light", "dark"], "system"),
+  "intro.tickerDamping": num("IN15", "Counter damping", { min: 1, max: 200, step: 1 }, 60),
+  "intro.tickerStiffness": num("IN15", "Counter stiffness", { min: 10, max: 1000, step: 10 }, 100),
+  "intro.tickerRisePx": num("IN15", "Counter rise", px(0, 24), 6),
+  "intro.tickerInMs": num("IN15", "Counter fade in", ms(1500), 400),
+  "intro.loaderMs": num("IN16", "Skeleton to blur", ms(1500), 280),
+  "intro.flipMs": num("IN17", "Prompt into the thread", ms(2000, 10, 0), 420),
+  "intro.rowScale": num("IN18", "Row starts at scale", share(0.01, 0.5, 1), 0.96),
+  "intro.rowMs": num("IN18", "Row enters", ms(1500), 300),
+  "intro.radius": num("IN20", "Corner radius", px(0, 40), 24),
+  "intro.speedFrom": num("IN21", "Speed from round", { min: 3, max: 50, step: 1 }, 5),
+  "intro.stretchMax": num("IN21", "Stretch", times(1, 1.3, 0.01), 1.06),
+  "intro.leanMax": num("IN21", "Lean", { min: 0, max: 10, step: 0.1, unit: "°" }, 2),
+  "intro.thinkMs": num("IN22", "Thinking, rounds 1 and 2", ms(4000), 900),
+  "intro.thinkAutoMs": num("IN22", "Thinking, auto rounds", ms(1000), 200),
 })

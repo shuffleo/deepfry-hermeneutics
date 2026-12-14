@@ -37,15 +37,41 @@ export function stackSize(view: View, aspect: number): Size {
 }
 
 const STACK_STEP = 1.5
+// The cards that show at the top of the stack and the cluster, and how many frames apart any two of them are.
+export const TOP_CARDS = 6
+export const TOP_GAP = 6
 
-export function stackOf(n: number, view: View, size: Size): Box[] {
+const identity = (n: number) => Array.from({ length: n }, (_, i) => i)
+
+// Each frame's depth in the stack and the cluster, 0 on top: frame 01 always on top, the rest shuffled from the seed.
+// Neighbouring frames look alike, so the cards just under frame 01 come from far apart in the run.
+export function stackOrder(n: number, seed: number): number[] {
+  const rest = identity(n).slice(1)
+  const random = seeded(seed)
+  for (let i = rest.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1))
+    ;[rest[i], rest[j]] = [rest[j]!, rest[i]!]
+  }
+  const top = [0]
+  for (const f of rest) {
+    if (top.length >= Math.min(TOP_CARDS, n)) break
+    if (top.every((t) => Math.abs(t - f) >= TOP_GAP)) top.push(f)
+  }
+  const order = [...top, ...rest.filter((f) => !top.includes(f))]
+  const depth = new Array<number>(n)
+  order.forEach((frame, d) => (depth[frame] = d))
+  return depth
+}
+
+// Box i is frame i's, at its depth.
+export function stackOf(n: number, view: View, size: Size, depth = identity(n)): Box[] {
   return Array.from({ length: n }, (_, i) => ({
     x: view.width / 2,
-    y: view.height / 2 + Math.min(i, 12) * STACK_STEP,
+    y: view.height / 2 + Math.min(depth[i]!, 12) * STACK_STEP,
     w: size.w,
     h: size.h,
     rot: 0,
-    z: n - i,
+    z: n - depth[i]!,
   }))
 }
 
@@ -66,12 +92,13 @@ export function gridOf(n: number, view: View, size: Size, p: StackGridParams): G
   })
 }
 
-export function clusterOf(n: number, view: View, size: Size, p: StackGridParams): Box[] {
+// Box i is frame i's: the top card at the centre, each deeper one off it at a seeded angle and reach.
+export function clusterOf(n: number, view: View, size: Size, p: StackGridParams, depth = identity(n)): Box[] {
   const w = size.w * 0.6
   const h = size.h * 0.6
   const random = seeded(p.seed + 1)
-  return Array.from({ length: n }, (_, i) => {
-    if (i === 0) return { x: view.width / 2, y: view.height / 2, w, h, rot: 0, z: n }
+  const byDepth = Array.from({ length: n }, (_, d): Box => {
+    if (d === 0) return { x: view.width / 2, y: view.height / 2, w, h, rot: 0, z: n }
     const angle = random() * Math.PI * 2
     const reach = Math.sqrt(random()) * 0.22
     return {
@@ -80,20 +107,27 @@ export function clusterOf(n: number, view: View, size: Size, p: StackGridParams)
       w,
       h,
       rot: (random() * 2 - 1) * p.rotation * 0.6,
-      z: n - i,
+      z: n - d,
     }
   })
+  return Array.from({ length: n }, (_, i) => byDepth[depth[i]!]!)
 }
 
 // Plane i shows frame max(i - 1, 0) + 1: the stage's copy of frame 01 rides on top of frame 01's own.
 const frameOf = (plane: number) => Math.max(plane - 1, 0)
-const zOf = (o: Outro, plane: number) => (plane === 0 ? o.planes.length + 1 : o.planes.length - plane)
 
 function boxes(o: Outro) {
   const p = stackGridParams(o.settings)
   const frames = o.planes.length - 1
   const size = stackSize(o.view, o.aspect)
-  return { p, frames, stack: stackOf(frames, o.view, size), grid: gridOf(frames, o.view, size, p), cluster: clusterOf(frames, o.view, size, p) }
+  const depth = stackOrder(frames, p.seed)
+  return {
+    p,
+    frames,
+    stack: stackOf(frames, o.view, size, depth),
+    grid: gridOf(frames, o.view, size, p),
+    cluster: clusterOf(frames, o.view, size, p, depth),
+  }
 }
 
 const place = (b: Box) => ({ x: b.x, y: b.y, w: b.w, h: b.h, rot: b.rot })
@@ -106,7 +140,8 @@ export const stackGrid: Variant = {
     const delays = spreadDelays(o.planes.length - 1, p).map((d) => d / 1000)
     const gather = p.clusterMs / 1000
     const tl = o.gsap.timeline({ onStart: () => o.moment("gather") })
-    o.planes.forEach((plane: Plane, i) => (plane.z = zOf(o, i)))
+    // The stage's copy of frame 01 above all, then each frame at its depth in the shuffled stack.
+    o.planes.forEach((plane: Plane, i) => (plane.z = i === 0 ? o.planes.length + 1 : stack[frameOf(i)]!.z))
     tl.to(o.chrome, { opacity: 0, duration: gather * 0.6, ease: "power1.out" }, 0)
     o.planes.forEach((plane, i) => {
       tl.to(plane, { ...place(stack[frameOf(i)]!), radius: 12, duration: gather, ease: "power2.inOut" }, 0)

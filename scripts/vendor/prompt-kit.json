@@ -10,7 +10,9 @@
   },
   "files": {
     "components/prompt-kit/prompt-input.tsx": "prompt-input.tsx",
-    "components/prompt-kit/message.tsx": "message.tsx"
+    "components/prompt-kit/message.tsx": "message.tsx",
+    "components/prompt-kit/thinking-bar.tsx": "thinking-bar.tsx",
+    "components/prompt-kit/text-shimmer.tsx": "text-shimmer.tsx"
   },
   "patches": [
     {
@@ -135,6 +137,51 @@
       "why": "Exports what is left: `Message`, `MessageContent` and `MessageActions`.",
       "from": "export { Message, MessageAvatar, MessageContent, MessageActions, MessageAction }",
       "to": "export { Message, MessageContent, MessageActions }"
+    },
+    {
+      "file": "thinking-bar.tsx",
+      "why": "Leaves out the Next.js `\"use client\"` directive, which Vite drops with a warning.",
+      "from": "\"use client\"\n\n",
+      "to": ""
+    },
+    {
+      "file": "thinking-bar.tsx",
+      "why": "Imports `TextShimmer` from its file beside it.",
+      "from": "import { TextShimmer } from \"@/components/prompt-kit/text-shimmer\"",
+      "to": "import { TextShimmer, type TextShimmerProps } from \"./text-shimmer\""
+    },
+    {
+      "file": "thinking-bar.tsx",
+      "why": "Leaves out lucide's `ChevronRight` and the `onClick` button it marks: the thread's thinking state is a label, not a control.",
+      "from": "import { ChevronRight } from \"lucide-react\"\n",
+      "to": ""
+    },
+    {
+      "file": "thinking-bar.tsx",
+      "why": "Leaves out lucide's `ChevronRight` and the `onClick` button it marks: the thread's thinking state is a label, not a control.",
+      "between": [
+        "      {onClick ? (",
+        "      {onStop ? ("
+      ],
+      "to": "      <TextShimmer className=\"cursor-default font-medium\" {...shimmer}>\n        {text}\n      </TextShimmer>\n"
+    },
+    {
+      "file": "thinking-bar.tsx",
+      "why": "Takes `shimmer`, passed on to `TextShimmer`, in place of `onClick`, so the label can run static and take the thread's timing.",
+      "from": "  onClick?: () => void\n}",
+      "to": "  shimmer?: Partial<TextShimmerProps>\n}"
+    },
+    {
+      "file": "thinking-bar.tsx",
+      "why": "Takes `shimmer`, passed on to `TextShimmer`, in place of `onClick`, so the label can run static and take the thread's timing.",
+      "from": "  stopLabel = \"Answer now\",\n  onClick,\n}",
+      "to": "  stopLabel = \"Answer now\",\n  shimmer,\n}"
+    },
+    {
+      "file": "text-shimmer.tsx",
+      "why": "Leaves out the Next.js `\"use client\"` directive, which Vite drops with a warning.",
+      "from": "\"use client\"\n\n",
+      "to": ""
     }
   ]
 }
