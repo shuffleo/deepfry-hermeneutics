@@ -13,7 +13,7 @@ type Props = {
   revealMs: number
   blurPx: number
   fadeMs: number
-  onDeveloped: () => void
+  onDeveloped: (round: number) => void
 }
 
 export const imageName = (frame: Frame) => frame.F_Alt ?? `Image ${String(frame.F_Round).padStart(2, "0")}`
@@ -43,7 +43,7 @@ export function Reveal({ frame, state, aspect, motion, still, revealMs, blurPx, 
     const finish = () => {
       developed.current = true
       setStage("developed")
-      done.current()
+      done.current(frame.F_Round)
     }
     void img
       .decode()
@@ -66,7 +66,7 @@ export function Reveal({ frame, state, aspect, motion, still, revealMs, blurPx, 
       live = false
       tween?.kill()
     }
-  }, [state, motion, start, revealMs, fadeMs])
+  }, [state, motion, start, revealMs, fadeMs, frame.F_Round])
 
   const moves = start.hidden && !start.still
   const bandStyle = {
@@ -95,7 +95,14 @@ export function Reveal({ frame, state, aspect, motion, still, revealMs, blurPx, 
         src={`/media/${frame.F_Src.thumb}`}
         alt=""
         className="absolute object-cover"
-        style={{ inset: -2 * blurPx, width: `calc(100% + ${4 * blurPx}px)`, height: `calc(100% + ${4 * blurPx}px)`, filter: `blur(${blurPx}px)` }}
+        style={{
+          inset: -2 * blurPx,
+          width: `calc(100% + ${4 * blurPx}px)`,
+          height: `calc(100% + ${4 * blurPx}px)`,
+          filter: `blur(${blurPx}px)`,
+          // Once the mid covers it, the blurred thumb stops costing a filtered layer in a thread of 50.
+          visibility: stage === "developed" ? "hidden" : undefined,
+        }}
       />
       <div ref={band} data-layer="band" className="absolute inset-x-0 top-0 overflow-hidden" style={bandStyle}>
         <img ref={mid} data-layer="mid" src={`/media/${frame.F_Src.mid}`} alt="" decoding="async" className="absolute inset-x-0 top-0 w-full object-cover" style={midStyle} />

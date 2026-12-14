@@ -1,6 +1,6 @@
 import { EDITOR_START, INTRO_START, phase, type IntroStep, type Phase, type PhaseEvent, type PhaseOptions } from "@/model/phase"
 import { round } from "@/model/types"
-import { AUTO_TEXT, canSend, doneText, home, homeStart, introStart, onReplay, outroVariant, replayIntro, sentText } from "./machine"
+import { AUTO_TEXT, canSend, doneText, home, homeStart, introStart, onReplay, outroVariant, replayIntro, replayOutro, sentText } from "./machine"
 
 const OPTS: PhaseOptions = { rounds: 50, variant: "stack-grid" }
 const STEPS: IntroStep[] = ["typing", "ready", "sending", "developing"]
@@ -11,6 +11,7 @@ const EVENTS: PhaseEvent[] = [
   { type: "DEVELOPED" },
   { type: "OUTRO_DONE" },
   { type: "TAP" },
+  { type: "LANDED" },
   { type: "ENDED" },
 ]
 
@@ -60,7 +61,7 @@ describe("the intro's phase", () => {
     for (const r of [1, 2, 3, 50]) {
       for (const step of STEPS) expect(phase(introAt(r, step, r > 2), { type: "SKIP" }, OPTS)).toEqual(EDITOR_START)
     }
-    for (const step of ["running", "awaiting-tap"] as const) {
+    for (const step of ["running", "awaiting-tap", "dealing"] as const) {
       expect(phase({ tag: "outro", variant: "stack-grid", step }, { type: "SKIP" }, OPTS)).toEqual(EDITOR_START)
     }
   })
@@ -123,6 +124,11 @@ describe("home", () => {
     const s = home(homeStart("?intro=skip", VISIT), { type: "REPLAY" }, OPTS)
     expect(s).toEqual({ phase: INTRO_START, run: 1, editor: true, intro: true })
   })
+
+  it("replays the chosen outro over the editor, from round 50 developed (OT1)", () => {
+    const s = home(homeStart("?intro=skip", VISIT), { type: "REPLAY", from: "outro" }, { ...OPTS, variant: "depth" })
+    expect(s).toEqual({ phase: { tag: "outro", variant: "depth", step: "running" }, run: 1, editor: true, intro: true })
+  })
 })
 
 describe("the live region", () => {
@@ -146,13 +152,14 @@ describe("outroVariant", () => {
   })
 })
 
-describe("replayIntro", () => {
-  it("reaches every listener until it unsubscribes", () => {
+describe("replayIntro and replayOutro", () => {
+  it("reach every listener until it unsubscribes", () => {
     const calls: string[] = []
-    const off = onReplay(() => calls.push("a"))
+    const off = onReplay((from) => calls.push(from))
     replayIntro()
+    replayOutro()
     off()
     replayIntro()
-    expect(calls).toEqual(["a"])
+    expect(calls).toEqual(["intro", "outro"])
   })
 })

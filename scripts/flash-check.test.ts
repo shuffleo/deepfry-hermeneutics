@@ -1,3 +1,4 @@
+import { describe, expect, it } from "vitest"
 import { FIELD, FlashCheck, fieldsOf, luminance, redness } from "./flash-check"
 
 const W = 682

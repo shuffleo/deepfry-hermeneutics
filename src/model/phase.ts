@@ -6,10 +6,12 @@ export const OUTRO_VARIANTS = ["stack-grid", "magnify-trail", "spiral", "depth",
 export type OutroVariant = (typeof OUTRO_VARIANTS)[number]
 
 export type IntroStep = "typing" | "ready" | "sending" | "developing"
+// The outro runs, waits for a tap where its variant asks for one (OT5), then deals the images into the editor.
+export type OutroStep = "running" | "awaiting-tap" | "dealing"
 
 export type Phase =
   | { tag: "intro"; round: Round; step: IntroStep; auto: boolean }
-  | { tag: "outro"; variant: OutroVariant; step: "running" | "awaiting-tap" }
+  | { tag: "outro"; variant: OutroVariant; step: OutroStep }
   | { tag: "editor"; panel: "notes" | "stats"; aboutOpen: boolean; playedThrough: boolean }
 
 export type PhaseEvent =
@@ -19,6 +21,7 @@ export type PhaseEvent =
   | { type: "DEVELOPED" }
   | { type: "OUTRO_DONE" }
   | { type: "TAP" }
+  | { type: "LANDED" }
   | { type: "SKIP" }
   | { type: "ENDED" }
   | { type: "PANEL"; panel: "notes" | "stats" }
@@ -39,7 +42,9 @@ export function phase(p: Phase, e: PhaseEvent, opts: PhaseOptions): Phase {
     case "TYPED":
       return p.tag === "intro" && p.step === "typing" ? { ...p, step: "ready" } : p
     case "SEND":
-      return p.tag === "intro" && p.step === "ready" ? { ...p, step: "sending" } : p
+      if (p.tag !== "intro" || p.step !== "ready") return p
+      // An auto round's send starts the next prompt at once; its turn sends and develops alongside (IN8).
+      return p.auto && p.round < opts.rounds ? { ...p, round: round(p.round + 1), step: "typing" } : { ...p, step: "sending" }
     case "SENT":
       return p.tag === "intro" && p.step === "sending" ? { ...p, step: "developing" } : p
     case "DEVELOPED": {
@@ -51,7 +56,9 @@ export function phase(p: Phase, e: PhaseEvent, opts: PhaseOptions): Phase {
     case "OUTRO_DONE":
       return p.tag === "outro" && p.step === "running" ? { ...p, step: "awaiting-tap" } : p
     case "TAP":
-      return p.tag === "outro" && p.step === "awaiting-tap" ? EDITOR_START : p
+      return p.tag === "outro" && p.step === "awaiting-tap" ? { ...p, step: "dealing" } : p
+    case "LANDED":
+      return p.tag === "outro" && p.step !== "awaiting-tap" ? EDITOR_START : p
     case "ENDED":
       return p.tag === "editor" && !p.playedThrough ? { ...p, playedThrough: true } : p
     case "PANEL":
