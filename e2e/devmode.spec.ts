@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test"
 import { devChunks, readChunkReport } from "../vite-plugins/chunk-report"
 import { DEFAULTS } from "../src/settings/file"
 import { GROUPS } from "../src/settings/spec"
-import { expect, test } from "./fixtures"
+import { expect, expectNoSoundControls, test } from "./fixtures"
 
 const DEV_FILES = devChunks(readChunkReport(path.resolve(import.meta.dirname, ".."))).map((c) => `/${c.file}`)
 
@@ -62,5 +62,19 @@ test.describe("@devmode", () => {
     await key.click()
     await expect(page.locator('[data-dev="stats"]')).toHaveCount(0)
     await expect(pane).toHaveCount(0)
+  })
+
+  test("the pane has no Audio or Video folder and no row for sound, video or seams", async ({ page, open }) => {
+    await open({ devmode: "true" })
+    await page.getByRole("button", { name: "Developer mode" }).click()
+    const pane = page.locator('[data-dev="pane"]')
+    await expect(pane).toBeVisible()
+    const folders = await pane.locator(".tp-fldv_t").allTextContents()
+    expect(folders.length).toBeGreaterThan(0)
+    expect(folders.filter((t) => /audio|video|sound/i.test(t))).toEqual([])
+    const rows = await pane.locator(".tp-lblv_l").allTextContents()
+    expect(rows.length).toBeGreaterThan(100)
+    expect(rows.filter((t) => /\b(audio|video|sound|mute|volume|seam|clip|gain|meter)s?\b/i.test(t))).toEqual([])
+    await expectNoSoundControls(page)
   })
 })

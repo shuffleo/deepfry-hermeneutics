@@ -1,5 +1,5 @@
 import { frameNumber, frameText, startOf } from "../src/model/timeline"
-import { expect, test } from "./fixtures"
+import { expect, expectNoSoundControls, test } from "./fixtures"
 import { engine } from "./probes/engine"
 import { timeline, timelineOf } from "./probes/timeline"
 
@@ -30,5 +30,6 @@ test.describe("@step", () => {
       }
     }
     expect(r).toBe(1)
+    await expectNoSoundControls(page)
   })
 })
