@@ -112,11 +112,13 @@ test.describe("@engine", () => {
     expect(json).toMatchObject({ probe: 1, ua: await page.evaluate(() => navigator.userAgent), reloadedDuringRun: null })
     expect(json.os).toEqual(expect.any(String))
     expect(json.viewport[orientation]).toMatchObject({ innerWidth: viewport.width, innerHeight: viewport.height })
-    expect(Object.keys(json.scenarios)).toEqual(["webgl", "play", "scrub", "transport"])
+    expect(Object.keys(json.scenarios)).toEqual(["webgl", "play", "fade", "transport"])
     expect(json.scenarios.webgl.webgl2).toBe(true)
     expect(json.scenarios.play).toMatchObject({ refused: false, stall: expect.any(Object), seam: expect.any(Object), memory: expect.any(Object) })
     expect(json.scenarios.play.frames).toBeGreaterThan(0)
     expect(json.scenarios.play.sources).not.toHaveProperty("video")
+    expect(json.scenarios.fade).toMatchObject({ rounds: 1, blank: 0, lumaOff: 0 })
+    expect(json.scenarios.fade.fadeFrames, "frames drawn during the crossfade into R02").toBeGreaterThan(0)
   })
 
   test("picks the stage tier by device pixels and caps the backing store at the source's width", async ({ page, open }) => {

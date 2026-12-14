@@ -23,7 +23,7 @@ Parallel PRs add files instead of editing shared lists. Each collector validates
 - `src/app/transport/*.tsx` export `part: { slot: "start" | "center" | "end", order, Component }`, or `parts: [...]` for a file that holds several. Center parts render a `data-kit="rocker-part"` button inside the key group's cap.
 - `src/app/stage/*.tsx` export `part: { slot: "image" | "stage", order, Component }`.
 - `src/app/keys/*.{ts,tsx}` export `part: { order, Component }`, where the component registers shortcuts and renders nothing.
-- Parts read the view, the timeline, the player and the arrangement (layout class, pointer, timeline mode) through `useEditor()` in `src/app/context.ts`, and the playhead through `usePlayhead()`.
+- Parts read the view, the timeline, the player and the arrangement (layout class, pointer) through `useEditor()` in `src/app/context.ts`, and the playhead through `usePlayhead()`.
 - `src/dev/actions/*.ts` export `action: { group, title, run }`, a button at the top of that group's folder in the pane.
 - `src/settings/rows/<area>.ts` hold each area's decision rows with their defaults; `src/settings/registry.ts` lists the area files and fails at startup if a key is in two. `defaults.json` holds only Leo's saved values, which override the row defaults; "Save as defaults" and `pnpm settings:import` write it.
 - `src/settings/wired/*.ts` export `wired: SettingKey[]`. A PR makes a row live in the pane by listing it here, never by editing another PR's rows side by side.
@@ -31,6 +31,7 @@ Parallel PRs add files instead of editing shared lists. Each collector validates
 ## Rules
 
 - `src/model` and `src/settings` run in Node too (the dev server, scripts, Playwright), so they import each other by relative path with the `.ts` extension, never through `@/`.
+- The film strip, the reel and their motion live in `src/demo/`, served at `/demo/` and `/demo/reel/` on dev and preview builds with their own rows in `src/demo/settings.ts`. Nothing outside `src/demo/` imports it; `src/demo/boundary.test.ts` fails otherwise.
 - `src/dev/flag.ts` is the only developer mode file in the first chunk. Everything else in `src/dev` loads lazily behind `?devmode=true`; `pnpm size` and `@devmode` fail otherwise.
 - Data fields use short entity prefixes, as in `V_Rounds`, `F_Prompt`, `N_At` and `S_Conf`.
 - Switches over unions end in `unreachable(x)` from `src/model/unreachable.ts`.

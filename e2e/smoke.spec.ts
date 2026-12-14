@@ -1,5 +1,6 @@
 import { parseManifest, parseRegistry } from "../src/model/schema"
-import { expect, expectNoSoundControls, test, VIEW } from "./fixtures"
+import { expect, expectNoSoundControls, pressSpace, test, VIEW } from "./fixtures"
+import { engine } from "./probes/engine"
 
 test.describe("@smoke", () => {
   test("loads its view by ?v=", async ({ page, open }) => {
@@ -23,15 +24,25 @@ test.describe("@smoke", () => {
     }
   })
 
-  test("plays with no mute key, no level meter, no sound and no video", async ({ page, open }) => {
+  test("Space plays with no mute key, no level meter, no sound and no video", async ({ page, open }) => {
+    const e = engine(page)
     await open()
     await expect(page.locator("[data-layout]")).toBeVisible()
+    await e.ready()
     await expectNoSoundControls(page)
-    await page.getByRole("button", { name: "Play" }).click()
-    await expect(page.getByRole("button", { name: "Play" })).toHaveAttribute("aria-pressed", "true")
+    await pressSpace(page)
+    await expect.poll(async () => (await e.position()).tag).toBe("playing")
     await page.waitForTimeout(1500)
-    await page.getByRole("button", { name: "Play" }).click()
+    await pressSpace(page)
+    await expect.poll(async () => (await e.position()).tag).toBe("paused")
     await expectNoSoundControls(page)
+  })
+
+  test("the demo pages load their timelines", async ({ page, demo }) => {
+    await demo("/demo/")
+    await expect(page.locator('[data-part="strip"]')).toBeVisible()
+    await demo("/demo/reel/")
+    await expect(page.locator('[data-part="reel"]')).toBeVisible()
   })
 
   test("the contact sheet shows the master beside each quality", async ({ page }) => {

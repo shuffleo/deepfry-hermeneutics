@@ -147,8 +147,10 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
     if (!drawn.length) return null
     const sum = drawn.reduce((total, d) => total + d.share.weight, 0)
     const layers = drawn.map((d) => ({ round: d.share.round, weight: d.share.weight / sum }))
-    // The target's picture names the frame: a stage still, mixed with others or alone, or a thumb standing in.
-    const source: FrameSource = target?.p.tier !== "stage" ? "thumb" : drawn.length > 1 ? "blend" : "still"
+    // The target's picture names the frame: a stage still, mixed with others or alone, or a thumb standing in. A fade's
+    // first frame gives the target no weight yet, and the picture it leaves names it.
+    const named = target ?? drawn.at(-1)!
+    const source: FrameSource = named.p.tier !== "stage" ? "thumb" : drawn.length > 1 || !target ? "blend" : "still"
     return {
       pass: { layers: drawn.map((d, i) => ({ layer: layerOf(d.p), weight: layers[i]!.weight })) },
       source,
@@ -320,9 +322,12 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
         return
       }
       const settled = done(fade, now) && (resting || skimTag === "on")
-      if (!standIn) follow(target, fade.tag === "fading" ? fade.from.map((f) => f.round) : [])
+      // A skim keeps the playhead's still decoded too, so leaving fades back to it sharp.
+      const behind = skimTag === "off" ? [] : [anchorAt(tl, snap.at).round]
+      if (!standIn) follow(target, [...(fade.tag === "fading" ? fade.from.map((f) => f.round) : []), ...behind])
       const fading = !done(fade, now)
-      if (snap === drawn && !dirty && !fading && !(thumbed && !standIn)) {
+      // A fade that has just run out still draws once more, as the still it ends on.
+      if (snap === drawn && !dirty && fade.tag === "still" && !(thumbed && !standIn)) {
         // Only the overlays moved: draw the same picture under them, without counting a new frame.
         if (shown && (overlaysDirty || field.energy() > 0)) {
           drawOverlays(shown, settled, now)

@@ -41,6 +41,7 @@ function expectContinuous({ frames }: Recording) {
   }
 }
 
+// TR1: the PLAY toggle shows only with play.touchKey on.
 const playKey = (page: Page) => page.locator('[data-region="transport"]').getByRole("button", { name: "Play" })
 
 // The focused element, if it sits in the surface GSAP moves, where its ring travels with the morph.
@@ -88,7 +89,7 @@ for (const morph of [true, false]) {
     })
 
     test("a press through the closing overlay lands on the control beneath, which keeps focus", async ({ page, settings }, info) => {
-      await openSlow(page, settings, { "delight.morph": morph })
+      await openSlow(page, settings, { "delight.morph": morph, "play.touchKey": true })
       await press(aboutKey(page), info)
       await waitSettledOpen(page)
       await page.keyboard.press("Escape")

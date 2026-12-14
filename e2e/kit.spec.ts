@@ -8,7 +8,7 @@ test.describe("@kit", () => {
     await open()
     await expect(page.locator("[data-layout]")).toBeVisible()
     await expectNoSoundControls(page)
-    const next = page.getByRole("button", { name: "Next frame" })
+    const next = page.getByRole("button", { name: "Next page" })
     await (info.project.use.hasTouch ? next.tap() : next.click())
     const { tl } = await timelineOf(page)
     await expect(page.locator('[data-part="lcd"] [data-kit="lcd-lit"]')).toHaveText(frameNumber(tl, startOf(tl, 2)))

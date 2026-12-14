@@ -1,7 +1,8 @@
+import { DEMO_DEFAULTS } from "../src/demo/settings"
 import { anchorOfAxis, axisOf } from "../src/model/anchor"
 import { anchorAt, frameNumber, msOf, nearestFrame, startOf } from "../src/model/timeline"
 import { demoPageFor, expect, test } from "./fixtures"
-import { engine } from "./probes/engine"
+import { engine, type PresentedFrame } from "./probes/engine"
 import { SETTLE_MS, settledOn, timeline, timelineOf } from "./probes/timeline"
 
 test.describe("@demo @skim", () => {
@@ -42,7 +43,6 @@ test.describe("@demo @skim", () => {
     await expect(skimmer).toBeHidden()
     await expect(lcd).not.toHaveAttribute("data-skim")
     await expect(lcd.locator('[data-kit="lcd-lit"]')).toHaveText(frameNumber(tl, startOf(tl, 1)))
-    await expect(page.locator('[data-part="stage-fade"]'), "the fade back ends").toHaveCount(0, wait)
   })
 
   test("leaving fades the skim frame out over skim.leaveMs", async ({ page, demo, browserName }, info) => {
@@ -59,14 +59,20 @@ test.describe("@demo @skim", () => {
     await page.mouse.move(box.x + box.width * 0.6, box.y + box.height / 2, { steps: 2 })
     await expect.poll(async () => (await e.last())?.requested).toBeGreaterThan(0)
     await page.clock.pauseAt(start + 10 * 60_000)
+    await e.reset()
     await page.mouse.move(box.x + box.width / 2, box.y - 120)
-    const fade = page.locator('[data-part="stage-fade"]')
-    await page.clock.runFor(60)
-    const mid = Number(await fade.evaluate((el) => (el as HTMLElement).style.opacity))
-    expect(mid, "halfway through the fade").toBeGreaterThan(0.2)
-    expect(mid).toBeLessThan(0.8)
-    await page.clock.runFor(100)
-    await expect(fade).toHaveCount(0)
+    await page.clock.runFor(DEMO_DEFAULTS["skim.leaveMs"] + 100)
+    // MD1: the stage crossfades from the skim frame back to the playhead's, R01, its share rising through one half.
+    const frames = await e.presented()
+    const back = (f: PresentedFrame) => f.layers.find((l) => l.round === 1)?.weight ?? 0
+    const fading = frames.filter((f) => f.source === "blend")
+    expect(fading.length, "frames drawn during the fade").toBeGreaterThan(2)
+    expect(back(fading[0]!)).toBeLessThan(0.5)
+    expect(back(fading.at(-1)!)).toBeGreaterThan(0.5)
+    for (let i = 1; i < fading.length; i++) expect(back(fading[i]!)).toBeGreaterThanOrEqual(back(fading[i - 1]!))
+    const still = frames.find((f) => f.source === "still" && back(f) === 1)!
+    expect(still.ts - fading[0]!.ts, "the fade lasts skim.leaveMs, to within a frame").toBeLessThanOrEqual(DEMO_DEFAULTS["skim.leaveMs"] + 17)
+    expect(frames.filter((f) => f.source === "thumb"), "thumbs drawn on the way back").toEqual([])
   })
 
   test("a click commits the skim position and settles on the nearest frame without jumping back", async ({ page, demo, browserName }, info) => {

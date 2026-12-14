@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test"
 import { DEFAULTS } from "../src/settings/file"
-import { expect, test } from "./fixtures"
+import { expect, pressSpace, test } from "./fixtures"
 import { engine } from "./probes/engine"
 import { imageBox, loupeKey, magnifier, motionEngines, onImage, onePixel, waitHidden, waitShown } from "./probes/loupe"
 
@@ -148,18 +148,16 @@ test.describe("@interrupt", () => {
     await rests(page, true, null)
   })
 
-  test("Play during the scale-in leaves it scaling in to full size while playback starts", async ({ page, open }) => {
+  test("Space during the scale-in leaves it scaling in to full size while playback starts", async ({ page, open }) => {
     await open()
     const e = engine(page)
     await e.ready()
     await loupeKey(page).click()
     await page.waitForTimeout(IN_MS / 4)
-    const play = page.getByRole("button", { name: "Play" })
-    await play.click({ force: true })
+    await pressSpace(page)
     await rests(page, true, null)
-    await expect(play).toHaveAttribute("aria-pressed", "true")
     await expect.poll(async () => (await e.position()).tag).toBe("playing")
-    await play.click()
+    await pressSpace(page)
   })
 
   test("the pointer in and out while the + label eases leaves it where the last move put it", async ({ page, settings }) => {

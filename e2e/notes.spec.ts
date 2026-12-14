@@ -16,8 +16,8 @@ async function setup(page: Parameters<typeof manifestOf>[0]) {
 }
 
 test.describe("@notes", () => {
-  // PN3: the row's tap is the strip's tap, a fast scrub to the note's anchor (TL7).
-  test("tapping n003 fast-scrubs to its frame", async ({ page, open, browserName }, info) => {
+  // PN3: the row's tap is the page wheel's, a seek to the note's anchor that crossfades there (TL3).
+  test("tapping n003 seeks to its frame", async ({ page, open, browserName }, info) => {
     const { tl, note } = await setup(page)
     const n003 = note("n003")
     const p = inspector(page)
@@ -27,7 +27,7 @@ test.describe("@notes", () => {
     if (isPhone(info)) await page.getByRole("button", { name: "All notes" }).click()
     await p.noteRow("n003").click()
     await settledOn(page, tl, n003.N_At.round, waitFor(browserName))
-    expect((await engine(page).transport()).map((e) => e.type), "a fast scrub, not a cut").toEqual(["scrub-start", "scrub-end"])
+    expect((await engine(page).transport()).map((e) => e.type), "a seek, with no scrub").toEqual(["seek"])
   })
 
   // PN2: the active note changes exactly at each anchor, the list keeps it in view, and the phone card shows it.

@@ -21,17 +21,17 @@ export type PlayResult = {
   dropped: number
 }
 
-// One live scrub in the scrub scenario: a drag at one speed or a hover sweep.
-export type DragRun = { inputs: number; p95DelayMs: number; fps: number; thumbShare: number; blank: number }
-
-// What the probe page prints for one scrub scenario: tap-scrub, drag-scrub and settle.
-export type TapRun = { to: number; firstMs: number; fps: number; holdMs: number; lateMs: number; on: boolean }
-
-export type ScrubResult = {
-  tap: { taps: number; firstFrameP95Ms: number; minFps: number; maxHoldMs: number; late: number; offTarget: number; runs: TapRun[]; pass: boolean }
-  drag: { slow: DragRun; fast: DragRun; skim: DragRun; pass: boolean }
-  // From pointer up and from the last wheel event to the still; the limit applies past idleMs.
-  settle: { idleMs: number; dragMs: number; wheelMs: number; pass: boolean }
+// What the probe page prints for the fade scenario: the crossfades during playback, timed, then read for luminance.
+export type FadeResult = {
+  rounds: number
+  fadeFrames: number
+  maxGapMs: number
+  p95GapMs: number
+  gapsOver25ms: number
+  blank: number
+  lumaFrames: number
+  lumaOff: number
+  pass: boolean
 }
 
 // One 2 s shuttle in the transport scenario, from SHUTTLE_START to the release.
@@ -51,8 +51,9 @@ export type ShuttleRun = {
 
 // What the probe page prints for one transport scenario: step and shuttle.
 export type TransportResult = {
-  // unloaded: steps whose frame had neither its still nor its thumb in memory.
-  step: { steps: number; p95Ms: number; maxMs: number; thumbs: number; unloaded: number; pass: boolean }
+  // unloaded: steps whose frame had neither its still nor its thumb in memory. lateStill: steps whose still was not
+  // alone on screen by image.fadeMs plus 50 ms.
+  step: { steps: number; p95Ms: number; maxMs: number; thumbs: number; unloaded: number; maxStillMs: number; lateStill: number; pass: boolean }
   shuttle: { forward: ShuttleRun; back: ShuttleRun; pass: boolean }
 }
 

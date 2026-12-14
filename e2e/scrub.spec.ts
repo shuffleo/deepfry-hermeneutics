@@ -3,7 +3,6 @@ import { axisOf } from "../src/model/anchor"
 import { anchorAt, startOf } from "../src/model/timeline"
 import { demoPageFor, expect, test, VIEW } from "./fixtures"
 import { engine, manifestOf } from "./probes/engine"
-import { PERF_PROJECTS, runProbe, type ScrubResult } from "./probes/perf"
 import { stillDistance } from "./probes/still"
 import { randomRounds, SETTLE_MS, settledOn, timeline, timelineOf } from "./probes/timeline"
 
@@ -178,32 +177,5 @@ test.describe("@demo @scrub", () => {
     await expect(page.locator('[data-part="skimmer"]'), "a drag ends the skim").toBeHidden()
     await page.mouse.up()
     await settledOn(page, tl, Math.round(to.axis) + 1, browserName === "webkit" ? SETTLE_MS.webkit : SETTLE_MS.default)
-  })
-})
-
-// tap-scrub, drag-scrub and settle through the probe page, which Leo also runs on his devices.
-test.describe("@perf", () => {
-  test("tap-scrub, drag-scrub and settle", async ({ page }, info) => {
-    test.skip(!PERF_PROJECTS.includes(info.project.name), "perf runs on the perf projects")
-    test.setTimeout(330_000)
-    const run = await runProbe<ScrubResult>(page, "scrub", { throttle: info.project.name === "touch-throttled" })
-    await info.attach(`perf-scrub-${info.project.name}.json`, { body: JSON.stringify(run, null, 2), contentType: "application/json" })
-    const { tap, drag, settle } = run.play
-    const phone = run.touch
-    const ms = phone ? 80 : 50
-    const fps = phone ? 24 : 30
-    expect.soft(tap.firstFrameP95Ms, "tap-scrub: first frame toward the target, p95").toBeLessThanOrEqual(ms)
-    expect.soft(tap.minFps, "tap-scrub: distinct frames per second").toBeGreaterThanOrEqual(fps)
-    expect.soft(tap.maxHoldMs, "tap-scrub: longest held frame").toBeLessThanOrEqual(100)
-    expect.soft(tap.late, "tap-scrub: taps not on their still by the scrub's duration plus 100 ms").toBe(0)
-    expect.soft(tap.offTarget, "tap-scrub: taps that landed elsewhere").toBe(0)
-    for (const [speed, r] of Object.entries({ slow: drag.slow, fast: drag.fast, skim: drag.skim })) {
-      expect.soft(r.p95DelayMs, `drag-scrub ${speed}: p95 input to frame`).toBeLessThanOrEqual(ms)
-      expect.soft(r.blank, `drag-scrub ${speed}: blank frames`).toBe(0)
-    }
-    expect.soft(drag.slow.fps, "drag-scrub: distinct frames per second, steady drag").toBeGreaterThanOrEqual(fps)
-    expect.soft(drag.slow.thumbShare, "drag-scrub: thumb share at the slow speed").toBeLessThanOrEqual(0.1)
-    expect.soft(settle.dragMs - settle.idleMs, "settle: pointer up to the still, past scrub.idleMs").toBeLessThanOrEqual(phone ? 150 : 100)
-    expect.soft(settle.wheelMs - settle.idleMs, "settle: last wheel event to the still, past scrub.idleMs").toBeLessThanOrEqual(phone ? 150 : 100)
   })
 })

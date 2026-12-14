@@ -132,6 +132,12 @@ function spyOnMedia(spy: string) {
   }).observe(document, { childList: true, subtree: true })
 }
 
+// TR1: Space plays and pauses. A focused key keeps its own Space, so nothing is left focused first.
+export async function pressSpace(page: Page) {
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await page.keyboard.press("Space")
+}
+
 // No mute key, sound or volume control, and no level meter: the transport's only bar graph was the audio meter.
 export async function expectNoSoundControls(page: Page) {
   await expect(page.getByRole("button", { name: /mute|sound|volume|audio/i })).toHaveCount(0)
