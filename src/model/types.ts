@@ -24,6 +24,8 @@ export interface Model {
   M_Label: string
   M_Vendor: string
   M_Order: number
+  // The model's name as the metrics screen prints it, like NANO-BANANA.
+  M_Tag?: string
 }
 
 export interface RegistryView {

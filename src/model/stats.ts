@@ -1,4 +1,5 @@
-import type { Box, Round, StatEvent } from "./types.ts"
+import { unreachable } from "./unreachable.ts"
+import type { Box, Round, StatEvent, StatLabel } from "./types.ts"
 
 export type Tally = Map<string, { count: number; total: number }>
 
@@ -34,4 +35,35 @@ export function boxesAt(stats: readonly StatEvent[], labelId: string, at: Round,
 
 function passes(s: StatEvent, minConf: number) {
   return s.S_Conf === undefined || s.S_Conf >= minConf
+}
+
+export type BboxShow = "labels" | "tags" | "all"
+export type Drawn = { label: StatLabel; box: Box }
+
+// ST2: Leo's labels, the RAM++ tags, or both.
+export function showsLabel(label: Pick<StatLabel, "L_Src">, show: BboxShow): boolean {
+  switch (show) {
+    case "labels":
+      return label.L_Src !== "ram"
+    case "tags":
+      return label.L_Src === "ram"
+    case "all":
+      return true
+    default:
+      return unreachable(show)
+  }
+}
+
+// ST1, ST2: every box BBOX draws on a frame, in the labels' order.
+export function bboxesOn(labels: readonly StatLabel[], stats: readonly StatEvent[], at: Round, show: BboxShow, minConf: number): Drawn[] {
+  return labels.filter((l) => showsLabel(l, show)).flatMap((label) => boxesAt(stats, label.L_Id, at, minConf).map((box) => ({ label, box })))
+}
+
+// ST6: what BBOX shows, for a polite status line.
+export function bboxStatus(drawn: readonly Drawn[], at: Round): string {
+  if (drawn.length === 0) return `No boxes on frame ${at}.`
+  const counts = new Map<string, number>()
+  for (const { label } of drawn) counts.set(label.L_Name, (counts.get(label.L_Name) ?? 0) + 1)
+  const parts = [...counts].map(([name, n]) => `${n} ${name}`)
+  return `${drawn.length} ${drawn.length === 1 ? "box" : "boxes"} on frame ${at}: ${parts.join(", ")}.`
 }

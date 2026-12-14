@@ -1,4 +1,5 @@
 import type { Settings } from "../settings/registry.ts"
+import { unreachable } from "./unreachable.ts"
 import type { Measure, MetricSpec, MetricTab } from "./types.ts"
 
 // Every spec names a measure the view holds, and every measure has a spec to name it on screen.
@@ -27,4 +28,57 @@ export type SimilarityMode = Settings["metrics.similarity"]
 // Decision 4: Similarity is stored as SSIM, 1 = identical to frame 01; "inverse" shows 1 - SSIM, 0 = identical.
 export function shownValue(id: string, value: number, similarity: SimilarityMode): number {
   return id === "similarity" && similarity === "inverse" ? 1 - value : value
+}
+
+export type Third = "logs" | "contrast" | "counts" | "four"
+export type ScreenTab = "color" | "decay" | "contrast" | "counts" | "logs"
+export type Names = "figma" | "narrative" | "both"
+
+// PN3: COLOR and DECAY, then the third tab panel.third picks, or both CONTRAST and LOGS.
+export function screenTabs(third: Third): ScreenTab[] {
+  switch (third) {
+    case "logs":
+    case "contrast":
+    case "counts":
+      return ["color", "decay", third]
+    case "four":
+      return ["color", "decay", "contrast", "logs"]
+    default:
+      return unreachable(third)
+  }
+}
+
+// PN4: the three readouts a metric tab shows. CONTRAST shows the first three of the hidden measures.
+export function readoutsOn(specs: readonly MetricSpec[], tab: "color" | "decay" | "contrast"): MetricSpec[] {
+  return metricsOn(specs, tab === "contrast" ? "hidden" : tab).slice(0, 3)
+}
+
+// G_Digits decimals, rounding the value as written half up, so 0.5225 prints 0.523 where toFixed's binary value would
+// print 0.522. A "%" unit is stored as 0..1 and printed times 100 with its sign. Never prints -0.
+export function formatReadout(spec: Pick<MetricSpec, "G_Unit" | "G_Digits">, value: number): string {
+  const d = spec.G_Digits
+  const n = spec.G_Unit === "%" ? shift(value, 2) : value
+  const rounded = shift(Math.round(shift(n, d)), -d)
+  const text = (rounded === 0 ? 0 : rounded).toFixed(d)
+  return spec.G_Unit === "%" ? `${text}%` : text
+}
+
+// n × 10^k on the number as written, which also reads exponent forms like 1e-7.
+function shift(n: number, k: number): number {
+  const [m, e = "0"] = String(n).split("e")
+  return Number(`${m}e${Number(e) + k}`)
+}
+
+// PN6: Figma's label, the narrative's name where it has one, or Figma's label on screen with both in the card.
+export function readoutName(spec: Pick<MetricSpec, "G_Name" | "G_Alias">, names: Names): string {
+  return names === "narrative" ? (spec.G_Alias ?? spec.G_Name) : spec.G_Name
+}
+
+export function cardTitle(spec: Pick<MetricSpec, "G_Name" | "G_Alias">, names: Names): string {
+  return names === "both" && spec.G_Alias ? `${spec.G_Name} · ${spec.G_Alias}` : readoutName(spec, names)
+}
+
+// PN7: the frames whose step SSIM to the frame before falls below chart.ruptureBelow, numbered from 1.
+export function ruptures(stepSsim: readonly number[], below: number): number[] {
+  return stepSsim.flatMap((v, i) => (v < below ? [i + 1] : []))
 }

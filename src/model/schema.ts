@@ -64,7 +64,7 @@ const BoxS = v.object({ x: Num, y: Num, w: Num, h: Num })
 const AreaS = v.object({ x: Num, y: Num, r: Num, zoom: Num })
 
 const PlaceS = v.object({ P_Id: PlaceIdS, P_Label: Text, P_Order: Num })
-const ModelS = v.object({ M_Id: ModelIdS, M_Label: Text, M_Vendor: Text, M_Order: Num })
+const ModelS = v.object({ M_Id: ModelIdS, M_Label: Text, M_Vendor: Text, M_Order: Num, M_Tag: v.optional(Text) })
 const RegistryViewS = v.object({ V_Key: ViewKeyS, V_Label: Text, V_Mode: Removed("V_Mode"), V_Manifest: Text })
 
 const ViewS = v.object({

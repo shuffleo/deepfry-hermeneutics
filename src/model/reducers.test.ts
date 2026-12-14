@@ -501,13 +501,12 @@ describe("Inspect", () => {
     expect(inspect(note, { type: "LEFT_NOTE", id: "n002" })).toBe(note)
   })
 
-  it("moves to another row and toggles off on the same one", () => {
-    expect(inspect(note, { type: "STAT", label: "neon-sign" })).toEqual({ tag: "stat", label: "neon-sign" })
+  it("moves to another finding and toggles off on the same one", () => {
+    expect(inspect(note, { type: "NOTE", id: "n002" })).toEqual({ tag: "note", id: "n002" })
     expect(inspect(note, { type: "NOTE", id: "n001" })).toEqual({ tag: "none" })
   })
 
-  it("keeps a stat inspection through steps", () => {
-    const stat: Inspect = { tag: "stat", label: "neon-sign" }
-    expect(inspect(stat, { type: "STEP" })).toBe(stat)
+  it("keeps a finding's inspection through steps", () => {
+    expect(inspect(note, { type: "STEP" })).toBe(note)
   })
 })
