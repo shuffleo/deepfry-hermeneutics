@@ -1,15 +1,14 @@
 import type { SettingKey } from "../registry.ts"
 
 export const wired = [
-  "layout.phoneMaxW",
-  "layout.shortMaxH",
-  "layout.phone.stageMaxH",
-  "layout.panel.minW",
-  "layout.panel.vw",
-  "layout.panel.maxW",
-  "layout.topBarH.phone",
-  "layout.topBarH.wide",
-  "layout.transportH.phone",
-  "layout.transportH.wide",
+  "layout.splitMinW",
+  "layout.splitMinAspect",
+  "layout.padTop",
+  "layout.pad",
+  "layout.cardGap",
+  "layout.panelW",
+  "layout.topBarH",
+  "layout.wheelRowH",
+  "layout.chartMinH",
   "look.playhead",
 ] as const satisfies readonly SettingKey[]
