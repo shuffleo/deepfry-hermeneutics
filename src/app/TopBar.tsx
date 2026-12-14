@@ -1,5 +1,5 @@
 import { useEditor } from "./context"
-import { AboutKey } from "./transport/AboutKey"
+import { AboutDialog, AboutKey } from "./transport/AboutKey"
 import { DevKeySlot } from "./transport/DevKeySlot"
 
 // L2, L6: the title on the left and About on the right, with the developer mode key beside it on phones. The short
@@ -7,14 +7,17 @@ import { DevKeySlot } from "./transport/DevKeySlot"
 export function TopBar() {
   const { layout } = useEditor().arrangement
   return (
-    <header data-region="top">
-      <h1 translate="no">HK-Maxxing</h1>
-      {layout !== "short" && (
-        <div data-slot="keys">
-          <AboutKey />
-          {layout === "phone" && <DevKeySlot />}
-        </div>
-      )}
-    </header>
+    <>
+      <header data-region="top">
+        <h1 translate="no">HK-Maxxing</h1>
+        {layout !== "short" && (
+          <div data-slot="keys">
+            <AboutKey />
+            {layout === "phone" && <DevKeySlot />}
+          </div>
+        )}
+      </header>
+      <AboutDialog />
+    </>
   )
 }

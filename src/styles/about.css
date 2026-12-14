@@ -1,0 +1,81 @@
+/* About: the kit's screen module, wide enough to read in and never taller than the screen; its copy scrolls inside
+   the glass. */
+[data-skin="hardware"] [data-kit="dialog"][data-part="about"] {
+  --about-inset: var(--pad, 16px);
+  --about-max-h: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 2 * var(--about-inset));
+  inset: calc(env(safe-area-inset-top) + var(--about-inset)) calc(env(safe-area-inset-right) + var(--about-inset))
+    calc(env(safe-area-inset-bottom) + var(--about-inset)) calc(env(safe-area-inset-left) + var(--about-inset));
+  width: min(520px, 100%);
+  max-height: var(--about-max-h);
+  /* A popover clips its overflow, and the morph starts well outside the dialog's box. */
+  overflow: visible;
+
+  /* Border-box, so the cap includes its padding, and Flip, which reads the CSS size, fits the box drawn on screen. */
+  & > [data-kit="dialog-surface"] {
+    box-sizing: border-box;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    max-height: var(--about-max-h);
+  }
+
+  &[data-motion="closing"] {
+    pointer-events: none;
+  }
+}
+
+/* L8: on phones it fills the width inside the safe areas. */
+[data-skin="hardware"][data-layout="phone"] [data-kit="dialog"][data-part="about"] {
+  width: auto;
+}
+
+[data-part="about-backdrop"][data-motion="closing"] {
+  pointer-events: none;
+}
+
+[data-part="about-body"] {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(242 242 238 / 0.3) transparent;
+  text-wrap: pretty;
+
+  & p {
+    margin: 0;
+  }
+
+  & p + p {
+    margin-top: 1em;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--lcd-key);
+    outline-offset: -2px;
+    border-radius: 6px;
+  }
+}
+
+/* DL8: while a block scrambles, its text holds its place unseen and a copy laid over it shows the scramble. */
+[data-part="scramble-copy"] {
+  display: none;
+}
+
+[data-scrambling] {
+  position: relative;
+
+  & > [data-part="scramble-real"] {
+    color: transparent;
+    text-shadow: none;
+  }
+
+  & > [data-part="scramble-copy"] {
+    display: block;
+    position: absolute;
+    inset: 0;
+    padding: inherit;
+    pointer-events: none;
+    user-select: none;
+  }
+}
+
+[data-part="scramble-rest"] {
+  visibility: hidden;
+}
