@@ -40,7 +40,9 @@ export function AreaPicker({ area, onDone, onClear, onEnd }: Props) {
 
   return (
     <div data-part="area-picker">
-      <p>{placed ? "Drag the loupe into place. [ and ] size it, + and − zoom it, and so does the wheel." : "Click the picture where the area is, or press L."}</p>
+      <p>{placed
+          ? "Drag the loupe into place, or focus it and use the arrow keys. [ and ] size it, + and − zoom it, and so does the wheel."
+          : "Click the picture where the area is, or press L."}</p>
       <div data-part="area-actions">
         <button type="button" data-part="area-action" disabled={!placed} onClick={done}>
           Done

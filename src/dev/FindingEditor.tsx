@@ -46,6 +46,15 @@ export default function FindingEditor({ editing, note }: { editing: Editing; not
     el.style.height = `${el.scrollHeight}px`
   }, [text])
 
+  // A reload or a link away asks first while the field holds words no file or draft has yet.
+  const unsaved = phase === "saving" || bodyOf(text, mode) !== (note?.N_Body ?? "")
+  useEffect(() => {
+    if (!unsaved) return
+    const ask = (e: BeforeUnloadEvent) => e.preventDefault()
+    addEventListener("beforeunload", ask)
+    return () => removeEventListener("beforeunload", ask)
+  }, [unsaved])
+
   useEffect(() => {
     if (!confirming) return
     const t = setTimeout(() => setConfirming(false), CONFIRM_MS)
@@ -128,6 +137,8 @@ export default function FindingEditor({ editing, note }: { editing: Editing; not
       <textarea
         ref={field}
         data-part="finding-field"
+        name="finding"
+        autoComplete="off"
         aria-label={label}
         aria-describedby={keysId}
         rows={1}

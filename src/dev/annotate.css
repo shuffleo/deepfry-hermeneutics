@@ -105,6 +105,8 @@
 }
 
 [data-part="finding-status"] {
+  overflow-wrap: anywhere;
+
   &:empty {
     display: none;
   }

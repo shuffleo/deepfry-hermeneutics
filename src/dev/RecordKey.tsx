@@ -1,3 +1,4 @@
+import { Tooltip, TooltipContent, TooltipShortcut, TooltipTrigger } from "@ui-sdk/react/tooltip"
 import { useCallback, useEffect } from "react"
 import { annotate, setAnnotate } from "@/app/annotate"
 import { useEditor } from "@/app/context"
@@ -29,9 +30,14 @@ export default function RecordKey() {
 
   return (
     <Entrance on={on}>
-      <Button round data-part="record" aria-label="Record a finding" aria-keyshortcuts="N" title="Record a finding (N)" tabIndex={on ? undefined : -1} onClick={record}>
-        <span data-part="record-dot" aria-hidden />
-      </Button>
+      <Tooltip shortcut="n">
+        <TooltipTrigger render={<Button round data-part="record" aria-label="Record a finding" tabIndex={on ? undefined : -1} onClick={record} />}>
+          <span data-part="record-dot" aria-hidden />
+        </TooltipTrigger>
+        <TooltipContent data-kit="tooltip">
+          Record a finding <TooltipShortcut />
+        </TooltipContent>
+      </Tooltip>
     </Entrance>
   )
 }

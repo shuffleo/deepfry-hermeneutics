@@ -8,6 +8,8 @@ import { LabelsFolder } from "./LabelsFolder"
 import { save, SAVES_TO, saveStatus, useSaveStatus } from "./saves"
 import { stale, useStaleDrafts } from "./session"
 
+const SAVED_AT = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" })
+
 const counts = (notes: number, labels: number) => `${notes} finding${notes === 1 ? "" : "s"} and ${labels} label${labels === 1 ? "" : "s"}`
 
 // DV8: where Record's and the Labels folder's saves go, what the last one did, and on a preview the export that
@@ -84,7 +86,7 @@ function StaleDraft({ draft, manifest }: { draft: Draft; manifest: ViewManifest 
   return (
     <div role="group" aria-label="A draft from an earlier commit" data-pane-stale>
       <p>
-        The committed files changed after this browser's draft of {Number.isNaN(savedAt.getTime()) ? "an earlier visit" : savedAt.toLocaleString()}. The draft has{" "}
+        The committed files changed after this browser's draft of {Number.isNaN(savedAt.getTime()) ? "an earlier visit" : SAVED_AT.format(savedAt)}. The draft has{" "}
         {counts(draft.notes.length, countLabels(draft.labels).length)}; the commit has {counts(manifest.notes.length, countLabels(manifest.statLabels).length)}.
       </p>
       <div data-pane-actions>
