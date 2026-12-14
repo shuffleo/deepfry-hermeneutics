@@ -149,6 +149,9 @@ def test_committed_measures_match_the_specs():
     measures = {m["G_Id"]: m for m in json.loads((CONTENT / "hk.nano-banana-pro" / "measures.json").read_text())["measures"]}
     specs = json.loads((CONTENT / "metrics.json").read_text())["metrics"]
     assert sorted(measures) == sorted(s["G_Id"] for s in specs)
+    for tab in {s["G_Tab"] for s in specs}:
+        orders = sorted(s["G_Order"] for s in specs if s["G_Tab"] == tab)
+        assert orders == list(range(1, len(orders) + 1)), tab
     for m in measures.values():
         assert len(m["G_Values"]) == view["V_Rounds"]
         assert all(math.isfinite(v) for v in m["G_Values"])
