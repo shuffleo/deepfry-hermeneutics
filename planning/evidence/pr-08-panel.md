@@ -7,10 +7,11 @@ Measured on a 4-core, 15 GB Linux VM against `pnpm preview` with Playwright 1.66
 | Step | Result |
 | --- | --- |
 | `tsc -b` | clean |
-| Vitest | 285 tests in 37 files pass after merging pr-05 at `2a18be6` (283 before) |
+| Vitest | 287 tests in 37 files pass after merging pr-05 at `504b19f` (283 before the merges) |
 | `pnpm size` | 67.7 KB initial JS (limit 120 KB), 35.8 KB editor CSS (limit 60 KB). Vaul and Radix Dialog load in their own `VaulSheet` chunk, 21.7 KB gzip, only on phones with `delight.vaul` on |
 | Playwright, all 10 projects, 2 workers, at `f70c736` | 406 passed, 203 skipped, 1 failed in 26.6 min. The failure was pr-05's flaky fast scrub, below |
-| `@scrub`, `@notes`, `@stats`, `@overlay`, `@delight` and `@interrupt` on all 10 projects after the merge (`7c6f7fa`) | 110 passed, 100 skipped, none failed in 11.2 min |
+| `@scrub`, `@notes`, `@stats`, `@overlay`, `@delight` and `@interrupt` on all 10 projects after merging pr-05 at `2a18be6` (`7c6f7fa`) | 110 passed, 100 skipped, none failed in 11.2 min |
+| After merging pr-05 at `504b19f` (`6a9386e`), which defers fetch-failure reports: `@devmode` on all 10 projects, `@engine` and `@notes` on Firefox | 30 passed; 11 passed, 5 skipped |
 
 ### pr-05's fast scrub on Firefox was flaky under load
 
