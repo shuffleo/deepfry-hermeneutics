@@ -1,3 +1,4 @@
+import type { View2D } from "@/model/geometry"
 import type { PlayerState } from "@/model/player"
 import type { Timeline } from "@/model/timeline"
 import type { Ms } from "@/model/types"
@@ -42,6 +43,9 @@ export type OverlayInfo = {
     zoomAt: number | null
   } | null
   hover: { on: boolean; energy: number; drawn: boolean }
+  // The touch zoom the plane was drawn at (ZM1), and the tier it sampled: the zoom tier once the scale needs it and it
+  // has arrived for the frame on screen (MD5), with when it first did.
+  view: View2D & { source: "zoom" | "stage"; zoomAt: number | null }
 }
 
 // Pixels as RGBA rows from the top, at the source's own size.

@@ -1,11 +1,12 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react"
-import { FIT, frameToStage, type Rect } from "@/model/geometry"
+import { frameToStage, type Rect, type View2D } from "@/model/geometry"
 import { bboxesOn, bboxStatus } from "@/model/stats"
 import { round, type Box } from "@/model/types"
 import { useSetting } from "@/settings/store"
 import { useEditor } from "../context"
 import { useOnFrame } from "../analyzer/playhead"
 import { useBbox } from "../bbox"
+import { useStageView } from "../StageGestures"
 import type { Overlay } from "./overlays"
 import "./boxes.css"
 
@@ -43,9 +44,9 @@ function useFrameRect(layer: RefObject<HTMLDivElement | null>) {
   return frame
 }
 
-const toStage = (b: Box, frame: Rect) => {
-  const a = frameToStage({ x: b.x, y: b.y }, frame, FIT)
-  const z = frameToStage({ x: b.x + b.w, y: b.y + b.h }, frame, FIT)
+const toStage = (b: Box, frame: Rect, view: View2D) => {
+  const a = frameToStage({ x: b.x, y: b.y }, frame, view)
+  const z = frameToStage({ x: b.x + b.w, y: b.y + b.h }, frame, view)
   return { x: a.x, y: a.y, w: z.x - a.x, h: z.y - a.y }
 }
 
@@ -63,6 +64,8 @@ function Boxes() {
   const onFrame = useOnFrame()
   const layer = useRef<HTMLDivElement>(null)
   const frame = useFrameRect(layer)
+  // ZM1: the boxes stay on their spots while the media zooms.
+  const view = useStageView()
 
   const drawn = on && onFrame > 0 ? bboxesOn(manifest.statLabels, manifest.stats, round(onFrame), show, minConf) : []
   const status = on && onFrame > 0 ? bboxStatus(drawn, round(onFrame)) : ""
@@ -73,7 +76,7 @@ function Boxes() {
         <div data-part="boxes" aria-hidden>
           <svg>
             {drawn.map(({ label, box }, i) => {
-              const b = toStage(box, frame)
+              const b = toStage(box, frame, view)
               return (
                 <rect
                   key={i}
@@ -92,7 +95,9 @@ function Boxes() {
           </svg>
           {chips &&
             drawn.map(({ label, box }, i) => {
-              const b = toStage(box, frame)
+              const b = toStage(box, frame, view)
+              // A box the zoom has panned off the stage takes its chip with it.
+              if (b.x + b.w < frame.x || b.x > frame.x + frame.w || b.y + b.h < frame.y || b.y > frame.y + frame.h) return null
               return (
                 <span
                   key={i}

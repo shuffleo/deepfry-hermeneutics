@@ -17,7 +17,7 @@ function Readout({ controller, r }: { controller: LoupeController; r: number }) 
     const place = () => {
       const p = controller.presented()
       if (!p || !spot.current || !ring.current || !label.current) return
-      placeLoupe(spot.current, ring.current, p, r)
+      placeLoupe(spot.current, ring.current, p, r, controller.view())
       label.current.textContent = `${zoomText(p.zoom)}×`
     }
     place()

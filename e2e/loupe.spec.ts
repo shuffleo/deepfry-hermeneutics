@@ -5,7 +5,7 @@ import { round } from "../src/model/types"
 import { DEFAULTS } from "../src/settings/file"
 import { expect, pressSpace, test, VIEW } from "./fixtures"
 import { engine, manifestOf, timelineFor } from "./probes/engine"
-import { inspector, isPhone } from "./probes/panel"
+import { inspector } from "./probes/panel"
 import { timeline } from "./probes/timeline"
 import {
   droppedShare,
@@ -279,21 +279,21 @@ test.describe("@loupe", () => {
   })
 })
 
+// ZM10: on touch the key shows a fixed loupe at the image's centre with the desktop loupe's look.
 test.describe("@loupe on touch", () => {
-  test("touch profiles find no loupe key, and a note with an area still shows its loupe", async ({ page, open }, info) => {
-    test.skip(!info.project.use.hasTouch, "the loupe key is for fine pointers (LP1)")
+  test("touch profiles find the loupe key, which shows the loupe at the image's centre and hides it again", async ({ page, open }, info) => {
+    test.skip(!info.project.use.hasTouch, "the desktop loupe has the specs above")
     await open()
-    await expect(page.getByRole("navigation", { name: "Frames" })).toBeVisible()
-    await expect(loupeKey(page)).toHaveCount(0)
-    await expect(magnifier(page)).toHaveCount(0)
-
-    // PN4 holds on every device.
     await engine(page).ready()
-    if (isPhone(info)) await page.getByRole("button", { name: "All notes" }).click()
-    await inspector(page).noteRow("n003").click()
-    await waitShown(page, { x: 0.5, y: 0.35 })
-    // The phone's notes sheet hides the rest of the page from assistive tech while it is open, so read the label itself.
-    await expect(page.locator('[data-part="loupe"]')).toHaveAttribute("aria-label", "Magnifier at 50% across, 35% down, 2.5 times")
+    const key = loupeKey(page)
+    await expect(key).toHaveAttribute("aria-pressed", "false")
+    await key.click()
+    await waitShown(page, { x: 0.5, y: 0.5 })
+    await expect(page.locator('[data-part="loupe"]')).toHaveAttribute("aria-label", "Magnifier at 50% across, 50% down, 2.5 times")
+    expect(await lens(page)).toMatchObject({ r: DEFAULTS["loupe.radius"], zoom: DEFAULTS["loupe.zoom"] })
+    await key.click()
+    await expect(key).toHaveAttribute("aria-pressed", "false")
+    await waitHidden(page)
   })
 })
 

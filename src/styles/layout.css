@@ -166,6 +166,34 @@ html {
   }
 }
 
+/* ZM7: the UI cannot be zoomed. Every UI region, and the gaps between them, keeps panning and list scrolling but no
+   pinch or double-tap zoom; the stage takes its fingers for the media's own zoom, and the sheet for its drag. The
+   viewport meta stays width=device-width, initial-scale=1, viewport-fit=cover. */
+html,
+[data-skin="hardware"][data-part="editor"],
+[data-part="analyzer"],
+[data-part="app"],
+[data-region="top"],
+[data-part="player-card"],
+[data-part="panel-card"],
+[data-part="toolbar"],
+[data-region="timeline"] {
+  touch-action: pan-x pan-y;
+}
+
+[data-region="stage"],
+[data-part="sheet-peek"],
+[data-part="panel-sheet"] {
+  touch-action: none;
+}
+
+/* A long press on the stage opens no callout and selects nothing. */
+[data-region="stage"] {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 /* L5: the stage's display has Figma's 28 px corners around its 11 px bezel. */
 [data-skin="hardware"] [data-region="stage"] [data-kit="display-bezel"]:not(#_) {
   border-radius: 28px;

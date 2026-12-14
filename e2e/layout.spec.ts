@@ -142,7 +142,7 @@ const below = (a: Box, b: Box, what: string) => expect(a.y, what).toBeGreaterTha
 const keyNames = (m: Measured, side: string) => m.keys.filter((k) => k.side === side).sort((a, b) => a.x - b.x).map((k) => k.name)
 
 // L3 to L7, L11, PN12: the two cards side by side.
-function checkSplit(m: Measured, fine: boolean) {
+function checkSplit(m: Measured) {
   const { app, player, card, stage, timeline, header, screen, findings, toolbar } = m
   for (const [what, b] of Object.entries({ player, card, stage, timeline, header, screen, findings, toolbar })) expect(b, what).not.toBeNull()
   expect(m.top, "no top bar").toBeNull()
@@ -174,8 +174,8 @@ function checkSplit(m: Measured, fine: boolean) {
   near(header!.x - card!.x, 16, "L7: padding at the sides")
   near(bottom(card!) - bottom(toolbar!), 18, "L7: padding below")
 
-  // PN12, LP1: LOUPE (fine pointers only), BBOX and ABOUT at the end of the toolbar row, 62 × 48.
-  expect(keyNames(m, "end")).toEqual([...(fine ? ["Loupe"] : []), "Bbox", "About"])
+  // PN12, LP1, ZM10: LOUPE, BBOX and ABOUT at the end of the toolbar row, 62 × 48.
+  expect(keyNames(m, "end")).toEqual(["Loupe", "Bbox", "About"])
   for (const k of m.keys) {
     expect(k.width, `${k.name} width`).toBeCloseTo(62, 0)
     expect(k.height, `${k.name} height`).toBeCloseTo(48, 0)
@@ -186,14 +186,14 @@ function checkSplit(m: Measured, fine: boolean) {
 }
 
 // L8, L10, L11, DL3: the top bar, the stage at up to 82% of the width over the wheel row, and the peeking sheet.
-function checkSheet(m: Measured, fine: boolean) {
+function checkSheet(m: Measured) {
   const { app, top, stage, timeline, peek } = m
   for (const [what, b] of Object.entries({ top, stage, timeline, peek })) expect(b, what).not.toBeNull()
   expect(m.card, "no panel card").toBeNull()
 
   near(top!.y, app.y, "L8: the top bar at the top")
   near(top!.height, DEFAULTS["layout.topBarH"], "L10: topBarH")
-  expect(keyNames(m, "start"), "L8: BBOX and LOUPE at the left").toEqual(["Bbox", ...(fine ? ["Loupe"] : [])])
+  expect(keyNames(m, "start"), "L8, ZM10: BBOX and LOUPE at the left").toEqual(["Bbox", "Loupe"])
   expect(keyNames(m, "end"), "L8: ABOUT at the right").toEqual(["About"])
   if (stage!.width >= app.width * 0.82 - 1) near(Math.min(...m.keys.map((k) => k.x)), stage!.x, "the left key lines up with the stage")
 
@@ -255,8 +255,8 @@ test.describe("@layout", () => {
         for (const [b, rb] of regions.slice(i + 1)) expect(overlap(ra, rb), `${a} overlaps ${b}`).toBe(false)
       }
 
-      if (layout === "split") checkSplit(m, fine)
-      else checkSheet(m, fine)
+      if (layout === "split") checkSplit(m)
+      else checkSheet(m)
 
       // TL1: the page wheel is the timeline everywhere, and no strip, reel or tile is left in the analyzer.
       expect(m.wheel, "the page wheel").not.toBeNull()
@@ -293,11 +293,11 @@ test.describe("@layout", () => {
     await expect(p.chart, "no chart in the sheet").toHaveCount(0)
   })
 
-  test("the analyzer's accessibility tree", async ({ page, open }, info) => {
+  test("the analyzer's accessibility tree", async ({ page, open }) => {
     const { registry, manifest } = await viewOf(page, VIEW)
     const tag = registry.models.find((m) => m.M_Id === manifest.view.V_Model)!.M_Tag!
     const tabs = screenTabs(DEFAULTS["panel.third"]).map((t) => `tab "${TAB_LABEL[t]}"${t === "color" ? " [selected]" : ""}`)
-    const loupe = info.project.use.hasTouch ? [] : ['button "Loupe"']
+    const loupe = ['button "Loupe"']
     const viewer: Aria = [
       'region "Viewer"',
       [`figure "Round 1 of ${manifest.view.V_Rounds}."`, ['navigation "Frames"', ['button "Previous page"', 'slider "Frames"', 'button "Next page"']]],

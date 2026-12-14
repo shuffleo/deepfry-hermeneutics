@@ -19,12 +19,17 @@ export type PrefetchQueue = {
   next(): Need | undefined
   // A tapped target goes to the front: its thumb if it is still waiting, then its still.
   jump(round: Round): void
+  // Needs whose fetches were called off go back to the front, in their order.
+  retry(needs: readonly Need[]): void
 }
 
 export function createPrefetchQueue(needs: readonly Need[]): PrefetchQueue {
   let waiting = [...needs]
   return {
     next: () => waiting.shift(),
+    retry(needs) {
+      waiting = [...needs, ...waiting]
+    },
     jump(round) {
       const target = waiting.filter((n) => n.round === round).sort((a, b) => JUMP_ORDER.indexOf(a.kind) - JUMP_ORDER.indexOf(b.kind))
       waiting = [...target, ...waiting.filter((n) => n.round !== round)]

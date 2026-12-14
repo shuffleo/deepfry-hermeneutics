@@ -12,8 +12,10 @@ import {
   Texture,
   Vector4,
   WebGLRenderer,
+  Vector3,
   WebGLRenderTarget,
 } from "three"
+import type { View2D } from "@/model/geometry"
 import type { Capture } from "../probe"
 
 // A picture for one of the textures.
@@ -24,6 +26,8 @@ export type Pass = { layers: readonly { layer: Layer; weight: number }[] }
 
 export type BasePass = {
   setSize(width: number, height: number): void
+  // The touch zoom the plane and every overlay draw through.
+  setView(view: View2D): void
   draw(pass: Pass): void
   // The base pass alone, at the size of its heaviest picture: overlays stay out of it.
   capture(pass: Pass, rows?: number): Capture
@@ -50,18 +54,30 @@ void main() {
 }`
 
 // MD1: the stills on screen, mixed by weight. A settled frame weighs 1 on its own texture. Overlays sample the same
-// picture anywhere through baseColor.
+// picture anywhere on the stage through baseColor.
+// ZM1: uView is the touch zoom (scale, x, y), so frameUv is src/model/geometry.ts's stageToFrame. At fit it passes the
+// stage point through untouched, which keeps a settled frame's bytes exact. Past the frame's edges, where the rubber
+// band takes the picture, the screen's black shows.
 export const BASE_COLOR = /* glsl */ `
 uniform sampler2D uT0;
 uniform sampler2D uT1;
 uniform sampler2D uT2;
 uniform sampler2D uT3;
 uniform vec4 uW;
+uniform vec3 uView;
+vec2 frameUv(vec2 uv) {
+  return uView == vec3(1.0, 0.0, 0.0) ? uv : 0.5 + uView.yz + (uv - 0.5) / uView.x;
+}
+bool inFrame(vec2 f) {
+  return f.x >= 0.0 && f.x <= 1.0 && f.y >= 0.0 && f.y <= 1.0;
+}
 vec4 baseColor(vec2 uv) {
-  vec4 c = texture2D(uT0, uv) * uW.x;
-  if (uW.y > 0.0) c += texture2D(uT1, uv) * uW.y;
-  if (uW.z > 0.0) c += texture2D(uT2, uv) * uW.z;
-  if (uW.w > 0.0) c += texture2D(uT3, uv) * uW.w;
+  vec2 f = frameUv(uv);
+  if (!inFrame(f)) return vec4(0.0, 0.0, 0.0, 1.0);
+  vec4 c = texture2D(uT0, f) * uW.x;
+  if (uW.y > 0.0) c += texture2D(uT1, f) * uW.y;
+  if (uW.z > 0.0) c += texture2D(uT2, f) * uW.z;
+  if (uW.w > 0.0) c += texture2D(uT3, f) * uW.w;
   return c;
 }`
 
@@ -83,7 +99,14 @@ export function createBasePass(canvas: HTMLCanvasElement): BasePass {
     fragmentShader,
     depthTest: false,
     depthWrite: false,
-    uniforms: { uT0: { value: null }, uT1: { value: null }, uT2: { value: null }, uT3: { value: null }, uW: { value: new Vector4(1, 0, 0, 0) } },
+    uniforms: {
+      uT0: { value: null },
+      uT1: { value: null },
+      uT2: { value: null },
+      uT3: { value: null },
+      uW: { value: new Vector4(1, 0, 0, 0) },
+      uView: { value: new Vector3(1, 0, 0) },
+    },
   })
   const geometry = new PlaneGeometry(2, 2)
   const scene = new Scene().add(new Mesh(geometry, material))
@@ -137,6 +160,9 @@ export function createBasePass(canvas: HTMLCanvasElement): BasePass {
   return {
     setSize(width, height) {
       renderer.setSize(width, height, false)
+    },
+    setView(view) {
+      ;(material.uniforms.uView!.value as Vector3).set(view.scale, view.x, view.y)
     },
     draw(pass) {
       bind(pass)
