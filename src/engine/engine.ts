@@ -7,12 +7,13 @@ import { rafClock, type Clock } from "./clock"
 import { playerConfig, skimConfig } from "./config"
 import type { Player, PlayerInput, PlayerSnapshot, TransportEvent } from "./player"
 import type { EngineMetrics, EngineProbe } from "./probe"
-import { mountStage, type MountedStage } from "./stage/stage"
+import { mountStage, type MountedStage, type StageInput } from "./stage/stage"
 import { transportEvents } from "./transport"
 
 export type PlayerOptions = { clock?: Clock; settings?: SettingsStore; reducedMotion?: () => boolean }
 
 const metricsOf = new WeakMap<Player, () => EngineMetrics | null>()
+const inputOf = new WeakMap<Player, (patch: Partial<StageInput>) => void>()
 
 let reducedQuery: MediaQueryList | null | undefined
 const prefersReducedMotion = () => {
@@ -41,6 +42,7 @@ export function createPlayer(
   const transports = new Set<(e: TransportEvent) => void>()
   let cancelFrame: (() => void) | null = null
   let stage: MountedStage | null = null
+  let overlay: StageInput = { lens: null, pointer: null }
 
   const moving = () => state.tag === "playing" || state.tag === "settling" || state.tag === "shuttling"
   const schedule = () => {
@@ -118,6 +120,7 @@ export function createPlayer(
         return () => {}
       }
       stage = mounted
+      mounted.input(overlay)
       const log: (TransportEvent & { ts: number })[] = []
       // The time of the event itself: stage.sync() runs first and can block on play().
       const unlog = onTransport((e) => log.push({ ...e, ts: snapNow }))
@@ -129,6 +132,7 @@ export function createPlayer(
         metrics: mounted.metrics,
         stage: mounted.stage,
         capture: mounted.capture,
+        overlays: mounted.overlays,
         reset() {
           mounted.reset()
           log.length = 0
@@ -153,7 +157,17 @@ export function createPlayer(
     onTransport,
   }
   metricsOf.set(api, () => stage?.metrics() ?? null)
+  inputOf.set(api, (patch) => {
+    overlay = { ...overlay, ...patch }
+    stage?.input(overlay)
+  })
   return api
+}
+
+// What the app draws over the stage: the loupe's lens and the pointer for the hover cue. A player from elsewhere, like
+// a test's, draws nothing and ignores it.
+export function stageInput(p: Player, patch: Partial<StageInput>): void {
+  inputOf.get(p)?.(patch)
 }
 
 // DEC and DROP for developer mode's Stats panels: decoded megabytes, and the frames missed since the last read.

@@ -1,6 +1,7 @@
 import type { LayoutClass } from "@/app/useLayoutClass"
 import { axisOf } from "@/model/anchor"
 import { cubicBezier } from "@/model/ease"
+import type { Point } from "@/model/geometry"
 import { mediaUrl } from "@/model/media"
 import { anchorAt, rounds, startOf, type Timeline } from "@/model/timeline"
 import { ms, round, type Ms, type Round, type ViewManifest } from "@/model/types"
@@ -10,14 +11,17 @@ import { decodeWindow } from "../decode"
 import { createMediaStore, type MediaStore, type Picture } from "../media"
 import { createFrameMeter } from "../meter"
 import type { PlayerSnapshot } from "../player"
-import type { Capture, EngineMetrics, FrameSource, PresentedFrame, StageInfo } from "../probe"
+import type { Capture, EngineMetrics, FrameSource, OverlayInfo, PresentedFrame, StageInfo } from "../probe"
 import { createSpeed, shownAt } from "../scrub"
 import { seamAt, seamMix } from "../seam"
 import { backingSize, stageTier, type StageTier } from "../tier"
 import type { VideoFrameRef, VideoSource } from "../video/source"
 import { createS1 } from "../video/s1"
+import { createZoomTier, needsZoom } from "../zoomTier"
 import { createBasePass, type Layer, type Pass } from "./base"
 import { createFade } from "./fade"
+import { createHoverField, createHoverPass, type HoverConfig } from "./hover"
+import { createLensPass, type LensStyle, type LensView } from "./loupe"
 
 export type StageDeps = {
   manifest: ViewManifest
@@ -30,7 +34,11 @@ export type StageDeps = {
   invalidate(): void
 }
 
+// What the app draws over the picture: the loupe's lens, and the fine pointer for the hover cue, both in frame units.
+export type StageInput = { lens: LensView | null; pointer: Point | null }
+
 export type MountedStage = {
+  input(next: StageInput): void
   draw(now: number): void
   // Still has work for the next frame: a seek in flight or a seam fading.
   busy(): boolean
@@ -43,6 +51,7 @@ export type MountedStage = {
   metrics(): EngineMetrics
   stage(): StageInfo | null
   capture(rows?: number): Capture | null
+  overlays(): OverlayInfo
   reset(): void
   dispose(): void
 }
@@ -53,6 +62,7 @@ type Frame = { pass: Pass; source: FrameSource; shown: Ms }
 const TOUCH_CLIPS_AHEAD = 10
 // Presented frames kept for the probe: more than one full play at 60 Hz.
 const PRESENTED_MAX = 20_000
+const REDUCED_MOTION = "(prefers-reduced-motion: reduce)"
 
 const fetchBlob = async (url: string, signal: AbortSignal) => {
   const res = await fetch(url, { signal })
@@ -104,6 +114,23 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
       onChange: changed,
     })
   let media: MediaStore<ImageBitmap> = makeMedia()
+  // MD8: one zoom frame decoded on phones and tablets, two on desktops.
+  const zoomTier = createZoomTier({
+    manifest,
+    keep: layout() === "desktop" ? 2 : 1,
+    fetch: fetchBlob,
+    decode: (blob) => createImageBitmap(blob),
+    onChange: changed,
+  })
+  const lensPass = createLensPass(base, canvas)
+  const hoverPass = createHoverPass(base)
+  const field = createHoverField()
+  const reduced = matchMedia(REDUCED_MOTION)
+  let input: StageInput = { lens: null, pointer: null }
+  let overlaysDirty = false
+  let hoverAt = 0
+  let lensInfo: OverlayInfo["lens"] = null
+  let hoverDrawn = false
 
   const videos = document.createElement("div")
   videos.setAttribute("aria-hidden", "true")
@@ -204,11 +231,58 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
     media.setClipRange(r, l === "desktop" ? Infinity : TOUCH_CLIPS_AHEAD)
   }
 
-  const present = (frame: Frame, requested: Ms, now: number) => {
+  const lensShows = (lens: LensView | null): lens is LensView => !!lens && lens.scale > 0 && lens.opacity > 0
+  // HV1: fine pointers only (the app sends no pointer otherwise), off while the loupe shows and under reduced motion.
+  const hoverOn = () => settings.get()["hover.enabled"] && !reduced.matches && !lensShows(input.lens)
+  const hoverConfig = (s: Readonly<Settings>): HoverConfig => ({ grid: s["hover.grid"], radius: s["hover.radius"], strength: s["hover.strength"], trail: s["hover.trail"] })
+  const lensStyle = (s: Readonly<Settings>): LensStyle => ({
+    rimPx: s["loupe.rimPx"],
+    rimColor: s["loupe.rimColor"],
+    shadow: s["loupe.shadow"],
+    highlight: s["loupe.highlight"],
+    crosshair: s["loupe.crosshair"],
+  })
+
+  // LP8: on a settled frame the lens samples the zoom tier once it is worth loading (MD8) and has arrived; until then,
+  // and while the picture moves, the stage's own picture. The round is the one on screen, which a skim moves off the
+  // playhead.
+  const zoomFor = (frame: Frame, lens: LensView, settled: boolean): ImageBitmap | null => {
+    if (!settled || frame.source !== "still") return null
+    const r = anchorAt(tl, frame.shown).round
+    const nativeWidth = manifest.frames[r - 1]?.F_NatW ?? 0
+    if (!needsZoom({ backingWidth: canvas.width, zoom: lens.zoom, stageWidth: frame.pass.a.width, nativeWidth })) return null
+    zoomTier.want(r)
+    return zoomTier.picture(r)
+  }
+
+  const drawOverlays = (frame: Frame, settled: boolean, now: number) => {
+    overlaysDirty = false
+    const s = settings.get()
+    const lens = lensShows(input.lens) ? input.lens : null
+    const zoom = lens ? zoomFor(frame, lens, settled) : null
+    lensPass.update(lens, lensStyle(s), zoom, { width: canvas.width, height: canvas.height }, canvas.clientWidth)
+    if (!lens) lensInfo = null
+    else {
+      const settledAt = settled ? (lensInfo?.settledAt ?? now) : null
+      const zoomAt = settledAt !== null && zoom ? (lensInfo?.zoomAt ?? now) : null
+      lensInfo = { ...lens, source: zoom ? "zoom" : "stage", settledAt, zoomAt }
+    }
+
+    // The trail fades in wall time, so a slow renderer clears it as soon as a fast one; a push from rest restarts the
+    // clock in input().
+    if (hoverOn()) field.step(Math.max(0, now - hoverAt), hoverConfig(s))
+    else field.clear()
+    hoverAt = now
+    hoverDrawn = field.energy() > 0
+    hoverPass.update(hoverDrawn ? field : null, s["hover.aberration"])
+  }
+
+  const present = (frame: Frame, requested: Ms, now: number, settled: boolean) => {
     if (frame.source !== "thumb" && frame.pass.a.width !== sourceWidth) {
       sourceWidth = frame.pass.a.width
       resize()
     }
+    drawOverlays(frame, settled, now)
     base.draw(frame.pass)
     if (!shown) canvas.style.visibility = ""
     shown = frame
@@ -255,6 +329,17 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
   media.start()
 
   return {
+    input(next) {
+      const moved = next.pointer && (next.pointer.x !== input.pointer?.x || next.pointer.y !== input.pointer?.y)
+      input = next
+      if (!next.pointer) field.leave()
+      else if (moved && hoverOn()) {
+        if (field.energy() === 0) hoverAt = performance.now()
+        field.move(next.pointer, hoverConfig(settings.get()))
+      }
+      overlaysDirty = true
+      deps.invalidate()
+    },
     draw(now) {
       if (disposed || lost) return
       const snap = deps.snapshot()
@@ -275,7 +360,14 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
       crossfades(snap, s, now)
       fade.step(now)
       const leavingByScrub = snap.skim?.tag === "leaving" && s["skim.leave"] === "scrub"
-      if (snap === drawn && !dirty && !pending && !fading && !leavingByScrub && !(thumbed && !standIn)) return
+      if (snap === drawn && !dirty && !pending && !fading && !leavingByScrub && !(thumbed && !standIn)) {
+        // Only the overlays moved: draw the same picture under them, without counting a new frame.
+        if (shown && (overlaysDirty || field.energy() > 0)) {
+          drawOverlays(shown, settled, now)
+          base.draw(shown.pass)
+        }
+        return
+      }
       drawn = snap
       dirty = false
       // A settle wants its frame's still next, as a tap does, whatever brought it there.
@@ -293,9 +385,9 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
       }
       if (frame.source === "thumb") counts.underruns++
       thumbed = standIn
-      present(frame, at, now)
+      present(frame, at, now, settled)
     },
-    busy: () => dirty || pending || fading || thumbed || fade.active(),
+    busy: () => dirty || pending || fading || thumbed || fade.active() || field.energy() > 0,
     sync() {
       if (!s1) return
       const { state, at } = deps.snapshot()
@@ -315,7 +407,7 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
     },
     presented: () => presented,
     metrics: () => ({
-      decodedBytes: media.decodedBytes() + (s1?.decodedBytes() ?? 0),
+      decodedBytes: media.decodedBytes() + (s1?.decodedBytes() ?? 0) + zoomTier.decodedBytes(),
       dropped: meter.dropped() - counts.droppedFrom,
       underruns: counts.underruns,
       blank: counts.blank,
@@ -331,6 +423,7 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
         backing: { width: canvas.width, height: canvas.height },
       },
     capture: (rows) => (shown && !lost ? base.capture(shown.pass, rows) : null),
+    overlays: () => ({ lens: lensInfo, hover: { on: hoverOn(), energy: field.energy(), drawn: hoverDrawn } }),
     reset() {
       presented = []
       Object.assign(counts, { underruns: 0, blank: 0, waiting: 0, stalled: 0, droppedFrom: meter.dropped() })
@@ -344,6 +437,9 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
       s1?.release()
       videos.remove()
       media.dispose()
+      zoomTier.dispose()
+      lensPass.dispose()
+      hoverPass.dispose()
       fade.clear()
       base.dispose()
       canvas.style.visibility = ""

@@ -356,8 +356,10 @@ describe("Skim", () => {
 })
 
 describe("Loupe", () => {
-  const loupeCfg: LoupeConfig = { radius: 0.16, radiusMin: 0.06, radiusMax: 0.4, zoom: 2.5, zoomMax: 8, exp: 35 }
+  // A 3:4 portrait frame, so a step of 1% of its width is 0.75% of its height.
+  const loupeCfg: LoupeConfig = { radius: 0.16, radiusMin: 0.06, radiusMax: 0.4, zoom: 2.5, zoomMax: 8, exp: 35, keyStep: 0.01, keyStepShift: 0.1, aspect: 3 / 4 }
   const hidden: Loupe = { tag: "hidden" }
+  const centre = (s: Loupe) => (s.tag === "shown" ? [s.area.x, s.area.y] : null)
 
   it("shows at a click, keeps its centre on the image and clamps size and zoom", () => {
     let s = loupe(hidden, { type: "SHOW_AT", x: 0.3, y: 0.4 }, loupeCfg)
@@ -377,6 +379,80 @@ describe("Loupe", () => {
     expect(loupe(borrowed, { type: "NOTE_CLEAR" }, loupeCfg)).toEqual(mine)
     const fromHidden = loupe(hidden, { type: "NOTE_SHOW", note: "n003", area }, loupeCfg)
     expect(loupe(fromHidden, { type: "NOTE_CLEAR" }, loupeCfg)).toEqual(hidden)
+  })
+
+  it("toggles in at the centre the first time and where it last stood after that", () => {
+    const first = loupe(hidden, { type: "TOGGLE" }, loupeCfg)
+    expect(first).toEqual({ tag: "shown", area: { x: 0.5, y: 0.5, r: 0.16, zoom: 2.5 }, exp: 35, by: "user", dragging: false })
+    let s = loupe(first, { type: "SHOW_AT", x: 0.2, y: 0.7 }, loupeCfg)
+    s = loupe(s, { type: "ZOOM", zoom: 4 }, loupeCfg)
+    s = loupe(s, { type: "EXP", exp: 12 }, loupeCfg)
+    const off = loupe(s, { type: "TOGGLE" }, loupeCfg)
+    expect(off.tag).toBe("hidden")
+    expect(loupe(off, { type: "TOGGLE" }, loupeCfg)).toEqual(s)
+    expect(loupe(off, { type: "SHOW_AT", x: 0.9, y: 0.1 }, loupeCfg)).toMatchObject({ area: { x: 0.9, y: 0.1, r: 0.16, zoom: 4 }, exp: 12 })
+  })
+
+  it("moves with a drag only between its start and end, and keeps the drop point", () => {
+    const shown = loupe(hidden, { type: "SHOW_AT", x: 0.5, y: 0.5 }, loupeCfg)
+    expect(loupe(shown, { type: "DRAG_MOVE", x: 0.1, y: 0.1 }, loupeCfg)).toEqual(shown)
+    let s = loupe(shown, { type: "DRAG_START" }, loupeCfg)
+    s = loupe(s, { type: "DRAG_MOVE", x: 0.3, y: 0.25 }, loupeCfg)
+    s = loupe(s, { type: "DRAG_MOVE", x: 1.4, y: -0.2 }, loupeCfg)
+    s = loupe(s, { type: "DRAG_END" }, loupeCfg)
+    expect(s).toMatchObject({ area: { x: 1, y: 0 }, dragging: false })
+    expect(loupe(s, { type: "DRAG_MOVE", x: 0.5, y: 0.5 }, loupeCfg)).toEqual(s)
+  })
+
+  it("steps by 1% of the frame width from the arrows and 10% with Shift, on both axes", () => {
+    const shown = loupe(hidden, { type: "SHOW_AT", x: 0.5, y: 0.5 }, loupeCfg)
+    const right = loupe(shown, { type: "STEP", dx: 1, dy: 0, shift: false }, loupeCfg)
+    expect(centre(right)![0]).toBeCloseTo(0.51, 10)
+    const down = loupe(shown, { type: "STEP", dx: 0, dy: 1, shift: false }, loupeCfg)
+    expect(centre(down)![1]).toBeCloseTo(0.5 + 0.01 * (3 / 4), 10)
+    const bigLeft = loupe(shown, { type: "STEP", dx: -1, dy: 0, shift: true }, loupeCfg)
+    expect(centre(bigLeft)![0]).toBeCloseTo(0.4, 10)
+    const bigUp = loupe(shown, { type: "STEP", dx: 0, dy: -1, shift: true }, loupeCfg)
+    expect(centre(bigUp)![1]).toBeCloseTo(0.5 - 0.1 * (3 / 4), 10)
+    let edge = shown
+    for (let i = 0; i < 8; i++) edge = loupe(edge, { type: "STEP", dx: 1, dy: 1, shift: true }, loupeCfg)
+    expect(centre(edge)).toEqual([1, 1])
+    expect(loupe(hidden, { type: "STEP", dx: 1, dy: 0, shift: false }, loupeCfg)).toEqual(hidden)
+  })
+
+  it("keeps zoom between 1 and its maximum and the radius between its limits", () => {
+    const shown = loupe(hidden, { type: "SHOW_AT", x: 0.5, y: 0.5 }, loupeCfg)
+    expect(loupe(shown, { type: "ZOOM", zoom: 0.2 }, loupeCfg)).toMatchObject({ area: { zoom: 1 } })
+    expect(loupe(shown, { type: "ZOOM", zoom: 9 }, loupeCfg)).toMatchObject({ area: { zoom: 8 } })
+    expect(loupe(shown, { type: "RESIZE", r: 0.01 }, loupeCfg)).toMatchObject({ area: { r: 0.06 } })
+    expect(loupe(shown, { type: "RESIZE", r: 0.25 }, loupeCfg)).toMatchObject({ area: { r: 0.25 } })
+    expect(loupe(shown, { type: "EXP", exp: 0 }, loupeCfg)).toMatchObject({ exp: 1 })
+    expect(loupe(shown, { type: "EXP", exp: 400 }, loupeCfg)).toMatchObject({ exp: 100 })
+  })
+
+  it("hides on Esc, or hands a note's loupe back to what the user had", () => {
+    const mine = loupe(hidden, { type: "SHOW_AT", x: 0.2, y: 0.2 }, loupeCfg)
+    expect(loupe(mine, { type: "ESC" }, loupeCfg).tag).toBe("hidden")
+    const area = { x: 0.3, y: 0.6, r: 0.2, zoom: 3 }
+    expect(loupe(loupe(mine, { type: "NOTE_SHOW", note: "n008", area }, loupeCfg), { type: "ESC" }, loupeCfg)).toEqual(mine)
+    expect(loupe(loupe(hidden, { type: "NOTE_SHOW", note: "n008", area }, loupeCfg), { type: "ESC" }, loupeCfg)).toEqual(hidden)
+    expect(loupe(hidden, { type: "ESC" }, loupeCfg)).toEqual(hidden)
+  })
+
+  it("lets a second note take over from the first and still hands back the user's loupe", () => {
+    const mine = loupe(hidden, { type: "SHOW_AT", x: 0.2, y: 0.2 }, loupeCfg)
+    const a = loupe(mine, { type: "NOTE_SHOW", note: "n003", area: { x: 0.5, y: 0.35, r: 0.16, zoom: 2.5 } }, loupeCfg)
+    const b = loupe(a, { type: "NOTE_SHOW", note: "n008", area: { x: 0.3, y: 0.6, r: 0.2, zoom: 3 } }, loupeCfg)
+    expect(b).toMatchObject({ by: { note: "n008" }, before: mine })
+    expect(loupe(b, { type: "NOTE_CLEAR" }, loupeCfg)).toEqual(mine)
+  })
+
+  it("hides a borrowed loupe entirely from the key, keeping the user's last spot", () => {
+    const mine = loupe(hidden, { type: "SHOW_AT", x: 0.2, y: 0.3 }, loupeCfg)
+    const borrowed = loupe(mine, { type: "NOTE_SHOW", note: "n003", area: { x: 0.5, y: 0.35, r: 0.16, zoom: 2.5 } }, loupeCfg)
+    const off = loupe(borrowed, { type: "TOGGLE" }, loupeCfg)
+    expect(off.tag).toBe("hidden")
+    expect(centre(loupe(off, { type: "TOGGLE" }, loupeCfg))).toEqual([0.2, 0.3])
   })
 })
 

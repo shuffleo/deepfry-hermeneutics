@@ -1,0 +1,86 @@
+/* The loupe (LP1, LP6, LP9) and the "+" label (DL6). The stage draws the lens; these elements only take the pointer
+   and focus over it, and print its zoom. */
+[data-part="loupe-surface"] {
+  position: absolute;
+  inset: 0;
+  cursor: zoom-in;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+/* Spans the image and moves its top left corner to the lens's centre; see placeLoupe. */
+[data-part="loupe-spot"] {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+[data-part="loupe"],
+[data-part="loupe-ring"] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  /* The hardware skin squircles every corner, so its outline would square off the circle. */
+  corner-shape: round;
+  translate: -50% -50%;
+}
+
+[data-part="loupe"] {
+  pointer-events: auto;
+  cursor: default;
+  touch-action: none;
+  outline: none;
+
+  &[data-draggable] {
+    cursor: grab;
+  }
+
+  &[data-dragging] {
+    cursor: grabbing;
+  }
+
+  /* The light band fills the offset so the ring still reads over a dark picture. */
+  &:focus-visible {
+    outline: 2px solid var(--key-color);
+    outline-offset: 3px;
+    box-shadow: 0 0 0 3px oklch(1 0 0 / 0.85);
+  }
+}
+
+[data-part="loupe-ring"] {
+  pointer-events: none;
+}
+
+[data-part="loupe-readout"] {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  translate: -50% 50%;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--loupe-rim);
+  color: oklch(0.22 0 0);
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+[data-part="plus-label"] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  translate: 0 -50%;
+  visibility: hidden;
+  pointer-events: none;
+  color: white;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1;
+  text-shadow: 0 0 2px oklch(0 0 0 / 0.6);
+}

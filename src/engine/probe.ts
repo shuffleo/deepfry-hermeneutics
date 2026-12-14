@@ -28,6 +28,24 @@ export type EngineMetrics = {
 
 export type StageInfo = { tier: StageTier; source: { width: number; height: number }; backing: { width: number; height: number } }
 
+// What the overlay passes drew last. The lens names its source and, on a settled frame, when it was first drawn there
+// and when the zoom tier first reached it (performance.now()). The hover cue's energy is its largest block offset.
+export type OverlayInfo = {
+  lens: {
+    x: number
+    y: number
+    r: number
+    zoom: number
+    exp: number
+    scale: number
+    opacity: number
+    source: "zoom" | "stage"
+    settledAt: number | null
+    zoomAt: number | null
+  } | null
+  hover: { on: boolean; energy: number; drawn: boolean }
+}
+
 // Pixels as RGBA rows from the top, at the source's own size.
 export type Capture = { width: number; height: number; data: number[] }
 
@@ -43,6 +61,7 @@ export interface EngineProbe {
   stage(): StageInfo | null
   // The base pass drawn at the source's size into an offscreen target; `rows` keeps only that many from the bottom.
   capture(rows?: number): Capture | null
+  overlays(): OverlayInfo
   // Clears the presented frames, the transport log and the counters, to measure from now.
   reset(): void
 }

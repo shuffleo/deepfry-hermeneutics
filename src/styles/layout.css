@@ -146,6 +146,11 @@ html {
     position: absolute;
     inset: 0;
   }
+
+  /* It covers the image layer, so only what it holds takes the pointer. */
+  & [data-layer="stage"] {
+    pointer-events: none;
+  }
 }
 
 /* Transport (TR1, L7). */
