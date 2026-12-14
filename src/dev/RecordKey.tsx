@@ -29,7 +29,7 @@ export default function RecordKey() {
 
   return (
     <Entrance on={on}>
-      <Button round data-part="record" aria-label="Record a finding" aria-keyshortcuts="N" title="Record a finding (N)" onClick={record}>
+      <Button round data-part="record" aria-label="Record a finding" aria-keyshortcuts="N" title="Record a finding (N)" tabIndex={on ? undefined : -1} onClick={record}>
         <span data-part="record-dot" aria-hidden />
       </Button>
     </Entrance>
