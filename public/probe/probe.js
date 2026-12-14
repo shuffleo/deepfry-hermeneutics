@@ -2,8 +2,8 @@
 // user agent, the OS version and the viewport in each orientation. It is plain JavaScript served as is, so every
 // preview has it without a build, and the @perf specs drive this same page.
 //
-// ?only=play-image,play-video runs some scenarios, ?rounds=N plays N rounds instead of the whole timeline, and
-// ?auto=1 runs on load. window.__probe holds { done, result } for Playwright.
+// ?only=play-image,play-video runs some scenarios, ?rounds=N plays N rounds instead of the whole timeline and steps N
+// frames each way instead of 25, and ?auto=1 runs on load. window.__probe holds { done, result } for Playwright.
 
 const params = new URLSearchParams(location.search)
 const ONLY = params.get("only")?.split(",") ?? null
@@ -556,10 +556,11 @@ async function transport(view, name) {
     engine.send({ type: "TAP", to: 13 })
     await settle(starts[12])
     const steps = []
+    const each = ROUNDS > 0 ? Math.min(ROUNDS, 25) : 25
     let r = 13
-    for (let i = 0; i < 50; i++) {
-      progress(`${name}: step ${i + 1} of 50`)
-      const dir = i < 25 ? 1 : -1
+    for (let i = 0; i < 2 * each; i++) {
+      progress(`${name}: step ${i + 1} of ${2 * each}`)
+      const dir = i < each ? 1 : -1
       r += dir
       const target = starts[r - 1]
       engine.reset()
