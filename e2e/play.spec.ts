@@ -64,7 +64,7 @@ test.describe("@play", () => {
     const play = page.getByRole("button", { name: "Play" })
     await expect(play).toHaveAttribute("aria-keyshortcuts", "Space")
     await play.hover()
-    await expect(page.getByRole("tooltip", { name: "Play" })).toContainText("Play")
+    await expect(page.getByRole("tooltip")).toContainText("Play")
     await play.click()
     await expect(play).toHaveAttribute("data-pressed", "")
     await play.click()

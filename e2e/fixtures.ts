@@ -6,7 +6,7 @@ import { DEVMODE_KEY, SETTINGS_KEY } from "../src/settings/storage"
 export const VIEWS = { image: "hk.nano-banana-pro", video: "test.synthetic" } as const satisfies Record<MediaMode, string>
 
 type Open = (query?: Record<string, string>) => Promise<void>
-type SeedSettings = (values: Partial<Settings>, options?: { devmode?: boolean; tools?: boolean; intro?: boolean }) => Promise<void>
+type SeedSettings = (values: Partial<Settings>, options?: { devmode?: boolean; tools?: boolean; intro?: boolean; query?: Record<string, string> }) => Promise<void>
 
 export const test = base.extend<{ media: MediaMode; open: Open; openIntro: Open; settings: SeedSettings; consoleClean: void }>({
   media: ["image", { option: true }],
@@ -27,7 +27,7 @@ export const test = base.extend<{ media: MediaMode; open: Open; openIntro: Open;
 
   // Seeds saved settings before the first load only, so reloads see what the page itself saved.
   settings: async ({ page, open, openIntro }, use) => {
-    await use(async (values, { devmode = true, tools = devmode, intro = false } = {}) => {
+    await use(async (values, { devmode = true, tools = devmode, intro = false, query = {} } = {}) => {
       await page.addInitScript(
         ({ settingsKey, devKey, file, tools }) => {
           if (sessionStorage.getItem("hk-maxxing:e2e-seeded")) return
@@ -37,7 +37,7 @@ export const test = base.extend<{ media: MediaMode; open: Open; openIntro: Open;
         },
         { settingsKey: SETTINGS_KEY, devKey: DEVMODE_KEY, file: { schema: 1, values }, tools },
       )
-      await (intro ? openIntro : open)(devmode ? { devmode: "true" } : {})
+      await (intro ? openIntro : open)({ ...(devmode ? { devmode: "true" } : {}), ...query })
     })
   },
 

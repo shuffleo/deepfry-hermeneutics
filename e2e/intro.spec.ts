@@ -214,7 +214,7 @@ test.describe("@intro", () => {
         scheme: getComputedStyle(document.documentElement).colorScheme,
         themeColor: document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.content ?? null,
         page: getComputedStyle(document.documentElement).backgroundColor,
-        surface: getComputedStyle(document.querySelector('[data-part="intro"]')!).backgroundColor,
+        surface: getComputedStyle(document.querySelector('[data-part="intro"] > [data-part="surface"]')!).backgroundColor,
       }))
       expect(chrome.scheme).toBe(scheme)
       expect(chrome.themeColor).toBe(chrome.surface)

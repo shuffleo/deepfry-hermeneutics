@@ -147,6 +147,38 @@ describe("the player", () => {
     player.send({ type: "TAP", to: round(37) })
     expect(player.snapshot()).toEqual({ state: { tag: "paused", at: 108_000 }, at: 108_000 })
   })
+
+  it("reports a step's cut as a seek, paused or playing, and nothing for a step that stays put", () => {
+    const { player, advance, events } = setup()
+    player.send({ type: "STEP", dir: 1 })
+    player.send({ type: "STEP", dir: -1 })
+    player.send({ type: "STEP", dir: -1 })
+    player.send({ type: "PLAY" })
+    advance(1500)
+    player.send({ type: "STEP", dir: 1 })
+    expect(events).toEqual([
+      { type: "seek", at: 3000, anchor: { round: 2, pos: 0 }, rate: 0 },
+      { type: "seek", at: 0, anchor: { round: 1, pos: 0 }, rate: 0 },
+      { type: "play", at: 0, anchor: { round: 1, pos: 0 }, rate: 1 },
+      { type: "seek", at: 3000, anchor: { round: 2, pos: 0 }, rate: 1 },
+    ])
+  })
+
+  it("brackets a shuttle with scrub-start and scrub-end, with its signed rate as it ramps", () => {
+    const { player, advance, events } = setup()
+    player.send({ type: "TAP", to: round(10) })
+    advance(1000)
+    events.length = 0
+    player.send({ type: "SHUTTLE_START", dir: -1 })
+    advance(1500)
+    player.send({ type: "SHUTTLE_END" })
+    advance(1000)
+    expect(events[0]).toEqual({ type: "scrub-start", at: 27_000, anchor: { round: 10, pos: 0 }, rate: -2 })
+    expect(events.filter((e) => e.type === "rate").map((e) => Math.round(e.rate))).toEqual([-3, -4, -5, -6, -7, -8])
+    // 1500 ms of the 2× to 8× ramp covers 7.5 s, so the release lands on the frame before 0:19.5.
+    expect(events.at(-1)).toEqual({ type: "scrub-end", at: 18_000, anchor: { round: 7, pos: 0 }, rate: 0 })
+    expect(player.snapshot().state).toEqual({ tag: "paused", at: 18_000 })
+  })
 })
 
 describe("the skim", () => {

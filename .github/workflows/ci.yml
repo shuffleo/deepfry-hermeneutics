@@ -56,6 +56,7 @@ jobs:
           [ -n "$run_id" ] || { echo "no media artifact to seed from"; exit 0; }
           gh run download "$run_id" -R "$GITHUB_REPOSITORY" -n "$name" -D "$RUNNER_TEMP/hk-media"
           rm -rf node_modules/.cache/hk-media
+          mkdir -p node_modules/.cache
           mv "$RUNNER_TEMP/hk-media" node_modules/.cache/hk-media
           echo "seeded from $name (run $run_id)"
       - run: touch "$RUNNER_TEMP/media-start" && pnpm media:stills && pnpm media:synthetic && pnpm media:contact-sheet
@@ -117,3 +118,35 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+
+  # IN11: the intro and the stack-grid outro, captured 30 times a second of the page's clock, against WCAG 2.3.1's
+  # general flash and red flash thresholds. Chromium only: it draws every captured frame on this runner.
+  flash:
+    name: flash check (@flash)
+    needs: media
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache/restore@v6
+        with:
+          path: node_modules/.cache/hk-media
+          key: ${{ needs.media.outputs.cache-key }}
+          fail-on-cache-miss: true
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm build
+      - run: xvfb-run -a pnpm exec playwright test --project=desktop-chromium:image --grep @flash
+        env:
+          PW_TAGS: "@flash"
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: flash
+          path: test-results/flash/
+          retention-days: 14

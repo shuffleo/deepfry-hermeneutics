@@ -24,6 +24,16 @@ html {
   overflow: clip;
   -webkit-tap-highlight-color: transparent;
 
+  /* Under the intro's auto rounds and outro: laid out but unseen until the outro hands over. */
+  &[data-covered] {
+    opacity: 0;
+  }
+
+  /* The outro's planes stand in for the stage's picture and the tiles until each lands. */
+  &[data-outro] :is([data-tile], [data-region="stage"] [data-kit="display-screen"]) {
+    visibility: hidden;
+  }
+
   &[data-layout="phone"] {
     --pad: 12px;
     --top-h: var(--layout-topBarH-phone);
@@ -271,7 +281,7 @@ html {
   }
 }
 
-[data-mode="reel"] [data-part="timeline-slider"] {
+:is([data-mode="reel"], [data-mode="pagewheel"]) [data-part="timeline-slider"] {
   position: absolute;
   width: 1px;
   height: 1px;

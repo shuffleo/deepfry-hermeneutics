@@ -23,4 +23,4 @@ function LoupeKeys() {
   return null
 }
 
-export const part: Keyed = { order: 20, Component: LoupeKeys }
+export const part: Keyed = { order: 30, Component: LoupeKeys }

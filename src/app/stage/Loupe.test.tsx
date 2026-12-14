@@ -1,5 +1,4 @@
 import { act, fireEvent, render, screen } from "@testing-library/react"
-import { registerShortcut } from "@ui-sdk/react/shortcuts"
 import { gsap } from "gsap"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { Player } from "@/engine/player"
@@ -68,16 +67,20 @@ describe("the loupe on a fine pointer", () => {
   })
 
   it("moves focus to the loupe on L and keeps the arrows from the frame-step shortcuts", () => {
-    setup()
-    const step = vi.fn()
-    const off = registerShortcut("arrowright", step)
+    const { player } = setup()
+    const send = vi.spyOn(player, "send")
+    const right = (el: Element, shiftKey = false) => {
+      fireEvent.keyDown(el, { key: "ArrowRight", code: "ArrowRight", shiftKey })
+      fireEvent.keyUp(el, { key: "ArrowRight", code: "ArrowRight", shiftKey })
+    }
     fireEvent.keyDown(document.body, { key: "l", code: "KeyL" })
     expect(magnifier()).toHaveFocus()
-    fireEvent.keyDown(magnifier()!, { key: "ArrowRight", code: "ArrowRight" })
-    fireEvent.keyDown(magnifier()!, { key: "ArrowRight", code: "ArrowRight", shiftKey: true })
-    expect(step).not.toHaveBeenCalled()
+    right(magnifier()!)
+    right(magnifier()!, true)
+    expect(send, "no frame step from the loupe's arrows").not.toHaveBeenCalled()
     expect(magnifier()).toHaveAccessibleName("Magnifier at 61% across, 50% down, 2.5 times")
-    off()
+    right(document.body)
+    expect(send, "the same key off the loupe steps a frame").toHaveBeenCalledWith({ type: "STEP", dir: 1 })
   })
 
   it("zooms on + and -, resizes on [ and ], and on Esc hides and gives focus back to the key", () => {

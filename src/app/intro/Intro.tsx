@@ -2,15 +2,22 @@ import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type RefOb
 import { useMedia } from "@/app/useMedia"
 import type { LoadedView } from "@/app/view"
 import { INTRO_START, type Phase } from "@/model/phase"
+import { round, type Frame } from "@/model/types"
 import type { Motion } from "@/motion/gsap"
+import { loadTheatre, rampNow } from "@/motion/theatre"
 import { useSettings } from "@/settings/store"
 import { Announcer } from "./Announcer"
+import { autoTyping, Cadence } from "./auto"
 import { Composer } from "./Composer"
-import { canSend, sentText, type HomeEvent } from "./machine"
+import { Counter } from "./Counter"
+import { AUTO_TEXT, canSend, doneText, sentText, type HomeEvent } from "./machine"
+import { Outro } from "./Outro"
 import { SkipIntro } from "./SkipIntro"
+import { decodeOnce } from "./stills"
 import { Thread, type Turn } from "./Thread"
 
 type IntroPhase = Extract<Phase, { tag: "intro" }>
+type AutoTurn = { state: Turn["state"]; revealMs?: number }
 
 type Props = {
   phase: Phase
@@ -20,6 +27,11 @@ type Props = {
   leaving: boolean
   editorReady: boolean
 }
+
+// How many rounds ahead of the composer the auto rounds fetch and decode their stills.
+const AHEAD = 6
+// The outro's bitmaps decode while these last rounds run.
+const PREPARE_FROM = 48
 
 let motionLoad: Promise<Motion> | undefined
 
@@ -40,10 +52,10 @@ function useMotion(): Motion | null {
 }
 
 // LK9 for the intro: its scheme, and its surface for theme-color and the page. They go back on unmount unless
-// something has set them since, as the editor does when it mounts under the intro.
-function useIntroChrome(root: RefObject<HTMLElement | null>, scheme: "light" | "dark") {
+// something has set them since, as the editor does when it shows from under the intro.
+function useIntroChrome(surfaceOf: RefObject<HTMLElement | null>, scheme: "light" | "dark") {
   useLayoutEffect(() => {
-    const el = root.current
+    const el = surfaceOf.current
     if (!el) return
     const html = document.documentElement
     const surface = getComputedStyle(el).backgroundColor
@@ -64,24 +76,24 @@ function useIntroChrome(root: RefObject<HTMLElement | null>, scheme: "light" | "
       html.style.colorScheme = before.scheme
       html.style.backgroundColor = before.bg
     }
-  }, [root, scheme])
+  }, [surfaceOf, scheme])
 }
 
-const warm = new Map<string, HTMLImageElement>()
-
-// The stills of the two rounds sent by hand, fetched as soon as the manifest names them.
-function usePreloadFrames(view: LoadedView | null) {
+// Each still's thumb and mid, fetched and decoded up to `upTo` as the rounds reach them.
+function usePreloadFrames(frames: readonly Frame[], upTo: number, onDecoded: (round: number) => void) {
+  const done = useRef(onDecoded)
+  useLayoutEffect(() => {
+    done.current = onDecoded
+  })
   useEffect(() => {
-    for (const f of view?.manifest.frames.slice(0, 2) ?? []) {
-      for (const src of [f.F_Src.thumb, f.F_Src.mid]) {
-        const url = `/media/${src}`
-        if (warm.has(url)) continue
-        const img = new Image()
-        img.src = url
-        warm.set(url, img)
-      }
+    let live = true
+    for (const f of frames.slice(0, upTo)) {
+      void Promise.all([decodeOnce(`/media/${f.F_Src.thumb}`), decodeOnce(`/media/${f.F_Src.mid}`)]).then(() => live && done.current(f.F_Round))
     }
-  }, [view])
+    return () => {
+      live = false
+    }
+  }, [frames, upTo])
 }
 
 // AX1's fade over the editor, then GONE.
@@ -99,7 +111,8 @@ function useLeave(root: RefObject<HTMLElement | null>, go: boolean, fadeMs: numb
 }
 
 // IN1: Gemini's chat, recreated, in which the first two prompts type out and send, and Gemini's replies develop into
-// the reel's first images. Over it all sits "Skip intro" (IN10), and Esc does the same.
+// the reel's first images. From round 3 the rounds send themselves on Theatre's ramp (IN7, IN8, IN12), then the
+// outro carries the images into the editor. Over it all sits "Skip intro" (IN10), and Esc does the same.
 export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
   const s = useSettings()
   const motion = useMotion()
@@ -107,15 +120,79 @@ export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
   const dark = useMedia("(prefers-color-scheme: dark)")
   const scheme = s["intro.scheme"] === "system" ? (dark ? "dark" : "light") : s["intro.scheme"]
   const root = useRef<HTMLDivElement>(null)
+  const surface = useRef<HTMLDivElement>(null)
   const sentFrom = useRef<DOMRect | null>(null)
   const [said, setSaid] = useState("")
-  // The last intro step stays on screen while the intro fades out.
+  // The last intro step stays on screen through the outro and while the intro fades out.
   const [shown, setShown] = useState<IntroPhase>(INTRO_START as IntroPhase)
   if (phase.tag === "intro" && phase !== shown) setShown(phase)
+  const [outroSeen, setOutroSeen] = useState(false)
+  if (phase.tag === "outro" && !outroSeen) setOutroSeen(true)
   const p = phase.tag === "intro" ? phase : shown
+  const frames = view?.manifest.frames ?? []
+  const last = frames.length
 
-  useIntroChrome(root, scheme)
-  usePreloadFrames(view)
+  const [auto, setAuto] = useState<ReadonlyMap<number, AutoTurn>>(() => new Map())
+  const setTurn = (round: number, t: AutoTurn) => setAuto((m) => new Map(m).set(round, t))
+  const [presses, setPresses] = useState(0)
+  const cadence = useRef<Cadence | null>(null)
+  const decoded = useRef(new Set<number>())
+  const autoOn = phase.tag === "intro" && phase.auto
+  const typing = autoTyping(p.round, {
+    until: s["intro.autoTypeUntil"],
+    typing: { cps: s["intro.typeCps"], jitter: s["intro.typeJitter"], punctMs: s["intro.typePunctMs"], seed: s["intro.typeSeed"] },
+    mode: s["delight.typing"] && !still ? "type" : "whole",
+  })
+  const typedAuto = p.auto && typing.mode === "type"
+
+  // What the cadence does, with this render's state.
+  const act = {
+    send(round: number) {
+      if (round <= s["intro.autoTypeUntil"] && !still) {
+        setPresses((n) => n + 1)
+        sentFrom.current = root.current?.querySelector('[data-part="prompt-text"]')?.getBoundingClientRect() ?? null
+      }
+      setTurn(round, { state: "sending" })
+      dispatch({ type: "SEND" })
+    },
+    reveal: (round: number, ms: number) => setTurn(round, { state: "developing", revealMs: ms }),
+    done: () => dispatch({ type: "DEVELOPED" }),
+  }
+  const acts = useRef(act)
+  useLayoutEffect(() => {
+    acts.current = act
+  })
+
+  // The cadence starts with the first auto round and is made where it is first needed, which may be the prompt's
+  // layout effect, before this component's own effects.
+  const cadenceNow = (): Cadence | null => {
+    if (cadence.current || !autoOn || leaving || !last) return cadence.current
+    const c = new Cadence(
+      { first: p.round, last, minIntervalMs: s["intro.minIntervalMs"], still },
+      {
+        now: () => performance.now(),
+        later: (ms, fn) => {
+          const id = window.setTimeout(fn, ms)
+          return () => clearTimeout(id)
+        },
+        ramp: rampNow,
+        send: (r) => acts.current.send(r),
+        reveal: (r, ms) => acts.current.reveal(r, ms),
+        done: () => acts.current.done(),
+      },
+    )
+    cadence.current = c
+    for (const r of decoded.current) c.decoded(r)
+    const go = () => c.theatre()
+    void loadTheatre().then(go, go)
+    return c
+  }
+
+  useIntroChrome(surface, scheme)
+  usePreloadFrames(frames, p.auto || (p.round === 2 && p.step === "developing") ? p.round + AHEAD : 2, (r) => {
+    decoded.current.add(r)
+    cadence.current?.decoded(r)
+  })
   useLeave(root, leaving && editorReady, s["a11y.reducedFadeMs"], dispatch)
   useEffect(() => {
     if (leaving) return
@@ -125,14 +202,35 @@ export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
     document.addEventListener("keydown", onKey)
     return () => document.removeEventListener("keydown", onKey)
   }, [leaving, dispatch])
+  // AX3: the start of the auto rounds and the end, and nothing per round.
+  useEffect(() => {
+    if (autoOn) setSaid(AUTO_TEXT)
+  }, [autoOn])
+  useEffect(() => {
+    if (outroSeen && last) setSaid(doneText(round(last)))
+  }, [outroSeen, last])
+  useEffect(() => {
+    if (autoOn) cadenceNow()
+  })
+  useEffect(() => {
+    if (leaving) cadence.current?.stop()
+  }, [leaving])
+  useEffect(() => () => cadence.current?.stop(), [])
 
-  const frames = view?.manifest.frames ?? []
   const turns: Turn[] = []
-  for (let r = 1; r < p.round; r++) if (frames[r - 1]) turns.push({ frame: frames[r - 1]!, state: "done" })
+  for (let r = 1; r <= (outroSeen ? last : p.round); r++) {
+    const frame = frames[r - 1]
+    if (!frame) break
+    const a = auto.get(r)
+    const cut = still || r > s["intro.autoTypeUntil"]
+    if (outroSeen) turns.push({ frame, state: "done" })
+    else if (a) turns.push({ frame, state: a.state, revealMs: a.revealMs, cut })
+    else if (r < p.round) turns.push({ frame, state: "done" })
+    else if (p.step === "sending" || p.step === "developing") turns.push({ frame, state: p.step })
+  }
   const current = frames[p.round - 1]
-  if (current && (p.step === "sending" || p.step === "developing")) turns.push({ frame: current, state: p.step })
-  // Rounds after the second are pr-13's, which types or skips their prompts; until then they wait at an empty composer.
-  const prompt = current && !p.auto && (p.step === "typing" || p.step === "ready") ? current.F_Prompt : ""
+  const prompt = current && !outroSeen && (p.step === "typing" || p.step === "ready") ? current.F_Prompt : ""
+  const ratio = view ? view.manifest.view.V_AspectW / view.manifest.view.V_AspectH : 1
   const aspect = view ? `${view.manifest.view.V_AspectW} / ${view.manifest.view.V_AspectH}` : ""
 
   return (
@@ -141,33 +239,48 @@ export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
       data-part="intro"
       data-skin="gemini"
       data-scheme={scheme}
-      data-step={p.step}
+      data-phase={phase.tag}
+      data-step={phase.tag === "outro" ? phase.step : p.step}
       data-round={p.round}
+      data-auto={p.auto ? "" : undefined}
       inert={leaving}
-      className="bg-page text-foreground font-gemini fixed inset-0 z-[100] grid grid-cols-[minmax(6.5rem,1fr)_minmax(0,760px)_minmax(6.5rem,1fr)] grid-rows-[auto_minmax(0,1fr)_auto_auto] antialiased"
+      className="text-foreground font-gemini fixed inset-0 z-[100] grid grid-cols-[minmax(6.5rem,1fr)_minmax(0,760px)_minmax(6.5rem,1fr)] grid-rows-[auto_minmax(0,1fr)_auto_auto] antialiased"
       style={{ padding: "env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)" }}
     >
+      <div ref={surface} data-part="surface" className="bg-page absolute inset-0 -z-10" />
       <SkipIntro onSkip={() => dispatch({ type: "SKIP" })} />
-      <header className="col-span-full row-start-1 flex h-14 items-center px-5">
+      <header className="col-span-full row-start-1 flex h-14 items-center justify-between px-5">
         <span className="text-xl">Gemini</span>
+        <Counter round={outroSeen ? last : p.round} total={last || 50} motion={motion} still={still} />
       </header>
       <Thread
         turns={turns}
         aspect={aspect}
         motion={motion}
         still={still}
+        reel={p.auto}
         reveal={{ ms: s["intro.revealMs"], blurPx: s["intro.revealBlurPx"], fadeMs: s["a11y.reducedFadeMs"] }}
         sentFrom={sentFrom}
-        onSent={() => dispatch({ type: "SENT" })}
-        onDeveloped={() => dispatch({ type: "DEVELOPED" })}
+        onSent={(r) => {
+          if (!auto.has(r)) return dispatch({ type: "SENT" })
+          setTurn(r, { state: "sent" })
+          cadence.current?.sent(r)
+          if (r === last) dispatch({ type: "SENT" })
+        }}
+        onDeveloped={(r) => {
+          if (!auto.has(r)) return dispatch({ type: "DEVELOPED" })
+          setTurn(r, { state: "done" })
+          cadence.current?.revealed(r)
+        }}
       />
       <Composer
+        round={p.round}
         text={prompt}
-        mode={s["delight.typing"] && !still ? "type" : "whole"}
+        mode={p.auto ? typing.mode : s["delight.typing"] && !still ? "type" : "whole"}
         ready={p.step === "ready"}
         canSend={canSend(phase)}
         caret={{ style: s["intro.caretStyle"], ms: s["intro.caretMs"] }}
-        config={{ cps: s["intro.typeCps"], jitter: s["intro.typeJitter"], punctMs: s["intro.typePunctMs"], seed: s["intro.typeSeed"] }}
+        config={p.auto ? typing.config : { cps: s["intro.typeCps"], jitter: s["intro.typeJitter"], punctMs: s["intro.typePunctMs"], seed: s["intro.typeSeed"] }}
         motion={motion}
         glow={{
           gradient: s["delight.glow"],
@@ -177,14 +290,32 @@ export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
           max: s["intro.glowMax"],
           still,
         }}
-        onTyped={() => dispatch({ type: "TYPED" })}
+        press={{ armed: typedAuto, count: presses, ms: rampNow(p.round).pressMs }}
+        onTyped={() => {
+          dispatch({ type: "TYPED" })
+          if (p.auto) cadenceNow()?.ready(p.round)
+        }}
         onSend={(from) => {
           sentFrom.current = from
           setSaid(sentText(p.round))
           dispatch({ type: "SEND" })
         }}
       />
-      <p className="text-muted-foreground col-start-2 row-start-4 self-center py-3 text-center text-xs">Gemini can make mistakes, so double-check it</p>
+      <p data-part="disclaimer" className="text-muted-foreground col-start-2 row-start-4 self-center py-3 text-center text-xs">
+        Gemini can make mistakes, so double-check it
+      </p>
+      <Outro
+        phase={phase}
+        frames={frames}
+        aspect={ratio}
+        root={root}
+        motion={motion}
+        editorReady={editorReady}
+        still={still}
+        load={p.auto || outroSeen}
+        prepare={p.round >= PREPARE_FROM || outroSeen}
+        dispatch={dispatch}
+      />
       <Announcer text={said} />
     </div>
   )

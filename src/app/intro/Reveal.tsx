@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import type { Frame } from "@/model/types"
 import type { Motion } from "@/motion/gsap"
 import { turnNow } from "@/motion/theatre"
+import { stillOf } from "./stills"
 
 type Props = {
   frame: Frame
@@ -13,7 +14,7 @@ type Props = {
   revealMs: number
   blurPx: number
   fadeMs: number
-  onDeveloped: () => void
+  onDeveloped: (round: number) => void
 }
 
 export const imageName = (frame: Frame) => frame.F_Alt ?? `Image ${String(frame.F_Round).padStart(2, "0")}`
@@ -24,6 +25,8 @@ export const imageName = (frame: Frame) => frame.F_Alt ?? `Image ${String(frame.
 export function Reveal({ frame, state, aspect, motion, still, revealMs, blurPx, fadeMs, onDeveloped }: Props) {
   const band = useRef<HTMLDivElement>(null)
   const mid = useRef<HTMLImageElement>(null)
+  const thumbHost = useRef<HTMLDivElement>(null)
+  const thumbUrl = `/media/${frame.F_Src.thumb}`
   const developed = useRef(state === "done")
   const [stage, setStage] = useState<"hidden" | "revealing" | "developed">(developed.current ? "developed" : "hidden")
   // How the reply starts hidden is fixed when it mounts, before any frame shows it, and never re-rendered, so React
@@ -34,6 +37,30 @@ export function Reveal({ frame, state, aspect, motion, still, revealMs, blurPx, 
     done.current = onDeveloped
   })
 
+  // The thumb holds the image's place from the reply's first frame, so it is the element that already decoded it.
+  useLayoutEffect(() => {
+    const host = thumbHost.current
+    if (!host) return
+    const img = stillOf(thumbUrl)
+    img.alt = ""
+    img.dataset.layer = "thumb"
+    img.className = "absolute object-cover"
+    host.append(img)
+    return () => {
+      if (img.parentNode === host) img.remove()
+    }
+  }, [thumbUrl])
+  useLayoutEffect(() => {
+    Object.assign(stillOf(thumbUrl).style, {
+      inset: `${-2 * blurPx}px`,
+      width: `calc(100% + ${4 * blurPx}px)`,
+      height: `calc(100% + ${4 * blurPx}px)`,
+      filter: `blur(${blurPx}px)`,
+      // Once the mid covers it, the blurred thumb stops costing a filtered layer in a thread of 50.
+      visibility: stage === "developed" ? "hidden" : "",
+    })
+  }, [thumbUrl, blurPx, stage])
+
   useEffect(() => {
     const img = mid.current
     const b = band.current
@@ -43,7 +70,7 @@ export function Reveal({ frame, state, aspect, motion, still, revealMs, blurPx, 
     const finish = () => {
       developed.current = true
       setStage("developed")
-      done.current()
+      done.current(frame.F_Round)
     }
     void img
       .decode()
@@ -66,7 +93,7 @@ export function Reveal({ frame, state, aspect, motion, still, revealMs, blurPx, 
       live = false
       tween?.kill()
     }
-  }, [state, motion, start, revealMs, fadeMs])
+  }, [state, motion, start, revealMs, fadeMs, frame.F_Round])
 
   const moves = start.hidden && !start.still
   const bandStyle = {
@@ -90,13 +117,7 @@ export function Reveal({ frame, state, aspect, motion, still, revealMs, blurPx, 
       className="bg-secondary relative shrink-0 overflow-hidden rounded-2xl"
       style={{ width: "min(80vw, 400px)", aspectRatio: aspect }}
     >
-      <img
-        data-layer="thumb"
-        src={`/media/${frame.F_Src.thumb}`}
-        alt=""
-        className="absolute object-cover"
-        style={{ inset: -2 * blurPx, width: `calc(100% + ${4 * blurPx}px)`, height: `calc(100% + ${4 * blurPx}px)`, filter: `blur(${blurPx}px)` }}
-      />
+      <div ref={thumbHost} className="contents" />
       <div ref={band} data-layer="band" className="absolute inset-x-0 top-0 overflow-hidden" style={bandStyle}>
         <img ref={mid} data-layer="mid" src={`/media/${frame.F_Src.mid}`} alt="" decoding="async" className="absolute inset-x-0 top-0 w-full object-cover" style={midStyle} />
       </div>

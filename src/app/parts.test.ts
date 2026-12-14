@@ -94,4 +94,9 @@ describe("the seams in this build", () => {
     expect(inSlot(TRANSPORT, "end").length).toBeGreaterThan(0)
     for (const key of ["dev.statsCorner", "dev.paneSide", "dev.paneOpen"] as const) expect(WIRED.has(key)).toBe(true)
   })
+
+  it("wire the transport rows and the timeline kind into the pane", () => {
+    const keys = ["hold.ms", "shuttle.minRate", "shuttle.maxRate", "shuttle.rampMs", "shuttle.release", "play.loop", "timeline.kind", "pagewheel.repeatMs"] as const
+    for (const key of keys) expect(WIRED.has(key), key).toBe(true)
+  })
 })

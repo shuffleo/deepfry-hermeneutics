@@ -33,19 +33,25 @@ describe("layoutClass", () => {
 
 describe("timelineMode", () => {
   it("follows the pointer in auto: the strip for fine, the reel for coarse", () => {
-    expect(timelineMode("desktop", "fine", "auto")).toBe("strip")
-    expect(timelineMode("tablet", "coarse", "auto")).toBe("reel")
-    expect(timelineMode("short", "coarse", "auto")).toBe("reel")
-    expect(timelineMode("short", "fine", "auto")).toBe("strip")
+    expect(timelineMode("desktop", "fine", "auto", "filmstrip")).toBe("strip")
+    expect(timelineMode("tablet", "coarse", "auto", "filmstrip")).toBe("reel")
+    expect(timelineMode("short", "coarse", "auto", "filmstrip")).toBe("reel")
+    expect(timelineMode("short", "fine", "auto", "filmstrip")).toBe("strip")
   })
 
   it("lets the setting force either mode off phones", () => {
-    expect(timelineMode("desktop", "fine", "reel")).toBe("reel")
-    expect(timelineMode("tablet", "coarse", "strip")).toBe("strip")
+    expect(timelineMode("desktop", "fine", "reel", "filmstrip")).toBe("reel")
+    expect(timelineMode("tablet", "coarse", "strip", "filmstrip")).toBe("strip")
   })
 
   it("always gives phones the reel", () => {
-    expect(timelineMode("phone", "fine", "auto")).toBe("reel")
-    expect(timelineMode("phone", "fine", "strip")).toBe("reel")
+    expect(timelineMode("phone", "fine", "auto", "filmstrip")).toBe("reel")
+    expect(timelineMode("phone", "fine", "strip", "filmstrip")).toBe("reel")
+  })
+
+  it("puts the page wheel in the filmstrip's place on every layout when timeline.kind asks for it", () => {
+    for (const layout of ["phone", "tablet", "desktop", "short"] as const) {
+      for (const mode of ["auto", "strip", "reel"] as const) expect(timelineMode(layout, "fine", mode, "pagewheel")).toBe("pagewheel")
+    }
   })
 })

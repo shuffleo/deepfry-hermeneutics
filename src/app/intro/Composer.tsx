@@ -1,4 +1,4 @@
-import { useRef, type CSSProperties } from "react"
+import { useLayoutEffect, useRef, type CSSProperties } from "react"
 import { send } from "@/app/icons/paths"
 import { SvgIcon } from "@/app/icons/Icon"
 import { Glow, type GlowProps } from "@/app/delight/Glow"
@@ -8,6 +8,7 @@ import { PromptInput, PromptInputAction, PromptInputActions } from "@/vendor/pro
 import { TypedPrompt } from "./TypedPrompt"
 
 type Props = {
+  round: number
   text: string
   mode: "type" | "whole"
   ready: boolean
@@ -16,14 +17,29 @@ type Props = {
   config: TypingConfig
   motion: Motion | null
   glow: Omit<GlowProps, "motion" | "on">
+  // The auto rounds that still type show Send active once typed, and each of their sends presses it for `ms`.
+  press: { armed: boolean; count: number; ms: number }
   onTyped: () => void
   // With where the prompt's text was, for the bubble to move from.
   onSend: (from: DOMRect | null) => void
 }
 
 // prompt-kit's PromptInput, read-only: the prompt types in, and Send turns active and breathes once it has (IN4).
-export function Composer({ text, mode, ready, canSend, caret, config, motion, glow, onTyped, onSend }: Props) {
+export function Composer({ round, text, mode, ready, canSend, caret, config, motion, glow, press, onTyped, onSend }: Props) {
   const textRef = useRef<HTMLSpanElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  const { count, ms } = press
+  const pressed = useRef(count)
+  useLayoutEffect(() => {
+    if (count === pressed.current) return
+    pressed.current = count
+    if (!motion || !button.current) return
+    const tween = motion.gsap.fromTo(button.current, { scale: 0.86 }, { scale: 1, duration: ms / 1000, ease: "power2.out" })
+    return () => {
+      tween.kill()
+    }
+  }, [count, ms, motion])
+  const active = canSend || (press.armed && ready)
   return (
     <div
       data-part="composer"
@@ -32,22 +48,19 @@ export function Composer({ text, mode, ready, canSend, caret, config, motion, gl
       style={{ "--caret-ms": `${caret.ms}ms` } as CSSProperties}
     >
       <PromptInput>
-        <TypedPrompt text={text} mode={mode} blink={ready} config={config} motion={motion} onTyped={onTyped} textRef={textRef} />
+        <TypedPrompt key={round} text={text} mode={mode} blink={ready} config={config} motion={motion} onTyped={onTyped} textRef={textRef} />
         <PromptInputActions className="justify-end">
           <PromptInputAction>
             <Glow motion={motion} on={canSend} {...glow} />
             <button
+              ref={button}
               type="button"
               aria-label="Send message"
               aria-disabled={canSend ? undefined : "true"}
               onClick={() => {
                 if (canSend) onSend(textRef.current?.getBoundingClientRect() ?? null)
               }}
-              className={
-                canSend
-                  ? "bg-primary text-primary-foreground focus-visible:outline-ring relative flex size-10 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2"
-                  : "text-muted-foreground focus-visible:outline-ring relative flex size-10 cursor-default items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2"
-              }
+              className={`${active ? "bg-primary text-primary-foreground" : "text-muted-foreground"} ${canSend ? "" : "cursor-default"} focus-visible:outline-ring relative flex size-10 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2`}
             >
               <SvgIcon path={send} size={20} />
             </button>
