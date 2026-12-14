@@ -56,7 +56,7 @@ test.describe("@outro", () => {
       await page.clock.runFor(FRAME_MS)
       const s = await scenesOf(page)
       if (s.canvas) pan.push(s)
-      if (s.canvas === 0 || s.editor <= s.height * 0.01) {
+      if (s.canvas === 0 || s.editor <= HANDOVER_PX) {
         const shot = await grayOf(await page.screenshot({ scale: "css", animations: "allow" }))
         handover.push({ editor: s.editor, canvas: s.canvas, diff: difference(crop(shot, stage), want) })
       }
