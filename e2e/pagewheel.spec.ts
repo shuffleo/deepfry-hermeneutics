@@ -1,103 +1,89 @@
-import type { Page } from "@playwright/test"
-import { anchorAt, startOf } from "../src/model/timeline"
+import path from "node:path"
+import { startOf } from "../src/model/timeline"
 import { DEFAULTS } from "../src/settings/file"
-import { expect, test } from "./fixtures"
-import { engine } from "./probes/engine"
-import { longPress } from "./probes/press"
+import { expect, test, VIEW } from "./fixtures"
+import { engine, manifestOf } from "./probes/engine"
+import { stillDistance } from "./probes/still"
 import { SETTLE_MS, settledOn, timelineOf } from "./probes/timeline"
 
-const PAGEWHEEL = { devmode: "true", timeline: "pagewheel" }
-
-function measure(page: Page) {
-  return page.evaluate(() => {
-    const box = (selector: string) => {
-      const r = document.querySelector(selector)!.getBoundingClientRect()
-      return { y: r.y, width: r.width, height: r.height }
-    }
-    return {
-      timeline: document.querySelector<HTMLElement>('[data-part="editor"]')!.dataset.timeline,
-      deck: box('[data-region="deck"]'),
-      region: box('[data-region="timeline"]'),
-      stage: box('[data-region="stage"]'),
-      transport: box('[data-part="transport"]'),
-    }
-  })
-}
+const PUBLIC = path.resolve(import.meta.dirname, "../public")
+// The plan's bar for a settled frame against its still.
+const DHASH_MAX = 4
+// The drum's numbers sit 46 px apart.
+const PAGE_PX = 46
 
 test.describe("@pagewheel", () => {
-  test("?timeline=pagewheel with ?devmode=true puts the wheel in the filmstrip's place, and the deck takes the height it frees", async ({ page, open, browserName }, info) => {
-    test.setTimeout(browserName === "webkit" ? 180_000 : 60_000)
-    await open({ timeline: "pagewheel" })
-    await expect(page.locator('[data-region="stage"]')).toBeVisible()
-    const filmstrip = await measure(page)
-    expect(filmstrip.timeline, "without the flag the URL changes nothing").not.toBe("pagewheel")
-
-    // WebKit fails the thumbs still decoding as the page leaves, and the media store reports each one at once, so the
-    // image view's thumb and still for every frame arrive first.
-    const { rounds } = await timelineOf(page)
-    const frames = () => page.evaluate(() => new Set(performance.getEntriesByType("resource").map((r) => r.name).filter((n) => n.includes("/frames/"))).size)
-    await expect.poll(frames, { timeout: 60_000 }).toBeGreaterThanOrEqual(2 * rounds)
-    await open(PAGEWHEEL)
+  test("the page wheel is the analyzer's only timeline", async ({ page, open }) => {
+    await open()
     await expect(page.getByRole("navigation", { name: "Frames" })).toBeVisible()
-    const wheel = await measure(page)
-    expect(wheel.timeline).toBe("pagewheel")
     const min = DEFAULTS["look.minTarget"]
     for (const name of ["Previous page", "Next page"]) {
       const b = (await page.getByRole("button", { name }).boundingBox())!
       expect(Math.min(b.width, b.height), `${name} target`).toBeGreaterThanOrEqual(min)
     }
-
-    const freed = filmstrip.region.height - wheel.region.height
-    expect(freed, "the wheel's region is shorter than the filmstrip's").toBeGreaterThan(0)
-    expect(wheel.deck.height - filmstrip.deck.height, "the deck gains what the timeline gave up").toBeCloseTo(freed, 0)
-    // The Display grows wherever height held it; where width holds it, as on the iPad in portrait, it keeps its size.
-    const heightBound = filmstrip.deck.height - filmstrip.stage.height - filmstrip.transport.height < 2
-    if (heightBound) expect(wheel.stage.height, "the Display grows").toBeGreaterThan(filmstrip.stage.height)
-    else expect(wheel.stage.height).toBeCloseTo(filmstrip.stage.height, 0)
-    await info.attach(`${info.project.name} page wheel`, { body: await page.screenshot(), contentType: "image/png" })
+    await expect(page.getByRole("slider")).toHaveCount(1)
+    await expect(page.getByRole("slider", { name: "Frames" })).toBeVisible()
+    await expect(page.locator('[data-part="strip"], [data-part="reel"], [data-part="skimmer"], [data-tile]')).toHaveCount(0)
   })
 
-  test("chooses pages by pointer and keyboard, and its keys step a frame and keep paging while held", async ({ page, open, browserName }, info) => {
+  test("a tap on a page seeks there and the stage holds its still by image.fadeMs + 50 ms", async ({ page, open, browserName }, info) => {
     const touch = !!info.project.use.hasTouch
     const webkit = browserName === "webkit"
     const settle = webkit ? SETTLE_MS.webkit : SETTLE_MS.default
     test.setTimeout(webkit ? 300_000 : 90_000)
     const e = engine(page)
-    await open(PAGEWHEEL)
+    await open()
     await e.ready()
     const { tl } = await timelineOf(page)
+    const manifest = await manifestOf(page, VIEW)
+    const canvas = page.locator('[data-region="stage"] canvas')
     const wheel = page.getByRole("slider", { name: "Frames" })
+    const fadeMs = DEFAULTS["image.fadeMs"]
 
-    // The number one page right of the center is 46 px along the drum.
-    const b = (await wheel.boundingBox())!
-    const x = b.x + b.width / 2 + 46
-    const y = b.y + b.height / 2
-    if (touch) await page.touchscreen.tap(x, y)
-    else await page.mouse.click(x, y)
-    await settledOn(page, tl, 2, settle)
-    await expect(wheel).toHaveAttribute("aria-valuenow", "2")
+    let on = 1
+    for (const pages of [1, 2, -1, 1]) {
+      const want = on + pages
+      await e.reset()
+      const b = (await wheel.boundingBox())!
+      const x = b.x + b.width / 2 + pages * PAGE_PX
+      const y = b.y + b.height / 2
+      if (touch) await page.touchscreen.tap(x, y)
+      else await page.mouse.click(x, y)
+      await settledOn(page, tl, want, settle)
+      await expect(wheel).toHaveAttribute("aria-valuenow", String(want))
 
+      const seek = (await e.transport()).find((t) => t.type === "seek")
+      expect(seek, "a tap is a seek").toMatchObject({ at: startOf(tl, want) })
+      const presented = await e.presented()
+      const still = presented.find((f) => f.source === "still" && f.layers.length === 1 && f.layers[0]!.round === want)!
+      // Software WebKit on CI draws about once a second; the time to the still is the devices' and the other engines' to show.
+      if (!webkit) expect(still.ts - seek!.ts, `R${want}: tap to the still alone on the stage, ms`).toBeLessThanOrEqual(fadeMs + 50)
+      expect(presented.some((f) => f.source === "thumb"), "no thumb drawn for a page tap").toBe(false)
+
+      const { tier } = (await e.stage())!
+      const file = path.join(PUBLIC, "media", manifest.frames[want - 1]!.F_Src[tier])
+      expect(await stillDistance(await canvas.screenshot(), file), `R${want}: dHash distance from the ${tier} still`).toBeLessThanOrEqual(DHASH_MAX)
+      on = want
+    }
+  })
+
+  test("keys on the drum choose pages", async ({ page, open, browserName }) => {
+    const settle = browserName === "webkit" ? SETTLE_MS.webkit : SETTLE_MS.default
+    const e = engine(page)
+    await open()
+    await e.ready()
+    const { tl, rounds } = await timelineOf(page)
+    const wheel = page.getByRole("slider", { name: "Frames" })
     await wheel.focus()
-    await page.keyboard.press("ArrowRight")
-    await settledOn(page, tl, 3, settle)
-    await page.keyboard.press("End")
-    await settledOn(page, tl, 50, settle)
-    await page.keyboard.press("Home")
-    await settledOn(page, tl, 1, settle)
-    await expect(wheel).toHaveAttribute("aria-valuenow", "1")
-
-    const next = page.getByRole("button", { name: "Next page" })
-    if (touch) await next.tap()
-    else await next.click()
-    await expect.poll(() => e.position(), { message: "a tap on the key steps one frame", timeout: settle }).toMatchObject({ tag: "paused", at: startOf(tl, 2) })
-
-    // Held for hold.ms and ten repeats, it pages about eleven times; timers on CI's software WebKit run late.
-    await longPress(page, next, DEFAULTS["hold.ms"] + 10 * DEFAULTS["pagewheel.repeatMs"], touch)
-    const { at } = await e.position()
-    const held = anchorAt(tl, at)
-    expect(held.pos, "paging lands on frames").toBe(0)
-    expect(held.round, "pages while held").toBeGreaterThanOrEqual(webkit ? 4 : 8)
-    await expect(wheel).toHaveAttribute("aria-valuenow", String(held.round), { timeout: settle })
-    await settledOn(page, tl, held.round, settle)
+    for (const [key, r] of [
+      ["ArrowRight", 2],
+      ["End", rounds],
+      ["ArrowLeft", rounds - 1],
+      ["Home", 1],
+    ] as const) {
+      await page.keyboard.press(key)
+      await settledOn(page, tl, r, settle)
+      await expect(wheel).toHaveAttribute("aria-valuenow", String(r))
+    }
   })
 })

@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, within } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 import type { Player } from "@/engine/player"
-import { hkManifest } from "@/model/fixtures"
+import { hkManifest, hkTimeline } from "@/model/fixtures"
+import { startOf } from "@/model/timeline"
 import { ms, round, type Note, type StatEvent, type ViewManifest } from "@/model/types"
 import { EditorView } from "../Editor"
 
@@ -15,6 +16,7 @@ const note = (id: string, r: number, kind: string, body: string, area?: Note["N_
 const ev = (label: string, r: number): StatEvent => ({ S_Label: label, S_At: { round: round(r), pos: 0 }, S_Box: { x: 0.1, y: 0.1, w: 0.2, h: 0.2 } })
 
 // Hand-counted at R11: neon 2 on the frame and 2 so far, lion 0 on the frame and 1 so far.
+const R11 = startOf(hkTimeline, round(11))
 const manifest: ViewManifest = {
   ...hkManifest,
   noteKinds: [
@@ -32,7 +34,7 @@ const manifest: ViewManifest = {
 
 function heldAt(at: number) {
   const snap = { state: { tag: "paused", at: ms(at) }, at: ms(at) } as const
-  const player: Player = { mount: () => () => {}, send: vi.fn(), snapshot: () => snap, subscribe: () => () => {}, onTransport: () => () => {} }
+  const player: Player = { mount: () => () => {}, timeline: () => hkTimeline, send: vi.fn(), snapshot: () => snap, subscribe: () => () => {}, onTransport: () => () => {} }
   return player
 }
 
@@ -42,17 +44,17 @@ describe("the Notes panel", () => {
   it("lists each note as a button with its timecode, its kind in words, its first body line and a mark when it has an area", () => {
     render(<EditorView manifest={manifest} player={heldAt(0)} />)
     const rows = panel().getAllByRole("button")
-    expect(rows.map((r) => r.textContent)).toEqual(["R01 · 0:00.0ShownHarbour skyline", "R11 · 0:30.0AbsentNo lion dance yet"])
+    expect(rows.map((r) => r.textContent)).toEqual(["R01 · 0:00.0ShownHarbour skyline", "R11 · 0:10.0AbsentNo lion dance yet"])
     expect(rows[0]!.querySelector('[data-part="note-area"]'), "n001 has no area").toBeNull()
     expect(rows[1]!.querySelector('[data-part="note-area"]'), "n002 has an area").not.toBeNull()
   })
 
   it("marks the note at the playhead as current", () => {
-    render(<EditorView manifest={manifest} player={heldAt(31_000)} />)
+    render(<EditorView manifest={manifest} player={heldAt(R11 + 500)} />)
     expect(panel().getByRole("button", { current: true })).toHaveTextContent("No lion dance yet")
   })
 
-  it("fast-scrubs to a note's anchor when its row is tapped", () => {
+  it("seeks to a note's anchor when its row is tapped", () => {
     const player = heldAt(0)
     render(<EditorView manifest={manifest} player={player} />)
     fireEvent.click(panel().getByRole("button", { name: /No lion dance yet/ }))
@@ -64,7 +66,7 @@ describe("the Stats panel", () => {
   const openStats = () => fireEvent.click(screen.getByRole("tab", { name: "Stats" }))
 
   it("shows every count label with its count on the frame at the playhead and its running total, and no tag labels", () => {
-    render(<EditorView manifest={manifest} player={heldAt(30_000)} />)
+    render(<EditorView manifest={manifest} player={heldAt(R11)} />)
     openStats()
     const rows = panel().getAllByRole("button")
     expect(rows.map((r) => [r.dataset.label, r.dataset.count, r.dataset.total])).toEqual([
@@ -75,7 +77,7 @@ describe("the Stats panel", () => {
   })
 
   it("presses a row to mark its boxes, and says so in the row when the frame has none", () => {
-    render(<EditorView manifest={manifest} player={heldAt(30_000)} />)
+    render(<EditorView manifest={manifest} player={heldAt(R11)} />)
     openStats()
     const lion = panel().getByRole("button", { name: /Lion dance/ })
     fireEvent.click(lion)

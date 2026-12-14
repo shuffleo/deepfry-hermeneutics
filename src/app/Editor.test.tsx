@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react"
 import { createAgent } from "@ui-sdk/react/agent"
 import { describe, expect, it } from "vitest"
 import type { Player } from "@/engine/player"
-import { hkManifest } from "@/model/fixtures"
+import { hkManifest, hkTimeline } from "@/model/fixtures"
 import { ms } from "@/model/types"
 import { EditorView } from "./Editor"
 
@@ -12,6 +12,7 @@ const agent = createAgent()
 const held = { state: { tag: "paused", at: ms(0) }, at: ms(0) } as const
 const still: Player = {
   mount: () => () => {},
+    timeline: () => hkTimeline,
   send: () => {},
   snapshot: () => held,
   subscribe: () => () => {},
@@ -19,14 +20,12 @@ const still: Player = {
 }
 
 describe("the editor", () => {
-  it("names the timeline with the frame and time, and the three transport keys", () => {
+  it("has the page wheel for its timeline, with its keys and no transport keys (TL1, TR1)", () => {
     render(<EditorView manifest={hkManifest} player={still} />)
-    expect(screen.getByRole("slider", { name: "Timeline" })).toHaveAttribute("aria-valuetext", "Frame 1 of 50, 0:00.0")
-    for (const name of ["Previous frame", "Next frame"]) {
-      expect(screen.getByRole("button", { name })).toBeEnabled()
-      expect(screen.getByRole("button", { name })).not.toHaveAttribute("aria-disabled")
-    }
-    expect(screen.getByRole("button", { name: "Play" })).toHaveAttribute("aria-pressed", "false")
+    expect(screen.getByRole("slider", { name: "Frames" })).toHaveAttribute("aria-valuenow", "1")
+    for (const name of ["Previous page", "Next page"]) expect(screen.getByRole("button", { name })).toBeInTheDocument()
+    for (const name of ["Previous frame", "Next frame", "Play"]) expect(screen.queryByRole("button", { name })).toBeNull()
+    expect(screen.queryByRole("slider", { name: "Timeline" })).toBeNull()
   })
 
   it("captions the stage with the round", () => {
@@ -40,7 +39,7 @@ describe("the editor", () => {
     const components = agent.snapshot().filter((e) => !e.offPage && e.component !== "more" && e.component !== "closed")
     for (const entry of components) expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy()
     const labels = components.map((e) => e.label)
-    for (const label of ["Timeline", "Previous frame", "Play", "Next frame", "About", "Inspector"]) {
+    for (const label of ["Frames", "Loupe", "About", "Inspector"]) {
       expect(labels, `${label} is missing from the snapshot`).toContain(label)
     }
 

@@ -1,8 +1,8 @@
 import { expect, type Locator, type Page, type TestInfo } from "@playwright/test"
-import { buildTimeline, frameNumber } from "../../src/model/timeline"
+import { frameNumber } from "../../src/model/timeline"
 import { ms, type Frame } from "../../src/model/types"
 import { VIEW } from "../fixtures"
-import { engine, manifestOf } from "./engine"
+import { engine, manifestOf, timelineFor } from "./engine"
 
 type Typed = { i: number; t: number; h: number }
 type StepAt = { step: string; round: string; t: number }
@@ -156,7 +156,7 @@ export async function expectEditorOnFrame01(page: Page) {
   await expect(page.locator("[data-layout]")).toBeVisible()
   const e = engine(page)
   await e.ready()
-  const tl = buildTimeline((await manifestOf(page, VIEW)).transitions)
+  const tl = timelineFor(await manifestOf(page, VIEW))
   await expect(page.locator('[data-part="lcd"] [data-kit="lcd-lit"]')).toHaveText(frameNumber(tl, ms(0)))
   expect(await e.position()).toMatchObject({ at: 0, tag: "paused" })
 }

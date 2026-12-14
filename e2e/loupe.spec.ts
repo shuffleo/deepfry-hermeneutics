@@ -1,10 +1,10 @@
 import path from "node:path"
 import type { Page } from "@playwright/test"
-import { startOf, buildTimeline } from "../src/model/timeline"
+import { startOf } from "../src/model/timeline"
 import { round } from "../src/model/types"
 import { DEFAULTS } from "../src/settings/file"
 import { expect, test, VIEW } from "./fixtures"
-import { engine, manifestOf } from "./probes/engine"
+import { engine, manifestOf, timelineFor } from "./probes/engine"
 import { inspector, isPhone } from "./probes/panel"
 import { timeline } from "./probes/timeline"
 import {
@@ -202,7 +202,7 @@ test.describe("@loupe", () => {
     const e = engine(page)
     await e.ready()
     const manifest = await manifestOf(page, VIEW)
-    const tl = buildTimeline(manifest.transitions)
+    const tl = timelineFor(manifest)
 
     await e.send({ type: "TAP", to: round(5) })
     await expect.poll(async () => (await e.position()).at, ENDS).toBe(startOf(tl, round(5)))
@@ -231,7 +231,7 @@ test.describe("@loupe", () => {
     const e = engine(page)
     await e.ready()
     const manifest = await manifestOf(page, VIEW)
-    const tl = buildTimeline(manifest.transitions)
+    const tl = timelineFor(manifest)
     const r = round(20)
     await e.send({ type: "TAP", to: r })
     await expect.poll(async () => (await e.position()).at, ENDS).toBe(startOf(tl, r))
@@ -345,7 +345,7 @@ test.describe("@perf", () => {
     const e = engine(page)
     await e.ready()
     const manifest = await manifestOf(page, VIEW)
-    const tl = buildTimeline(manifest.transitions)
+    const tl = timelineFor(manifest)
     const r = round(20)
     await e.send({ type: "TAP", to: r })
     await expect.poll(async () => (await e.position()).at, ENDS).toBe(startOf(tl, r))

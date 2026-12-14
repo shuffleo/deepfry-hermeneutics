@@ -1,8 +1,7 @@
 import type { Locator, Page } from "@playwright/test"
-import { buildTimeline } from "../src/model/timeline"
 import { DEFAULTS } from "../src/settings/file"
 import { expect, test, VIEW } from "./fixtures"
-import { engine, manifestOf } from "./probes/engine"
+import { engine, manifestOf, timelineFor } from "./probes/engine"
 import { deviceOf, inspector, isPhone } from "./probes/panel"
 import { PERF_PROJECTS, throttle } from "./probes/perf"
 import { SETTLE_MS, settledOn } from "./probes/timeline"
@@ -76,7 +75,7 @@ test.describe("@delight", () => {
     expect(hit, "the stage's centre is not under the sheet").toBe(true)
     const manifest = await manifestOf(page, VIEW)
     await p.sheet.locator('[data-part="note-row"][data-note="n003"]').click()
-    await settledOn(page, buildTimeline(manifest.transitions), manifest.notes.find((n) => n.N_Id === "n003")!.N_At.round, timeout)
+    await settledOn(page, timelineFor(manifest), manifest.notes.find((n) => n.N_Id === "n003")!.N_At.round, timeout)
 
     const handle = p.sheet.locator("[data-vaul-handle]")
     await drag(page, handle, -(FULL - HALF) * H)
@@ -185,7 +184,7 @@ test.describe("@interrupt", () => {
     await expect.poll(() => shownHeight(p.sheet), { message: "reopened halfway through closing, it lands at half" }).toBeCloseTo(PHONE.height * HALF, -1)
 
     const manifest = await manifestOf(page, VIEW)
-    const tl = buildTimeline(manifest.transitions)
+    const tl = timelineFor(manifest)
     await drag(page, p.sheet.locator("[data-vaul-handle]"), -0.2 * PHONE.height, 4)
     await p.sheet.locator('[data-part="note-row"][data-note="n004"]').click()
     await settledOn(page, tl, manifest.notes.find((n) => n.N_Id === "n004")!.N_At.round, 5_000)
@@ -213,7 +212,7 @@ test.describe("@interrupt", () => {
     await open()
     await engine(page).ready()
     await engine(page).send({ type: "TAP", to: manifest.frames[19]!.F_Round })
-    await settledOn(page, buildTimeline(manifest.transitions), 20, 5_000)
+    await settledOn(page, timelineFor(manifest), 20, 5_000)
     const p = inspector(page)
     await p.tab("Stats").click()
     const row = p.statRow("neon-sign")

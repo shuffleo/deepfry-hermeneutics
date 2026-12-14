@@ -1,3 +1,5 @@
+import { DEFAULTS } from "../settings/file.ts"
+import { buildTimeline, type Timeline } from "./timeline.ts"
 import { ms, round, type Frame, type Transition, type View, type ViewManifest } from "./types.ts"
 
 export function evenTransitions(rounds: number, each: number): Transition[] {
@@ -57,3 +59,6 @@ export const landscapeTransitions: Transition[] = [
   { T_From: round(3), T_Ms: ms(1000) },
   { T_From: round(4), T_Ms: ms(4000) },
 ]
+
+// The timeline the player builds for hkManifest with the committed play.frameMs.
+export const hkTimeline: Timeline = buildTimeline(hkManifest.view.V_Rounds, DEFAULTS["play.frameMs"])

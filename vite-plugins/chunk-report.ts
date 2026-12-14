@@ -52,9 +52,10 @@ export function readChunkReport(root: string): ChunkReport[] {
   return JSON.parse(readFileSync(path.join(root, CHUNK_REPORT), "utf8")) as ChunkReport[]
 }
 
-// The entry chunk and every chunk it imports statically: what the first paint downloads.
+// The site's entry chunk and every chunk it imports statically: what the first paint downloads. The demo pages are
+// entries of their own.
 export function initialChunks(chunks: ChunkReport[]): ChunkReport[] {
-  return staticClosure(chunks, chunks.filter((c) => c.isEntry))
+  return staticClosure(chunks, chunks.filter((c) => c.isEntry && c.name === "index"))
 }
 
 // The given chunks and every chunk they import statically.

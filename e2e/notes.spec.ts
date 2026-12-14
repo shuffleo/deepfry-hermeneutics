@@ -1,7 +1,7 @@
-import { buildTimeline, msOf, type Timeline } from "../src/model/timeline"
+import { msOf, type Timeline } from "../src/model/timeline"
 import { round, type Anchor } from "../src/model/types"
 import { expect, test, VIEW } from "./fixtures"
-import { engine, manifestOf } from "./probes/engine"
+import { engine, manifestOf, timelineFor } from "./probes/engine"
 import { deviceOf, inspector, isPhone, WEBKIT_DUPLICATE } from "./probes/panel"
 import { PERF_PROJECTS, throttle } from "./probes/perf"
 import { SETTLE_MS, settledOn } from "./probes/timeline"
@@ -10,7 +10,7 @@ const waitFor = (browserName: string) => SETTLE_MS[browserName === "webkit" ? "w
 
 async function setup(page: Parameters<typeof manifestOf>[0]) {
   const manifest = await manifestOf(page, VIEW)
-  const tl: Timeline = buildTimeline(manifest.transitions)
+  const tl: Timeline = timelineFor(manifest)
   const note = (id: string) => manifest.notes.find((n) => n.N_Id === id)!
   return { manifest, tl, note }
 }

@@ -1,7 +1,7 @@
 import path from "node:path"
 import { axisOf } from "../src/model/anchor"
 import { anchorAt, startOf } from "../src/model/timeline"
-import { expect, test, VIEW } from "./fixtures"
+import { demoPageFor, expect, test, VIEW } from "./fixtures"
 import { engine, manifestOf } from "./probes/engine"
 import { PERF_PROJECTS, runProbe, type ScrubResult } from "./probes/perf"
 import { stillDistance } from "./probes/still"
@@ -11,14 +11,15 @@ const PUBLIC = path.resolve(import.meta.dirname, "../public")
 // The plan's bar for a settled frame against its still.
 const DHASH_MAX = 4
 
-test.describe("@scrub", () => {
-  test("fifty random taps each settle on the tapped frame's still", async ({ page, open, browserName }, info) => {
+// TL7: the strip and the reel scrub on /demo/ only.
+test.describe("@demo @scrub", () => {
+  test("fifty random taps each settle on the tapped frame's still", async ({ page, demo, browserName }, info) => {
     const touch = !!info.project.use.hasTouch
     const settle = browserName === "webkit" ? SETTLE_MS.webkit : SETTLE_MS.default
     test.setTimeout(browserName === "webkit" ? 900_000 : 300_000)
     const e = engine(page)
     const t = timeline(page)
-    await open()
+    await demo(demoPageFor(info))
     await e.ready()
     const { tl, rounds } = await timelineOf(page)
     const manifest = await manifestOf(page, VIEW)
@@ -46,14 +47,14 @@ test.describe("@scrub", () => {
     }
   })
 
-  test("a fast scrub races through the transitions between and lands on the tapped frame", async ({ page, open, settings, browserName }, info) => {
+  test("a fast scrub races through the transitions between and lands on the tapped frame", async ({ page, demo, browserName }, info) => {
     const touch = !!info.project.use.hasTouch
     const e = engine(page)
     const t = timeline(page)
     // With skim off, a click on the strip fast-scrubs, as a tap on a reel tile does. The race to 37 is stretched from
     // 560 ms to 2 s, so even software Firefox beside another worker presents ten or more frames on the way.
-    if (touch) await open()
-    else await settings({ "skim.enabled": false, "dev.paneOpen": false, "scrub.tapPerFrameMs": 50, "scrub.tapMaxMs": 2000 })
+    if (touch) await demo(demoPageFor(info))
+    else await demo("/demo/", { demo: { "skim.enabled": false, "scrub.tapPerFrameMs": 50, "scrub.tapMaxMs": 2000 } })
     await e.ready()
     const { tl, rounds } = await timelineOf(page)
     await e.reset()
@@ -78,10 +79,10 @@ test.describe("@scrub", () => {
     expect(between.size, "rounds the stage passed through on the way").toBeGreaterThanOrEqual(3)
   })
 
-  test("the Slider's keys fast-scrub to the frame they step to", async ({ page, open, browserName }) => {
+  test("the Slider's keys fast-scrub to the frame they step to", async ({ page, demo, browserName }, info) => {
     const e = engine(page)
     const t = timeline(page)
-    await open()
+    await demo(demoPageFor(info))
     await e.ready()
     const { tl } = await timelineOf(page)
     const settle = browserName === "webkit" ? SETTLE_MS.webkit : SETTLE_MS.default
@@ -99,11 +100,11 @@ test.describe("@scrub", () => {
     }
   })
 
-  test("a tap during playback keeps playing from the tapped frame", async ({ page, open }, info) => {
+  test("a tap during playback keeps playing from the tapped frame", async ({ page, demo }, info) => {
     const touch = !!info.project.use.hasTouch
     const e = engine(page)
     const t = timeline(page)
-    await open()
+    await demo(demoPageFor(info))
     await e.ready()
     const { tl, rounds } = await timelineOf(page)
     const play = page.getByRole("button", { name: "Play" })
@@ -130,11 +131,11 @@ test.describe("@scrub", () => {
     await expect(play).toHaveAttribute("aria-pressed", "true")
   })
 
-  test("the playhead follows playback: along the strip, or with the reel moving under it", async ({ page, open }, info) => {
+  test("the playhead follows playback: along the strip, or with the reel moving under it", async ({ page, demo }, info) => {
     const touch = !!info.project.use.hasTouch
     const e = engine(page)
     const t = timeline(page)
-    await open()
+    await demo(demoPageFor(info))
     await e.ready()
     const { tl, rounds } = await timelineOf(page)
     await e.send({ type: "PLAY" })
@@ -156,11 +157,11 @@ test.describe("@scrub", () => {
     }
   })
 
-  test("a drag along the strip scrubs live and settles on the nearest frame at release", async ({ page, open, browserName }, info) => {
+  test("a drag along the strip scrubs live and settles on the nearest frame at release", async ({ page, demo, browserName }, info) => {
     test.skip(!!info.project.use.hasTouch, "the strip is the fine pointer's timeline")
     const e = engine(page)
     const t = timeline(page)
-    await open()
+    await demo(demoPageFor(info))
     await e.ready()
     const { tl, rounds } = await timelineOf(page)
     const from = await t.stripPoint(9, rounds)

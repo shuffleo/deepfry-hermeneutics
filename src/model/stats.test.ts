@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest"
 import { activeNote } from "./notes"
 import { boxesAt, seriesOf, tally } from "./stats"
 import { buildTimeline } from "./timeline"
-import { landscapeTransitions } from "./fixtures"
 import { ms, round, type Note, type StatEvent } from "./types"
 
 const on = (r: number) => ({ round: round(r), pos: 0 })
@@ -57,7 +56,7 @@ describe("boxesAt", () => {
 })
 
 describe("activeNote", () => {
-  const tl = buildTimeline(landscapeTransitions)
+  const tl = buildTimeline(5, 2000)
   const note = (id: string, r: number, pos = 0): Note => ({ N_Id: id, N_At: { round: round(r), pos }, N_Kind: "shown", N_Body: id })
   const notes = [note("a", 2), note("b", 2, 0.5), note("c", 4)]
 
@@ -67,14 +66,14 @@ describe("activeNote", () => {
 
   it("switches exactly at each anchor and holds between them", () => {
     expect(activeNote(notes, tl, ms(2000))?.N_Id).toBe("a")
-    expect(activeNote(notes, tl, ms(4499))?.N_Id).toBe("a")
-    expect(activeNote(notes, tl, ms(4500))?.N_Id).toBe("b")
-    expect(activeNote(notes, tl, ms(7999))?.N_Id).toBe("b")
-    expect(activeNote(notes, tl, ms(8000))?.N_Id).toBe("c")
+    expect(activeNote(notes, tl, ms(2999))?.N_Id).toBe("a")
+    expect(activeNote(notes, tl, ms(3000))?.N_Id).toBe("b")
+    expect(activeNote(notes, tl, ms(5999))?.N_Id).toBe("b")
+    expect(activeNote(notes, tl, ms(6000))?.N_Id).toBe("c")
     expect(activeNote(notes, tl, tl.total)?.N_Id).toBe("c")
   })
 
   it("does not depend on the order notes are stored in", () => {
-    expect(activeNote([...notes].reverse(), tl, ms(5000))?.N_Id).toBe("b")
+    expect(activeNote([...notes].reverse(), tl, ms(3500))?.N_Id).toBe("b")
   })
 })

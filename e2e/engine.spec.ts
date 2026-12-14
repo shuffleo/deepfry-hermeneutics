@@ -1,9 +1,9 @@
 import path from "node:path"
 import { dhashDistance } from "../scripts/media/image"
-import { buildTimeline, startOf } from "../src/model/timeline"
+import { startOf } from "../src/model/timeline"
 import { round, type Round } from "../src/model/types"
 import { expect, test, VIEW } from "./fixtures"
-import { engine, manifestOf } from "./probes/engine"
+import { engine, manifestOf, timelineFor } from "./probes/engine"
 import { screencast, type RegionFrame } from "./probes/screencast"
 import { stillDistance } from "./probes/still"
 
@@ -29,7 +29,7 @@ test.describe("@engine", () => {
     await open()
     await e.ready()
     const manifest = await manifestOf(page, VIEW)
-    const tl = buildTimeline(manifest.transitions)
+    const tl = timelineFor(manifest)
     const canvas = page.locator('[data-region="stage"] canvas')
 
     for (const r of randomRounds(10, manifest.view.V_Rounds, 4)) {
@@ -80,7 +80,7 @@ test.describe("@engine", () => {
     await open()
     await e.ready()
     const manifest = await manifestOf(page, VIEW)
-    const tl = buildTimeline(manifest.transitions)
+    const tl = timelineFor(manifest)
     await e.send({ type: "TAP", to: round(7) })
     await expect.poll(() => e.last()).toMatchObject({ source: "still", shown: startOf(tl, 7) })
 

@@ -3,8 +3,8 @@ import { Toggle } from "@ui-sdk/react/toggle"
 import { Tooltip, TooltipContent, TooltipShortcut, TooltipTrigger } from "@ui-sdk/react/tooltip"
 import type { Player } from "@/engine/player"
 import { isRunning } from "@/model/player"
+import { useSetting } from "@/settings/store"
 import { useEditor } from "../context"
-import { Icon } from "../icons/Icon"
 import type { TransportPart } from "./parts"
 
 export function togglePlay(player: Player) {
@@ -17,23 +17,23 @@ function usePlaying(player: Player) {
   return useSyncExternalStore(player.subscribe, read, read)
 }
 
-// The name stays "Play" in both states; aria-pressed says whether it is playing. Space is bound in keys/play.ts.
-function PlayKey() {
+// TR1: Space plays and pauses (keys/play.ts); there is no play key unless play.touchKey adds this toggle, for a touch
+// screen with no Space. Its name stays "Play" in both states, and aria-pressed says whether it is playing.
+function PlayToggle() {
+  return useSetting("play.touchKey") ? <PlayKey /> : null
+}
+
+export function PlayKey() {
   const { player } = useEditor()
   const playing = usePlaying(player)
   return (
     <Tooltip shortcut="space">
       <TooltipTrigger
         render={
-          <Toggle
-            data-kit="rocker-part"
-            aria-label="Play"
-            pressed={playing}
-            onPressedChange={(next) => player.send({ type: next ? "PLAY" : "PAUSE" })}
-          />
+          <Toggle data-kit="toggle" data-part="play-toggle" aria-label="Play" pressed={playing} onPressedChange={(next) => player.send({ type: next ? "PLAY" : "PAUSE" })} />
         }
       >
-        <Icon name={playing ? "pause" : "play_arrow"} />
+        PLAY
       </TooltipTrigger>
       <TooltipContent data-kit="tooltip">
         {playing ? "Pause" : "Play"} <TooltipShortcut />
@@ -42,4 +42,4 @@ function PlayKey() {
   )
 }
 
-export const part: TransportPart = { slot: "center", order: 20, Component: PlayKey }
+export const part: TransportPart = { slot: "end", order: 10, Component: PlayToggle }

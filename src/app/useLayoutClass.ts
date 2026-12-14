@@ -6,7 +6,6 @@ import { useMedia } from "./useMedia"
 
 export type LayoutClass = "phone" | "tablet" | "desktop" | "short"
 export type Pointer = "fine" | "coarse"
-export type TimelineMode = "strip" | "reel" | "pagewheel"
 type Size = { width: number; height: number }
 
 // L1: phone when narrower than the width breakpoint, short when lower than the height breakpoint, otherwise by pointer.
@@ -16,22 +15,14 @@ export function layoutClass(app: Size, pointer: Pointer, s: Pick<Settings, "layo
   return pointer === "fine" ? "desktop" : "tablet"
 }
 
-// TL1: phones always get the reel; elsewhere auto follows the pointer. TL17: the page wheel takes the place of either.
-export function timelineMode(layout: LayoutClass, pointer: Pointer, mode: Settings["timeline.mode"], kind: Settings["timeline.kind"]): TimelineMode {
-  if (kind === "pagewheel") return "pagewheel"
-  if (layout === "phone") return "reel"
-  if (mode === "auto") return pointer === "fine" ? "strip" : "reel"
-  return mode
-}
-
-export type Arrangement = { layout: LayoutClass; pointer: Pointer; timeline: TimelineMode }
+export type Arrangement = { layout: LayoutClass; pointer: Pointer }
 
 export function useLayoutClass(root: RefObject<HTMLElement | null>): Arrangement {
   const s = useSettings()
   const pointer: Pointer = useMedia("(pointer: fine)") ? "fine" : "coarse"
   const app = useContentBox(root)
   const layout = layoutClass(app, pointer, s)
-  return { layout, pointer, timeline: timelineMode(layout, pointer, s["timeline.mode"], s["timeline.kind"]) }
+  return { layout, pointer }
 }
 
 // The app root's content box, so safe-area padding and the side pane narrow the app. A resize re-renders before

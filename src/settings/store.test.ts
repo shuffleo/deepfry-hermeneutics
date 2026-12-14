@@ -17,18 +17,19 @@ describe("settings store", () => {
   })
 
   it("applies saved values with the flag and drops invalid ones", () => {
-    save({ "hold.ms": 900, "scrub.tapMaxMs": 99999, "gone.key": 1 })
+    save({ "hold.ms": 900, "play.frameMs": 99999, "timeline.kind": "filmstrip", "gone.key": 1 })
     const store = createSettingsStore({ devmode: true })
     expect(store.get()["hold.ms"]).toBe(900)
-    expect(store.get()["scrub.tapMaxMs"]).toBe(DEFAULTS["scrub.tapMaxMs"])
+    expect(store.get()["play.frameMs"]).toBe(DEFAULTS["play.frameMs"])
+    expect(store.get()).not.toHaveProperty("timeline.kind")
   })
 
   it("persists changes with the flag and resets to the committed defaults", () => {
     const store = createSettingsStore({ devmode: true })
-    store.set("timeline.mode", "reel")
-    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!)).toEqual({ schema: 1, values: { "timeline.mode": "reel" } })
+    store.set("shuttle.release", "nearest")
+    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!)).toEqual({ schema: 1, values: { "shuttle.release": "nearest" } })
     store.setMany({ "hold.ms": 600, "look.playhead": "#000000" })
-    expect(store.get()).toMatchObject({ "timeline.mode": "reel", "hold.ms": 600 })
+    expect(store.get()).toMatchObject({ "shuttle.release": "nearest", "hold.ms": 600 })
     store.reset()
     expect(store.get()).toEqual(DEFAULTS)
     expect(localStorage.getItem(SETTINGS_KEY)).toBeNull()
@@ -39,7 +40,7 @@ describe("settings store", () => {
     const store = createSettingsStore({ devmode: true, root })
     expect(root.style.getPropertyValue("--layout-phone-stageMaxH")).toBe("44%")
     expect(root.style.getPropertyValue("--look-minTarget")).toBe("40px")
-    expect(root.style.getPropertyValue("--look-skimmer")).toBe("#ff453a")
+    expect(root.style.getPropertyValue("--look-skimmer")).toBe("")
     store.set("look.minTarget", 48)
     expect(root.style.getPropertyValue("--look-minTarget")).toBe("48px")
     expect(cssVariables(DEFAULTS)["--layout-panel-vw"]).toBe("30vw")
@@ -57,30 +58,29 @@ describe("settings store", () => {
     act(() => store.set("hold.ms", 650))
     expect(result.current).toBe(650)
     const before = renders
-    act(() => store.set("timeline.mode", "strip"))
+    act(() => store.set("shuttle.release", "nearest"))
     expect(renders).toBe(before)
   })
 })
 
 describe("settings in the URL", () => {
-  it("reads ?timeline= as timeline.kind and drops values the registry refuses", () => {
-    expect(urlSettings("?devmode=true&timeline=pagewheel")).toEqual({ "timeline.kind": "pagewheel" })
-    expect(urlSettings("?timeline=filmstrip")).toEqual({ "timeline.kind": "filmstrip" })
-    expect(urlSettings("?timeline=dial&hold=1")).toEqual({})
+  it("no longer opens a timeline variant: ?timeline= is not read (TL1)", () => {
+    expect(urlSettings("?devmode=true&timeline=pagewheel")).toEqual({})
+    expect(urlSettings("?timeline=filmstrip")).toEqual({})
   })
 
   it("opens a variant with the flag, for this load only, until the pane changes it", () => {
     save({ "hold.ms": 900 })
-    const store = createSettingsStore({ devmode: true, overrides: { "timeline.kind": "pagewheel" } })
-    expect(store.get()).toMatchObject({ "timeline.kind": "pagewheel", "hold.ms": 900 })
+    const store = createSettingsStore({ devmode: true, overrides: { "play.touchKey": true } })
+    expect(store.get()).toMatchObject({ "play.touchKey": true, "hold.ms": 900 })
     store.set("hold.ms", 700)
     expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!).values).toEqual({ "hold.ms": 700 })
-    store.set("timeline.kind", "pagewheel")
-    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!).values).toEqual({ "hold.ms": 700, "timeline.kind": "pagewheel" })
+    store.set("play.touchKey", true)
+    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!).values).toEqual({ "hold.ms": 700, "play.touchKey": true })
   })
 
   it("does nothing without the flag", () => {
-    const store = createSettingsStore({ devmode: false, overrides: { "timeline.kind": "pagewheel" } })
-    expect(store.get()["timeline.kind"]).toBe("filmstrip")
+    const store = createSettingsStore({ devmode: false, overrides: { "play.touchKey": true } })
+    expect(store.get()["play.touchKey"]).toBe(false)
   })
 })

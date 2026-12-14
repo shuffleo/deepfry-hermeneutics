@@ -1,29 +1,28 @@
 import { useSyncExternalStore } from "react"
 import type { Player } from "@/engine/player"
 import { inspect, type Inspect } from "@/model/inspect"
-import { buildTimeline, msOf } from "@/model/timeline"
+import { msOf } from "@/model/timeline"
 import type { Area, Note, ViewManifest } from "@/model/types"
 import { useEditor } from "../context"
 
 export type Inspector = {
   state(): Inspect
   subscribe(fn: () => void): () => void
-  // PN3: fast-scrubs to the note's anchor and, when it has an area, inspects it.
+  // PN3: seeks to the note's anchor, crossfading the stage there, and, when it has an area, inspects it.
   tapNote(note: Note): void
   // ST7: marks a label's boxes, or clears them on a second tap.
   tapStat(label: string): void
   escape(): void
-  // PN4: the inspected note's area once its fast scrub has landed on the anchor, for the loupe to show.
+  // PN4: the inspected note's area once its seek has landed on the anchor, for the loupe to show.
   shownNote(): { id: string; area: Area } | null
 }
 
 const NONE: Inspect = { tag: "none" }
 
 export function createInspector(player: Player, manifest: ViewManifest): Inspector {
-  const tl = buildTimeline(manifest.transitions)
   const notes = new Map(manifest.notes.map((n) => [n.N_Id, n]))
   let state: Inspect = NONE
-  // The inspected note's scrub has landed on its anchor; from then on, leaving the anchor clears it.
+  // The inspected note's seek has landed on its anchor; from then on, leaving the anchor clears it.
   let landed = false
   const listeners = new Set<() => void>()
 
@@ -34,13 +33,13 @@ export function createInspector(player: Player, manifest: ViewManifest): Inspect
     for (const fn of listeners) fn()
   }
 
-  // A note's inspection waits for its scrub to land paused on the anchor; landing anywhere else, or into playback, ends it.
+  // A note's inspection waits for its seek to land paused on the anchor; landing anywhere else, or into playback, ends it.
   const follow = () => {
     if (state.tag !== "note") return
     const note = notes.get(state.id)
     if (!note) return commit(NONE)
     const { state: ps, at } = player.snapshot()
-    const onAnchor = Math.abs(at - msOf(tl, note.N_At)) < 0.5
+    const onAnchor = Math.abs(at - msOf(player.timeline(), note.N_At)) < 0.5
     if (landed) {
       if (!onAnchor) commit(inspect(state, { type: "LEFT_NOTE", id: note.N_Id }))
     } else if (ps.tag !== "settling") {

@@ -1,6 +1,6 @@
-import { buildTimeline, FRAME_TOLERANCE_MS, frameNumber, startOf } from "../src/model/timeline"
+import { FRAME_TOLERANCE_MS, frameNumber, startOf } from "../src/model/timeline"
 import { expect, expectNoSoundControls, test, VIEW } from "./fixtures"
-import { engine, manifestOf } from "./probes/engine"
+import { engine, manifestOf, timelineFor } from "./probes/engine"
 import { PERF_PROJECTS, runProbe } from "./probes/perf"
 
 test.describe("@play", () => {
@@ -11,7 +11,7 @@ test.describe("@play", () => {
     await page.clock.install()
     await open()
     await e.ready()
-    const tl = buildTimeline((await manifestOf(page, VIEW)).transitions)
+    const tl = timelineFor(await manifestOf(page, VIEW))
     const play = page.getByRole("button", { name: "Play" })
     const press = () => (touch ? play.tap() : page.keyboard.press("Space"))
     const read = () =>
@@ -72,7 +72,7 @@ test.describe("@perf", () => {
     test.skip(!PERF_PROJECTS.includes(info.project.name), "perf runs on the perf projects")
     test.setTimeout(330_000)
     const run = await runProbe(page, "play", { throttle: info.project.name === "touch-throttled" })
-    const total = buildTimeline((await manifestOf(page, VIEW)).transitions).total
+    const total = timelineFor(await manifestOf(page, VIEW)).total
     await info.attach(`perf-${info.project.name}.json`, { body: JSON.stringify(run, null, 2), contentType: "application/json" })
     const { play, heapMb } = run
     expect.soft(play.refused, "play() refused").toBe(false)

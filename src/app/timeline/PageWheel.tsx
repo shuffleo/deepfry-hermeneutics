@@ -1,18 +1,12 @@
 import { useEffect, useMemo, useRef } from "react"
-import type { PlayerSnapshot } from "@/engine/player"
-import { holdPointer, pagerHold } from "@/engine/shuttle"
+import { holdPointer, transportHold } from "@/engine/shuttle"
 import { PageWheel as Wheel } from "@/kit/ui/page-wheel"
 import type { Dir } from "@/model/hold"
-import { anchorAt, type Timeline } from "@/model/timeline"
+import { anchorAt } from "@/model/timeline"
 import { round } from "@/model/types"
 import { settingsStore } from "@/settings/store"
 import { useEditor, usePlayhead } from "../context"
 import "./pagewheel.css"
-
-// The round under the playhead, or the one a fast scrub is heading for, so the drum never swings back mid-scrub.
-function pageOf(tl: Timeline, snap: PlayerSnapshot): number {
-  return anchorAt(tl, snap.state.tag === "settling" ? snap.state.to : snap.at).round
-}
 
 // The kit's previous and next keys, first and last in its row.
 function keyDir(row: HTMLElement, target: EventTarget): Dir | null {
@@ -21,14 +15,15 @@ function keyDir(row: HTMLElement, target: EventTarget): Dir | null {
   return key === row.querySelector('[data-kit="button"]') ? -1 : 1
 }
 
-// TL17, TL18: the kit's PageWheel in the filmstrip's place. Choosing a page fast-scrubs to that frame. The kit's keys
-// repeat on their own fixed timing, so their presses are taken here before the kit sees them and run through
-// HoldGesture as the transport keys do: a tap steps one frame, and a hold pages after hold.ms, then every
-// pagewheel.repeatMs. A click with no pointer press behind it (Enter, Space, a screen reader) steps once.
+// TL1, TL3: the kit's PageWheel is the analyzer's timeline, one page per frame, turned to the round under the
+// playhead. Choosing a page seeks: the stage crossfades to that frame at once.
+// TL4: the kit's keys repeat on their own timing, so their presses are taken here before the kit sees them and run
+// through the HoldGesture the arrow keys use: a tap steps one frame, a hold past hold.ms shuttles until release (TR3)
+// and lands on a still (TR4). A click with no pointer press behind it (Enter, Space, a screen reader) steps once.
 export function PageWheel() {
   const { manifest, timeline, player } = useEditor()
   const snapshot = usePlayhead()
-  const hold = useMemo(() => pagerHold((dir) => player.send({ type: "STEP", dir }), settingsStore()), [player])
+  const hold = useMemo(() => transportHold(player, settingsStore()), [player])
   const letGo = useRef(() => {})
   const pressed = useRef(false)
   useEffect(
@@ -65,7 +60,7 @@ export function PageWheel() {
     >
       <Wheel
         pageCount={manifest.view.V_Rounds}
-        page={pageOf(timeline, snapshot)}
+        page={anchorAt(timeline, snapshot.at).round}
         onPageChange={(page) => player.send({ type: "TAP", to: round(page) })}
         label="Frames"
       />

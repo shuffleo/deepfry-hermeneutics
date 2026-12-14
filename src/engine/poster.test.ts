@@ -6,9 +6,9 @@ import { decodePoster, posterOf } from "./poster"
 
 describe("the stage's poster", () => {
   it("is the thumb of the round the player starts on", () => {
-    const tl = buildTimeline(hkManifest.transitions)
-    expect(posterOf(hkManifest, ms(0))).toBe(`/media/${hkManifest.frames[0]!.F_Src.thumb}`)
-    expect(posterOf(hkManifest, ms(startOf(tl, round(7)) + 10))).toBe(`/media/${hkManifest.frames[6]!.F_Src.thumb}`)
+    const tl = buildTimeline(hkManifest.view.V_Rounds, 1000)
+    expect(posterOf(hkManifest, tl, ms(0))).toBe(`/media/${hkManifest.frames[0]!.F_Src.thumb}`)
+    expect(posterOf(hkManifest, tl, ms(startOf(tl, round(7)) + 10))).toBe(`/media/${hkManifest.frames[6]!.F_Src.thumb}`)
   })
 })
 

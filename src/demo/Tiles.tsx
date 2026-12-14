@@ -1,6 +1,6 @@
 import type { Ref } from "react"
 import { mediaUrl } from "@/model/media"
-import { useEditor } from "../context"
+import { useEditor } from "@/app/context"
 
 // Every frame's thumb tier, in order. Decorative: the timeline Slider carries the value.
 export function Tiles({ ref }: { ref?: Ref<HTMLDivElement> }) {

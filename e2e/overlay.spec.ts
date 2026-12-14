@@ -1,10 +1,10 @@
 import AxeBuilder from "@axe-core/playwright"
 import type { Page } from "@playwright/test"
 import { FIT, frameToStage } from "../src/model/geometry"
-import { buildTimeline, type Timeline } from "../src/model/timeline"
+import { type Timeline } from "../src/model/timeline"
 import { round, type ViewManifest } from "../src/model/types"
 import { expect, test, VIEW } from "./fixtures"
-import { engine, manifestOf } from "./probes/engine"
+import { engine, manifestOf, timelineFor } from "./probes/engine"
 import { deviceOf, inspector, isPhone, WEBKIT_DUPLICATE } from "./probes/panel"
 import { SETTLE_MS, settledOn } from "./probes/timeline"
 
@@ -60,7 +60,7 @@ test.describe("@overlay", () => {
   // tap, and a frame with none of a label says so in its row.
   test("a tapped label marks its boxes where the fixture puts them, carries them through steps, and says when there are none", async ({ page, open, browserName }, info) => {
     const manifest = await manifestOf(page, VIEW)
-    const tl = buildTimeline(manifest.transitions)
+    const tl = timelineFor(manifest)
     const p = inspector(page)
     await open()
     await engine(page).ready()
@@ -102,7 +102,7 @@ test.describe("@overlay", () => {
   test("every label and count shows whole, contrast passes and the inspector's tree reads right", async ({ page, open, browserName }, info) => {
     test.skip(deviceOf(info) === "desktop-webkit", WEBKIT_DUPLICATE)
     const manifest = await manifestOf(page, VIEW)
-    const tl = buildTimeline(manifest.transitions)
+    const tl = timelineFor(manifest)
     await open()
     await engine(page).ready()
     await goTo(page, tl, 20, browserName)

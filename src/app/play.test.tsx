@@ -1,9 +1,11 @@
 import { act, fireEvent, render, screen } from "@testing-library/react"
 import { Dialog, DialogContent, DialogTitle } from "@ui-sdk/react/dialog"
-import { describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it } from "vitest"
 import type { Player, PlayerInput, PlayerSnapshot } from "@/engine/player"
-import { hkManifest } from "@/model/fixtures"
-import { ms } from "@/model/types"
+import { hkManifest, hkTimeline } from "@/model/fixtures"
+import { startOf } from "@/model/timeline"
+import { ms, round } from "@/model/types"
+import { settingsStore } from "@/settings/store"
 import { EditorView } from "./Editor"
 
 const paused = (at: number): PlayerSnapshot => ({ state: { tag: "paused", at: ms(at) }, at: ms(at) })
@@ -16,6 +18,7 @@ function recording() {
   const sent: PlayerInput["type"][] = []
   const player: Player = {
     mount: () => () => {},
+    timeline: () => hkTimeline,
     send: (e) => void sent.push(e.type),
     snapshot: () => snap,
     subscribe(fn) {
@@ -34,8 +37,20 @@ function recording() {
 
 const space = (target: Element = document.body) => fireEvent.keyDown(target, { key: " ", code: "Space" })
 
+afterEach(() => settingsStore().reset())
+
 describe("play and pause", () => {
-  it("is a Play toggle, not pressed while paused, that names Space as its shortcut", () => {
+  it("has no control named Play unless play.touchKey is on (TR1)", () => {
+    const { player } = recording()
+    render(<EditorView manifest={hkManifest} player={player} />)
+    expect(screen.queryByRole("button", { name: "Play" })).toBeNull()
+    expect(screen.queryByRole("button", { name: /previous frame|next frame/i })).toBeNull()
+    act(() => settingsStore().set("play.touchKey", true))
+    expect(screen.getByRole("button", { name: "Play" })).toHaveTextContent("PLAY")
+  })
+
+  it("with play.touchKey on, is a PLAY toggle, not pressed while paused, that names Space as its shortcut", () => {
+    settingsStore().set("play.touchKey", true)
     const { player } = recording()
     render(<EditorView manifest={hkManifest} player={player} />)
     const play = screen.getByRole("button", { name: "Play" })
@@ -45,6 +60,7 @@ describe("play and pause", () => {
   })
 
   it("sends PLAY when pressed, shows pressed while playing, and sends PAUSE on the next press", () => {
+    settingsStore().set("play.touchKey", true)
     const { player, sent, show } = recording()
     render(<EditorView manifest={hkManifest} player={player} />)
     const play = screen.getByRole("button", { name: "Play" })
@@ -102,11 +118,11 @@ describe("play and pause", () => {
     const { player, show } = recording()
     render(<EditorView manifest={hkManifest} player={player} />)
     const caption = () => screen.getByRole("figure").textContent
-    show(playing(4500))
+    show(playing(startOf(hkTimeline, round(4)) + 500))
     expect(caption()).toContain("Round 1 of 50.")
-    show(playing(7000))
+    show(playing(startOf(hkTimeline, round(6))))
     expect(caption()).toContain("Round 1 of 50.")
-    show(paused(6000))
+    show(paused(startOf(hkTimeline, round(3))))
     expect(caption()).toContain("Round 3 of 50.")
   })
 })

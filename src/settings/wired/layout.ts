@@ -12,9 +12,4 @@ export const wired = [
   "layout.transportH.phone",
   "layout.transportH.wide",
   "look.playhead",
-  "timeline.mode",
-  "strip.h",
-  "reel.tileH.phone",
-  "reel.tileH.tablet",
-  "reel.tileH.short",
 ] as const satisfies readonly SettingKey[]

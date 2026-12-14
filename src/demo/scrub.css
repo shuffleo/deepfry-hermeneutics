@@ -1,4 +1,4 @@
-/* TL10, LK3: the skimmer line over the strip, and the LCD in the same color while it reads the skim. */
+/* TL7: the skimmer line over the strip, and the LCD in the same color while it reads the skim. */
 [data-part="skimmer"] {
   position: absolute;
   inset-block: 0;
@@ -13,7 +13,7 @@
   color: var(--look-skimmer);
 }
 
-/* TL5: frames snap under the reel's playhead while the user scrolls it. */
+/* TL7: frames snap under the reel's playhead while the user scrolls it. */
 [data-part="reel-scroller"] {
   &[data-snap] {
     scroll-snap-type: x mandatory;

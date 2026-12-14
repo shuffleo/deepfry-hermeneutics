@@ -29,13 +29,6 @@ function expectedLayout(app: Size, coarse: boolean): Layout {
   return coarse ? "tablet" : "desktop"
 }
 
-// TL4: tile heights by layout.
-const REEL_TILE_H: Record<Exclude<Layout, "desktop">, number> = {
-  phone: DEFAULTS["reel.tileH.phone"],
-  tablet: DEFAULTS["reel.tileH.tablet"],
-  short: DEFAULTS["reel.tileH.short"],
-}
-
 async function manifestOf(page: Page, view: string): Promise<ViewManifest> {
   const registry = parseRegistry(await (await page.request.get("/media/registry.json")).json())
   const entry = registry.views.find((v) => v.V_Key === view)!
@@ -72,17 +65,10 @@ function measure(page: Page) {
       name: el.getAttribute("aria-label") ?? el.textContent?.trim() ?? "",
       ...box(el)!,
     }))
-    const tiles = [...document.querySelectorAll<HTMLImageElement>("[data-tile]")].map((img) => ({
-      round: Number(img.dataset.round),
-      src: new URL(img.currentSrc || img.src).pathname,
-      loaded: img.complete && img.naturalWidth > 0,
-      ...box(img)!,
-    }))
     const about = document.querySelector('[aria-label="About"]')
     return {
       layout: root.dataset.layout,
       pointer: root.dataset.pointer,
-      timeline: root.dataset.timeline,
       scroll: { page: document.documentElement.scrollWidth - document.documentElement.clientWidth, root: root.scrollWidth - root.clientWidth },
       app,
       regions,
@@ -93,10 +79,9 @@ function measure(page: Page) {
       aboutIn: about?.closest("[data-region]")?.getAttribute("data-region") ?? null,
       tabsList: box(document.querySelector('[data-region="inspector"] [role="tablist"]'))!,
       tabPanel: box(document.querySelector('[data-region="inspector"] [role="tabpanel"]'))!,
-      strip: box(document.querySelector('[data-part="strip"]')),
-      reel: box(document.querySelector('[data-part="reel"]')),
+      wheel: box(document.querySelector('[data-part="pagewheel"]')),
+      demoParts: document.querySelectorAll('[data-part="strip"], [data-part="reel"], [data-part="skimmer"], [data-tile]').length,
       controls,
-      tiles,
     }
   })
 }
@@ -148,13 +133,9 @@ function checkArrangement(m: Measured, layout: Layout) {
     }
   }
 
-  if (layout === "desktop") {
-    expect(m.timeline).toBe("strip")
-    expect(m.strip!.height).toBeCloseTo(DEFAULTS["strip.h"], 0)
-  } else {
-    expect(m.timeline).toBe("reel")
-    for (const t of m.tiles) expect(t.height).toBeCloseTo(REEL_TILE_H[layout], 0)
-  }
+  // TL1: the page wheel is the timeline on every layout, and no strip, reel or tile is left in the analyzer.
+  expect(m.wheel, "the page wheel").not.toBeNull()
+  expect(m.demoParts, "strip, reel, skimmer or tiles").toBe(0)
 }
 
 test.describe("@layout", () => {
@@ -168,7 +149,6 @@ test.describe("@layout", () => {
       await open()
       await expect(page.locator("[data-layout]")).toBeVisible()
       await expect.poll(() => page.locator('[data-region="stage"] canvas').evaluate((c) => (c as HTMLCanvasElement).width)).toBeGreaterThan(0)
-      await expect.poll(() => page.locator("[data-tile]").evaluateAll((imgs) => imgs.every((i) => (i as HTMLImageElement).complete))).toBe(true)
 
       const m = await measure(page)
       const coarse = !!info.project.use.hasTouch
@@ -179,7 +159,7 @@ test.describe("@layout", () => {
       expect(m.scroll.page, "the page overflows sideways").toBeLessThanOrEqual(0)
       expect(m.scroll.root, "the app overflows sideways").toBeLessThanOrEqual(0)
 
-      const { V_AspectW, V_AspectH, V_Rounds } = manifest.view
+      const { V_AspectW, V_AspectH } = manifest.view
       expect(Math.abs((m.screen.width * V_AspectH) / V_AspectW - m.screen.height), "image ratio").toBeLessThanOrEqual(1)
       for (const [a, b] of [
         [m.canvas.x, m.screen.x],
@@ -194,18 +174,13 @@ test.describe("@layout", () => {
       expect(right(m.screen)).toBeLessThanOrEqual(right(m.bezel))
       expect(bottom(m.screen)).toBeLessThanOrEqual(bottom(m.bezel))
 
-      expect(m.tiles.map((t) => t.round)).toEqual(Array.from({ length: V_Rounds }, (_, i) => i + 1))
-      expect(m.tiles.map((t) => t.src)).toEqual(manifest.frames.map((f) => `/media/${f.F_Src.thumb}`))
-      expect(m.tiles.every((t) => t.loaded)).toBe(true)
-      for (let i = 1; i < m.tiles.length; i++) expect(m.tiles[i]!.x, `tile ${i + 1} sits after tile ${i}`).toBeGreaterThan(m.tiles[i - 1]!.x)
-
       const min = DEFAULTS["look.minTarget"]
       expect(m.controls.length).toBeGreaterThan(3)
       for (const c of m.controls) {
         expect(c.width, `${c.name} width`).toBeGreaterThanOrEqual(min)
         expect(c.height, `${c.name} height`).toBeGreaterThanOrEqual(min)
       }
-      expect((m.strip ?? m.reel)!.height).toBeGreaterThanOrEqual(min)
+      expect(m.wheel!.height).toBeGreaterThanOrEqual(min)
 
       const regions = Object.entries(m.regions).filter(([, b]) => b.width > 1 && b.height > 1)
       for (const [i, [a, ra]] of regions.entries()) {
@@ -225,20 +200,19 @@ test.describe("@layout", () => {
         - heading "HK-Maxxing" [level=1]
       - main:
         - figure /Round 1 of ${manifest.view.V_Rounds}\\./
-        - group "Transport":
-          - group "Playback":
-            - button "Previous frame"
-            - button "Play" [pressed=false]
-            - button "Next frame"
-        - group:
-          - slider "Timeline"
+        - group "Transport"
+        - navigation "Frames":
+          - button "Previous page"
+          - slider "Frames"
+          - button "Next page"
         - region "Inspector":
           - tablist "Inspector":
             - tab "Notes" [selected]
             - tab "Stats"
           - tabpanel "Notes"
     `)
-    await expect(page.getByRole("slider", { name: "Timeline" })).toHaveAttribute("aria-valuetext", "Frame 1 of " + manifest.view.V_Rounds + ", 0:00.0")
+    await expect(page.getByRole("slider", { name: "Frames" })).toHaveAttribute("aria-valuemax", String(manifest.view.V_Rounds))
+    await expect(page.getByRole("button", { name: /^(Play|Previous frame|Next frame)$/ })).toHaveCount(0)
   })
 
   test("axe finds nothing", async ({ page, open }) => {
