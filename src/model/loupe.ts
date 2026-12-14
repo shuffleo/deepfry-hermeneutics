@@ -2,38 +2,55 @@ import type { Area } from "./types.ts"
 import { unreachable } from "./unreachable.ts"
 
 type Shown = { tag: "shown"; area: Area; exp: number; by: "user" | { note: string }; dragging: boolean }
+// Where the user's loupe last stood, so the key brings it back there.
+type Hidden = { tag: "hidden"; last?: { area: Area; exp: number } }
 
 // The one loupe, driven by the user on desktops or by a note anywhere. A note keeps what the user had in `before`.
-export type Loupe = { tag: "hidden" } | Shown | (Shown & { by: { note: string }; before: Loupe })
+export type Loupe = Hidden | Shown | (Shown & { by: { note: string }; before: Loupe })
 
 export type LoupeEvent =
   | { type: "TOGGLE" }
   | { type: "SHOW_AT"; x: number; y: number }
   | { type: "HIDE" }
+  | { type: "ESC" }
   | { type: "DRAG_START" }
   | { type: "DRAG_MOVE"; x: number; y: number }
   | { type: "DRAG_END" }
   | { type: "NUDGE"; dx: number; dy: number }
+  | { type: "STEP"; dx: -1 | 0 | 1; dy: -1 | 0 | 1; shift: boolean }
   | { type: "RESIZE"; r: number }
   | { type: "ZOOM"; zoom: number }
   | { type: "EXP"; exp: number }
   | { type: "NOTE_SHOW"; note: string; area: Area }
   | { type: "NOTE_CLEAR" }
 
-export type LoupeConfig = { radius: number; radiusMin: number; radiusMax: number; zoom: number; zoomMax: number; exp: number }
+// keyStep and keyStepShift are shares of the frame width (LP12); aspect is the frame's width over its height.
+export type LoupeConfig = {
+  radius: number
+  radiusMin: number
+  radiusMax: number
+  zoom: number
+  zoomMax: number
+  exp: number
+  keyStep: number
+  keyStepShift: number
+  aspect: number
+}
 
-const HIDDEN: Loupe = { tag: "hidden" }
 const unit = (v: number) => Math.min(1, Math.max(0, v))
 const within = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 
 export function loupe(s: Loupe, e: LoupeEvent, cfg: LoupeConfig): Loupe {
   switch (e.type) {
     case "TOGGLE":
-      return s.tag === "hidden" ? userAt(cfg, 0.5, 0.5) : HIDDEN
+      return s.tag === "hidden" ? userAt(cfg, s.last?.area.x ?? 0.5, s.last?.area.y ?? 0.5, s.last) : hide(s)
     case "SHOW_AT":
-      return s.tag === "shown" && s.by === "user" ? at(s, e.x, e.y) : userAt(cfg, e.x, e.y)
+      if (s.tag === "shown" && s.by === "user") return at(s, e.x, e.y)
+      return userAt(cfg, e.x, e.y, lastOf(s))
     case "HIDE":
-      return HIDDEN
+      return hide(s)
+    case "ESC":
+      return s.tag === "shown" && "before" in s ? s.before : hide(s)
     case "DRAG_START":
       return s.tag === "shown" ? { ...s, dragging: true } : s
     case "DRAG_MOVE":
@@ -42,6 +59,11 @@ export function loupe(s: Loupe, e: LoupeEvent, cfg: LoupeConfig): Loupe {
       return s.tag === "shown" ? { ...s, dragging: false } : s
     case "NUDGE":
       return s.tag === "shown" ? at(s, s.area.x + e.dx, s.area.y + e.dy) : s
+    case "STEP": {
+      if (s.tag !== "shown") return s
+      const step = e.shift ? cfg.keyStepShift : cfg.keyStep
+      return at(s, s.area.x + e.dx * step, s.area.y + e.dy * step * cfg.aspect)
+    }
     case "RESIZE":
       return s.tag === "shown" ? { ...s, area: { ...s.area, r: within(e.r, cfg.radiusMin, cfg.radiusMax) } } : s
     case "ZOOM":
@@ -59,8 +81,21 @@ export function loupe(s: Loupe, e: LoupeEvent, cfg: LoupeConfig): Loupe {
   }
 }
 
-function userAt(cfg: LoupeConfig, x: number, y: number): Loupe {
-  return { tag: "shown", area: { x: unit(x), y: unit(y), r: cfg.radius, zoom: cfg.zoom }, exp: cfg.exp, by: "user", dragging: false }
+// The user's loupe as it last stood, whether it shows now, waits under a note's, or is hidden.
+function lastOf(s: Loupe): Hidden["last"] {
+  if (s.tag === "hidden") return s.last
+  if ("before" in s) return lastOf(s.before)
+  return s.by === "user" ? { area: s.area, exp: s.exp } : undefined
+}
+
+function hide(s: Loupe): Loupe {
+  const last = lastOf(s)
+  return last ? { tag: "hidden", last } : { tag: "hidden" }
+}
+
+function userAt(cfg: LoupeConfig, x: number, y: number, last?: Hidden["last"]): Loupe {
+  const area = { x: unit(x), y: unit(y), r: last?.area.r ?? cfg.radius, zoom: last?.area.zoom ?? cfg.zoom }
+  return { tag: "shown", area, exp: last?.exp ?? cfg.exp, by: "user", dragging: false }
 }
 
 function at<S extends Shown>(s: S, x: number, y: number): S {
