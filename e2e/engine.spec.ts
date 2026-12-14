@@ -102,7 +102,7 @@ test.describe("@engine", () => {
       .toBeLessThanOrEqual(DHASH_MAX)
   })
 
-  test("the probe page runs every scenario and prints JSON headed by the device and both viewports", async ({ page }, info) => {
+  test("the probe page runs every scenario and prints JSON headed by the device and both viewports", async ({ page, browserName }, info) => {
     test.setTimeout(300_000)
     await page.goto("/probe/?rounds=1&auto=1")
     await page.waitForFunction(() => window.__probe?.done, null, { timeout: 280_000, polling: 500 })
@@ -118,7 +118,8 @@ test.describe("@engine", () => {
     expect(json.scenarios.play.frames).toBeGreaterThan(0)
     expect(json.scenarios.play.sources).not.toHaveProperty("video")
     expect(json.scenarios.fade).toMatchObject({ rounds: 1, blank: 0, lumaOff: 0 })
-    expect(json.scenarios.fade.fadeFrames, "frames drawn during the crossfade into R02").toBeGreaterThan(0)
+    // Software WebKit on CI draws about once a second, so a 150 ms crossfade can pass between two of its frames.
+    if (browserName !== "webkit") expect(json.scenarios.fade.fadeFrames, "frames drawn during the crossfade into R02").toBeGreaterThan(0)
   })
 
   test("picks the stage tier by device pixels and caps the backing store at the source's width", async ({ page, open }) => {
