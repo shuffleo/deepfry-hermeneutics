@@ -23,6 +23,8 @@
   left: 0;
   aspect-ratio: 1;
   border-radius: 50%;
+  /* The hardware skin squircles every corner, so its outline would square off the circle. */
+  corner-shape: round;
   translate: -50% -50%;
 }
 
@@ -40,9 +42,11 @@
     cursor: grabbing;
   }
 
+  /* The light band fills the offset so the ring still reads over a dark picture. */
   &:focus-visible {
     outline: 2px solid var(--key-color);
     outline-offset: 3px;
+    box-shadow: 0 0 0 3px oklch(1 0 0 / 0.85);
   }
 }
 
