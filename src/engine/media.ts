@@ -31,6 +31,10 @@ export type MediaStore<B extends Bitmap = Bitmap> = {
   dispose(): void
 }
 
+// Firefox fails every running fetch as a reload or navigation begins, before pagehide. The page that leaves takes the
+// pending report with it, so only a fetch that failed on a page that stayed is reported.
+const FAILURE_REPORT_MS = 1000
+
 export function createMediaStore<B extends Bitmap>(o: Options<B>): MediaStore<B> {
   const { manifest } = o
   const plan = prefetchPlan(manifest, { tier: o.tier })
@@ -115,7 +119,9 @@ export function createMediaStore<B extends Bitmap>(o: Options<B>): MediaStore<B>
           },
           (e: unknown) => {
             if (need.kind === "clip") clipsPending.delete(need.round)
-            if (!disposed) console.error(`media: ${need.url} did not load`, e)
+            setTimeout(() => {
+              if (!disposed) console.error(`media: ${need.url} did not load`, e)
+            }, FAILURE_REPORT_MS)
           },
         )
         .finally(() => {
