@@ -6,7 +6,7 @@ import { loupe, type Loupe, type LoupeConfig } from "./loupe"
 import { INTRO_START, phase, skip, type Phase } from "./phase"
 import { player, positionOf, type PlayerConfig, type PlayerState } from "./player"
 import { skim, type Skim, type SkimConfig } from "./skim"
-import { buildTimeline } from "./timeline"
+import { anchorAt, buildTimeline, startOf } from "./timeline"
 import { ms, round } from "./types"
 
 const tl = buildTimeline(hkTransitions)
@@ -163,6 +163,98 @@ describe("PlayerState", () => {
     const s: PlayerState = { tag: "settling", from: ms(0), to: ms(1000), startedAt: 0, durationMs: 100, resume: false }
     expect(positionOf(s, 50, ctx)).toBeCloseTo(500, 0)
     expect(positionOf(s, 10, ctx)).toBeLessThan(100)
+  })
+})
+
+describe("STEP", () => {
+  const step = (s: PlayerState, dir: 1 | -1, now = 0) => player(s, { type: "STEP", dir, now }, ctx)
+
+  it("cuts from the middle of transition 04→05 to frame 05 going forward and frame 04 going back", () => {
+    const mid: PlayerState = { tag: "paused", at: ms((startOf(tl, 4) + startOf(tl, 5)) / 2) }
+    expect(step(mid, 1)).toEqual({ tag: "paused", at: startOf(tl, 5) })
+    expect(step(mid, -1)).toEqual({ tag: "paused", at: startOf(tl, 4) })
+  })
+
+  it("cuts from a frame to its neighbours and holds on the first and last frames", () => {
+    const on7: PlayerState = { tag: "paused", at: startOf(tl, 7) }
+    expect(step(on7, 1)).toEqual({ tag: "paused", at: startOf(tl, 8) })
+    expect(step(on7, -1)).toEqual({ tag: "paused", at: startOf(tl, 6) })
+    expect(step({ tag: "paused", at: ms(0) }, -1)).toEqual({ tag: "paused", at: 0 })
+    expect(step({ tag: "paused", at: tl.total }, 1)).toEqual({ tag: "paused", at: tl.total })
+    expect(step({ tag: "ended" }, -1)).toEqual({ tag: "paused", at: startOf(tl, 49) })
+  })
+
+  it("keeps playback running from the frame it cuts to", () => {
+    const playing: PlayerState = { tag: "playing", from: ms(0), startedAt: 1000 }
+    expect(step(playing, 1, 5500)).toEqual({ tag: "playing", from: startOf(tl, 3), startedAt: 5500 })
+  })
+
+  it("steps on from where a fast scrub is heading", () => {
+    const racing = player({ tag: "paused", at: ms(0) }, { type: "TAP", to: round(11), now: 0 }, ctx)
+    expect(step(racing, 1, 50)).toEqual({ tag: "paused", at: startOf(tl, 12) })
+  })
+})
+
+describe("SHUTTLE", () => {
+  const start = (at: number, dir: 1 | -1, c = ctx) => player({ tag: "paused", at: ms(at) }, { type: "SHUTTLE_START", dir, now: 0 }, c)
+  const tick = (s: PlayerState, now: number, c = ctx) => player(s, { type: "TICK", now }, c)
+
+  it("ramps from shuttle.minRate to shuttle.maxRate over shuttle.rampMs, then holds the top rate", () => {
+    let s = start(30_000, 1)
+    expect(s).toMatchObject({ tag: "shuttling", rate: cfg.minRate })
+    s = tick(s, cfg.rampMs / 2)
+    expect(s).toMatchObject({ rate: (cfg.minRate + cfg.maxRate) / 2 })
+    s = tick(s, cfg.rampMs)
+    expect(s).toMatchObject({ rate: cfg.maxRate })
+    // The media covered is the area under the ramp: the mean rate times the ramp, then the top rate.
+    expect(positionOf(s, cfg.rampMs, ctx)).toBeCloseTo(30_000 + ((cfg.minRate + cfg.maxRate) / 2) * cfg.rampMs, 6)
+    s = tick(s, cfg.rampMs + 1000)
+    expect(s).toMatchObject({ rate: cfg.maxRate })
+    expect(positionOf(s, cfg.rampMs + 1000, ctx)).toBeCloseTo(30_000 + ((cfg.minRate + cfg.maxRate) / 2) * cfg.rampMs + cfg.maxRate * 1000, 6)
+  })
+
+  it("runs backwards at the same rates", () => {
+    const s = tick(start(60_000, -1), cfg.rampMs)
+    expect(positionOf(s, cfg.rampMs, ctx)).toBeCloseTo(60_000 - ((cfg.minRate + cfg.maxRate) / 2) * cfg.rampMs, 6)
+  })
+
+  it("clamps at both ends and lands on the end frame there", () => {
+    const back = tick(start(startOf(tl, 2), -1), 5000)
+    expect(positionOf(back, 5000, ctx)).toBe(0)
+    expect(player(back, { type: "SHUTTLE_END", now: 5000 }, ctx)).toEqual({ tag: "paused", at: 0 })
+
+    const on = tick(start(startOf(tl, 49), 1), 5000)
+    expect(positionOf(on, 5000, ctx)).toBe(tl.total)
+    expect(player(on, { type: "SHUTTLE_END", now: 5000 }, ctx)).toEqual({ tag: "paused", at: tl.total })
+  })
+
+  it("lands on the next frame in the direction of travel, or the nearest with shuttle.release nearest", () => {
+    // 400 ms into the ramp covers about a third of a 3 s transition.
+    const now = 400
+    const fwd = tick(start(startOf(tl, 10), 1), now)
+    const fwdAt = positionOf(fwd, now, ctx)
+    expect(anchorAt(tl, fwdAt).round).toBe(10)
+    expect(anchorAt(tl, fwdAt).pos).toBeLessThan(0.5)
+    expect(player(fwd, { type: "SHUTTLE_END", now }, ctx)).toMatchObject({ tag: "settling", from: fwdAt, to: startOf(tl, 11) })
+    const back = tick(start(startOf(tl, 10), -1), now)
+    expect(anchorAt(tl, positionOf(back, now, ctx)).round).toBe(9)
+    expect(player(back, { type: "SHUTTLE_END", now }, ctx)).toMatchObject({ tag: "settling", to: startOf(tl, 9) })
+
+    const nearest = { tl, cfg: { ...cfg, release: "nearest" as const } }
+    for (const dir of [1, -1] as const) {
+      const s = tick(start(startOf(tl, 10), dir, nearest), now, nearest)
+      expect(player(s, { type: "SHUTTLE_END", now }, nearest)).toMatchObject({ tag: "settling", to: startOf(tl, 10) })
+    }
+  })
+
+  it("lands and keeps playing when playback was running as the hold began", () => {
+    const playing: PlayerState = { tag: "playing", from: ms(0), startedAt: 0 }
+    let s = player(playing, { type: "SHUTTLE_START", dir: 1, now: 1000 }, ctx)
+    expect(s).toMatchObject({ tag: "shuttling", at: 1000, resume: true })
+    s = player(s, { type: "SHUTTLE_END", now: 1500 }, ctx)
+    expect(s).toMatchObject({ tag: "settling", resume: true })
+    const landed = player(s, { type: "TICK", now: 1500 + (s.tag === "settling" ? s.durationMs : 0) }, ctx)
+    expect(landed).toMatchObject({ tag: "playing", from: startOf(tl, 2) })
   })
 })
 

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import { DEFAULTS } from "./file"
 import { SETTINGS_KEY } from "./storage"
 import { createSettingsStore, cssVariables, useSetting } from "./store"
+import { urlSettings } from "./url"
 
 const save = (values: Record<string, unknown>) => localStorage.setItem(SETTINGS_KEY, JSON.stringify({ schema: 1, values }))
 
@@ -58,5 +59,28 @@ describe("settings store", () => {
     const before = renders
     act(() => store.set("timeline.mode", "strip"))
     expect(renders).toBe(before)
+  })
+})
+
+describe("settings in the URL", () => {
+  it("reads ?timeline= as timeline.kind and drops values the registry refuses", () => {
+    expect(urlSettings("?devmode=true&timeline=pagewheel")).toEqual({ "timeline.kind": "pagewheel" })
+    expect(urlSettings("?timeline=filmstrip")).toEqual({ "timeline.kind": "filmstrip" })
+    expect(urlSettings("?timeline=dial&hold=1")).toEqual({})
+  })
+
+  it("opens a variant with the flag, for this load only, until the pane changes it", () => {
+    save({ "hold.ms": 900 })
+    const store = createSettingsStore({ devmode: true, overrides: { "timeline.kind": "pagewheel" } })
+    expect(store.get()).toMatchObject({ "timeline.kind": "pagewheel", "hold.ms": 900 })
+    store.set("hold.ms", 700)
+    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!).values).toEqual({ "hold.ms": 700 })
+    store.set("timeline.kind", "pagewheel")
+    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!).values).toEqual({ "hold.ms": 700, "timeline.kind": "pagewheel" })
+  })
+
+  it("does nothing without the flag", () => {
+    const store = createSettingsStore({ devmode: false, overrides: { "timeline.kind": "pagewheel" } })
+    expect(store.get()["timeline.kind"]).toBe("filmstrip")
   })
 })
