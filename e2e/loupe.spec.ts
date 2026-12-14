@@ -1,9 +1,11 @@
 import path from "node:path"
+import type { Page } from "@playwright/test"
 import { startOf, buildTimeline } from "../src/model/timeline"
 import { round } from "../src/model/types"
 import { DEFAULTS } from "../src/settings/file"
 import { expect, test, VIEWS } from "./fixtures"
 import { engine, manifestOf } from "./probes/engine"
+import { timeline } from "./probes/timeline"
 import {
   droppedShare,
   ENDS,
@@ -25,7 +27,7 @@ const PUBLIC = path.resolve(import.meta.dirname, "../public")
 const DHASH_MAX = 4
 const ASPECT = 56 / 75
 const near = (a: number, b: number, eps = 0.002) => Math.abs(a - b) <= eps
-const readout = (page: import("@playwright/test").Page) => page.locator('[data-part="loupe-readout"]')
+const readout = (page: Page) => page.locator('[data-part="loupe-readout"]')
 
 test.describe("@loupe", () => {
   test.beforeEach(loupeProjects)
@@ -222,6 +224,31 @@ test.describe("@loupe", () => {
     const zoomFetches = await page.evaluate(() => performance.getEntriesByType("resource").filter((e) => e.name.includes(".zoom.")).map((e) => e.name))
     expect(zoomFetches.map((u) => u.replace(/^.*\/frames\//, ""))).toEqual([frame.F_Src.zoom.replace(/^.*\/frames\//, "")])
   })
+
+  test("while a skim shows another frame, the lens magnifies that frame and not the playhead's", async ({ page, open, media }) => {
+    await open()
+    const e = engine(page)
+    await e.ready()
+    const manifest = await manifestOf(page, VIEWS[media])
+    const tl = buildTimeline(manifest.transitions)
+    const r = round(20)
+    await e.send({ type: "TAP", to: r })
+    await expect.poll(async () => (await e.position()).at, ENDS).toBe(startOf(tl, r))
+    await expect.poll(async () => (await e.last())?.source, ENDS).toBe("still")
+    const b = await imageBox(page)
+    const c = onImage(b, { x: 0.5, y: 0.45 })
+    await page.mouse.click(c.x, c.y)
+    await expect.poll(async () => (await lens(page))?.source, ENDS).toBe("zoom")
+
+    // The strip's first pixel skims to R01's start: a settled frame no larger than the stage tier.
+    const p = await timeline(page).stripPoint(0, manifest.frames.length)
+    await page.mouse.move(p.x, p.y, { steps: 4 })
+    await expect.poll(async () => (await e.last())?.requested, ENDS).toBe(0)
+    await expect.poll(async () => (await e.last())?.source, { message: "the skim settles on R01's still", ...ENDS }).toBe("still")
+    await expect.poll(async () => (await lens(page))?.source, ENDS).toBe("stage")
+    expect((await e.position()).at, "the playhead stays on R20").toBe(startOf(tl, r))
+    await expect(magnifier(page)).toHaveCount(1)
+  })
 })
 
 test.describe("@loupe on touch", () => {
@@ -237,7 +264,7 @@ test.describe("@loupe on touch", () => {
 
 test.describe("@delight", () => {
   test.beforeEach(loupeProjects)
-  const label = (page: import("@playwright/test").Page) => page.locator('[data-part="plus-label"]')
+  const label = (page: Page) => page.locator('[data-part="plus-label"]')
 
   test("DL6 off: no + label over the stage", async ({ page, open }) => {
     await open()
