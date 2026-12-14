@@ -105,7 +105,7 @@ test.describe("@reel", () => {
     try {
       const e = engine(page)
       const t = timeline(page)
-      await page.goto(`/?v=${VIEWS[media]}`)
+      await page.goto(`/?${new URLSearchParams({ v: VIEWS[media], intro: "skip" })}`)
       await e.ready()
       const { tl } = await timelineOf(page, media)
       const box = (await t.scroller.boundingBox())!
