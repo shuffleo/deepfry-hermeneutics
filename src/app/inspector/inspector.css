@@ -94,8 +94,10 @@
   text-align: start;
   cursor: pointer;
 
-  &:hover {
-    background: color-mix(in oklab, var(--ink) 5%, transparent);
+  @media (hover: hover) {
+    &:hover {
+      background: color-mix(in oklab, var(--ink) 5%, transparent);
+    }
   }
 
   &:focus-visible {
@@ -103,7 +105,9 @@
     outline-offset: -2px;
   }
 
+  /* The tint lowers the quiet text's contrast, so it darkens there. */
   &[aria-current="true"] {
+    --quiet: color-mix(in oklab, var(--ink) 85%, var(--paper));
     background: color-mix(in oklab, var(--key-color) 14%, transparent);
     box-shadow: inset 3px 0 0 var(--key-color);
   }
@@ -180,8 +184,10 @@
   text-align: start;
   cursor: pointer;
 
-  &:hover {
-    background: color-mix(in oklab, var(--ink) 5%, transparent);
+  @media (hover: hover) {
+    &:hover {
+      background: color-mix(in oklab, var(--ink) 5%, transparent);
+    }
   }
 
   &:focus-visible {
@@ -190,6 +196,7 @@
   }
 
   &[aria-pressed="true"] {
+    --quiet: color-mix(in oklab, var(--ink) 85%, var(--paper));
     background: color-mix(in oklab, var(--label) 14%, transparent);
     box-shadow: inset 3px 0 0 var(--label);
   }
@@ -276,6 +283,7 @@
 
   & figcaption {
     display: flex;
+    color: var(--ink);
     justify-content: space-between;
     gap: 8px;
     font-size: 13px;
@@ -344,10 +352,12 @@
   }
 }
 
+/* A whole minimum target tall, with the bar drawn small in it. */
 [data-part="card-grip"] {
   display: grid;
   place-items: center;
-  height: 22px;
+  height: var(--look-minTarget, 40px);
+  margin-block: -8px -10px;
   border: 0;
   background: transparent;
   cursor: grab;

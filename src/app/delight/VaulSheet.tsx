@@ -19,6 +19,15 @@ export default function VaulSheet({ panel, open, onOpenChange }: { panel: Panel;
   useEffect(() => {
     if (open) setSnap(half)
   }, [open, half])
+  // Vaul 1.1.2 opens Radix's Dialog as modal whatever `modal` says, and lifts the page's pointer lock only when it
+  // opens the sheet itself. The card opens it here, so this lifts the lock the way Vaul does, a frame after opening.
+  useEffect(() => {
+    if (!open) return
+    const frame = requestAnimationFrame(() => {
+      document.body.style.pointerEvents = "auto"
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [open])
 
   return (
     <>
@@ -44,7 +53,7 @@ export default function VaulSheet({ panel, open, onOpenChange }: { panel: Panel;
               onEscapeKeyDown={(e) => e.stopPropagation()}
             >
               <div data-part="sheet-body">
-                <Drawer.Handle />
+                <Drawer.Handle preventCycle />
                 <header data-part="sheet-head">
                   <Drawer.Title data-kit="dialog-title">{panel.label}</Drawer.Title>
                   <Drawer.Close data-kit="button" data-tone="secondary" data-size="icon" aria-label="Close">
