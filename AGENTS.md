@@ -14,6 +14,7 @@ The plan is `planning/hk-maxxing-plan-2026-12.md`. Each PR builds one box of its
 - ui-sdk: read `node_modules/@ui-sdk/react/docs/llms.txt` before using a component. Parts are unstyled; the kit styles them through `data-kit` attributes.
 - The kit in `src/kit/` is vendored from spec-01 by `scripts/vendor.ts`. Never edit it; change `scripts/vendor/spec-01.json` and run `pnpm vendor`. `src/kit/VENDOR.md` lists what changed from upstream.
 - Icons are Material Symbols Outlined, weight 300, optical size 24, drawn at 24 px. Add a name to `src/app/icons/icons.json` and run `pnpm icons`. A kit icon name needs an entry in the vendor file's `icon.map`.
+- The intro's composer and messages in `src/vendor/prompt-kit/` are vendored the same way from `scripts/vendor/prompt-kit.json`, with `pnpm vendor --only prompt-kit`. GSAP and SplitText load lazily through `src/motion/gsap.ts`; `pnpm size` fails if GSAP reaches the first chunk.
 
 ## Seams
 
@@ -23,6 +24,7 @@ Parallel PRs add files instead of editing shared lists. Each collector validates
 - `src/app/stage/*.tsx` export `part: { slot: "image" | "stage", order, Component }`.
 - `src/app/keys/*.{ts,tsx}` export `part: { order, Component }`, where the component registers shortcuts and renders nothing.
 - Parts read the view, the timeline, the player and the arrangement (layout class, pointer, timeline mode) through `useEditor()` in `src/app/context.ts`, and the playhead through `usePlayhead()`.
+- `src/dev/actions/*.ts` export `action: { group, title, run }`, a button at the top of that group's folder in the pane.
 - `src/settings/wired/*.ts` export `wired: SettingKey[]`. Every decision row is registered in `src/settings/registry.ts` with its default in `defaults.json`; a PR makes a row live in the pane by listing it here, never by editing the registry side by side.
 
 ## Rules
@@ -32,3 +34,4 @@ Parallel PRs add files instead of editing shared lists. Each collector validates
 - Data fields use short entity prefixes, as in `V_Rounds`, `F_Prompt`, `N_At` and `S_Conf`.
 - Switches over unions end in `unreachable(x)` from `src/model/unreachable.ts`.
 - Specs come first. Expected values come from the requirements, the registry or the manifest, not from the code under test.
+- The root URL opens on the intro. `?intro=skip` opens the editor as if "Skip intro" were pressed at once; the `open` fixture adds it, `openIntro` doesn't, and `settings(values, { intro: true })` keeps the intro.

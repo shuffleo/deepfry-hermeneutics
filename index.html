@@ -3,8 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="color-scheme" content="light" />
+    <meta name="color-scheme" content="light dark" />
     <title>HK-Maxxing</title>
+    <link rel="preload" href="/fonts/google-sans-flex-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <script>
+      // Pages that open without the intro take the editor's page color from the first paint (gemini.css).
+      if (new URLSearchParams(location.search).get("intro") === "skip" || location.pathname.startsWith("/dev/")) document.documentElement.dataset.phase = "editor"
+    </script>
   </head>
   <body>
     <div id="root"></div>
