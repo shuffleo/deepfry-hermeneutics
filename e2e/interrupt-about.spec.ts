@@ -27,16 +27,18 @@ const MEASURES: Record<string, (f: Frame) => number> = {
 const STEEPEST = 4.2 / 400
 
 // The motion turns back from where it is: no frame moves further than the steepest motion could in the time since
-// the frame before, so nothing snaps to the start or the end. A read can fall on either side of GSAP's tick, so one
-// gap may hold two ticks of motion. Frames come 17 to 300 ms apart across the browsers, and where they are slow
-// the check can only catch larger jumps.
+// the frame before, so nothing snaps to the start or the end. A read can fall on either side of GSAP's tick, so the
+// motion between two reads began no earlier than the read before them; with frames of uneven length, as Firefox
+// draws, that can be two short gaps' worth or more. Frames come 17 to 300 ms apart across the browsers, and where
+// they are slow the check can only catch larger jumps.
 function expectContinuous({ frames }: Recording) {
   const shown = frames.filter((f) => f.mounted && f.surface && f.size)
   for (let i = 1; i < shown.length; i++) {
     const gap = shown[i].t - shown[i - 1].t
+    const since = Math.max(2 * gap, i > 1 ? shown[i].t - shown[i - 2].t : 0)
     for (const [name, of] of Object.entries(MEASURES)) {
       const step = Math.abs(of(shown[i]) - of(shown[i - 1]))
-      expect(step, `${name} ${gap.toFixed(0)} ms after the frame before`).toBeLessThanOrEqual(Math.min(1, STEEPEST * 2 * gap) + 0.05)
+      expect(step, `${name} ${gap.toFixed(0)} ms after the frame before`).toBeLessThanOrEqual(Math.min(1, STEEPEST * since) + 0.05)
     }
   }
 }
