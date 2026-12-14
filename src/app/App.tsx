@@ -1,4 +1,6 @@
 import { lazy, Suspense } from "react"
+import { devPage } from "@/dev/flag"
+import { unreachable } from "@/model/unreachable"
 
 // The kit's Spec Mono faces that the editor's first paint draws with.
 const KIT_FONTS = [200, 300, 400, 500].map((w) => `/fonts/spec-mono-${w}-core.woff2`)
@@ -15,11 +17,27 @@ const Editor = lazy(() => {
   preloadKitFonts()
   return import("./Editor")
 })
+const ContactSheet = lazy(() => import("@/dev/ContactSheet"))
+const Clips = lazy(() => import("@/dev/Clips"))
+
+function Page() {
+  const page = devPage(location.pathname)
+  switch (page) {
+    case null:
+      return <Editor />
+    case "contact-sheet":
+      return <ContactSheet />
+    case "clips":
+      return <Clips />
+    default:
+      return unreachable(page)
+  }
+}
 
 export function App() {
   return (
     <Suspense fallback={null}>
-      <Editor />
+      <Page />
     </Suspense>
   )
 }

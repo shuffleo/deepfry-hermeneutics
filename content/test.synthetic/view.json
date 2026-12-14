@@ -1,0 +1,13 @@
+{
+  "V_Key": "test.synthetic",
+  "V_Place": "test",
+  "V_Model": "synthetic",
+  "V_Label": "Test · Synthetic clips",
+  "V_Mode": "video",
+  "V_Rounds": 50,
+  "V_AspectW": 56,
+  "V_AspectH": 75,
+  "V_TMs": 3000,
+  "V_TMsAt": { "R10": 2000, "R30": 5000 },
+  "V_From": "hk.nano-banana-pro"
+}

@@ -71,7 +71,7 @@ const ViewS = v.object({
   V_AspectH: v.pipe(Num, v.gtValue(0)),
 })
 
-const ClipS = v.object({
+export const ClipS = v.object({
   C_W: Count,
   C_H: Count,
   C_Fps: v.pipe(Num, v.gtValue(0)),
@@ -121,7 +121,11 @@ const AudioCueS = v.object({
 })
 
 const RegistryS = v.object({ places: v.array(PlaceS), models: v.array(ModelS), views: v.array(RegistryViewS) })
-const ContentRegistryS = v.object({ places: v.array(PlaceS), models: v.array(ModelS) })
+// Test places and models, and the views on them, go into the registry only on dev, CI and preview builds.
+const ContentRegistryS = v.object({
+  places: v.array(v.object({ ...PlaceS.entries, P_Test: v.optional(v.boolean()) })),
+  models: v.array(v.object({ ...ModelS.entries, M_Test: v.optional(v.boolean()) })),
+})
 
 const ManifestS = v.object({
   view: ViewS,
@@ -135,7 +139,15 @@ const ManifestS = v.object({
   audio: v.array(AudioCueS),
 })
 
-export const ContentViewS = v.object({ ...ViewS.entries, V_TMs: v.pipe(MsNum, v.gtValue(0 as Ms)) })
+const PositiveMs = v.pipe(MsNum, v.gtValue(0 as Ms))
+export const ContentViewS = v.object({
+  ...ViewS.entries,
+  V_TMs: PositiveMs,
+  // Transition lengths other than V_TMs, keyed by the frame the transition leaves: { "R10": 2000 }.
+  V_TMsAt: v.optional(v.record(v.string(), PositiveMs)),
+  // A view that borrows another view's stills, prompts, notes, stats and measures, as test views do.
+  V_From: v.optional(ViewKeyS),
+})
 export const ContentFramesS = v.object({
   frames: v.array(v.object({ F_Round: RoundNum, F_Prompt: Text, F_Alt: v.optional(Text) })),
 })
@@ -148,6 +160,7 @@ export const ContentStatsS = v.object({
 export const ContentMeasuresS = v.object({ measures: v.array(MeasureS) })
 
 export type ContentView = v.InferOutput<typeof ContentViewS>
+export type ContentRegistry = v.InferOutput<typeof ContentRegistryS>
 export type ContentFrame = v.InferOutput<typeof ContentFramesS>["frames"][number]
 
 export type ViewContent = {
@@ -179,7 +192,7 @@ export function parseRegistry(json: unknown): Registry {
   return done(issues, reg)
 }
 
-export function parseContentRegistry(json: unknown): Omit<Registry, "views"> {
+export function parseContentRegistry(json: unknown): ContentRegistry {
   const reg = run(ContentRegistryS, json, "registry.json ")
   const issues: string[] = []
   checkUnique(issues, "registry.json places", reg.places, (p) => p.P_Id)
@@ -242,6 +255,7 @@ export function parseContent(files: ContentFiles, opts: Options = {}): ViewConte
   const issues: string[] = []
   const rounds = view.V_Rounds
   checkView(issues, "view.json", view)
+  checkTMsAt(issues, view)
   if (frames.length !== rounds) issues.push(`frames.json frames: ${frames.length} rows for ${rounds} rounds`)
   frames.forEach((f, i) => {
     if (f.F_Round !== i + 1) issues.push(`frames.json frames.${i}.F_Round: expected ${i + 1}, found ${f.F_Round}`)
@@ -283,6 +297,14 @@ function done<T>(issues: string[], value: T): T {
 function checkView(issues: string[], path: string, view: View) {
   const want = `${view.V_Place}.${view.V_Model}`
   if (view.V_Key !== want) issues.push(`${path}.V_Key: "${view.V_Key}" should be "${want}"`)
+}
+
+function checkTMsAt(issues: string[], view: ContentView) {
+  for (const key of Object.keys(view.V_TMsAt ?? {})) {
+    if (!isAnchorText(key)) issues.push(`view.json V_TMsAt: ${JSON.stringify(key)} is not a frame like R10`)
+    else if (parseAnchor(key).pos !== 0) issues.push(`view.json V_TMsAt: ${key} is between frames`)
+    else if (parseAnchor(key).round >= view.V_Rounds) issues.push(`view.json V_TMsAt: no transition leaves ${key}`)
+  }
 }
 
 function checkUnique<T>(issues: string[], path: string, rows: readonly T[], key: (row: T) => string) {
