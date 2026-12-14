@@ -1,19 +1,17 @@
 import { useLayoutEffect, useRef, type CSSProperties } from "react"
 import { useSetting } from "@/settings/store"
 import "@/styles/loupe.css"
-import { placeLoupe, useLoupe, useLoupeVisible, zoomText, type LoupeController } from "../loupe"
+import { placeLoupe, useLoupeController, useLoupeState, useLoupeVisible, zoomText, type LoupeController } from "../loupe"
 import type { Overlay } from "./overlays"
 
 // LP6: the zoom, printed small in tabular figures on the bottom of the rim. The magnifier's name already says it, so this is
 // hidden from screen readers.
-function Readout({ controller }: { controller: LoupeController }) {
+function Readout({ controller, r }: { controller: LoupeController; r: number }) {
   const spot = useRef<HTMLDivElement>(null)
   const ring = useRef<HTMLDivElement>(null)
   const label = useRef<HTMLSpanElement>(null)
   const rimPx = useSetting("loupe.rimPx")
   const rimColor = useSetting("loupe.rimColor")
-  const state = controller.state()
-  const r = state.tag === "shown" ? state.area.r : (controller.presented()?.r ?? 0)
 
   useLayoutEffect(() => {
     const place = () => {
@@ -36,10 +34,11 @@ function Readout({ controller }: { controller: LoupeController }) {
 }
 
 function LoupeReadout() {
-  const { controller } = useLoupe()
+  const controller = useLoupeController()
   const visible = useLoupeVisible(controller)
+  const r = useLoupeState(controller, (s) => (s.tag === "shown" ? s.area.r : null))
   const on = useSetting("loupe.readout")
-  return on && visible ? <Readout controller={controller} /> : null
+  return on && visible ? <Readout controller={controller} r={r ?? controller.presented()?.r ?? 0} /> : null
 }
 
 export const part: Overlay = { slot: "image", order: 45, Component: LoupeReadout }

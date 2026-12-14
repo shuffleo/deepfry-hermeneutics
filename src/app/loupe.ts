@@ -168,12 +168,25 @@ export function loupeOf(player: Player, manifest: ViewManifest): LoupeController
   return l
 }
 
-export function useLoupe(): { controller: LoupeController; state: Loupe } {
+export function useLoupeController(): LoupeController {
   const { player, manifest } = useEditor()
-  const controller = loupeOf(player, manifest)
-  const state = useSyncExternalStore(controller.subscribe, controller.state)
-  return { controller, state }
+  return loupeOf(player, manifest)
 }
+
+// Renders again only when the selected value changes, so a drag or a key held down does not render on every move.
+export function useLoupeState<T extends string | number | boolean | null>(
+  controller: LoupeController,
+  select: (s: Loupe) => T,
+): T {
+  const read = () => select(controller.state())
+  return useSyncExternalStore(controller.subscribe, read, read)
+}
+
+const ZOOM_FORMAT = new Intl.NumberFormat("en", { maximumFractionDigits: 1 })
+export const zoomText = (zoom: number) => ZOOM_FORMAT.format(zoom)
+
+export const loupeName = ({ area }: Extract<Loupe, { tag: "shown" }>) =>
+  `Magnifier at ${Math.round(area.x * 100)}% across, ${Math.round(area.y * 100)}% down, ${zoomText(area.zoom)} times`
 
 // Whether anything of the loupe is on screen, scaling out included.
 export function useLoupeVisible(controller: LoupeController): boolean {
@@ -189,5 +202,3 @@ export function placeLoupe(spot: HTMLElement, ring: HTMLElement, p: Presented, r
   ring.style.scale = String(p.scale * (r > 0 ? p.r / r : 1))
   ring.style.opacity = String(p.opacity)
 }
-
-export const zoomText = (zoom: number) => String(Number(zoom.toFixed(1)))

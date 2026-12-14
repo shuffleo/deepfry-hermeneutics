@@ -57,8 +57,11 @@ test.describe("@loupe", () => {
     await waitShown(page, { x: 0.3, y: 0.4 }, px)
     const second = onImage(b, { x: 0.7, y: 0.75 })
     await page.mouse.click(second.x, second.y)
-    await expect.poll(async () => { const l = await lens(page); return near(l!.x, 0.7, px) && near(l!.y, 0.75, px) }, ENDS).toBe(true)
-    const glided = (await lens(page))!
+    const atSecond = async () => {
+      const l = await lens(page)
+      return near(l!.x, 0.7, px) && near(l!.y, 0.75, px)
+    }
+    await expect.poll(atSecond, ENDS).toBe(true)
 
     const from = onImage(b, { x: 0.8, y: 0.15 })
     await page.mouse.move(from.x, from.y)
@@ -66,7 +69,7 @@ test.describe("@loupe", () => {
     await page.mouse.move(from.x + 12, from.y + 9, { steps: 4 })
     await page.mouse.up()
     await page.waitForTimeout(400)
-    expect(await lens(page)).toMatchObject({ x: glided.x, y: glided.y })
+    expect(await atSecond(), "the drag on the image left it at the second click").toBe(true)
   })
 
   test("L shows it with focus on it, the arrows step it by 1% and 10% with Shift, and no frame step fires", async ({ page, open }) => {

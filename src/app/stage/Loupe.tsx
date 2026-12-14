@@ -5,15 +5,12 @@ import {
   RADIUS_KEY_STEP,
   WHEEL_PX_PER_DOUBLING,
   ZOOM_KEY_FACTOR,
-  type Loupe as LoupeState,
 } from "@/model/loupe"
 import { useSetting } from "@/settings/store"
 import "@/styles/loupe.css"
 import { useEditor } from "../context"
-import { placeLoupe, useLoupe, zoomText, type LoupeController } from "../loupe"
+import { loupeName, placeLoupe, useLoupeController, useLoupeState, type LoupeController } from "../loupe"
 import type { Overlay } from "./overlays"
-
-type Shown = Extract<LoupeState, { tag: "shown" }>
 
 const ARROWS: Record<string, [-1 | 0 | 1, -1 | 0 | 1]> = {
   ArrowLeft: [-1, 0],
@@ -53,9 +50,8 @@ function lockOutsideStage(from: Element): () => void {
 }
 
 // The image under the loupe takes clicks (LP1) and feeds the hover cue the pointer (HV1), on fine pointers only.
-function Surface() {
+function Surface({ controller }: { controller: LoupeController }) {
   const { player } = useEditor()
-  const { controller } = useLoupe()
   const press = useRef<{ id: number; x: number; y: number } | null>(null)
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
@@ -92,13 +88,16 @@ function Surface() {
   )
 }
 
-// LP9: one focusable element over the lens, named by where it stands. The lens itself is drawn by the stage.
-function Magnifier({ controller, state, draggable }: { controller: LoupeController; state: Shown; draggable: boolean }) {
+// LP9: one focusable element over the lens, named by where it stands. The lens itself is drawn by the stage. Its
+// name follows the loupe outside React, so a drag renders nothing per move.
+function Magnifier({ controller, draggable }: { controller: LoupeController; draggable: boolean }) {
   const spot = useRef<HTMLDivElement>(null)
   const ring = useRef<HTMLDivElement>(null)
   const drag = useRef<{ id: number; dx: number; dy: number; rect: DOMRect; release: () => void } | null>(null)
   const rimPx = useSetting("loupe.rimPx")
-  const r = state.area.r
+  const r = useLoupeState(controller, (s) => (s.tag === "shown" ? s.area.r : 0))
+  const dragging = useLoupeState(controller, (s) => s.tag === "shown" && s.dragging)
+  const now = controller.state()
 
   useLayoutEffect(() => {
     const place = () => {
@@ -125,7 +124,12 @@ function Magnifier({ controller, state, draggable }: { controller: LoupeControll
       else controller.send({ type: "ZOOM", zoom: s.area.zoom * by(e.deltaY) })
     }
     node.addEventListener("wheel", onWheel, { passive: false })
+    const offName = controller.subscribe(() => {
+      const s = controller.state()
+      if (s.tag === "shown") node.setAttribute("aria-label", loupeName(s))
+    })
     return () => {
+      offName()
       node.removeEventListener("wheel", onWheel)
       drag.current?.release()
       drag.current = null
@@ -177,7 +181,6 @@ function Magnifier({ controller, state, draggable }: { controller: LoupeControll
     controller.send({ type: "DRAG_MOVE", x: p.x + d.dx, y: p.y + d.dy })
   }
 
-  const { x, y, zoom } = state.area
   return (
     <div ref={spot} data-part="loupe-spot">
       <div
@@ -185,9 +188,9 @@ function Magnifier({ controller, state, draggable }: { controller: LoupeControll
         data-part="loupe"
         role="application"
         aria-roledescription="magnifier"
-        aria-label={`Magnifier at ${Math.round(x * 100)}% across, ${Math.round(y * 100)}% down, ${zoomText(zoom)} times`}
+        aria-label={now.tag === "shown" ? loupeName(now) : undefined}
         tabIndex={0}
-        data-dragging={state.dragging ? "" : undefined}
+        data-dragging={dragging ? "" : undefined}
         data-draggable={draggable ? "" : undefined}
         style={{ width: `calc(${r * 200}% + ${2 * rimPx}px)` }}
         onKeyDown={onKeyDown}
@@ -203,12 +206,13 @@ function Magnifier({ controller, state, draggable }: { controller: LoupeControll
 
 function Loupe() {
   const { arrangement } = useEditor()
-  const { controller, state } = useLoupe()
+  const controller = useLoupeController()
+  const shown = useLoupeState(controller, (s) => s.tag === "shown")
   const fine = arrangement.pointer === "fine"
   return (
     <>
-      {fine && <Surface />}
-      {state.tag === "shown" && <Magnifier controller={controller} state={state} draggable={fine} />}
+      {fine && <Surface controller={controller} />}
+      {shown && <Magnifier controller={controller} draggable={fine} />}
     </>
   )
 }

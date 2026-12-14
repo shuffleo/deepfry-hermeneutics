@@ -6,25 +6,28 @@ import { imageBox, lens, loupeKey, magnifier, motionEngines, onImage, onePixel, 
 
 const IN_MS = DEFAULTS["loupe.inMs"]
 const OUT_MS = DEFAULTS["loupe.outMs"]
+const FADE_MS = 600
 
-// The lens's scale on every frame from now until stop().
-async function traceScale(page: Page) {
-  await page.evaluate(() => {
-    const w = window as unknown as { __scales?: (number | null)[]; __tracing?: boolean }
-    w.__scales = []
-    w.__tracing = true
+// The lens's scale or opacity on every frame from now until stop(). Each trace has its own id, so a stopped loop
+// whose next frame is already queued cannot write into the next trace.
+async function trace(page: Page, field: "scale" | "opacity" = "scale") {
+  await page.evaluate((field) => {
+    const w = window as unknown as { __trace?: (number | null)[]; __traceId?: number }
+    const id = (w.__traceId ?? 0) + 1
+    w.__traceId = id
+    w.__trace = []
     const tick = () => {
-      if (!w.__tracing) return
-      w.__scales!.push(window.__hkEngine!.overlays().lens?.scale ?? null)
+      if (w.__traceId !== id) return
+      w.__trace!.push(window.__hkEngine!.overlays().lens?.[field] ?? null)
       requestAnimationFrame(tick)
     }
     requestAnimationFrame(tick)
-  })
+  }, field)
   return () =>
     page.evaluate(() => {
-      const w = window as unknown as { __scales?: (number | null)[]; __tracing?: boolean }
-      w.__tracing = false
-      return w.__scales!
+      const w = window as unknown as { __trace?: (number | null)[]; __traceId?: number }
+      w.__traceId = (w.__traceId ?? 0) + 1
+      return w.__trace!
     })
 }
 
@@ -47,7 +50,7 @@ test.describe("@interrupt", () => {
     await open()
     await engine(page).ready()
     const key = loupeKey(page)
-    const stop = await traceScale(page)
+    const stop = await trace(page)
     await key.click()
     await page.waitForTimeout(IN_MS / 2)
     await key.click({ force: true })
@@ -71,6 +74,31 @@ test.describe("@interrupt", () => {
     await key.click({ force: true })
     expect((await lens(page))?.scale ?? 0, "it turns from where it was").toBeGreaterThanOrEqual(mid - 0.35)
     await rests(page, true, "key")
+  })
+
+  test("under reduced motion it fades in at full size, and a press halfway fades it back out from where it was", async ({ page, settings }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    // Long enough that a click lands halfway through the fade.
+    await settings({ "a11y.reducedFadeMs": FADE_MS }, { tools: false })
+    await engine(page).ready()
+    const key = loupeKey(page)
+    const scales = await trace(page, "scale")
+    await key.click()
+    await page.waitForTimeout(FADE_MS / 2)
+    await key.click({ force: true })
+    await rests(page, false, "key")
+    expect((await scales()).filter((s) => s !== null && s !== 1), "never scales").toEqual([])
+
+    const opacities = await trace(page, "opacity")
+    await key.click()
+    await page.waitForTimeout(FADE_MS / 2)
+    await key.click({ force: true })
+    await rests(page, false, "key")
+    const seen = (await opacities()).filter((o): o is number => o !== null)
+    const peak = seen.indexOf(Math.max(...seen))
+    expect(seen[peak], "it never reached full opacity").toBeLessThan(1)
+    const falling = seen.slice(peak)
+    for (let i = 1; i < falling.length; i++) expect(falling[i], "it fades out from where it stood").toBeLessThanOrEqual(falling[i - 1]! + 1e-9)
   })
 
   test("five presses of the loupe key in one second end where the last one says", async ({ page, open }) => {

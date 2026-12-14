@@ -3,7 +3,7 @@ import gsap from "gsap"
 import { useSetting } from "@/settings/store"
 import "@/styles/loupe.css"
 import { useEditor } from "../context"
-import { REDUCED_MOTION, useLoupe, type LoupeController } from "../loupe"
+import { REDUCED_MOTION, useLoupeController, type LoupeController } from "../loupe"
 import { useMedia } from "../useMedia"
 import type { Overlay } from "./overlays"
 
@@ -66,7 +66,7 @@ function Plus({ controller, offsetPx, lagMs }: { controller: LoupeController; of
 
 function PlusLabel() {
   const { arrangement } = useEditor()
-  const { controller } = useLoupe()
+  const controller = useLoupeController()
   const on = useSetting("delight.plusCursor")
   const offsetPx = useSetting("delight.plusOffsetPx")
   const lagMs = useSetting("delight.plusLagMs")

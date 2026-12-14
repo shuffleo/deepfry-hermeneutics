@@ -2,13 +2,14 @@ import { Toggle } from "@ui-sdk/react/toggle"
 import { Tooltip, TooltipContent, TooltipShortcut, TooltipTrigger } from "@ui-sdk/react/tooltip"
 import { useEditor } from "../context"
 import { Icon } from "../icons/Icon"
-import { useLoupe } from "../loupe"
+import { useLoupeController, useLoupeState } from "../loupe"
 import type { TransportPart } from "./parts"
 
 // LP1: fine pointers only. Pressed while the loupe shows, the user's or a note's; L is bound in keys/loupe.ts.
 function LoupeKey() {
   const { arrangement } = useEditor()
-  const { controller, state } = useLoupe()
+  const controller = useLoupeController()
+  const shown = useLoupeState(controller, (s) => s.tag === "shown")
   if (arrangement.pointer !== "fine") return null
   return (
     <Tooltip shortcut="l">
@@ -20,7 +21,7 @@ function LoupeKey() {
             }}
             data-kit="toggle"
             aria-label="Loupe"
-            pressed={state.tag === "shown"}
+            pressed={shown}
             onPressedChange={() => controller.send({ type: "TOGGLE" })}
           />
         }
