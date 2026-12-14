@@ -199,7 +199,7 @@ export const registry = defineRegistry({
 
   "stats.segments": num("ST4", "Bar segments", { min: 4, max: 20, step: 1 }),
   "stats.tweenMs": num("ST4", "Bar tween", ms(1000)),
-  "stats.measure": opt("ST5", "Chart measure", ["noise"]),
+  "stats.measure": opt("ST5", "Chart measure", ["noise", "edges", "entropy"]),
   "tags.minConf": num("ST6", "Tag confidence floor", share()),
   "overlay.strokePx": num("ST8", "Box stroke", px(0.5, 6, 0.5)),
   "overlay.fill": num("ST8", "Box fill", pct(0, 50)),
