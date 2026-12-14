@@ -2,12 +2,14 @@ import path from "node:path"
 import AxeBuilder from "@axe-core/playwright"
 import { devices, type Page } from "@playwright/test"
 import { readChunkReport, staticClosure } from "../vite-plugins/chunk-report"
-import { aboutDialog, aboutKey, DEFAULTS, isSettledOpen, largestGap, press, recordFrames, touches, untransformed, waitSettledOpen, warmAbout } from "./about-motion"
+import { aboutDialog, aboutKey, aboutProjects, DEFAULTS, ENDS, gsapTime, isSettledOpen, largestGsapStep, press, recordFrames, touches, untransformed, waitSettledOpen, warmAbout } from "./about-motion"
 import { expect, test } from "./fixtures"
 
 const ROOT = path.resolve(import.meta.dirname, "..")
 
 test.describe("@about", () => {
+  test.beforeEach(aboutProjects)
+
   test("opens with a click or a tap, and Esc closes it and gives focus back to the key", async ({ page, open }, info) => {
     await open()
     await press(aboutKey(page), info)
@@ -15,7 +17,7 @@ test.describe("@about", () => {
     await expect(dialog).toBeVisible()
     await expect(dialog.getByRole("heading", { name: "About HK-Maxxing" })).toBeVisible()
     await page.keyboard.press("Escape")
-    await expect(dialog).toBeHidden()
+    await expect(dialog).toBeHidden(ENDS)
     await expect(aboutKey(page)).toBeFocused()
   })
 
@@ -26,7 +28,7 @@ test.describe("@about", () => {
     const dialog = aboutDialog(page)
     await expect(dialog).toBeVisible()
     await press(dialog.getByRole("button", { name: "Close" }), info)
-    await expect(dialog).toBeHidden()
+    await expect(dialog).toBeHidden(ENDS)
     await expect(aboutKey(page)).toBeFocused()
   })
 
@@ -41,7 +43,7 @@ test.describe("@about", () => {
     expect(y, "the backdrop shows above the dialog").toBeGreaterThan(2)
     if (touches(info)) await page.touchscreen.tap(x, y)
     else await page.mouse.click(x, y)
-    await expect(dialog).toBeHidden()
+    await expect(dialog).toBeHidden(ENDS)
     await expect(aboutKey(page)).toBeFocused()
   })
 
@@ -96,7 +98,7 @@ test.describe("@about", () => {
     await press(key, info)
     await expect(aboutDialog(page)).toBeVisible()
     await page.keyboard.press("Escape")
-    await expect(aboutDialog(page)).toBeHidden()
+    await expect(aboutDialog(page)).toBeHidden(ENDS)
     await expect(key).toBeFocused()
   })
 
@@ -107,17 +109,16 @@ test.describe("@about", () => {
     await press(aboutKey(page), info)
     await waitSettledOpen(page)
     await page.keyboard.press("Escape")
-    await expect(aboutDialog(page)).toBeHidden()
+    await expect(aboutDialog(page)).toBeHidden(ENDS)
     const { frames } = await stop()
     const shown = frames.filter((f) => f.mounted)
     expect(shown.length).toBeGreaterThan(0)
     expect(shown.filter((f) => !untransformed(f)).map((f) => f.transform), "no morph, nothing moves or scales").toEqual([])
     expect(shown.every((f) => f.scrambling === 0), "no scramble").toBe(true)
-    // From the last frame before the fade to its first opaque one, give or take a frame either end. GSAP counts a
-    // frame that takes over 500 ms as 33 ms, so where frames are that slow the fade takes a frame longer.
+    // From the last frame before the fade to its first opaque one on GSAP's clock, give or take a frame either end.
     const from = shown.findLast((f) => f.motion === "opening" && f.opacity === 0)!.t
     const to = shown.find((f) => f.opacity === 1)!.t
-    expect(to - from, "the fade takes a11y.reducedFadeMs").toBeLessThanOrEqual(DEFAULTS["a11y.reducedFadeMs"] + 2 * largestGap(shown))
+    expect(gsapTime(shown, from, to), "the fade takes a11y.reducedFadeMs").toBeLessThanOrEqual(DEFAULTS["a11y.reducedFadeMs"] + 2 * largestGsapStep(shown))
   })
 
   test("axe finds nothing while it is open", async ({ page, open }, info) => {

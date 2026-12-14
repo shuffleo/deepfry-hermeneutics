@@ -1,10 +1,12 @@
-import { aboutDialog, aboutKey, centre, type Frame, press, recordFrames, scaleOf, waitScrambled, waitSettledOpen } from "./about-motion"
+import { aboutDialog, aboutKey, aboutProjects, centre, ENDS, type Frame, motionEngines, press, recordFrames, scaleOf, waitScrambled, waitSettledOpen } from "./about-motion"
 import { expect, test } from "./fixtures"
 
 // @about's open and close with DL7 (the morph) and DL8 (the scramble) each on and off.
 for (const morph of [true, false]) {
   for (const scramble of [true, false]) {
     test.describe(`@delight About with delight.morph ${morph ? "on" : "off"} and delight.scramble ${scramble ? "on" : "off"}`, () => {
+      test.beforeEach(motionEngines)
+
       test("opens and closes with its motion, and gives focus back to the key", async ({ page, settings }, info) => {
         await settings({ "delight.morph": morph, "delight.scramble": scramble }, { tools: false })
         const key = aboutKey(page)
@@ -17,7 +19,7 @@ for (const morph of [true, false]) {
         if (scramble) await waitScrambled(page)
         const final = (await dialog.locator('[data-kit="dialog-surface"]').boundingBox())!
         await page.keyboard.press("Escape")
-        await expect(dialog).toBeHidden()
+        await expect(dialog).toBeHidden(ENDS)
         await expect(key).toBeFocused()
 
         const { frames, writes } = await stop()
@@ -47,10 +49,9 @@ for (const morph of [true, false]) {
 }
 
 test.describe("@delight About's scramble", () => {
-  test("keeps the dialog's size from the first frame to the last, hides its copy and reads whole from the start", async ({ page, settings, browserName }, info) => {
-    // WebKit draws this VM's frames 400 ms apart, and GSAP counts a frame over 500 ms as 33 ms, so the scramble
-    // takes many times its length there.
-    test.slow(browserName === "webkit")
+  test.beforeEach(aboutProjects)
+
+  test("keeps the dialog's size from the first frame to the last, hides its copy and reads whole from the start", async ({ page, settings }, info) => {
     await settings({}, { tools: false })
     const stop = await recordFrames(page)
     await press(aboutKey(page), info)
@@ -69,7 +70,7 @@ test.describe("@delight About's scramble", () => {
     const plain = (s: string) => s.replace(/["\\]/g, "").replace(/\s+/g, " ").trim()
     for (const text of await dialog.locator('[data-part="scramble-real"]').allTextContents()) expect(plain(early)).toContain(plain(text))
     await page.keyboard.press("Escape")
-    await expect(dialog).toBeHidden()
+    await expect(dialog).toBeHidden(ENDS)
 
     const sizes = new Set((await stop()).frames.filter((f) => f.size).map((f) => f.size!.join("×")))
     expect([...sizes], "one size throughout").toHaveLength(1)

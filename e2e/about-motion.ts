@@ -9,6 +9,31 @@ export const motionOf = (page: Page) => page.locator('[data-part="about"]').getA
 
 export const touches = (info: TestInfo) => !!info.project.use.hasTouch
 
+// GSAP counts a frame that takes over 500 ms as 33 ms.
+const LAG_MS = 500
+const LAG_STEP_MS = 33
+const gsapStep = (gap: number) => (gap > LAG_MS ? LAG_STEP_MS : gap)
+
+// Where WebKit draws in software, a frame of About's motion over the backdrop's blur takes 0.5 to 1.6 s at the
+// iPhone's 3× density, so the motion runs many times its length: on CI's iPhone a 240 ms close took over 5 s and the
+// 900 ms scramble 24 s. It has to end there, but not on time; @perf times it in Chromium.
+export const ENDS = { timeout: 30_000 }
+
+// For each About spec, as a beforeEach: a conditional test.slow() on a describe that reads a worker fixture triples
+// another timeout than the test's, then stops any later test.slow() from counting. About does not depend on the
+// media tier, so its specs run on the image projects.
+export function aboutProjects({ browserName }: { browserName: string }, info: TestInfo) {
+  info.skip(info.project.name.endsWith(":video"), "About does not depend on the media tier")
+  info.slow(browserName === "webkit", "WebKit draws About's motion in software here, many times its length")
+}
+
+// For the specs that read About's motion frame by frame or land an input mid-motion. WebKit draws it about once a
+// second on CI, too seldom to read a motion by, and the 1 s motions they slow it to would each take 30 frames.
+export function motionEngines({ browserName }: { browserName: string }, info: TestInfo) {
+  aboutProjects({ browserName }, info)
+  info.skip(browserName === "webkit", "WebKit draws About's motion in software here, about a frame a second")
+}
+
 // A click with a mouse, a tap on touch profiles. `force` skips Playwright's wait for the target to hold still for
 // two frames, which a press that has to land mid-motion cannot afford where frames come 300 ms apart.
 export async function press(target: Locator, info: TestInfo, options: { force?: boolean } = {}) {
@@ -115,7 +140,12 @@ export async function waitScrambled(page: Page) {
   })
 }
 
-export const largestGap = (frames: Frame[]) => frames.slice(1).reduce((most, f, i) => Math.max(most, f.t - frames[i].t), 0)
+// The time GSAP counts from one frame to another, and its longest step between two frames.
+export function gsapTime(frames: Frame[], from: number, to: number) {
+  const span = frames.filter((f) => f.t >= from && f.t <= to)
+  return span.slice(1).reduce((sum, f, i) => sum + gsapStep(f.t - span[i].t), 0)
+}
+export const largestGsapStep = (frames: Frame[]) => frames.slice(1).reduce((most, f, i) => Math.max(most, gsapStep(f.t - frames[i].t)), 0)
 
 export const centre = (b: Box) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 })
 

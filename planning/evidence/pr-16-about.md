@@ -51,7 +51,7 @@ Two rows failed in the tests and one in the recording, and all three were fixed.
 
 `e2e/interrupt-about.spec.ts` covers each row with the morph on and off, plus five inputs in a second (key, Esc, key, Esc, key), which end open with one dialog and one backdrop. The opening and closing tests record every frame and fail on any jump larger than the steepest motion could make since the frame before.
 
-Needs a real finger on a real phone: the tap through the closing backdrop in iOS Safari, and how the morph feels at 120 Hz on ProMotion. Every motion check here ran in browsers drawn in software.
+Needs a real finger on a real phone: the tap through the closing backdrop in iOS Safari, and how the morph feels at 120 Hz on ProMotion. Every motion check here ran in browsers drawn in software, and the interruption tests run in Chromium and Firefox only (see Frame rates below).
 
 ## Perf
 
@@ -70,7 +70,17 @@ The scramble dropped 0 frames of 76 to 78 on touch-throttled in all six runs, ag
 
 ### Frame rates on this VM
 
-Chromium draws the desktop open dialog at 20 fps and touch-throttled at 60 fps. WebKit draws it at 2 to 4 fps (250 to 650 ms a frame) and Firefox at 8 to 10. GSAP counts a frame over 500 ms as 33 ms, so in WebKit a 360 ms open takes 1.2 s of wall time. So the open-to-settled test runs on Chromium only; the plan also names desktop-webkit as a perf project, but its 1.4 s here measures the VM's software renderer, not Safari. The function tests take the slow engines into account: their continuity check scales with the gap between frames, presses that must land mid-motion skip Playwright's two-frame stability wait, and waits for the end of a motion allow 15 s.
+Chromium draws the desktop open dialog at 20 fps and touch-throttled at 60 fps. WebKit draws it at 2 to 4 fps (250 to 650 ms a frame) and Firefox at 8 to 10. GSAP counts a frame over 500 ms as 33 ms, so in WebKit a 360 ms open takes 1.2 s of wall time. So the open-to-settled test runs on Chromium only; the plan also names desktop-webkit as a perf project, but its 1.4 s here measures the VM's software renderer, not Safari.
+
+On the iPhone profile WebKit draws each frame of the open and the close, the backdrop's blur under a fading surface at 3× density, in 0.45 to 1.6 s, and the dialog at rest or the page without it in 16 ms. Here a 240 ms close took 2.9 to 3.5 s. CI's runners, one worker on a small machine, draw About about once a second: on the first CI run a 240 ms close took over 5 s and the 900 ms scramble 24 s, nearly every About test failed in WebKit, and two of the three shards ran into the job's 30-minute limit, against 5 minutes on #7.
+
+So the About specs now:
+
+- run on the image projects only, as About does not depend on the media tier;
+- run `@about` and the scramble's size and screen-reader test in WebKit too, with 30 s for a close to end and triple the test timeout, and time the reduced-motion fade on GSAP's clock, which counts a frame over 500 ms as 33 ms;
+- skip WebKit for `@interrupt` and the frame-by-frame `@delight` checks, which need frames often enough to read a motion by, and whose 1 s motions would each take 30 frames there. They run in Chromium and Firefox.
+
+Their WebKit share takes 3.2 minutes on one worker held to two cores, and all About specs 2.5 minutes here on four. GSAP's lag smoothing stays as it is: it is global, other PRs' motion shares it, and no real device draws a frame of About over 500 ms. The continuity check scales with the gap between frames, and presses that must land mid-motion skip Playwright's two-frame stability wait.
 
 ## Web Interface Guidelines review
 

@@ -1,14 +1,13 @@
 import type { Page, TestInfo } from "@playwright/test"
-import { aboutDialog, aboutKey, motionOf, press, recordFrames, type Frame, type Recording, waitSettledOpen, warmAbout } from "./about-motion"
+import { aboutDialog, aboutKey, ENDS, motionEngines, motionOf, press, recordFrames, type Frame, type Recording, waitSettledOpen, warmAbout } from "./about-motion"
 import { expect, test } from "./fixtures"
+
+test.beforeEach(motionEngines)
 
 // AX5: every input lands mid-motion, so the motion runs slow enough for "halfway" to survive a test's own latency,
 // and its fades slow enough that a frame-to-frame step tells a retarget from a jump.
 const SLOW = { "about.openMs": 1000, "about.closeMs": 1000, "delight.morphFadeMs": 400 } as const
 const HALF = 500
-// Where a browser draws in software, a frame over the backdrop's blur can take more than 500 ms, which GSAP counts
-// as 33 ms, so a 1 s close can take several. The close has to end, but not on time here; @perf times it.
-const ENDS = { timeout: 15_000 }
 
 type Seed = (values: Record<string, unknown>, options?: { devmode?: boolean; tools?: boolean }) => Promise<void>
 
