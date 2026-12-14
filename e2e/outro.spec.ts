@@ -13,9 +13,11 @@ async function pausedClock(page: Page) {
   await page.clock.pauseAt(new Date(T0.getTime() + 1000))
 }
 
-// A target shows a picture, not the strip's well or the screen's black, and the right one.
+// A target shows a picture, not the strip's well or the screen's black, and the right kind of picture: not squeezed,
+// cropped or far off in the run. Neighbouring frames differ by as little as 0.012 here, under how differently the layer
+// and the editor resample a frame (up to 0.09), so which frame lands where is variants.test.ts's to check.
 const EMPTY = 0.03
-const MATCH = 0.12
+const MATCH = 0.15
 
 async function awaitingTap(page: Page) {
   const ui = intro(page)
@@ -33,10 +35,12 @@ test.describe("@outro", () => {
       test.setTimeout(240_000)
       const m = await manifestOf(page, VIEWS[media])
       await pausedClock(page)
-      await settings(values, { intro: true, query: { intro: "outro" } })
+      await settings(values, { intro: true, tools: false, query: { intro: "outro" } })
       const ui = intro(page)
       const layer = outro(page)
-      await expect(page.locator('[data-part="editor"]')).toHaveAttribute("data-timeline", mode, ENDS)
+      // React shows a suspended editor on a timer, which the paused clock holds.
+      const timeline = () => page.evaluate(() => document.querySelector<HTMLElement>('[data-part="editor"]')?.dataset.timeline)
+      await advance(page, async () => (await timeline()) === mode, { stepMs: FRAME_MS, maxMs: 20_000 })
       await awaitingTap(page)
       expect((await layer.probe())!.planes).toBe(m.frames.length + 1)
 
@@ -80,7 +84,7 @@ test.describe("@outro", () => {
     test.setTimeout(120_000)
     const m = await manifestOf(page, VIEWS[media])
     await pausedClock(page)
-    await settings({ "timeline.kind": "pagewheel" }, { intro: true, query: { intro: "outro" } })
+    await settings({ "timeline.kind": "pagewheel" }, { intro: true, tools: false, query: { intro: "outro" } })
     const layer = outro(page)
     await awaitingTap(page)
     const stage = (await targetsOf(page)).find((t) => t.kind === "stage")!
@@ -94,7 +98,7 @@ test.describe("@outro", () => {
 
   test("reduced motion crossfades to the editor with no layer and no tap", async ({ page, settings, media }) => {
     await page.emulateMedia({ reducedMotion: "reduce" })
-    await settings({}, { intro: true, query: { intro: "outro" } })
+    await settings({}, { intro: true, tools: false, query: { intro: "outro" } })
     await expect(intro(page).root).toHaveCount(0, ENDS)
     expect(await outro(page).probe()).toBeNull()
     await expectEditorOnFrame01(page, media)
@@ -108,7 +112,7 @@ test.describe("@outro landing", () => {
   test("the outro lands in the editor on frame 01 with the tiles in order and its canvas removed", async ({ page, settings, media }, info) => {
     test.setTimeout(180_000)
     const m = await manifestOf(page, VIEWS[media])
-    await settings({}, { intro: true, query: { intro: "outro" } })
+    await settings({}, { intro: true, tools: false, query: { intro: "outro" } })
     const ui = intro(page)
     const layer = outro(page)
     await expect(ui.root).toHaveAttribute("data-step", "awaiting-tap", { timeout: 60_000 })

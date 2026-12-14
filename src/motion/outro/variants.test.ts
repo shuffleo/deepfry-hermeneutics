@@ -1,5 +1,5 @@
 import { OUTRO_VARIANTS } from "@/model/phase"
-import { landings, VARIANTS } from "./variants"
+import { frameOf, landings, VARIANTS } from "./variants"
 
 const stage = { x: 100, y: 80, width: 400, height: 536 }
 const tile = (i: number) => ({ x: 20 + 30 * i, y: 800, width: 28, height: 72 })
@@ -15,6 +15,11 @@ describe("the outro's variants", () => {
     expect(l).toHaveLength(51)
     expect(l[0]).toEqual({ round: 1, key: "stage", rect: stage, behind: false })
     l.slice(1).forEach((x, i) => expect(x).toEqual({ round: i + 1, key: i + 1, rect: tile(i), behind: false }))
+  })
+
+  it("shows on each plane the frame its landing is for", () => {
+    const l = landings(50, stage, new Map())
+    l.forEach((x, plane) => expect(frameOf(plane) + 1).toBe(x.round))
   })
 
   it("lands every frame stacked behind frame 01 on the stage when no tile is there, as with the page wheel (OT3)", () => {

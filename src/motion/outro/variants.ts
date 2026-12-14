@@ -17,7 +17,8 @@ export type Outro = {
   // The images' width over height.
   aspect: number
   // Plane i flies to landing i: frame 01's copy for the stage first, then frames 01 to 50. Each starts over its image in
-  // the chat, or just above the viewport when the chat has scrolled it away.
+  // the chat, or just above the viewport when the chat has scrolled it away. The landings and their corner radii are
+  // read from the editor as the deal starts, so they follow any layout change while the cluster waited.
   planes: Plane[]
   landings: Landing[]
   radii: number[]
@@ -33,6 +34,9 @@ export type Outro = {
 // `gather` runs from the chat to the variant's resting state. A variant without `deal` lands at the end of it, with no
 // tap; one with `deal` rests until the tap, then deals.
 export type Variant = { gather(o: Outro): GSAPTimeline; deal: ((o: Outro) => GSAPTimeline) | null }
+
+// The index into the frames that plane i shows: frame 01 twice, for the stage and for its tile, then one plane each.
+export const frameOf = (plane: number) => Math.max(plane - 1, 0)
 
 // OT3: frame 01 lands on the stage, and each frame on its tile. A frame without a tile in the editor, as with the page
 // wheel, lands stacked behind frame 01 on the stage.

@@ -102,7 +102,8 @@ test.describe("@intro auto", () => {
     // typing in the rounds that still type.
     const steps = await rec.steps()
     const start = steps.find((s) => s.round === String(FIRST_AUTO))!.t
-    const end = steps.find((s) => s.round === String(last) && s.step === "sending")!.t
+    // A cut send develops in the same task, so the recorder may read "developing" for it.
+    const end = steps.find((s) => s.round === String(last) && (s.step === "sending" || s.step === "developing"))!.t
     let expectedMs = 0
     for (let r = FIRST_AUTO; r <= last; r++) {
       expectedMs += Math.max(DEFAULTS["intro.minIntervalMs"], Math.round(staticRamp(r).intervalMs))

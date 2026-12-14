@@ -98,10 +98,14 @@ export type Layer = {
   canvas: HTMLCanvasElement
   planes: Plane[]
   group: { x: number; y: number; scale: number }
+  // How far the layout the planes were placed in sits from the root's top left now that the root has resized; the
+  // planes keep their places around its centre.
+  offset: { x: number; y: number }
   probe: OutroProbe
   // Uploads the textures a few per frame, so the first frame of the outro does not upload all of them.
   warm(): Promise<void>
   render(): void
+  resize(view: { width: number; height: number }): void
   dispose(): void
 }
 
@@ -120,11 +124,16 @@ export function createLayer(o: {
   Object.assign(canvas.style, { position: "absolute", inset: "0", width: "100%", height: "100%", pointerEvents: "none", zIndex: "1" })
   const renderer = new WebGLRenderer({ canvas, alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: "high-performance" })
   renderer.setPixelRatio(Math.min(devicePixelRatio, MAX_DPR))
-  renderer.setSize(width, height, false)
   renderer.setClearColor(0x000000, 0)
   renderer.outputColorSpace = LinearSRGBColorSpace
   const camera = new PerspectiveCamera(FOV, width / height, 1, 100_000)
-  camera.position.set(width / 2, -height / 2, height / 2 / Math.tan((FOV / 2) * (Math.PI / 180)))
+  const frame = (w: number, h: number) => {
+    renderer.setSize(w, h, false)
+    camera.aspect = w / h
+    camera.position.set(w / 2, -h / 2, h / 2 / Math.tan((FOV / 2) * (Math.PI / 180)))
+    camera.updateProjectionMatrix()
+  }
+  frame(width, height)
   const scene = new Scene()
   const geometry = new PlaneGeometry(1, 1)
   const textures = o.sources.map((source) => {
@@ -164,6 +173,7 @@ export function createLayer(o: {
   const probe: OutroProbe = { planes: o.planes.length, landed: [], moment: null, disposed: false, memory: null }
   window.__hkOutro = probe
   const group = { x: width / 2, y: height / 2, scale: 1 }
+  const offset = { x: 0, y: 0 }
 
   const render = () => {
     if (probe.disposed) return
@@ -173,7 +183,7 @@ export function createLayer(o: {
       const u = mesh.material.uniforms
       const w = p.w * s
       const h = p.h * s
-      mesh.position.set(group.x + (p.x - group.x) * s, -(group.y + (p.y - group.y) * s), 0)
+      mesh.position.set(offset.x + group.x + (p.x - group.x) * s, -(offset.y + group.y + (p.y - group.y) * s), 0)
       mesh.scale.set(w, h, 1)
       mesh.rotation.z = (-p.rot * Math.PI) / 180
       mesh.renderOrder = p.z
@@ -190,6 +200,7 @@ export function createLayer(o: {
     canvas,
     planes: o.planes,
     group,
+    offset,
     probe,
     async warm() {
       for (let i = 0; i < textures.length; i += 6) {
@@ -199,6 +210,13 @@ export function createLayer(o: {
       }
     },
     render,
+    resize(view) {
+      if (probe.disposed) return
+      frame(view.width, view.height)
+      offset.x = (view.width - width) / 2
+      offset.y = (view.height - height) / 2
+      render()
+    },
     dispose() {
       if (probe.disposed) return
       for (const mesh of meshes) mesh.material.dispose()

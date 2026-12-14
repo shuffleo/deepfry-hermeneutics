@@ -325,6 +325,7 @@ export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
         motion={motion}
         editorReady={editorReady}
         still={still}
+        load={p.auto || outroSeen}
         prepare={p.round >= PREPARE_FROM || outroSeen}
         dispatch={dispatch}
       />

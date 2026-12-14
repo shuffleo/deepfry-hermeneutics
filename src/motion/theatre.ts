@@ -1,5 +1,5 @@
 import type { IProjectConfig } from "@theatre/core"
-import committed from "./theatre-state.json"
+import committed from "./theatre-state.json" with { type: "json" }
 
 export const EASES = ["none", "power1.out", "power2.out", "power3.out", "power1.inOut", "power2.inOut", "sine.inOut", "expo.out"] as const
 export type Ease = (typeof EASES)[number]
