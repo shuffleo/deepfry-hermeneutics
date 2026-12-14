@@ -11,9 +11,10 @@ export const DEV_MEDIA_DIR = path.join(ROOT, "public/dev-media")
 export const CACHE_DIR = path.join(ROOT, "node_modules/.cache/hk-media")
 export const OUT_DIR = path.join(ROOT, "out")
 
-// Builds of the Pages production branch leave out test views and the /dev/ pages' media.
+// Production builds (Workers Builds of main, or the Pages production branch) leave out test views and the
+// /dev/ pages' media.
 export function isProductionBuild(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env.CF_PAGES_BRANCH === "production" || env.HK_BUILD === "production"
+  return env.WORKERS_CI_BRANCH === "main" || env.CF_PAGES_BRANCH === "production" || env.HK_BUILD === "production"
 }
 
 export function stillPath(round: number): string {
