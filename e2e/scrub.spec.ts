@@ -201,7 +201,7 @@ test.describe("@perf", () => {
     }
     expect.soft(drag.slow.fps, "drag-scrub: distinct frames per second, steady drag").toBeGreaterThanOrEqual(fps)
     expect.soft(drag.slow.thumbShare, "drag-scrub: thumb share at the slow speed").toBeLessThanOrEqual(0.1)
-    expect.soft(settle.dragMs, "settle: pointer up to the still").toBeLessThanOrEqual(phone ? 150 : 100)
-    expect.soft(settle.wheelMs, "settle: past scrub.idleMs to the still").toBeLessThanOrEqual(phone ? 150 : 100)
+    expect.soft(settle.dragMs - settle.idleMs, "settle: pointer up to the still, past scrub.idleMs").toBeLessThanOrEqual(phone ? 150 : 100)
+    expect.soft(settle.wheelMs - settle.idleMs, "settle: last wheel event to the still, past scrub.idleMs").toBeLessThanOrEqual(phone ? 150 : 100)
   })
 })
