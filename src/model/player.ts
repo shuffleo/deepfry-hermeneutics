@@ -17,10 +17,13 @@ export type PlayerState =
 
 export type PlayerEvent =
   | { type: "READY" }
-  | { type: "PLAY"; now: number }
+  // at plays from a position instead of the playhead, as Space does from the skimmer.
+  | { type: "PLAY"; at?: Ms; now: number }
   | { type: "PAUSE"; now: number }
   | { type: "TICK"; now: number }
   | { type: "TAP"; to: Round; now: number }
+  // A click while skimming: the playhead takes the skim position and settles on the nearest frame.
+  | { type: "SEEK"; at: Ms; now: number }
   | { type: "SCRUB_START"; via: "drag" | "wheel" | "reel"; now: number }
   | { type: "SCRUB_MOVE"; at: Ms }
   | { type: "SCRUB_END"; now: number }
@@ -40,6 +43,8 @@ export type PlayerConfig = {
   maxRate: number
   rampMs: number
   release: "next" | "nearest"
+  // prefers-reduced-motion: a tap cuts to its frame instead of fast-scrubbing.
+  reducedMotion: boolean
 }
 
 export type PlayerContext = { tl: Timeline; cfg: PlayerConfig }
@@ -91,6 +96,7 @@ export function player(s: PlayerState, e: PlayerEvent, ctx: PlayerContext): Play
     case "READY":
       return s
     case "PLAY":
+      if (e.at !== undefined) return { tag: "playing", from: e.at >= tl.total ? ms(0) : clamp(tl, e.at), startedAt: e.now }
       switch (s.tag) {
         case "paused":
           return { tag: "playing", from: s.at >= tl.total ? ms(0) : s.at, startedAt: e.now }
@@ -122,7 +128,12 @@ export function player(s: PlayerState, e: PlayerEvent, ctx: PlayerContext): Play
     case "TICK":
       return tick(s, e.now, ctx)
     case "TAP":
+      if (cfg.reducedMotion) return land(startOf(tl, e.to), resumes(s, cfg) && startOf(tl, e.to) < tl.total, e.now)
       return settle(s, e.now, startOf(tl, e.to), scrubDuration(cfg, axisAt(tl, positionOf(s, e.now, ctx)), e.to - 1), ctx)
+    case "SEEK": {
+      const at = clamp(tl, e.at)
+      return settle({ tag: "paused", at }, e.now, startOf(tl, nearestFrame(tl, at)), cfg.settleMs, ctx, resumes(s, cfg))
+    }
     case "SCRUB_START":
       return { tag: "scrubbing", at: positionOf(s, e.now, ctx), via: e.via, resume: resumes(s, cfg) }
     case "SCRUB_MOVE":
@@ -164,7 +175,7 @@ function tick(s: Exclude<PlayerState, { tag: "loading" }>, now: number, ctx: Pla
       return cfg.loop ? { tag: "playing", from: ms(0), startedAt: now } : { tag: "ended" }
     case "settling":
       if (now - s.startedAt < s.durationMs) return s
-      return s.resume && s.to < tl.total ? { tag: "playing", from: s.to, startedAt: now } : { tag: "paused", at: s.to }
+      return land(s.to, s.resume && s.to < tl.total, now)
     case "shuttling":
       return { ...s, at: positionOf(s, now, ctx), last: now, rate: rateAt(cfg, now - s.since) }
     case "paused":
@@ -176,8 +187,15 @@ function tick(s: Exclude<PlayerState, { tag: "loading" }>, now: number, ctx: Pla
   }
 }
 
-function settle(s: PlayerState, now: number, to: Ms, durationMs: number, ctx: PlayerContext): PlayerState {
-  return { tag: "settling", from: positionOf(s, now, ctx), to, startedAt: now, durationMs, resume: resumes(s, ctx.cfg) }
+// A settle that starts on its target has nowhere to go, so it lands at once.
+function settle(s: PlayerState, now: number, to: Ms, durationMs: number, ctx: PlayerContext, resume = resumes(s, ctx.cfg)): PlayerState {
+  const from = positionOf(s, now, ctx)
+  if (from === to) return land(to, resume && to < ctx.tl.total, now)
+  return { tag: "settling", from, to, startedAt: now, durationMs, resume }
+}
+
+function land(at: Ms, play: boolean, now: number): PlayerState {
+  return play ? { tag: "playing", from: at, startedAt: now } : { tag: "paused", at }
 }
 
 function resumes(s: PlayerState, cfg: PlayerConfig) {
