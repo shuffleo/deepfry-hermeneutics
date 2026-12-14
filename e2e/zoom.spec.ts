@@ -438,6 +438,8 @@ test.describe("@perf", () => {
     await throttle(cdp)
     const { b, c } = await stageBox(page)
     const half = Math.round(b.width * 0.225)
+    // The throttle takes hold over the next few frames; the measure starts once it has.
+    await page.waitForTimeout(500)
 
     const stop = await recordRaf(page)
     const started = Date.now()

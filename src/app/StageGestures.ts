@@ -103,8 +103,11 @@ export function createStageView(player: Player, settings: SettingsStore = settin
     let pressed: { id: number; x: number; y: number; at: number; target: EventTarget | null } | null = null
     let lastTap: Tap | null = null
 
-    // Fingers stand in CSS px from the drawn frame's top left, measured each time as a raised sheet can shrink it.
-    const frameOf = () => (region.querySelector("canvas") ?? region).getBoundingClientRect()
+    // Fingers stand in CSS px from the drawn frame's top left, measured as each finger lands, as a raised sheet can
+    // shrink it between gestures; moves reuse it rather than force a layout each.
+    let rect: DOMRect | null = null
+    const measure = () => (rect = (region.querySelector("canvas") ?? region).getBoundingClientRect())
+    const frameOf = () => rect ?? measure()
     const fingerOf = (e: PointerEvent, rect: DOMRect): Finger => ({ id: e.pointerId, x: e.clientX - rect.left, y: e.clientY - rect.top })
     const sizeOf = (rect: DOMRect): Size => ({ w: rect.width || 1, h: rect.height || 1 })
     const tracked = (e: PointerEvent) => !!touch?.fingers.some((f) => f.id === e.pointerId)
@@ -113,7 +116,7 @@ export function createStageView(player: Player, settings: SettingsStore = settin
       if (e.pointerType === "mouse") return
       const s = settings.get()
       const cfg = configOf(s)
-      const rect = frameOf()
+      const rect = measure()
       const size = sizeOf(rect)
       // A finger catches whatever motion the view is in, where it stands.
       stop()

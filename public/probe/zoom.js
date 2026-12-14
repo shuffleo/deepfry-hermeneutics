@@ -79,7 +79,8 @@ function hint(step, index, count) {
   el.classList.toggle("top", step.spot.y > innerHeight / 2)
   const todo = [step.pinches ? null : "pinch", step.doubleTaps ? null : "double tap"].filter(Boolean)
   const what = scale() > 1.001 ? "The page zoomed. Pinch it back out to go on." : todo.length ? `${todo.join(", then ")} inside the box` : "Done"
-  el.textContent = `${index + 1} of ${count}, ${step.region}: ${what}`
+  const text = `${index + 1} of ${count}, ${step.region}: ${what}`
+  if (el.textContent !== text) el.textContent = text
 }
 
 async function run() {
