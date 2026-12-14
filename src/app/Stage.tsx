@@ -1,19 +1,38 @@
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react"
+import type { Player } from "@/engine/player"
+import { posterOf } from "@/engine/poster"
 import { Display } from "@/kit/ui/display"
-import { anchorAt } from "@/model/timeline"
-import { useEditor, usePlayhead } from "./context"
+import { anchorAt, rounds, type Timeline } from "@/model/timeline"
+import { useEditor } from "./context"
 import { inSlot } from "./parts"
 import { OVERLAYS } from "./stage/overlays"
+
+// Under the canvas and over the screen's black, inside the screen's isolated stacking context.
+const POSTER: CSSProperties = { position: "absolute", inset: 0, zIndex: -1 }
+
+// AX2: the round under the playhead, updated only once it settles, so a screen reader is not read every frame.
+function useSettledRound(player: Player, timeline: Timeline) {
+  const settled = useRef(1)
+  const read = () => {
+    const { state, at } = player.snapshot()
+    if (state.tag === "paused") settled.current = anchorAt(timeline, at).round
+    else if (state.tag === "ended") settled.current = rounds(timeline)
+    return settled.current
+  }
+  return useSyncExternalStore(player.subscribe, read, read)
+}
 
 // The stage is the kit's Display at the view's ratio: a figure whose visually hidden caption names the round (AX2).
 export function Stage() {
   const { manifest, timeline, player } = useEditor()
-  const { at } = usePlayhead()
+  const round = useSettledRound(player, timeline)
   const canvas = useRef<HTMLCanvasElement>(null)
   useEffect(() => player.mount(canvas.current!), [player])
+  // The poster fills the screen until the canvas draws, which waits on WebGL and a fetched, decoded still; the canvas
+  // stays hidden till then.
+  const [poster] = useState(() => posterOf(manifest, player.snapshot().at))
 
   const { V_AspectW, V_AspectH, V_Rounds } = manifest.view
-  const round = anchorAt(timeline, at).round
   const alt = manifest.frames[round - 1]?.F_Alt
   const caption = `Round ${round} of ${V_Rounds}.${alt ? ` ${alt}` : ""}`
   const imageOverlays = inSlot(OVERLAYS, "image")
@@ -22,6 +41,7 @@ export function Stage() {
   return (
     <div data-region="stage">
       <Display aspect={`${V_AspectW} / ${V_AspectH}`} label={caption}>
+        {poster && <img data-part="poster" src={poster} alt="" decoding="sync" style={POSTER} />}
         <canvas ref={canvas} />
         {imageOverlays.length > 0 && (
           <div data-layer="image">

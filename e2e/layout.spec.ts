@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright"
 import { parseManifest, parseRegistry } from "../src/model/schema"
 import type { ViewManifest } from "../src/model/types"
 import { DEFAULTS } from "../src/settings/file"
-import { DEVICES, type DeviceName } from "./devices"
+import { DEVICES, IPAD_VIEWPORT, type DeviceName } from "./devices"
 import { expect, test, VIEWS } from "./fixtures"
 
 type Size = { width: number; height: number }
@@ -13,7 +13,7 @@ type Layout = "phone" | "tablet" | "desktop" | "short"
 const SIZES: Record<string, (device: DeviceName) => Size | null> = {
   profile: (d) => DEVICES[d].viewport,
   landscape: (d) =>
-    d === "iphone-16" ? devices["iPhone 16 landscape"].viewport : d === "ipad-pro-11" ? devices["iPad Pro 11 landscape"].viewport : null,
+    d === "iphone-16" ? devices["iPhone 16 landscape"].viewport : d === "ipad-pro-11" ? IPAD_VIEWPORT.landscape : null,
   "1024 × 768": (d) => (d.startsWith("desktop") ? { width: 1024, height: 768 } : null),
   "1920 × 1080": (d) => (d.startsWith("desktop") ? { width: 1920, height: 1080 } : null),
 }
@@ -229,7 +229,7 @@ test.describe("@layout", () => {
           - img "Ambient audio level"
           - group "Playback":
             - button "Previous frame" [disabled]
-            - button "Play" [disabled]
+            - button "Play" [pressed=false]
             - button "Next frame" [disabled]
           - button "Mute"
         - group:

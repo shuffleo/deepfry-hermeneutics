@@ -3,9 +3,8 @@ import userEvent from "@testing-library/user-event"
 import { createAgent } from "@ui-sdk/react/agent"
 import { useShortcut } from "@ui-sdk/react/shortcuts"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import type { Player } from "@/engine/player"
+import type { Player, PlayerInput } from "@/engine/player"
 import { hkManifest } from "@/model/fixtures"
-import type { PlayerEvent } from "@/model/player"
 import { ms } from "@/model/types"
 import { settingsStore } from "@/settings/store"
 import { EditorView } from "./Editor"
@@ -16,7 +15,7 @@ const TITLE = "About HK-Maxxing"
 const held = { state: { tag: "paused", at: ms(0) }, at: ms(0) } as const
 
 function recordingPlayer() {
-  const events: PlayerEvent[] = []
+  const events: PlayerInput[] = []
   const player: Player = {
     mount: () => () => {},
     send: (e) => void events.push(e),
@@ -76,7 +75,7 @@ describe("About", () => {
     render(<EditorView manifest={hkManifest} player={player} />)
     await user.click(screen.getByRole("button", { name: "About" }))
     await screen.findByRole("dialog", { name: TITLE })
-    expect(events.filter((e) => e.type === "PAUSE")).toEqual([{ type: "PAUSE", now: expect.any(Number) }])
+    expect(events.filter((e) => e.type === "PAUSE")).toEqual([{ type: "PAUSE" }])
   })
 
   it("leaves playback alone with about.pauses off", async () => {

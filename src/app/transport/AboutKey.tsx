@@ -50,7 +50,7 @@ export function useOpenAbout() {
   const { player } = useEditor()
   const pauses = useSetting("about.pauses")
   return () => {
-    if (pauses) player.send({ type: "PAUSE", now: performance.now() })
+    if (pauses) player.send({ type: "PAUSE" })
     about.open()
   }
 }

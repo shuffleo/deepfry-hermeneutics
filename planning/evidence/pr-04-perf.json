@@ -1,0 +1,225 @@
+{
+  "desktop-chromium-image": {
+    "scenario": "play-image",
+    "touch": false,
+    "play": {
+      "refused": false,
+      "endedAt": 147000,
+      "playedMs": 147016,
+      "frames": 8592,
+      "sources": {
+        "blend": 8591,
+        "still": 1
+      },
+      "stall": {
+        "waiting": 0,
+        "stalled": 0,
+        "underruns": 0,
+        "pass": true
+      },
+      "seam": {
+        "maxGapMs": 50.1,
+        "p95GapMs": 16.8,
+        "gapsOver62ms": 0,
+        "blank": 0,
+        "maxStaleMs": 0,
+        "pass": true
+      },
+      "memory": {
+        "decodedMb": 43.5,
+        "heapMb": 9.5,
+        "contextLosses": 0,
+        "pass": true
+      },
+      "dropped": 230,
+      "refusedBlobs": 0
+    },
+    "heapMb": 20
+  },
+  "desktop-chromium-video": {
+    "scenario": "play-video",
+    "touch": false,
+    "play": {
+      "refused": false,
+      "endedAt": 148000,
+      "playedMs": 148002,
+      "frames": 8319,
+      "sources": {
+        "video": 8318,
+        "still": 1
+      },
+      "stall": {
+        "waiting": 3,
+        "stalled": 0,
+        "underruns": 0,
+        "pass": false
+      },
+      "seam": {
+        "maxGapMs": 150.1,
+        "p95GapMs": 66.7,
+        "gapsOver62ms": 998,
+        "blank": 0,
+        "maxStaleMs": 147,
+        "pass": false
+      },
+      "memory": {
+        "decodedMb": 48,
+        "heapMb": 10.1,
+        "contextLosses": 0,
+        "pass": true
+      },
+      "dropped": 561,
+      "refusedBlobs": 0
+    },
+    "heapMb": 21
+  },
+  "desktop-webkit-image": {
+    "scenario": "play-image",
+    "touch": false,
+    "play": {
+      "refused": false,
+      "endedAt": 147000,
+      "playedMs": 147138,
+      "frames": 750,
+      "sources": {
+        "blend": 749,
+        "still": 1
+      },
+      "stall": {
+        "waiting": 0,
+        "stalled": 0,
+        "underruns": 0,
+        "pass": true
+      },
+      "seam": {
+        "maxGapMs": 290,
+        "p95GapMs": 240,
+        "gapsOver62ms": 749,
+        "blank": 0,
+        "maxStaleMs": 0,
+        "pass": false
+      },
+      "memory": {
+        "decodedMb": 43.5,
+        "heapMb": null,
+        "contextLosses": 0,
+        "pass": true
+      },
+      "dropped": 118,
+      "refusedBlobs": 0
+    },
+    "heapMb": null
+  },
+  "desktop-webkit-video": {
+    "scenario": "play-video",
+    "touch": false,
+    "play": {
+      "refused": false,
+      "endedAt": 148000,
+      "playedMs": 148190,
+      "frames": 410,
+      "sources": {
+        "video": 409,
+        "still": 1
+      },
+      "stall": {
+        "waiting": 0,
+        "stalled": 0,
+        "underruns": 0,
+        "pass": true
+      },
+      "seam": {
+        "maxGapMs": 658,
+        "p95GapMs": 470,
+        "gapsOver62ms": 409,
+        "blank": 0,
+        "maxStaleMs": 607,
+        "pass": false
+      },
+      "memory": {
+        "decodedMb": 48,
+        "heapMb": null,
+        "contextLosses": 0,
+        "pass": true
+      },
+      "dropped": 204,
+      "refusedBlobs": 2
+    },
+    "heapMb": null
+  },
+  "touch-throttled-image": {
+    "scenario": "play-image",
+    "touch": true,
+    "play": {
+      "refused": false,
+      "endedAt": 147000,
+      "playedMs": 147003,
+      "frames": 8132,
+      "sources": {
+        "blend": 7917,
+        "thumb": 214,
+        "still": 1
+      },
+      "stall": {
+        "waiting": 0,
+        "stalled": 0,
+        "underruns": 214,
+        "pass": false
+      },
+      "seam": {
+        "maxGapMs": 83.3,
+        "p95GapMs": 33.3,
+        "gapsOver62ms": 3,
+        "blank": 0,
+        "maxStaleMs": 0,
+        "pass": false
+      },
+      "memory": {
+        "decodedMb": 22.8,
+        "heapMb": 10.1,
+        "contextLosses": 0,
+        "pass": true
+      },
+      "dropped": 684,
+      "refusedBlobs": 0
+    },
+    "heapMb": 20
+  },
+  "touch-throttled-video": {
+    "scenario": "play-video",
+    "touch": true,
+    "play": {
+      "refused": false,
+      "endedAt": 148000,
+      "playedMs": 148014,
+      "frames": 8241,
+      "sources": {
+        "thumb": 5969,
+        "blend": 2272
+      },
+      "stall": {
+        "waiting": 0,
+        "stalled": 0,
+        "underruns": 14210,
+        "pass": false
+      },
+      "seam": {
+        "maxGapMs": 250,
+        "p95GapMs": 16.8,
+        "gapsOver62ms": 34,
+        "blank": 0,
+        "maxStaleMs": 0,
+        "pass": false
+      },
+      "memory": {
+        "decodedMb": 22.8,
+        "heapMb": 10.1,
+        "contextLosses": 0,
+        "pass": true
+      },
+      "dropped": 639,
+      "refusedBlobs": 0
+    },
+    "heapMb": 22
+  }
+}

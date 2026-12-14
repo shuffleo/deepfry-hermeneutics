@@ -22,9 +22,10 @@ describe("the editor", () => {
   it("names the timeline with the frame and time, and the three transport keys", () => {
     render(<EditorView manifest={hkManifest} player={still} />)
     expect(screen.getByRole("slider", { name: "Timeline" })).toHaveAttribute("aria-valuetext", "Frame 1 of 50, 0:00.0")
-    for (const name of ["Previous frame", "Play", "Next frame"]) {
+    for (const name of ["Previous frame", "Next frame"]) {
       expect(screen.getByRole("button", { name })).toHaveAttribute("aria-disabled", "true")
     }
+    expect(screen.getByRole("button", { name: "Play" })).toHaveAttribute("aria-pressed", "false")
   })
 
   it("captions the stage with the round", () => {

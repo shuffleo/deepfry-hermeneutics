@@ -34,11 +34,15 @@ export const test = base.extend<{ media: MediaMode; open: Open; settings: SeedSe
   },
 
   consoleClean: [
-    async ({ page }, use) => {
+    async ({ page, browserName }, use) => {
       const errors: string[] = []
       page.on("pageerror", (e) => errors.push(e.message))
       page.on("console", (m) => {
-        if (m.type() === "error") errors.push(m.text())
+        if (m.type() !== "error") return
+        // Playwright's Linux WebKit refuses some video Blob URLs and says so; the engine then loads the clip from its
+        // address, and the probe page records the refusal.
+        if (browserName === "webkit" && m.text() === "Failed to load resource" && m.location().url.startsWith("blob:")) return
+        errors.push(m.text())
       })
       await use()
       expect(errors, "console errors").toEqual([])

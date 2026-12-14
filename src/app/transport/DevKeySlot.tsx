@@ -1,16 +1,19 @@
-import { lazy, Suspense } from "react"
+import { lazy, Suspense, useContext, useMemo } from "react"
 import { devFlag } from "@/dev/flag"
-import { useEditor } from "../context"
+import { devMetrics } from "@/engine/engine"
+import { Editor, useEditor } from "../context"
 import type { TransportPart } from "./parts"
 
 const DevKey = lazy(() => import("@/dev/DevKey"))
 
 // DV1: the developer mode key exists only under ?devmode=true, and nothing else from src/dev loads without it.
 export function DevKeySlot() {
+  const player = useContext(Editor)?.player
+  const metrics = useMemo(() => player && devMetrics(player), [player])
   if (!devFlag(location.search)) return null
   return (
     <Suspense fallback={null}>
-      <DevKey />
+      <DevKey metrics={metrics} />
     </Suspense>
   )
 }
