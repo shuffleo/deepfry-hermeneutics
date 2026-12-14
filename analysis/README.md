@@ -61,34 +61,21 @@ on a mismatch.
 
 ## The narrative cross-check
 
-`docs/artistic-narrative.md` measured the stills in a one-off pass at 448 × 600. `--check-narrative` repeats that pass
-and fails on any figure off by more than 5% or 0.01, whichever is larger. The narrative's pass differs from the stored
-measures in four ways, found by reproducing its figures:
+`planning/artistic-narrative.md` quotes the stored measures, rounded. `--check-narrative` fails unless every figure it
+quotes is the value in `measures.json` rounded to the figure's own decimals: the 28 figures of its table, the red-cast
+peak of 11.7, the simulacrum of 0.92 at R50, and the step-SSIM means of about 0.95 over rounds 6 to 12 and 0.66 over
+rounds 13 to 21. The chroma and noise rises, "about 60%" and "roughly 75%", must hold to the nearest 5%. Its ruptures
+must be the four lowest step-SSIM rounds, deepest first. The check also recomputes the seven cited measures from the
+stills, and fails if `measures.json` no longer holds them.
 
-- Pillow's default bicubic resize to 448 × 600, where the stored measures box-average to 896 × 1200;
-- Pillow's "L" luma (Rec. 601), where the stored measures use `rgb2gray` (Rec. 709) as the plan specifies;
-- scikit-image's default SSIM (7 × 7 uniform window), where Similarity uses the plan's Gaussian windows, σ 1.5;
-- noise, which the narrative calls the "repo measure", is main's stored value at 896 × 1200 (3.1354, 3.7992, 4.896 and
-  5.4569), and the stored `noise` repeats it exactly.
-
-That way, all 28 figures in its table reproduce, as does the red-cast peak of 11.7, at round 17. The check prints each figure's
-stored value beside it, because copy that cites `measures.json` should quote those:
-
-| Figure | Narrative, 448 × 600 | `measures.json`, 896 × 1200 |
+| Figure | Narrative | `measures.json` |
 |---|---|---|
-| near-black R01 → R50 | 17.5% → 3.5% | 17.7% → 5.6% |
-| chroma R01 → R50 | 13.5 → 21.6 | 13.6 → 21.7 |
-| red cast R01 → R50, peak | 3.2 → 9.7, 11.7 | 3.2 → 9.7, 11.7 |
-| RMS contrast R01 → R50 | 0.224 → 0.160 | 0.229 → 0.173 |
-| SSIM to R01 at R13, R50 | 0.36, 0.06 | 0.28, 0.08 |
-| noise R01 → R50 | 3.1 → 5.5 | 3.1 → 5.5 |
-| SSIM to the round before at R13, R32, R40, R45 | 0.89, 0.65, 0.16, 0.44 | 0.68, 0.46, 0.16, 0.32 |
+| near-black R01 → R50 | 17.7% → 5.6% | 17.68% → 5.64% |
+| SSIM to R01 at R13, R50 | 0.28, 0.08 | 0.2818, 0.0788 |
+| ruptures, SSIM to the round before at R40, R45, R43, R32 | 0.16, 0.32, 0.41, 0.46 | 0.157, 0.3205, 0.4057, 0.4606 |
 
-Near-black and the SSIM figures depend on scale: the bicubic downsample blends the late frames' dark speckles into
-their neighbours. The narrative's ruptures are not its four lowest rounds. In its own pass, R43 (0.58) falls further
-than R13 (0.89), which the narrative calls a rupture because the 0.97 plateau of rounds 6 to 12 breaks there. At
-896 × 1200, R13 (0.68) sits level with rounds 14 to 21, and the four lowest rounds are R40, R45, R43 and R32. So the
-check asserts the narrative's four stated values, not a set of lowest rounds, and prints the five lowest.
+The next lowest round is R24 at 0.516. Round 13, where Gemini starts returning 1792 × 2400 frames, is a plateau break
+rather than a dip: its 0.677 sits level with rounds 14 to 21.
 
 ## The committed run
 
@@ -97,7 +84,7 @@ check asserts the narrative's four stated values, not a set of lowest rounds, an
 
 | | |
 |---|---|
-| Wall time | 1 min 21 s for the 50 stills (2 min 44 s user CPU); `--check-narrative` 11 s |
+| Wall time | 1 min 21 s for the 50 stills (2 min 44 s user CPU); `--check-narrative` 20 s |
 | Peak memory | 3342 MB resident |
 | Output | `measures.json` 2.6 KB gzip (budget 20 KB) |
 

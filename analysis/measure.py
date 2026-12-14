@@ -36,7 +36,6 @@ from skimage.restoration import estimate_sigma
 ROOT = Path(__file__).resolve().parent.parent
 WEIGHTS = Path(__file__).resolve().parent / "weights.lock.json"
 SIZE = (896, 1200)
-NARRATIVE_SIZE = (448, 600)
 # Where each view's JPEG masters live, as in scripts/media/content.ts.
 MASTERS = {"hk.nano-banana-pro": ROOT / "stills"}
 
@@ -287,43 +286,53 @@ def measure(paths: list[Path], log: Callable[[str], None] = print) -> list[dict]
         quality.append(iqa(f.rgb))
         log(f"    R{i:02d} {quality[-1]:.3f}")
     fits = [harmony(f.rgb) for f in frames]
+    pixels = pixel_measures(frames)
     rows = [
-        ("colorfulness", "Hasler-Susstrunk M on sRGB 0..255 at 896 × 1200", 4, [colorfulness(f.rgb) for f in frames]),
+        ("colorfulness", "Hasler-Susstrunk M on sRGB 0..255 at 896 × 1200", [colorfulness(f.rgb) for f in frames]),
         (
             "harmony",
             "1 - min F / (90° × ΣS) over Matsuda's templates i, V, L, I, T, Y, X (Cohen-Or et al. 2006), α in 1° steps, "
             "on a saturation-weighted 360-bin HSV hue histogram at 896 × 1200",
-            4,
             [h for h, _ in fits],
         ),
-        ("colorEntropy", "Shannon entropy in bits of the 8 × 8 × 8 sRGB histogram at 896 × 1200", 4, [color_entropy(f.rgb) for f in frames]),
-        ("drift", "LPIPS v0.1 AlexNet against R01, frames scaled to -1..1 at 896 × 1200", 4, drift),
-        (
-            "similarity",
-            "SSIM against R01 on rgb2gray luma at 896 × 1200, Gaussian σ 1.5, K1 0.01, K2 0.03, data range 1",
-            4,
-            [ssim(ref.gray, f.gray) for f in frames],
-        ),
-        ("quality", "CLIP-IQA, piq 0.8.0 RN50 with the prompts Good photo. and Bad photo., whole frame at 896 × 1200", 4, quality),
-        ("chroma", "mean CIELAB C*ab, D65, rgb2lab at 896 × 1200", 3, [chroma(f.lab) for f in frames]),
-        ("redCast", "mean CIELAB a*, D65, rgb2lab at 896 × 1200", 3, [red_cast(f.lab) for f in frames]),
-        ("nearBlack", "share of pixels with rgb2gray luma under 0.08 at 896 × 1200", 4, [near_black(f.gray) for f in frames]),
-        ("rmsContrast", "standard deviation of rgb2gray luma on 0..1 at 896 × 1200", 4, [rms_contrast(f.gray) for f in frames]),
-        ("noise", "wavelet noise sigma of 8-bit luma at 896 × 1200 (estimate_sigma)", 4, [noise(f.luma8) for f in frames]),
-        (
-            "stepSsim",
-            "SSIM to the round before, settings as Similarity, 1 at R01",
-            4,
-            [1.0] + [ssim(a.gray, b.gray) for a, b in zip(frames, frames[1:])],
-        ),
+        ("colorEntropy", "Shannon entropy in bits of the 8 × 8 × 8 sRGB histogram at 896 × 1200", [color_entropy(f.rgb) for f in frames]),
+        ("drift", "LPIPS v0.1 AlexNet against R01, frames scaled to -1..1 at 896 × 1200", drift),
+        ("similarity", "SSIM against R01 on rgb2gray luma at 896 × 1200, Gaussian σ 1.5, K1 0.01, K2 0.03, data range 1", pixels["similarity"]),
+        ("quality", "CLIP-IQA, piq 0.8.0 RN50 with the prompts Good photo. and Bad photo., whole frame at 896 × 1200", quality),
+        ("chroma", "mean CIELAB C*ab, D65, rgb2lab at 896 × 1200", pixels["chroma"]),
+        ("redCast", "mean CIELAB a*, D65, rgb2lab at 896 × 1200", pixels["redCast"]),
+        ("nearBlack", "share of pixels with rgb2gray luma under 0.08 at 896 × 1200", pixels["nearBlack"]),
+        ("rmsContrast", "standard deviation of rgb2gray luma on 0..1 at 896 × 1200", pixels["rmsContrast"]),
+        ("noise", "wavelet noise sigma of 8-bit luma at 896 × 1200 (estimate_sigma)", pixels["noise"]),
+        ("stepSsim", "SSIM to the round before, settings as Similarity, 1 at R01", pixels["stepSsim"]),
     ]
     out = []
-    for g_id, method, digits, values in rows:
-        row = {"G_Id": g_id, "G_Src": "script", "G_Method": method, "G_Values": [round(v, digits) for v in values]}
+    for g_id, method, values in rows:
+        row = {"G_Id": g_id, "G_Src": "script", "G_Method": method, "G_Values": stored_round(g_id, values)}
         if g_id == "harmony":
             row["G_Fit"] = [fit for _, fit in fits]
         out.append(row)
     return out
+
+
+def stored_round(g_id: str, values: list[float]) -> list[float]:
+    """Values as measures.json stores them: CIELAB measures to 3 decimals, the rest to 4."""
+    digits = 3 if g_id in ("chroma", "redCast") else 4
+    return [round(v, digits) for v in values]
+
+
+def pixel_measures(frames: list[Frame]) -> dict[str, list[float]]:
+    """The hidden extras and Similarity: plain pixel statistics, and the measures the narrative cites."""
+    ref = frames[0]
+    return {
+        "nearBlack": [near_black(f.gray) for f in frames],
+        "chroma": [chroma(f.lab) for f in frames],
+        "redCast": [red_cast(f.lab) for f in frames],
+        "rmsContrast": [rms_contrast(f.gray) for f in frames],
+        "similarity": [ssim(ref.gray, f.gray) for f in frames],
+        "noise": [noise(f.luma8) for f in frames],
+        "stepSsim": [1.0] + [ssim(a.gray, b.gray) for a, b in zip(frames, frames[1:])],
+    }
 
 
 def write(out_path: Path, measures: list[dict]) -> None:
@@ -335,85 +344,80 @@ def write(out_path: Path, measures: list[dict]) -> None:
     out_path.write_text(text + "\n")
 
 
-# ---------- the narrative's table ----------
+# ---------- the narrative's figures ----------
 
-# docs/artistic-narrative.md, "What the 50 stills actually do". Shares in percent, as the narrative writes them.
+# planning/artistic-narrative.md quotes the stored measures, rounded, as text so the check knows its decimals.
+# Shares in percent, as the narrative writes them.
 NARRATIVE = {
-    "nearBlack": {1: 17.5, 13: 2.2, 30: 3.1, 50: 3.5},
-    "chroma": {1: 13.5, 13: 20.4, 30: 21.9, 50: 21.6},
-    "redCast": {1: 3.2, 13: 11.0, 30: 10.7, 50: 9.7},
-    "rmsContrast": {1: 0.224, 13: 0.177, 30: 0.153, 50: 0.160},
-    "similarity": {1: 1.00, 13: 0.36, 30: 0.09, 50: 0.06},
-    "noise": {1: 3.1, 13: 3.8, 30: 4.9, 50: 5.5},
-    "stepSsim": {13: 0.89, 32: 0.65, 40: 0.16, 45: 0.44},
+    "nearBlack": {1: "17.7", 13: "2.8", 30: "5.0", 50: "5.6"},
+    "chroma": {1: "13.6", 13: "20.5", 30: "22.0", 50: "21.7"},
+    "redCast": {1: "3.2", 13: "11.0", 30: "10.7", 50: "9.7"},
+    "rmsContrast": {1: "0.229", 13: "0.183", 30: "0.165", 50: "0.173"},
+    "similarity": {1: "1.00", 13: "0.28", 30: "0.10", 50: "0.08"},
+    "noise": {1: "3.1", 13: "3.8", 30: "4.9", 50: "5.5"},
+    "stepSsim": {40: "0.16", 45: "0.32", 43: "0.41", 32: "0.46"},
 }
-NARRATIVE_RED_PEAK = 11.7
+# Its sharpest ruptures, deepest first: the four lowest stepSsim rounds.
+NARRATIVE_RUPTURES = [40, 45, 43, 32]
+NARRATIVE_RED_PEAK = "11.7"
+# "1 - SSIM to R01", the narrative's simulacrum, at R50.
+NARRATIVE_SIMULACRUM = "0.92"
+# "About 60% more saturated", "noise rises by roughly 75%": R01 to R50, to the nearest 5%.
+NARRATIVE_RISES = {"chroma": 60, "noise": 75}
+# Mean stepSsim over each run of rounds, "about 0.95" before the round 13 plateau break and "about 0.66" after it.
+NARRATIVE_PLATEAUS = {(6, 12): "0.95", (13, 21): "0.66"}
 PERCENT = {"nearBlack"}
 
 
-def within(found: float, want: float) -> bool:
-    """Within 5% or 0.01, whichever is larger, after rounding to the narrative's own decimals."""
-    return abs(found - want) <= max(0.05 * abs(want), 0.01) + 0.05 * 10 ** -decimals(want)
-
-
-def decimals(x: float) -> int:
-    text = f"{x}"
-    return len(text.split(".")[1]) if "." in text else 0
-
-
-def narrative_reading(paths: list[Path]) -> dict[str, list[float]]:
-    """The narrative's own pass, which differs from the stored measures in four ways.
-
-    Pillow's default bicubic resize to 448 x 600; Pillow's "L" luma (Rec. 601) instead of rgb2gray; scikit-image's
-    default SSIM (7 x 7 uniform window, sample covariance) instead of Gaussian windows; and noise, which the narrative
-    calls the "repo measure", taken from main's reading at 896 x 1200.
-    """
-    rgbs, lumas = [], []
-    for p in paths:
-        image = Image.open(p).convert("RGB").resize(NARRATIVE_SIZE, Image.Resampling.BICUBIC)
-        rgbs.append(np.asarray(image))
-        lumas.append(np.asarray(image.convert("L")) / 255)
-    labs = [lab(x) for x in rgbs]
-    return {
-        "nearBlack": [near_black(y) * 100 for y in lumas],
-        "chroma": [chroma(x) for x in labs],
-        "redCast": [red_cast(x) for x in labs],
-        "rmsContrast": [rms_contrast(y) for y in lumas],
-        "similarity": [default_ssim(lumas[0], y) for y in lumas],
-        "noise": [noise(luma8(p, SIZE)) for p in paths],
-        "stepSsim": [1.0] + [default_ssim(a, b) for a, b in zip(lumas, lumas[1:])],
-    }
-
-
-def default_ssim(a: np.ndarray, b: np.ndarray) -> float:
-    return float(structural_similarity(a, b, data_range=1.0))
+def quotes(value: float, text: str) -> bool:
+    """Whether text is value rounded to text's own decimals."""
+    places = len(text.split(".")[1]) if "." in text else 0
+    return abs(value - float(text)) <= 0.5 * 10**-places + 1e-9
 
 
 def check_narrative(paths: list[Path], stored: dict[str, list[float]], log: Callable[[str], None] = print) -> list[str]:
-    """Recomputes the narrative's table its own way and returns every figure that pass fails to reproduce.
+    """Returns every cited stored measure the stills no longer reproduce, and every figure the narrative quotes that
+    measures.json does not hold."""
+    return stale_measures(paths, stored) + narrative_failures(stored, log)
 
-    Beside each figure it logs the stored measure at that round, for copy that cites measures.json.
-    """
-    found = narrative_reading(paths)
+
+def stale_measures(paths: list[Path], stored: dict[str, list[float]]) -> list[str]:
     failures = []
+    for key, values in pixel_measures([read(p, SIZE) for p in paths]).items():
+        stale = [r for r, (a, b) in enumerate(zip(stored_round(key, values), stored[key]), start=1) if a != b]
+        if stale:
+            failures.append(f"{key}: measures.json differs from the stills at R{stale[0]:02d}; rerun measure.py")
+    return failures
+
+
+def narrative_failures(stored: dict[str, list[float]], log: Callable[[str], None] = print) -> list[str]:
+    failures = []
+
+    def check(what: str, value: float, text: str) -> None:
+        ok = quotes(value, text)
+        log(f"  {what:22} narrative {text:<6} measures.json {value:9.4f} {'ok' if ok else 'FAIL'}")
+        if not ok:
+            failures.append(f"{what}: narrative {text}, measures.json {value:.4f}")
+
     for key, table in NARRATIVE.items():
         scale = 100 if key in PERCENT else 1
-        for r, want in table.items():
-            got = found[key][r - 1]
-            ok = within(got, want)
-            log(
-                f"  {key:12} R{r:02d} narrative {want:<6} reproduced {got:8.4f} {'ok  ' if ok else 'FAIL'}"
-                f"  measures.json {stored[key][r - 1] * scale:8.4f}"
-            )
-            if not ok:
-                failures.append(f"{key} at R{r:02d}: narrative {want}, reproduced {got:.4f}")
-    peak = max(found["redCast"])
-    log(f"  redCast peak narrative {NARRATIVE_RED_PEAK} reproduced {peak:.4f}  measures.json {max(stored['redCast']):.4f}")
-    if not within(peak, NARRATIVE_RED_PEAK):
-        failures.append(f"redCast peak: narrative {NARRATIVE_RED_PEAK}, reproduced {peak:.4f}")
-    step = found["stepSsim"]
-    lowest = sorted(range(2, len(step) + 1), key=lambda r: step[r - 1])[:5]
-    log("  stepSsim lowest rounds: " + ", ".join(f"R{r:02d} {step[r - 1]:.3f}" for r in lowest))
+        for r, text in table.items():
+            check(f"{key} R{r:02d}", stored[key][r - 1] * scale, text)
+    check("redCast peak", max(stored["redCast"]), NARRATIVE_RED_PEAK)
+    check("simulacrum R50", 1 - stored["similarity"][-1], NARRATIVE_SIMULACRUM)
+    for (a, b), text in NARRATIVE_PLATEAUS.items():
+        check(f"stepSsim R{a:02d}-R{b:02d} mean", float(np.mean(stored["stepSsim"][a - 1 : b])), text)
+    for key, want in NARRATIVE_RISES.items():
+        rise = (stored[key][-1] / stored[key][0] - 1) * 100
+        ok = round(rise / 5) * 5 == want
+        log(f"  {key + ' rise':22} narrative about {want}% measures.json {rise:.1f}% {'ok' if ok else 'FAIL'}")
+        if not ok:
+            failures.append(f"{key} rise: narrative about {want}%, measures.json {rise:.1f}%")
+    step = stored["stepSsim"]
+    lowest = sorted(range(2, len(step) + 1), key=lambda r: step[r - 1])[: len(NARRATIVE_RUPTURES)]
+    log("  stepSsim lowest rounds " + ", ".join(f"R{r:02d} {step[r - 1]:.3f}" for r in lowest))
+    if lowest != NARRATIVE_RUPTURES:
+        failures.append(f"stepSsim: the lowest rounds are {lowest}, the narrative's ruptures {NARRATIVE_RUPTURES}")
     return failures
 
 
@@ -437,7 +441,7 @@ def stills_of(view: str) -> list[Path]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("--view", default="hk.nano-banana-pro")
-    parser.add_argument("--check-narrative", action="store_true", help="recompute the narrative's table and stop")
+    parser.add_argument("--check-narrative", action="store_true", help="check the narrative's figures against measures.json and the stills, then stop")
     args = parser.parse_args()
     paths = stills_of(args.view)
     out = ROOT / "content" / args.view / "measures.json"

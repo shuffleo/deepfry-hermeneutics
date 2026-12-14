@@ -133,15 +133,27 @@ def test_red_cast_is_signed():
     assert measure.chroma(measure.lab(solid((128, 128, 128)))) == pytest.approx(0, abs=0.01)
 
 
-def test_check_narrative_reproduces_the_narratives_table():
+def test_quotes_reads_the_decimals_from_the_text():
+    assert measure.quotes(0.1011, "0.10")
+    assert not measure.quotes(0.1011, "0.11")
+    assert measure.quotes(4.96, "5.0")
+    assert not measure.quotes(4.94, "5.0")
+    assert measure.quotes(0.1646, "0.165")
+    assert not measure.quotes(0.1644, "0.165")
+
+
+def test_the_narratives_figures_are_the_stored_measures():
     stored = measure.stored_values(CONTENT / "hk.nano-banana-pro" / "measures.json")
     assert measure.check_narrative(measure.stills_of("hk.nano-banana-pro"), stored, log=lambda _: None) == []
 
 
-def test_the_narratives_noise_is_mains_stored_measure():
-    # The narrative's noise row is "the repo measure": main's measures.json, 3.1354, 3.7992, 4.896 and 5.4569.
-    noise = measure.stored_values(CONTENT / "hk.nano-banana-pro" / "measures.json")["noise"]
-    assert [noise[r - 1] for r in (1, 13, 30, 50)] == [3.1354, 3.7992, 4.896, 5.4569]
+def test_the_narrative_check_names_a_moved_rupture():
+    stored = measure.stored_values(CONTENT / "hk.nano-banana-pro" / "measures.json")
+    stored["stepSsim"] = [*stored["stepSsim"]]
+    stored["stepSsim"][43 - 1] = 0.6
+    failures = measure.narrative_failures(stored, log=lambda _: None)
+    assert failures[0].startswith("stepSsim R43: narrative 0.41")
+    assert failures[-1].startswith("stepSsim: the lowest rounds are [40, 45, 32, 24]")
 
 
 def test_committed_measures_match_the_specs():
