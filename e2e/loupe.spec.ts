@@ -14,6 +14,7 @@ import {
   loupeProjects,
   magnifier,
   onImage,
+  onePixel,
   recordRaf,
   waitHidden,
   waitShown,
@@ -50,12 +51,14 @@ test.describe("@loupe", () => {
     await open()
     await engine(page).ready()
     const b = await imageBox(page)
+    const px = onePixel(b)
     const first = onImage(b, { x: 0.3, y: 0.4 })
     await page.mouse.click(first.x, first.y)
-    await waitShown(page, { x: 0.3, y: 0.4 })
+    await waitShown(page, { x: 0.3, y: 0.4 }, px)
     const second = onImage(b, { x: 0.7, y: 0.75 })
     await page.mouse.click(second.x, second.y)
-    await expect.poll(async () => { const l = await lens(page); return near(l!.x, 0.7, 1e-6) && near(l!.y, 0.75, 1e-6) }, ENDS).toBe(true)
+    await expect.poll(async () => { const l = await lens(page); return near(l!.x, 0.7, px) && near(l!.y, 0.75, px) }, ENDS).toBe(true)
+    const glided = (await lens(page))!
 
     const from = onImage(b, { x: 0.8, y: 0.15 })
     await page.mouse.move(from.x, from.y)
@@ -63,7 +66,7 @@ test.describe("@loupe", () => {
     await page.mouse.move(from.x + 12, from.y + 9, { steps: 4 })
     await page.mouse.up()
     await page.waitForTimeout(400)
-    expect(await lens(page)).toMatchObject({ x: 0.7, y: 0.75 })
+    expect(await lens(page)).toMatchObject({ x: glided.x, y: glided.y })
   })
 
   test("L shows it with focus on it, the arrows step it by 1% and 10% with Shift, and no frame step fires", async ({ page, open }) => {
@@ -168,9 +171,9 @@ test.describe("@loupe", () => {
     expect(during).toEqual({ transportInert: true, inspectorInert: true, stageInert: false, playTakesClick: false, selection: "" })
     await page.mouse.up()
 
-    const l = (await lens(page))!
-    expect(l.x).toBeCloseTo((drop.x - 10 - b.x) / b.width, 3)
-    expect(l.y).toBeCloseTo((drop.y - 6 - b.y) / b.height, 3)
+    const px = onePixel(b)
+    const to = { x: (drop.x - 10 - b.x) / b.width, y: (drop.y - 6 - b.y) / b.height }
+    await expect.poll(async () => { const l = await lens(page); return near(l!.x, to.x, px) && near(l!.y, to.y, px) }, ENDS).toBe(true)
     expect(await page.locator("[inert]").count(), "inert lifts on release").toBe(0)
     expect(await page.evaluate(() => getSelection()?.toString() ?? "")).toBe("")
   })

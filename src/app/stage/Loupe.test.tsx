@@ -110,6 +110,18 @@ describe("the loupe on a fine pointer", () => {
     expect(loupe.presented()).toMatchObject({ x: 0.5, y: 0.5, scale: 1, opacity: 1 })
   })
 
+  it("comes back to full size when the key is pressed again on the frame its scale-out would end", () => {
+    const { loupe } = setup()
+    fireEvent.click(key())
+    motion()
+    fireEvent.click(key())
+    motion(0.5)
+    fireEvent.click(key())
+    motion()
+    expect(key()).toHaveAttribute("aria-pressed", "true")
+    expect(loupe.presented()).toMatchObject({ scale: 1, opacity: 1 })
+  })
+
   it("ends hidden with nothing part-way when Esc lands halfway through a note's loupe scaling in", () => {
     const { loupe } = setup()
     act(() => loupe.note("n008", { x: 0.3, y: 0.6, r: 0.2, zoom: 3 }))

@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test"
 import { DEFAULTS } from "../src/settings/file"
 import { expect, test } from "./fixtures"
 import { engine } from "./probes/engine"
-import { imageBox, lens, loupeKey, magnifier, motionEngines, onImage, waitHidden, waitShown } from "./probes/loupe"
+import { imageBox, lens, loupeKey, magnifier, motionEngines, onImage, onePixel, waitHidden, waitShown } from "./probes/loupe"
 
 const IN_MS = DEFAULTS["loupe.inMs"]
 const OUT_MS = DEFAULTS["loupe.outMs"]
@@ -103,9 +103,10 @@ test.describe("@interrupt", () => {
     await waitShown(page)
     await page.keyboard.press("l")
     await page.waitForTimeout(OUT_MS / 2)
-    const p = onImage(await imageBox(page), { x: 0.25, y: 0.3 })
+    const b = await imageBox(page)
+    const p = onImage(b, { x: 0.25, y: 0.3 })
     await page.mouse.click(p.x, p.y)
-    await waitShown(page, { x: 0.25, y: 0.3 })
+    await waitShown(page, { x: 0.25, y: 0.3 }, onePixel(b))
     await rests(page, true, null)
   })
 

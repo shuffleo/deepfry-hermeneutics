@@ -89,6 +89,8 @@ export function createLoupe(
       }
       // LP2: in with the overshoot; under reduced motion it fades in at full size. Either way from where it is now.
       if (heading !== "in" && !(pres.scale === 1 && pres.opacity === 1)) {
+        // Killed now rather than at the next tick, where a scale-out ending first would leave a shown loupe invisible.
+        gsap.killTweensOf(pres, "scale,opacity")
         heading = "in"
         const arrive = () => {
           heading = null
@@ -97,6 +99,7 @@ export function createLoupe(
         else tween({ scale: 1, opacity: 1, duration: s["loupe.inMs"] / 1000, ease: `back.out(${s["loupe.overshoot"]})`, onComplete: arrive })
       }
     } else if (prev.tag === "shown" && visible) {
+      gsap.killTweensOf(pres, "scale,opacity")
       heading = "out"
       const gone = () => {
         heading = null

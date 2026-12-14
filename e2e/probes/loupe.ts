@@ -22,11 +22,14 @@ export const onImage = (b: Box, p: Point): Point => ({ x: b.x + p.x * b.width, y
 // 320 ms scale-in can run for seconds. It has to end there, but not on time; @perf times it in Chromium.
 export const ENDS = { timeout: 30_000 }
 
-export const waitShown = (page: Page, at?: Point) =>
+// Firefox and WebKit report pointers in whole pixels, so a spot set by the pointer is good to a pixel.
+export const onePixel = (b: Box) => 1 / Math.min(b.width, b.height)
+
+export const waitShown = (page: Page, at?: Point, eps = 1e-6) =>
   expect
     .poll(async () => {
       const l = await lens(page)
-      return l && l.scale === 1 && l.opacity === 1 && (!at || (Math.abs(l.x - at.x) < 1e-6 && Math.abs(l.y - at.y) < 1e-6))
+      return l && l.scale === 1 && l.opacity === 1 && (!at || (Math.abs(l.x - at.x) <= eps && Math.abs(l.y - at.y) <= eps))
     }, ENDS)
     .toBe(true)
 export const waitHidden = (page: Page) => expect.poll(() => lens(page), ENDS).toBeNull()
