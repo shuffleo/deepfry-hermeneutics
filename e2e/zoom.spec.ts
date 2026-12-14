@@ -33,6 +33,7 @@ import {
   waitView,
   ZOOM,
   zoomedDistance,
+  type ZoomProbeStep,
 } from "./probes/zoom"
 
 const PUBLIC = path.resolve(import.meta.dirname, "../public")
@@ -382,6 +383,41 @@ test.describe("@pinch", () => {
     await page.waitForTimeout(400)
     expect(await pageScale(page), "no page zoom from a double tap on the top bar").toBe(1)
     expect(isNear(await view(page), zoomed, 1e-9), "nothing else moved the media").toBe(true)
+  })
+
+  test("the probe's zoom page boxes each region in turn, sees a pinch and a double tap on it, and finds the page at scale 1", async ({ page }, info) => {
+    test.skip(info.project.name !== "touch-throttled", "CDP touches run on touch-throttled")
+    test.setTimeout(120_000)
+    await page.goto("/probe/#zoom")
+    await page.getByRole("button", { name: "Start" }).click()
+    const cdp = await page.context().newCDPSession(page)
+    const seen: string[] = []
+    for (;;) {
+      const next = await page.waitForFunction(
+        (seen) => {
+          const z = window.__zoomProbe
+          return z?.done ? "done" : z?.step && !seen.includes(z.step.region) ? z.step : null
+        },
+        seen,
+        { timeout: 60_000 },
+      )
+      const step = (await next.jsonValue()) as ZoomProbeStep | "done"
+      if (step === "done") break
+      seen.push(step.region)
+      await cdpTouches(cdp, pinch(step.spot, 8, 24, { steps: 8 }))
+      await page.waitForTimeout(150)
+      await cdpTouches(cdp, doubleTap(step.spot, 80))
+    }
+    const result = (await page.evaluate(() => window.__zoomProbe!.result))!
+    await info.attach("zoom-probe.json", { body: JSON.stringify(result, null, 2), contentType: "application/json" })
+    expect(result.error).toBeUndefined()
+    expect(result.layout).toBe("sheet")
+    expect(result.steps.map((s) => s.region), "the plan's regions in the sheet layout").toEqual(expect.arrayContaining(["top bar", "stage", "wheel row", "sheet"]))
+    for (const s of result.steps) {
+      expect(s.untried, `${s.region}: both gestures seen`).toEqual([])
+      expect(s.maxScale, `${s.region}: the page held at scale 1`).toBe(1)
+    }
+    expect(result.pass).toBe(true)
   })
 })
 

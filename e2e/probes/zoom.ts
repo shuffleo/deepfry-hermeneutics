@@ -8,6 +8,20 @@ import { ENDS, imageBox, type Box } from "./loupe"
 
 type Point = { x: number; y: number }
 
+// What the probe's zoom page (public/probe/zoom.js) shows and prints.
+export type ZoomProbeStep = { region: string; spot: Point; index: number; count: number }
+export type ZoomProbeResult = {
+  layout: string | null
+  steps: { region: string; pinches: number; doubleTaps: number; spanningPinches: number; maxScale: number; zoomed: boolean; untried: string[] }[]
+  pass: boolean
+  error?: string
+}
+declare global {
+  interface Window {
+    __zoomProbe?: { done: boolean; result: ZoomProbeResult | null; step: ZoomProbeStep | null }
+  }
+}
+
 // ZM7: the viewport meta every page keeps.
 export const VIEWPORT = "width=device-width, initial-scale=1, viewport-fit=cover"
 
