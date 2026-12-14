@@ -13,6 +13,7 @@ import { Counter } from "./Counter"
 import { AUTO_TEXT, canSend, doneText, sentText, type HomeEvent } from "./machine"
 import { Outro } from "./Outro"
 import { SkipIntro } from "./SkipIntro"
+import { decodeOnce } from "./stills"
 import { Thread, type Turn } from "./Thread"
 
 type IntroPhase = Extract<Phase, { tag: "intro" }>
@@ -76,20 +77,6 @@ function useIntroChrome(surfaceOf: RefObject<HTMLElement | null>, scheme: "light
       html.style.backgroundColor = before.bg
     }
   }, [surfaceOf, scheme])
-}
-
-const warm = new Map<string, { img: HTMLImageElement; decoded: Promise<void> }>()
-
-function decodeOnce(url: string): Promise<void> {
-  let w = warm.get(url)
-  if (!w) {
-    const img = new Image()
-    img.src = url
-    // A still that fails to decode lets its round go on; its reply shows whatever loaded.
-    w = { img, decoded: img.decode().catch(() => {}) }
-    warm.set(url, w)
-  }
-  return w.decoded
 }
 
 // Each still's thumb and mid, fetched and decoded up to `upTo` as the rounds reach them.
