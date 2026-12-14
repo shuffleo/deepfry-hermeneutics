@@ -143,8 +143,8 @@ export function player(s: PlayerState, e: PlayerEvent, ctx: PlayerContext): Play
       return settle(s, e.now, startOf(tl, nearestFrame(tl, s.at)), cfg.settleMs, ctx)
     case "STEP": {
       const at = s.tag === "settling" ? s.to : positionOf(s, e.now, ctx)
-      const to = e.dir > 0 ? nextFrame(tl, at) : prevFrame(tl, at)
-      return settle(s, e.now, startOf(tl, to), scrubDuration(cfg, axisAt(tl, at), to - 1), ctx)
+      const to = startOf(tl, e.dir > 0 ? nextFrame(tl, at) : prevFrame(tl, at))
+      return land(to, resumes(s, cfg) && to < tl.total, e.now)
     }
     case "SHUTTLE_START":
       return {

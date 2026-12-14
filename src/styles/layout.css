@@ -266,7 +266,7 @@ html {
   }
 }
 
-[data-mode="reel"] [data-part="timeline-slider"] {
+:is([data-mode="reel"], [data-mode="pagewheel"]) [data-part="timeline-slider"] {
   position: absolute;
   width: 1px;
   height: 1px;

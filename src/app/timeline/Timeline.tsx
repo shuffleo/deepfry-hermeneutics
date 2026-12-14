@@ -9,6 +9,7 @@ import type { Settings } from "@/settings/registry"
 import { settingsStore, useSettings } from "@/settings/store"
 import { useEditor, usePlayhead } from "../context"
 import type { LayoutClass } from "../useLayoutClass"
+import { PageWheel } from "./PageWheel"
 import { Reel } from "./Reel"
 import { Skimmer } from "./Skimmer"
 import { Strip } from "./Strip"
@@ -17,8 +18,8 @@ import "./scrub.css"
 // One frame is 1000 on the Slider, so the value is the frame axis in thousandths.
 const FRAME = 1000
 
-// One Slider is the timeline's control in both modes: the strip is its track, and the reel sits beside it while
-// the Slider stays visually hidden for keys and screen readers. The Slider only shows the playhead: every change
+// One Slider is the timeline's control in every mode: the strip is its track, and the reel or the page wheel sits
+// beside it while the Slider stays visually hidden for keys and screen readers. The Slider only shows the playhead: every change
 // it would make is canceled and sent to the player instead, which settles and reports the value back.
 export function Timeline() {
   const { manifest, timeline, arrangement, player } = useEditor()
@@ -78,6 +79,7 @@ export function Timeline() {
         </SliderControl>
       </Slider>
       {mode === "reel" && <Reel scrub={scrub} />}
+      {mode === "pagewheel" && <PageWheel />}
     </div>
   )
 }
