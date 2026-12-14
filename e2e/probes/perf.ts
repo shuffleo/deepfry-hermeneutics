@@ -21,6 +21,16 @@ export type PlayResult = {
   dropped: number
 }
 
+// One live scrub in the scrub scenario: a drag at one speed or a hover sweep.
+export type DragRun = { inputs: number; p95DelayMs: number; fps: number; thumbShare: number; blank: number }
+
+// What the probe page prints for one scrub scenario: tap-scrub, drag-scrub and settle.
+export type ScrubResult = {
+  tap: { taps: number; firstFrameP95Ms: number; minFps: number; maxHoldMs: number; late: number; offTarget: number; pass: boolean }
+  drag: { slow: DragRun; fast: DragRun; skim: DragRun; pass: boolean }
+  settle: { dragMs: number; wheelIdleMs: number; wheelMs: number; pass: boolean }
+}
+
 // The 4x CPU throttle and the 10 Mbps, 100 ms network of the touch-throttled project.
 export async function throttle(cdp: CDPSession) {
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 })
@@ -28,7 +38,7 @@ export async function throttle(cdp: CDPSession) {
 }
 
 // Runs one scenario on the probe page. Chromium adds the JS heap from CDP, sampled every 2 s.
-export async function runProbe(page: Page, scenario: string, o: { throttle: boolean }) {
+export async function runProbe<Result = PlayResult>(page: Page, scenario: string, o: { throttle: boolean }) {
   const chromium = page.context().browser()?.browserType().name() === "chromium"
   const cdp = chromium ? await page.context().newCDPSession(page) : null
   if (cdp && o.throttle) await throttle(cdp)
@@ -49,7 +59,7 @@ export async function runProbe(page: Page, scenario: string, o: { throttle: bool
     if (timer) clearInterval(timer)
   }
   const result = await page.evaluate(() => window.__probe!.result as { touchPoints: number; scenarios: Record<string, unknown> })
-  const play = result.scenarios[scenario] as PlayResult & { error?: string }
+  const play = result.scenarios[scenario] as Result & { error?: string }
   if (play.error) throw new Error(`${scenario}: ${play.error}`)
   return { scenario, touch: result.touchPoints > 0, play, heapMb: heap.length ? Math.round(Math.max(...heap) / 2 ** 20) : null }
 }
