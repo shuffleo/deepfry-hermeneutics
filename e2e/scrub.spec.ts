@@ -50,9 +50,10 @@ test.describe("@scrub", () => {
     const touch = !!info.project.use.hasTouch
     const e = engine(page)
     const t = timeline(page)
-    // With skim off, a click on the strip fast-scrubs, as a tap on a reel tile does.
+    // With skim off, a click on the strip fast-scrubs, as a tap on a reel tile does. The race to 37 is stretched from
+    // 560 ms to 2 s, so even software Firefox beside another worker presents ten or more frames on the way.
     if (touch) await open()
-    else await settings({ "skim.enabled": false, "dev.paneOpen": false })
+    else await settings({ "skim.enabled": false, "dev.paneOpen": false, "scrub.tapPerFrameMs": 50, "scrub.tapMaxMs": 2000 })
     await e.ready()
     const { tl, rounds } = await timelineOf(page, media)
     await e.reset()
@@ -69,13 +70,12 @@ test.describe("@scrub", () => {
     if (touch) expect(await t.reelAxis(), "the reel lands with the frame under its playhead").toBeCloseTo(target - 1, 1)
 
     test.skip(browserName === "webkit", "software WebKit draws about one frame a second, too few to count the frames between")
-    // How many frames the race shows depends on the frame rate, which the tap-scrub perf predicate measures; software
-    // Firefox on CI shows a handful in its 560 ms. Here the stage only has to move forward through frames between, where
-    // a cut would show none.
+    // The frame rate at the default timing is the tap-scrub perf predicate's to judge. Here the stage only has to move
+    // forward through frames between, where a cut would show none.
     const shown = (await e.presented()).map((f) => f.shown)
     expect(shown, "the race only moves forward").toEqual([...shown].sort((a, b) => a - b))
     const between = new Set(shown.map((at) => anchorAt(tl, at).round).filter((r) => r > 1 && r < target))
-    expect(between.size, "rounds the stage passed through on the way").toBeGreaterThanOrEqual(2)
+    expect(between.size, "rounds the stage passed through on the way").toBeGreaterThanOrEqual(3)
   })
 
   test("the Slider's keys fast-scrub to the frame they step to", async ({ page, open, media, browserName }) => {
