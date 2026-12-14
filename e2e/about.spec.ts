@@ -4,6 +4,7 @@ import { devices } from "@playwright/test"
 import { readChunkReport, staticClosure } from "../vite-plugins/chunk-report"
 import { aboutDialog, aboutKey, aboutProjects, DEFAULTS, ENDS, gsapTime, isSettledOpen, largestGsapStep, press, recordFrames, touches, untransformed, waitSettledOpen, warmAbout } from "./about-motion"
 import { expect, test } from "./fixtures"
+import { panel } from "./probes/panel"
 
 const ROOT = path.resolve(import.meta.dirname, "..")
 
@@ -96,12 +97,13 @@ test.describe("@about", () => {
     await expect(aboutDialog(page).getByRole("button", { name: "Close" })).toBeInViewport()
   })
 
-  test("in the short layout the key ends the transport row and opens it", async ({ page, open }, info) => {
-    test.skip(info.project.name !== "iphone-16", "the short layout is the phone in landscape")
+  // L1: a landscape phone is wide enough for the split arrangement, so ABOUT sits in the panel card's toolbar.
+  test("in landscape the phone splits, and the ABOUT key in the panel's toolbar opens it", async ({ page, open }, info) => {
+    test.skip(info.project.name !== "iphone-16", "the phone in landscape")
     await page.setViewportSize(devices["iPhone 16 landscape"].viewport)
     await open()
-    await expect(page.locator('[data-layout="short"]')).toBeVisible()
-    const key = page.locator('[data-region="transport"]').getByRole("button", { name: "About" })
+    await expect(page.locator('[data-layout="split"][data-device="phone"]')).toBeVisible()
+    const key = panel(page).card.getByRole("button", { name: "About" })
     await press(key, info)
     await expect(aboutDialog(page)).toBeVisible()
     await page.keyboard.press("Escape")

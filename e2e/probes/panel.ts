@@ -47,6 +47,9 @@ export async function showPanel(page: Page) {
 export const key = (page: Page, name: "Loupe" | "Bbox" | "About" | "Play" | "Developer mode"): Locator =>
   page.getByRole("button", { name, exact: true })
 
+// A tap on a touch screen, a click otherwise.
+export const press = (target: Locator, info: TestInfo) => (info.project.use.hasTouch ? target.tap() : target.click())
+
 // The page wheel, which names the frame on screen now that the LCD is gone.
 export const wheel = (page: Page) => page.getByRole("slider", { name: "Frames" })
 
@@ -67,20 +70,4 @@ export async function withNotes(page: Page, change: (notes: ManifestNote[]) => M
     const json = await response.json()
     await route.fulfill({ response, json: { ...json, notes: change(json.notes) } })
   })
-}
-
-// The inspector's parts, from before the panel replaced it.
-export function inspector(page: Page) {
-  const region = page.getByRole("region", { name: "Inspector" })
-  return {
-    region,
-    tab: (name: "Notes" | "Stats") => region.getByRole("tab", { name }),
-    noteRow: (id: string) => page.locator(`[data-part="note-row"][data-note="${id}"]`),
-    currentNote: () => page.locator('[data-part="note-row"][aria-current="true"]'),
-    statRow: (label: string) => page.locator(`[data-part="stat-row"][data-label="${label}"]`),
-    card: page.locator('[data-part="phone-card"]'),
-    sheet: page.locator('[data-part="vaul-sheet"]'),
-    drawer: page.locator('[data-part="list-drawer"]'),
-    boxes: page.locator('[data-part="boxes"]'),
-  }
 }
