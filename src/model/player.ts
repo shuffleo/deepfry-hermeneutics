@@ -1,7 +1,7 @@
 import { axisOf } from "./anchor.ts"
 import { cubicBezier, type Ease } from "./ease.ts"
 import type { Dir } from "./hold.ts"
-import { anchorAt, nearestFrame, nextFrame, prevFrame, scrubDuration, startOf, type Timeline } from "./timeline.ts"
+import { anchorAt, msOf, nearestFrame, nextFrame, prevFrame, scrubDuration, startOf, type Timeline } from "./timeline.ts"
 import { ms, type Ms, type Round } from "./types.ts"
 import { unreachable } from "./unreachable.ts"
 
@@ -21,7 +21,8 @@ export type PlayerEvent =
   | { type: "PLAY"; at?: Ms; now: number }
   | { type: "PAUSE"; now: number }
   | { type: "TICK"; now: number }
-  | { type: "TAP"; to: Round; now: number }
+  // pos lands between frames, as a note stamped R07+0.50 asks.
+  | { type: "TAP"; to: Round; pos?: number; now: number }
   // A click while skimming: the playhead takes the skim position and settles on the nearest frame.
   | { type: "SEEK"; at: Ms; now: number }
   | { type: "SCRUB_START"; via: "drag" | "wheel" | "reel"; now: number }
@@ -127,9 +128,12 @@ export function player(s: PlayerState, e: PlayerEvent, ctx: PlayerContext): Play
       }
     case "TICK":
       return tick(s, e.now, ctx)
-    case "TAP":
-      if (cfg.reducedMotion) return land(startOf(tl, e.to), resumes(s, cfg) && startOf(tl, e.to) < tl.total, e.now)
-      return settle(s, e.now, startOf(tl, e.to), scrubDuration(cfg, axisAt(tl, positionOf(s, e.now, ctx)), e.to - 1), ctx)
+    case "TAP": {
+      const to = { round: e.to, pos: e.pos ?? 0 }
+      const at = msOf(tl, to)
+      if (cfg.reducedMotion) return land(at, resumes(s, cfg) && at < tl.total, e.now)
+      return settle(s, e.now, at, scrubDuration(cfg, axisAt(tl, positionOf(s, e.now, ctx)), axisOf(to)), ctx)
+    }
     case "SEEK": {
       const at = clamp(tl, e.at)
       return settle({ tag: "paused", at }, e.now, startOf(tl, nearestFrame(tl, at)), cfg.settleMs, ctx, resumes(s, cfg))
