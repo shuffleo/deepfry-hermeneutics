@@ -35,7 +35,8 @@ test.describe("@settings", () => {
     await pane.getByLabel("Settings file").fill(text)
     await pane.getByRole("button", { name: "Apply" }).click()
     await expect.poll(() => themeL(page)).toBe(SAVED)
-    await expect(pane.getByRole("status")).toContainText(paneLabel(registry[KEY]))
+    // The settings' status, not the findings' one above it.
+    await expect(pane.locator("[data-pane-body] > [role=status]")).toContainText(paneLabel(registry[KEY]))
 
     await page.reload()
     await expect.poll(() => themeL(page)).toBe(SAVED)

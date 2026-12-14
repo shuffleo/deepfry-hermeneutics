@@ -105,10 +105,12 @@ test.describe("@annotate", () => {
     await expect(a.record).toHaveAttribute("aria-keyshortcuts", "N")
     await expect.poll(() => a.entrance.evaluate((el) => getComputedStyle(el).opacity + " " + getComputedStyle(el).scale)).toBe("1 1")
     // Figma's 48 px round key at the start of the panel's toolbar row.
-    const box = (await a.record.boundingBox())!
-    expect([box.width, box.height]).toEqual([48, 48])
-    const toolbar = (await page.locator('[data-part="panel-card"] [data-part="toolbar"]').boundingBox())!
-    expect(box.x - toolbar.x).toBeLessThan(40)
+    // Read in one frame: the cards may still be sliding aside for the pane, carrying both.
+    const [box, toolbar] = await page.evaluate(() =>
+      ['[data-part="record"]', '[data-part="panel-card"] [data-part="toolbar"]'].map((s) => document.querySelector(s)!.getBoundingClientRect().toJSON() as DOMRect),
+    )
+    expect([box!.width, box!.height]).toEqual([48, 48])
+    expect(box!.x - toolbar!.x).toBeLessThan(40)
     await key.click()
     await expect(a.record).toBeHidden()
   })
