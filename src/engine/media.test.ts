@@ -124,4 +124,44 @@ describe("the media store", () => {
     expect(closed.length).toBe(51)
     expect(store.decodedBytes()).toBe(0)
   })
+
+  describe("a fetch that fails", () => {
+    const failing = () => {
+      const error = vi.spyOn(console, "error").mockImplementation(() => {})
+      const fetch = (url: string) => (url.includes("/thumb/") ? Promise.reject(new TypeError("NetworkError")) : new Promise<Blob>(() => {}))
+      const decode = async (): Promise<Bitmap> => ({ width: 1, height: 1, close() {} })
+      const store = createMediaStore({ manifest: hkManifest, tier: "mid", fetch, decode, concurrency: 1 })
+      return { store, error }
+    }
+
+    it("is reported a second later, since Firefox fails every running fetch as a reload begins and the page then goes", async () => {
+      vi.useFakeTimers()
+      try {
+        const { store, error } = failing()
+        store.start()
+        await vi.advanceTimersByTimeAsync(999)
+        expect(error).not.toHaveBeenCalled()
+        await vi.advanceTimersByTimeAsync(1)
+        expect(error).toHaveBeenCalledWith(expect.stringContaining("did not load"), expect.any(TypeError))
+      } finally {
+        vi.useRealTimers()
+        vi.restoreAllMocks()
+      }
+    })
+
+    it("is not reported once the store is disposed", async () => {
+      vi.useFakeTimers()
+      try {
+        const { store, error } = failing()
+        store.start()
+        await vi.advanceTimersByTimeAsync(500)
+        store.dispose()
+        await vi.advanceTimersByTimeAsync(1000)
+        expect(error).not.toHaveBeenCalled()
+      } finally {
+        vi.useRealTimers()
+        vi.restoreAllMocks()
+      }
+    })
+  })
 })
