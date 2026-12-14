@@ -33,8 +33,8 @@ test.describe("@pagewheel", () => {
     const filmstrip = await measure(page)
     expect(filmstrip.timeline, "without the flag the URL changes nothing").not.toBe("pagewheel")
 
-    // Leaving the page aborts the stills still loading, and the loader reports each one, so the image view's thumb and
-    // still for every frame arrive first.
+    // WebKit fails the thumbs still decoding as the page leaves, and the media store reports each one at once, so the
+    // image view's thumb and still for every frame arrive first.
     const { rounds } = await timelineOf(page, media)
     const frames = () => page.evaluate(() => new Set(performance.getEntriesByType("resource").map((r) => r.name).filter((n) => n.includes("/frames/"))).size)
     await expect.poll(frames, { timeout: 60_000 }).toBeGreaterThanOrEqual(2 * rounds)
