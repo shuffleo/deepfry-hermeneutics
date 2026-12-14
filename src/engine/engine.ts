@@ -1,27 +1,40 @@
-import { player, positionOf, type PlayerEvent, type PlayerState } from "@/model/player"
+import { isRunning, player, positionOf, type PlayerEvent, type PlayerState } from "@/model/player"
+import { skim, type Skim, type SkimEvent } from "@/model/skim"
 import { buildTimeline } from "@/model/timeline"
 import type { ViewManifest } from "@/model/types"
 import { settingsStore, type SettingsStore } from "@/settings/store"
 import { rafClock, type Clock } from "./clock"
-import { playerConfig } from "./config"
+import { playerConfig, skimConfig } from "./config"
 import type { Player, PlayerInput, PlayerSnapshot, TransportEvent } from "./player"
 import type { EngineMetrics, EngineProbe } from "./probe"
 import { mountStage, type MountedStage } from "./stage/stage"
 import { transportEvents } from "./transport"
 
-export type PlayerOptions = { clock?: Clock; settings?: SettingsStore }
+export type PlayerOptions = { clock?: Clock; settings?: SettingsStore; reducedMotion?: () => boolean }
 
 const metricsOf = new WeakMap<Player, () => EngineMetrics | null>()
 
-export function createPlayer(manifest: ViewManifest, { clock = rafClock, settings = settingsStore() }: PlayerOptions = {}): Player {
+let reducedQuery: MediaQueryList | null | undefined
+const prefersReducedMotion = () => {
+  reducedQuery ??= typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null
+  return !!reducedQuery?.matches
+}
+
+export function createPlayer(
+  manifest: ViewManifest,
+  { clock = rafClock, settings = settingsStore(), reducedMotion = prefersReducedMotion }: PlayerOptions = {},
+): Player {
   const tl = buildTimeline(manifest.transitions)
-  let cfg = playerConfig(settings.get())
-  const ctx = () => ({ tl, cfg })
-  settings.subscribe(() => {
-    cfg = playerConfig(settings.get())
-  })
+  let made = { values: settings.get(), reduced: reducedMotion(), ctx: { tl, cfg: playerConfig(settings.get(), reducedMotion()) } }
+  const ctx = () => {
+    const values = settings.get()
+    const reduced = reducedMotion()
+    if (values !== made.values || reduced !== made.reduced) made = { values, reduced, ctx: { tl, cfg: playerConfig(values, reduced) } }
+    return made.ctx
+  }
 
   let state: PlayerState = player({ tag: "loading" }, { type: "READY" }, ctx())
+  let skimmed: Skim = { tag: "off" }
   let snap: PlayerSnapshot = { state, at: positionOf(state, clock.now(), ctx()) }
   let snapNow = clock.now()
   const listeners = new Set<() => void>()
@@ -37,35 +50,56 @@ export function createPlayer(manifest: ViewManifest, { clock = rafClock, setting
     cancelFrame?.()
     cancelFrame = null
   }
+  const wanted = () => moving() || skimmed.tag === "leaving"
+
+  const publish = (now: number) => {
+    const at = positionOf(state, now, ctx())
+    const shown = skimmed.tag === "off" ? undefined : skimmed
+    if (state === snap.state && at === snap.at && shown === snap.skim) return
+    snap = shown ? { state, at, skim: shown } : { state, at }
+    snapNow = now
+    for (const fn of listeners) fn()
+  }
 
   const commit = (next: PlayerState, now: number) => {
     const prev = state
     state = next
-    const at = positionOf(next, now, ctx())
-    if (next !== snap.state || at !== snap.at) {
-      snap = { state: next, at }
-      snapNow = now
-      for (const fn of listeners) fn()
-    }
+    publish(now)
     stage?.sync()
-    for (const e of transportEvents(prev, next, at, tl)) for (const fn of transports) fn(e)
-    if (moving() || stage) schedule()
+    for (const e of transportEvents(prev, next, snap.at, tl)) for (const fn of transports) fn(e)
+    if (wanted() || stage) schedule()
     else unschedule()
+  }
+
+  const skimTo = (e: SkimEvent, now: number) => {
+    skimmed = skim(skimmed, e, skimConfig(settings.get(), reducedMotion()), isRunning(state))
+    publish(now)
+    if (wanted() || stage) schedule()
   }
 
   // One frame: the clock ticks, then the stage draws what the tick reached.
   const onFrame = (now: number) => {
     cancelFrame = null
     if (moving()) commit(player(state, { type: "TICK", now }, ctx()), now)
+    if (skimmed.tag === "leaving") skimTo({ type: "TICK", now }, now)
     stage?.draw(now)
-    if (moving() || stage?.busy()) schedule()
+    if (wanted() || stage?.busy()) schedule()
     else unschedule()
   }
 
   const send = (input: PlayerInput) => {
     const now = clock.now()
-    if (input.type === "TAP") stage?.tapped(input.to)
-    commit(player(state, { ...input, now } as PlayerEvent, ctx()), now)
+    if (input.type === "SKIM") return skimTo({ type: "MOVE", at: input.at }, now)
+    if (input.type === "SKIM_LEAVE") return skimTo({ type: "LEAVE", now }, now)
+    let event = { ...input, now } as PlayerEvent
+    // Space while skimming plays from the skimmer. Every input but a pause takes the stage back from a skim.
+    if (event.type === "PLAY" && event.at === undefined && skimmed.tag === "on") event = { ...event, at: skimmed.at }
+    if (event.type !== "PAUSE" && skimmed.tag !== "off") skimmed = { tag: "off" }
+    if (event.type === "TAP") {
+      stage?.tapped(event.to)
+      if (reducedMotion()) stage?.crossfade(settings.get()["a11y.reducedFadeMs"])
+    }
+    commit(player(state, event, ctx()), now)
   }
 
   const onTransport = (fn: (e: TransportEvent) => void) => {

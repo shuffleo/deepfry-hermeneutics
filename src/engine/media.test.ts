@@ -78,13 +78,24 @@ describe("the media store", () => {
     expect(onChange).toHaveBeenCalled()
   })
 
-  it("hands over a clip's bytes once fetched, moving a clip asked for early to the front", async () => {
+  it("keeps handing out a frame's thumb after its stage still decodes, for a scrub too fast for stills", async () => {
+    const { store } = setup()
+    store.setWindow([round(3)])
+    store.start()
+    await settle()
+    expect(store.still(round(3))?.tier).toBe("stage")
+    expect(store.thumb(round(3))).toMatchObject({ tier: "thumb", bitmap: { width: SIZE.thumb[0] } })
+  })
+
+  it("hands over a clip's bytes once fetched, moving a clip asked for early ahead of all but the thumbs", async () => {
     const { store, fetched } = setup(videoManifest)
     const blob = store.clip(37)
     store.start()
     expect(await (await blob)!.text()).toBe("/media/clips/38.mp4")
     const f38 = hkManifest.frames[37]!.F_Src
-    expect(fetched.slice(0, 3)).toEqual([`/media/${f38.thumb}`, `/media/${f38.mid}`, "/media/clips/38.mp4"])
+    expect(fetched.slice(0, 2)).toEqual([`/media/${f38.thumb}`, `/media/${f38.mid}`])
+    expect(fetched.slice(2, 51).every((url) => url.includes("/thumb/"))).toBe(true)
+    expect(fetched[51]).toBe("/media/clips/38.mp4")
   })
 
   it("fetches clips no further than the range ahead of the playhead, and moves on as the playhead does", async () => {
@@ -112,5 +123,45 @@ describe("the media store", () => {
     store.dispose()
     expect(closed.length).toBe(51)
     expect(store.decodedBytes()).toBe(0)
+  })
+
+  describe("a fetch that fails", () => {
+    const failing = () => {
+      const error = vi.spyOn(console, "error").mockImplementation(() => {})
+      const fetch = (url: string) => (url.includes("/thumb/") ? Promise.reject(new TypeError("NetworkError")) : new Promise<Blob>(() => {}))
+      const decode = async (): Promise<Bitmap> => ({ width: 1, height: 1, close() {} })
+      const store = createMediaStore({ manifest: hkManifest, tier: "mid", fetch, decode, concurrency: 1 })
+      return { store, error }
+    }
+
+    it("is reported a second later, since Firefox fails every running fetch as a reload begins and the page then goes", async () => {
+      vi.useFakeTimers()
+      try {
+        const { store, error } = failing()
+        store.start()
+        await vi.advanceTimersByTimeAsync(999)
+        expect(error).not.toHaveBeenCalled()
+        await vi.advanceTimersByTimeAsync(1)
+        expect(error).toHaveBeenCalledWith(expect.stringContaining("did not load"), expect.any(TypeError))
+      } finally {
+        vi.useRealTimers()
+        vi.restoreAllMocks()
+      }
+    })
+
+    it("is not reported once the store is disposed", async () => {
+      vi.useFakeTimers()
+      try {
+        const { store, error } = failing()
+        store.start()
+        await vi.advanceTimersByTimeAsync(500)
+        store.dispose()
+        await vi.advanceTimersByTimeAsync(1000)
+        expect(error).not.toHaveBeenCalled()
+      } finally {
+        vi.useRealTimers()
+        vi.restoreAllMocks()
+      }
+    })
   })
 })

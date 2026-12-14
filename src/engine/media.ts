@@ -24,10 +24,16 @@ export type MediaStore<B extends Bitmap = Bitmap> = {
   jump(round: Round): void
   // The sharpest decoded picture of a frame: its stage-tier still, else its thumb.
   still(round: Round): Picture<B> | null
+  // Its thumb alone, which stands in while a scrub crosses frames faster than stills can follow (TL15).
+  thumb(round: Round): Picture<B> | null
   clip(transition: number): Promise<Blob | undefined>
   decodedBytes(): number
   dispose(): void
 }
+
+// Firefox fails every running fetch as a reload or navigation begins, before pagehide. The page that leaves takes the
+// pending report with it, so only a fetch that failed on a page that stayed is reported.
+const FAILURE_REPORT_MS = 1000
 
 export function createMediaStore<B extends Bitmap>(o: Options<B>): MediaStore<B> {
   const { manifest } = o
@@ -113,7 +119,9 @@ export function createMediaStore<B extends Bitmap>(o: Options<B>): MediaStore<B>
           },
           (e: unknown) => {
             if (need.kind === "clip") clipsPending.delete(need.round)
-            if (!disposed) console.error(`media: ${need.url} did not load`, e)
+            setTimeout(() => {
+              if (!disposed) console.error(`media: ${need.url} did not load`, e)
+            }, FAILURE_REPORT_MS)
           },
         )
         .finally(() => {
@@ -128,6 +136,11 @@ export function createMediaStore<B extends Bitmap>(o: Options<B>): MediaStore<B>
     if (i === -1) return false
     queue.push(deferred.splice(i, 1)[0]!)
     return true
+  }
+
+  const thumbOf = (r: Round): Picture<B> | null => {
+    const thumb = thumbs.get(r)
+    return thumb ? { bitmap: thumb, tier: "thumb" } : null
   }
 
   return {
@@ -158,9 +171,9 @@ export function createMediaStore<B extends Bitmap>(o: Options<B>): MediaStore<B>
     still(round) {
       const sharp = stage.get(round)
       if (sharp) return { bitmap: sharp, tier: "stage" }
-      const thumb = thumbs.get(round)
-      return thumb ? { bitmap: thumb, tier: "thumb" } : null
+      return thumbOf(round)
     },
+    thumb: thumbOf,
     clip(transition) {
       const t = manifest.transitions[transition]
       if (!t?.T_Clip || disposed) return Promise.resolve(undefined)

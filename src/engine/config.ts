@@ -1,7 +1,8 @@
 import type { PlayerConfig } from "@/model/player"
+import type { SkimConfig } from "@/model/skim"
 import type { Settings } from "@/settings/registry"
 
-export function playerConfig(s: Readonly<Settings>): PlayerConfig {
+export function playerConfig(s: Readonly<Settings>, reducedMotion = false): PlayerConfig {
   return {
     tapBaseMs: s["scrub.tapBaseMs"],
     tapPerFrameMs: s["scrub.tapPerFrameMs"],
@@ -14,5 +15,15 @@ export function playerConfig(s: Readonly<Settings>): PlayerConfig {
     maxRate: s["shuttle.maxRate"],
     rampMs: s["shuttle.rampMs"],
     release: s["shuttle.release"],
+    reducedMotion,
+  }
+}
+
+export function skimConfig(s: Readonly<Settings>, reducedMotion = false): SkimConfig {
+  return {
+    enabled: s["skim.enabled"],
+    leave: reducedMotion ? "cut" : s["skim.leave"],
+    leaveMs: s["skim.leaveMs"],
+    whilePlaying: s["skim.whilePlaying"],
   }
 }
