@@ -7,7 +7,7 @@ Measured on a 4-core, 15 GB Linux VM against `pnpm preview` with Playwright 1.66
 | Step | Result |
 | --- | --- |
 | `tsc -b` | clean |
-| Vitest | 262 tests in 32 files pass |
+| Vitest | 264 tests in 32 files pass |
 | `pnpm size` | 67.7 KB initial JS (limit 120 KB), 34.5 KB editor CSS (limit 60 KB) |
 | Playwright, all 10 projects, 2 workers, at 19f9ce2 | 349 passed, 121 skipped, 0 failed in 23.6 min |
 | Playwright after the TL15 fix: `@engine`, `@play`, `@scrub`, `@skim`, `@reel` on desktop Chromium and WebKit | 68 passed, 20 skipped, 0 failed in 8.5 min |
@@ -56,6 +56,8 @@ This PR's skips are tests that do not apply to a project:
 **A settle waited behind clips, and jumped clips starved the thumbs.** On touch-throttled video, the probe's wheel settle timed out: only a tap moved its frame's still to the front of the queue, so a still reached by a drag, wheel or reel waited behind clips. Now every settle that is not on its still jumps it, as a tap does. That showed the second fault: each jump also moved its clip ahead of the thumbs still waiting, so 17 of 50 thumbs had arrived by the first tap, and a fast scrub had nothing to stand in. The throttled fast drag drew 29 blank frames and the skim sweep 31, and one tap held a frame 3.95 s. Every scrub falls back on thumbs, and they are tiny, so a jumped clip now waits behind the thumbs still waiting. The target's thumb and still still go first. Blank frames fell to 0 and the longest tap hold to 0.37 s. This changes pr-04's jump order, and its test with it.
 
 **The probe measured the wrong things in four places.** The sweeps timed the jump from the last tap to their start as fast motion, which put thumbs into 3 to 6% of a slow drag. They now rest on the start first, as a real drag starts under the pointer. In reel mode the wheel went to the hidden Slider, which still carries `data-part="strip"`, so it never moved; the probe now wheels the reel. The wheel started on frame 50, where every step clamps, so the still was already there; it now starts on frame 20. The tap result now lists each run, so a miss shows which tap held.
+
+**A Firefox reload logged every running fetch as a failure.** CI at 2a18be6 retried `@devmode` on desktop Firefox in video mode, because the console showed "media: …/clips/49-50.mp4 did not load". That test reloads the page while desktop clips are still downloading. Firefox fails every running fetch right after `beforeunload`, before `pagehide`, and pr-04's build does the same. A `beforeunload` listener would keep the page out of Firefox's back-forward cache, so the store now reports a failed fetch a second later; a page that leaves takes the report with it. With clips held open across a reload, Firefox logs nothing now, and clips that fail on a page that stays are still reported in all three browsers.
 
 **The reel drifted off the playhead in slow WebKit.** In software WebKit, frames arrived more than `scrub.idleMs` apart during a coast, so the idle timer fired mid-coast and the player took the reel back and settled. The rest of the coast then moved the reel while the playhead stayed where it settled. Now a scroll the player did not write takes the reel back for the user, and the settle runs again once the scroll idles. A resize that clamps the scroll puts the reel back on the playhead instead. On a phone the settle's write normally stops the momentum, so this guards a path rather than fixing one seen there.
 
