@@ -23,11 +23,15 @@ async function expectedBoxes(page: Page, manifest: ViewManifest, r: number) {
     })
 }
 
+// Each drawn rect's geometry on the page, stroke aside: its box in the SVG's px units, offset by the SVG's position.
 async function drawnBoxes(page: Page) {
-  const rects = page.locator('[data-part="boxes"] [data-part="box"]')
-  const out = []
-  for (const r of await rects.all()) out.push((await r.boundingBox())!)
-  return out
+  return page.locator('[data-part="boxes"] [data-part="box"]').evaluateAll((rects) =>
+    rects.map((rect) => {
+      const svg = (rect as SVGGraphicsElement).ownerSVGElement!.getBoundingClientRect()
+      const b = (rect as SVGGraphicsElement).getBBox()
+      return { x: svg.x + b.x, y: svg.y + b.y, width: b.width, height: b.height }
+    }),
+  )
 }
 
 function expectWithin(drawn: { x: number; y: number; width: number; height: number }[], want: typeof drawn, what: string) {

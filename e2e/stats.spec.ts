@@ -44,7 +44,7 @@ test.describe("@stats", () => {
 
 // seam while the counts tween: every count changes at each frame, so each join tweens the bars.
 test.describe("@perf", () => {
-  test("seam holds while the counts tween during play", async ({ page, open, media }, info) => {
+  test("seam holds while the counts tween during play", async ({ page, open }, info) => {
     const project = info.project.name.split(":")[0]!
     test.skip(!PERF_PROJECTS.includes(project), "perf runs on the perf projects")
     test.setTimeout(120_000)

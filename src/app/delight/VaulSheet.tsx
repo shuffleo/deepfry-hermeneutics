@@ -1,0 +1,64 @@
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react"
+import { Drawer } from "vaul"
+import { useSetting } from "@/settings/store"
+import { Icon } from "../icons/Icon"
+import { PanelList, type Panel } from "../inspector/panels"
+import "./vaul-sheet.css"
+
+// DL3: Vaul's sheet for a phone's full list, opening at its half point and dragging to full. It is not modal, so the
+// stage stays live above it at the half point; at full a backdrop covers the rest and a tap on it closes the sheet.
+// The sheet renders into the hardware root, which is the window's size, so it takes the kit's colors and fonts.
+export default function VaulSheet({ panel, open, onOpenChange }: { panel: Panel; open: boolean; onOpenChange: (open: boolean) => void }) {
+  const half = useSetting("delight.vaulHalf") / 100
+  const full = useSetting("delight.vaulFull") / 100
+  const [snap, setSnap] = useState<number | string | null>(half)
+  const [root, setRoot] = useState<HTMLElement | null>(null)
+  const anchor = useRef<HTMLSpanElement>(null)
+
+  useLayoutEffect(() => setRoot(anchor.current?.closest<HTMLElement>('[data-skin="hardware"]') ?? null), [])
+  useEffect(() => {
+    if (open) setSnap(half)
+  }, [open, half])
+
+  return (
+    <>
+      <span hidden ref={anchor} />
+      {root && (
+        <Drawer.Root
+          open={open}
+          onOpenChange={onOpenChange}
+          snapPoints={[half, full]}
+          activeSnapPoint={snap}
+          setActiveSnapPoint={setSnap}
+          modal={false}
+          noBodyStyles
+          container={root}
+        >
+          <Drawer.Portal>
+            {open && snap === full && <div data-part="sheet-backdrop" aria-hidden onClick={() => onOpenChange(false)} />}
+            <Drawer.Content
+              data-part="vaul-sheet"
+              aria-describedby={undefined}
+              style={{ "--sheet-full": full } as CSSProperties}
+              // Esc closes the sheet and stops there, so it doesn't also clear the inspection.
+              onEscapeKeyDown={(e) => e.stopPropagation()}
+            >
+              <div data-part="sheet-body">
+                <Drawer.Handle />
+                <header data-part="sheet-head">
+                  <Drawer.Title data-kit="dialog-title">{panel.label}</Drawer.Title>
+                  <Drawer.Close data-kit="button" data-tone="secondary" data-size="icon" aria-label="Close">
+                    <Icon name="close" />
+                  </Drawer.Close>
+                </header>
+                <div data-part="sheet-list">
+                  <PanelList panel={panel} />
+                </div>
+              </div>
+            </Drawer.Content>
+          </Drawer.Portal>
+        </Drawer.Root>
+      )}
+    </>
+  )
+}
