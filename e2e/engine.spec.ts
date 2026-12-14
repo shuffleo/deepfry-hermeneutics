@@ -106,7 +106,7 @@ test.describe("@engine", () => {
     test.setTimeout(300_000)
     await page.goto("/probe/?rounds=1&auto=1")
     await page.waitForFunction(() => window.__probe?.done, null, { timeout: 280_000, polling: 500 })
-    const json = JSON.parse((await page.locator("pre").textContent())!)
+    const json = JSON.parse((await page.locator("#out").textContent())!)
     const viewport = info.project.use.viewport!
     const orientation = viewport.height >= viewport.width ? "portrait" : "landscape"
     expect(json).toMatchObject({ probe: 1, ua: await page.evaluate(() => navigator.userAgent), reloadedDuringRun: null })
