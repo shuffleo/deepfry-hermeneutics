@@ -4,11 +4,16 @@ The plan is `planning/hk-maxxing-plan-2026-12.md`. Each PR builds one box of its
 
 ## Commands
 
-- `pnpm check` runs everything CI runs: `tsc -b`, Vitest, the build, `pnpm size` and Playwright. It must be green before a push.
+- Run the checks relevant to the change before pushing, e.g. `pnpm test path/to/file.test.ts` or `pnpm e2e path/to/spec.spec.ts --project=desktop-chromium`. Use `pnpm check` for a full local run when needed; it runs TypeScript, Vitest, both builds, the size check and Playwright.
 - `pnpm dev` serves the editor with "Save as defaults" in the pane. `pnpm build && pnpm preview` serves what a Workers preview serves, on port 4173. `pnpm preview:production` builds and serves what `main` deploys, with developer mode compiled out, on port 4174; `@launch` runs against it.
-- `pnpm e2e --project desktop-chromium` runs one Playwright project. `PW_TAGS=@perf` opts into `@perf` (and `@flash`) specs; `PW_SHARD=1/3` shards.
+- `PW_TAGS=@perf pnpm e2e --grep @perf` opts into performance tests. Flash tests opt in separately with `PW_TAGS=@flash`; `PW_SHARD=1/3` selects one shard.
 - `pnpm analysis:setup` builds the two Python environments in `analysis/`; `pnpm analysis` reruns the metrics, RAM++ and Grounding DINO on the stills and rebuilds the manifests. The build fails when a still changed after the analysis ran.
 - `pnpm vendor`, `pnpm icons` and `pnpm fonts` regenerate vendored files from their pinned sources. `pnpm settings:import <file>` lands a settings file exported from the pane.
+
+## CI
+
+- Pull requests run desktop Chromium and iPhone 16 (WebKit). Pushes to `main` and manual runs run all five device projects. Both paths keep the sharded checks, including both builds, bundle size and media verification, plus the separate `@flash` job. `@perf` is opt-in.
+- Record the targeted local checks in the PR. After pushing and opening it, subscribe to GitHub CI on the PR's head branch and to PR events, then end the turn. On notification, read the failed check or review and address it as needed; don't poll for results.
 
 ## Libraries
 
