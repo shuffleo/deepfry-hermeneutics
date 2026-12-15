@@ -12,7 +12,7 @@ export function LabelName({ label }: { label: StatLabel }) {
         </span>
       )}
       {hant && name && " "}
-      {name && <span data-part="label-name">{name}</span>}
+      {name && <span lang="en" data-part="label-name">{name}</span>}
     </>
   )
 }

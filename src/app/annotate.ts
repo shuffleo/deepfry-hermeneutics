@@ -1,4 +1,5 @@
-import { useSyncExternalStore } from "react"
+import { useMemo, useSyncExternalStore } from "react"
+import { isPublicLabel } from "@/model/labels"
 import type { Anchor, Note, StatLabel, ViewManifest } from "@/model/types"
 import { useEditor } from "./context"
 
@@ -39,7 +40,12 @@ export function useAnnotations(): Annotations {
 }
 
 export const useNotes = () => useAnnotations().notes
-export const useLabels = () => useAnnotations().statLabels
+
+// For public display; authoring and persistence read the full annotations.
+export function useLabels() {
+  const { statLabels } = useAnnotations()
+  return useMemo(() => statLabels.filter(isPublicLabel), [statLabels])
+}
 
 // DV6, DV7: the finding open in the list, if any. Record opens a new one at its stamp; a double tap or E opens one in
 // place. Only the dev chunk opens one, so the list loads the editor only then.

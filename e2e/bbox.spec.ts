@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test"
+import names from "../content/label-names.json" with { type: "json" }
 import { FIT, frameToStage } from "../src/model/geometry"
 import { anchorAt, FRAME_TOLERANCE_MS, startOf, type Timeline } from "../src/model/timeline"
 import { round, type StatEvent, type StatLabel, type ViewManifest } from "../src/model/types"
@@ -31,7 +32,7 @@ function shows(s: StatEvent, minConf: number, boxThr: number) {
 }
 
 function shownOn(manifest: ViewManifest, r: number, minConf = DEFAULTS["bbox.minConf"]) {
-  const labels = manifest.statLabels.filter((l) => SHOWS[DEFAULTS["bbox.show"]](l.L_Src))
+  const labels = manifest.statLabels.filter((l) => publicLabel(l) && SHOWS[DEFAULTS["bbox.show"]](l.L_Src))
   return labels.flatMap((label) =>
     manifest.stats
       .filter((s) => s.S_Label === label.L_Id && s.S_At.round === r && s.S_Box && shows(s, minConf, manifest.run.D_BoxThr))
@@ -39,8 +40,10 @@ function shownOn(manifest: ViewManifest, r: number, minConf = DEFAULTS["bbox.min
   )
 }
 
-// ST4, PN3: Leo's curated Traditional name, where analysis supplies one, then the English.
-const named = (l: StatLabel) => (l.L_NameHant ? `${l.L_NameHant} ${l.L_Name}` : l.L_Name)
+const publicLabel = (l: StatLabel) => l.L_Id !== "chinese-chars"
+const displayNames: Record<string, { hant: string; name?: string } | undefined> = names
+const hantOf = (l: StatLabel) => l.L_NameHant ?? displayNames[l.L_Id]?.hant
+const named = (l: StatLabel) => `${hantOf(l)} ${displayNames[l.L_Id]?.name ?? l.L_Name.replace(/^舞獅 /, "")}`
 
 // ST6: "6 boxes on frame 7: 3 …, 2 …, 1 …", counted per label in the labels' order.
 function statusFor(manifest: ViewManifest, r: number, minConf = DEFAULTS["bbox.minConf"]) {
@@ -48,7 +51,7 @@ function statusFor(manifest: ViewManifest, r: number, minConf = DEFAULTS["bbox.m
   if (shown.length === 0) return `No boxes on frame ${r}.`
   const counts = manifest.statLabels.flatMap((l) => {
     const n = shown.filter((s) => s.label.L_Id === l.L_Id).length
-    return n ? [`${n} ${l.L_Name}`] : []
+    return n ? [`${n} ${named(l)}`] : []
   })
   return `${shown.length} ${shown.length === 1 ? "box" : "boxes"} on frame ${r}: ${counts.join(", ")}.`
 }
@@ -148,6 +151,8 @@ test.describe("@bbox", () => {
     await expect(boxes).toHaveAttribute("aria-hidden", "true")
     expectWithin(await drawnBoxes(page), await expectedBoxes(page, manifest, 7), "frame 7")
     await expect(status).toHaveText(statusFor(manifest, 7))
+    expect(manifest.stats.some((s) => s.S_At.round === 7 && s.S_Label === "chinese-chars" && s.S_Box)).toBe(true)
+    await expect(boxes.locator('[data-label="chinese-chars"]')).toHaveCount(0)
     // ST4: each box in its label's color with a chip naming it.
     const rects = boxes.locator('[data-part="box"]')
     for (const rect of await rects.all()) {
@@ -282,7 +287,7 @@ test.describe("@bbox", () => {
       await showPanel(page)
       const p = panel(page)
       await press(p.tab("Counts"), info)
-      const counts = manifest.statLabels.filter((l) => l.L_Src !== "ram")
+      const counts = manifest.statLabels.filter((l) => publicLabel(l) && l.L_Src !== "ram")
       await expect(p.tabPanel.locator('[data-part="readout-value"]')).toHaveText(counts.map((l) => String(shown.filter((s) => s.label.L_Id === l.L_Id).length)))
       expect(counts.map((l) => drawn.filter((id) => id === l.L_Id).length), "COUNTS counts what BBOX draws").toEqual(counts.map((l) => shown.filter((s) => s.label.L_Id === l.L_Id).length))
     })
@@ -455,11 +460,35 @@ test.describe("@bbox", () => {
     }
   })
 
-  // Leo: a label names itself in its curated Hong Kong Traditional name, then in short English, on its chip and in
-  // COUNTS, each once, and the chip meant shows whole on any screen. Analysis supplies L_NameHant on his labels.
+  test("model tags and custom boxes share the same Chinese-first chip and status format", async ({ page, settings, browserName }, info) => {
+    const manifest = await manifestOf(page, VIEW)
+    await settings({ "bbox.minConf": 0.36 }, { tools: false })
+    await engine(page).ready()
+    await goTo(page, timelineFor(manifest), 23, browserName)
+    await press(key(page, "Bbox"), info)
+
+    const boxes = panel(page).boxes
+    for (const [id, hant, name] of [
+      ["neon-sign", "霓虹燈招牌", "neon sign"],
+      ["lion-dance", "舞獅", "Lion dance"],
+      ["tag:person", "路人", "person"],
+      ["tag:building", "大廈", "building"],
+    ]) {
+      const box = boxes.locator(`[data-part="box"][data-label="${id}"]`).first()
+      await expect(box).toBeVisible()
+      const chip = boxes.locator(`[data-part="chip"][data-i="${await box.getAttribute("data-i")}"]`)
+      await expect(chip).toHaveText(`${hant} ${name}`)
+      await expect(chip.locator('[lang="zh-Hant-HK"]')).toHaveText(hant)
+      await expect(chip.locator('[lang="en"]')).toHaveText(name)
+      await expect(page.locator('[data-part="box-layer"] [role="status"]')).toContainText(`${hant} ${name}`)
+    }
+    await expect(boxes.locator('[data-label="chinese-chars"]')).toHaveCount(0)
+  })
+
+  // The same names appear once on the chips and in COUNTS, and the active chip shows whole on any screen.
   test("labels show their Traditional Chinese then their English once, whole on the chip meant and in COUNTS", async ({ page, open, browserName }, info) => {
     const manifest = await manifestOf(page, VIEW)
-    const hands = manifest.statLabels.filter((l) => l.L_Src !== "ram")
+    const hands = manifest.statLabels.filter((l) => publicLabel(l) && l.L_Src !== "ram")
     expect(hands.filter((l) => l.L_NameHant).length, "Leo's labels analysis names in Traditional Chinese").toBeGreaterThan(0)
     // The frame with a rider's box and the fewest boxes beside it, where a rider's chip can stand clear of the rest.
     const r = manifest.frames
@@ -486,7 +515,7 @@ test.describe("@bbox", () => {
     for (const c of chips) {
       const l = manifest.statLabels.find((s) => s.L_Id === labelOf.get(c.i))!
       expect(c.text, `${l.L_Id}: its Traditional name then its English, without RAM++'s L_NameZh`).toBe(named(l))
-      expect(c.hant, `${l.L_Id}: its Traditional name marked zh-Hant-HK`).toBe(l.L_NameHant ?? null)
+      expect(c.hant, `${l.L_Id}: its Traditional name marked zh-Hant-HK`).toBe(hantOf(l))
     }
 
     // The rider's chip the image's right edge cuts shortest, at the leftmost point along its middle where a finger or

@@ -8,6 +8,7 @@ import viewJson from "../../content/hk.nano-banana-pro/view.json"
 import metricsJson from "../../content/metrics.json"
 import { DEFAULTS } from "../settings/file.ts"
 import { registry } from "../settings/registry.ts"
+import { isPublicLabel } from "./labels.ts"
 import { parseContent } from "./schema.ts"
 import { bboxesOn, bboxStatus, showsLabel, tally, type BboxShow } from "./stats.ts"
 import { round } from "./types.ts"
@@ -102,10 +103,10 @@ describe("tally and bboxesOn", () => {
 })
 
 describe("bboxStatus", () => {
-  it("names the frame and counts each label, in the labels' order", () => {
-    const at = (r: number) => on(r, "labels", ROW_FLOOR)
-    expect(bboxStatus(at(7), round(7))).toBe("10 boxes on frame 7: 4 Neon 招牌, 1 Chinese characters, 1 Delivery rider, 1 Minibus, 2 Lantern, 1 Older person.")
-    expect(bboxStatus(at(13), round(13))).toBe("3 boxes on frame 13: 2 Neon 招牌, 1 Delivery rider.")
+  it("names the frame and counts the displayed labels in Chinese first, in the labels' order", () => {
+    const at = (r: number) => bboxesOn(statLabels.filter(isPublicLabel), stats, round(r), "labels", ROW_FLOOR, BOX_THR)
+    expect(bboxStatus(at(7), round(7))).toBe("9 boxes on frame 7: 4 霓虹燈招牌 neon sign, 1 外賣員 Delivery rider, 1 小巴 Minibus, 2 燈籠 Lantern, 1 老人家 Older person.")
+    expect(bboxStatus(at(13), round(13))).toBe("3 boxes on frame 13: 2 霓虹燈招牌 neon sign, 1 外賣員 Delivery rider.")
   })
 
   it("says when a frame has none", () => {
