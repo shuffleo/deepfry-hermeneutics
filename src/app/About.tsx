@@ -11,13 +11,13 @@ import { canMorph, morphIn } from "./delight/AboutMorph"
 import { type Scramble, scrambleIn, ScrambleText } from "./delight/ScrambleIn"
 import { about, useAboutPhase, useOpenAbout } from "./aboutStore"
 
-// Placeholder until Leo's About text (leo-about-copy).
 const TITLE = "About HK-Maxxing"
-const LEAD = "Damnatio memoriae was Rome’s way of erasing a person from public memory. HK-Maxxing erases by excess."
+const LEAD = "Rome erased its enemies by chiselling their names off monuments. HK-Maxxing erases a city by adding to it."
 const BODY = [
-  "Leo gave Gemini’s Nano Banana Pro one prompt: “A maximalist kitsch of Hong Kong aesthetics and symbolism. 極致港風. HK-maxxing.” Then he asked it, again and again, to try harder and add more Hong Kong. Fifty images came back, each piling more on, until the image glitches and the city becomes a caricature of itself.",
-  "Fifty rounds answer 五十年不變, the promise that Hong Kong would stay unchanged for fifty years.",
-  "Scrub the overwrite frame by frame, look closely at any corner, watch the neon signs, the characters and the lion dancers rise and fall, and read what each frame shows and what it has lost.",
+  "Leo gave Gemini’s Nano Banana Pro one prompt: “A maximalist kitsch of Hong Kong aesthetics and symbolism. 極致港風. HK-maxxing.” Then he asked it 49 more times to try harder and add more Hong Kong. Fifty rounds answer 五十年不變, the promise that Hong Kong would stay unchanged for fifty years.",
+  "The first image is already the likeliest Hong Kong: neon, red, crowds. Each round copies the last, like a drawing passed down a telephone game, and sinks deeper into cliché. The night sky fills with signs, the colours bake red, the noise climbs and the street breaks into glitter. By round 50 almost nothing of the first frame is left, yet it still reads as Hong Kong.",
+  "The city’s symbols multiply as its streets lose them. Nothing is erased; the place is overwritten by its own caricature.",
+  "This is an analyzer for slop. Scrub the fifty rounds, look closely at any corner, count the neon signs, the characters and the lion dancers, and read what each frame shows and what it has lost.",
   "Concept, prompts and notes by Leo.",
 ]
 
