@@ -37,7 +37,7 @@ test.describe("@perf", () => {
       await expect(ui.root).toHaveAttribute("data-step", "ready", { timeout: 30_000 })
       await press(ui.send, info)
     }
-    await expect(ui.root).toHaveAttribute("data-step", "awaiting-tap", { timeout: 120_000 })
+    await expect(ui.root).toHaveAttribute("data-step", "resting", { timeout: 120_000 })
     const { frames, rounds } = await page.evaluate(() => {
       const w = window as unknown as { __frames: number[]; __rounds: { round: number; t: number }[] }
       return { frames: [...w.__frames], rounds: [...w.__rounds] }

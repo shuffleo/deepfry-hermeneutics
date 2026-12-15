@@ -1,12 +1,12 @@
 import { mediaUrl } from "@/model/media"
-import { anchorAt, buildTimeline } from "@/model/timeline"
+import { anchorAt, type Timeline } from "@/model/timeline"
 import type { Ms, ViewManifest } from "@/model/types"
 
 type Decodable = { src: string; decode?: () => Promise<void> }
 
 // The stage's first picture: the thumb of the round the player starts on, which stands in until the canvas draws.
-export function posterOf(manifest: ViewManifest, at: Ms): string | undefined {
-  const r = anchorAt(buildTimeline(manifest.transitions), at).round
+export function posterOf(manifest: ViewManifest, tl: Timeline, at: Ms): string | undefined {
+  const r = anchorAt(tl, at).round
   const src = manifest.frames[r - 1]?.F_Src.thumb
   return src && mediaUrl(src)
 }

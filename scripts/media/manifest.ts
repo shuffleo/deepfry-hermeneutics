@@ -1,6 +1,6 @@
 import { formatAnchor } from "../../src/model/anchor.ts"
 import { parseManifest, parseRegistry, type ContentView, type ViewContent } from "../../src/model/schema"
-import type { Frame, Note, Registry, StatEvent, Transition, ViewManifest } from "../../src/model/types"
+import type { Frame, FrameTags, Note, Registry, StatEvent, Transition, ViewManifest } from "../../src/model/types"
 import { ms, round } from "../../src/model/types"
 
 // The length of the transition that leaves `from`: V_TMsAt for that frame, else V_TMs.
@@ -10,7 +10,11 @@ export function transitionMs(view: ContentView, from: number): number {
 
 type Texted<T, K extends keyof T> = Omit<T, K> & { [P in K]: string }
 // A manifest as public/media/<key>/manifest.<hash>.json holds it: anchors as text like R07+0.50.
-export type ManifestJson = Omit<ViewManifest, "notes" | "stats"> & { notes: Texted<Note, "N_At">[]; stats: Texted<StatEvent, "S_At">[] }
+export type ManifestJson = Omit<ViewManifest, "notes" | "stats" | "frameTags"> & {
+  notes: Texted<Note, "N_At">[]
+  stats: Texted<StatEvent, "S_At">[]
+  frameTags: Texted<FrameTags, "E_At">[]
+}
 
 // Checked with the app's own parseManifest before it is returned.
 export function buildManifest(content: ViewContent, frames: Frame[]): ManifestJson {
@@ -38,6 +42,9 @@ export function buildManifest(content: ViewContent, frames: Frame[]): ManifestJs
     statLabels: content.statLabels,
     stats: content.stats.map((e) => ({ ...e, S_At: formatAnchor(e.S_At) })),
     measures: content.measures,
+    metrics: content.metrics,
+    frameTags: content.frameTags.map((e) => ({ ...e, E_At: formatAnchor(e.E_At) })),
+    run: content.run,
   }
   parseManifest(json)
   return json

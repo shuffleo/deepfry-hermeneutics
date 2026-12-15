@@ -145,4 +145,22 @@ describe("the media store", () => {
       }
     })
   })
+
+  it("reports a thumb that fails to decode a second later, since WebKit fails a pending blob read as a reload begins", async () => {
+    vi.useFakeTimers()
+    try {
+      const error = vi.spyOn(console, "error").mockImplementation(() => {})
+      const fetch = async () => new Blob()
+      const decode = (): Promise<Bitmap> => Promise.reject(new DOMException("An error occured reading the Blob argument", "InvalidStateError"))
+      const store = createMediaStore({ manifest: hkManifest, tier: "mid", fetch, decode, concurrency: 1 })
+      store.start()
+      await vi.advanceTimersByTimeAsync(999)
+      expect(error).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1)
+      expect(error).toHaveBeenCalledWith(expect.stringContaining("thumb 1 did not decode"), expect.any(DOMException))
+    } finally {
+      vi.useRealTimers()
+      vi.restoreAllMocks()
+    }
+  })
 })

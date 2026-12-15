@@ -1,25 +1,19 @@
 import { devFlag } from "@/dev/flag"
-import { EDITOR_START, INTRO_START, OUTRO_VARIANTS, phase, type OutroVariant, type Phase, type PhaseEvent, type PhaseOptions } from "@/model/phase"
+import { EDITOR_START, INTRO_START, OUTRO_START, phase, type Phase, type PhaseEvent, type PhaseOptions } from "@/model/phase"
 import type { Round } from "@/model/types"
 
 // Marks a visit that reached the editor, for intro.everyVisit off.
 export const SEEN_KEY = "hk-maxxing:intro-seen"
 
-type Visit = { everyVisit: boolean; seen: boolean; variant: OutroVariant }
+type Visit = { everyVisit: boolean; seen: boolean }
 
 // `?intro=skip` opens the editor as if "Skip intro" had been pressed at once; specs and the probe page use it. With the
 // developer flag, `?intro=outro` opens on round 50 developed, as the outro starts.
 export function introStart(search: string, o: Visit): Phase {
   const at = new URLSearchParams(search).get("intro")
   if (at === "skip") return EDITOR_START
-  if (at === "outro" && devFlag(search)) return { tag: "outro", variant: o.variant, step: "running" }
+  if (at === "outro" && devFlag(search)) return OUTRO_START
   return !o.everyVisit && o.seen ? EDITOR_START : INTRO_START
-}
-
-// OT1: outro.variant, or `?outro=<id>` with the developer flag.
-export function outroVariant(search: string, setting: OutroVariant): OutroVariant {
-  const asked = new URLSearchParams(search).get("outro")
-  return devFlag(search) && OUTRO_VARIANTS.includes(asked as OutroVariant) ? (asked as OutroVariant) : setting
 }
 
 // Send takes a press only once the prompt has typed out, and only in the two rounds sent by hand.
@@ -40,8 +34,8 @@ export function doneText(last: Round): string {
 }
 
 // The page under the root URL: the phase, which run of the intro is on screen (a replay starts a new one), whether
-// the editor is mounted, and whether the intro is, which it stays while it fades out over the editor. The editor
-// mounts under the intro once the rounds send on their own, so the outro can land on it.
+// the editor is mounted, and whether the intro is, which it stays while it pans or fades away. The editor mounts
+// under the intro once the rounds send on their own, so the outro can land on it.
 export type Home = { phase: Phase; run: number; editor: boolean; intro: boolean }
 export type Replay = "intro" | "outro"
 export type HomeEvent = PhaseEvent | { type: "REPLAY"; from?: Replay } | { type: "GONE" }
@@ -55,7 +49,7 @@ export function homeStart(search: string, o: Visit): Home {
 
 export function home(s: Home, e: HomeEvent, opts: PhaseOptions): Home {
   if (e.type === "REPLAY") {
-    const p: Phase = e.from === "outro" ? { tag: "outro", variant: opts.variant, step: "running" } : INTRO_START
+    const p: Phase = e.from === "outro" ? OUTRO_START : INTRO_START
     return { phase: p, run: s.run + 1, editor: s.editor || underIntro(p), intro: true }
   }
   if (e.type === "GONE") return s.intro ? { ...s, intro: false } : s
@@ -77,7 +71,7 @@ export function replayIntro(): void {
   for (const fn of replays) fn("intro")
 }
 
-// The pane's "Replay outro" (OT1): the chosen variant again, from round 50 developed.
+// The pane's "Replay outro": the gather, the stack and the pan again, from round 50 developed.
 export function replayOutro(): void {
   for (const fn of replays) fn("outro")
 }

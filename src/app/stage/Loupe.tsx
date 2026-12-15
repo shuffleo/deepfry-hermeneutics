@@ -9,7 +9,7 @@ import {
 import { useSetting } from "@/settings/store"
 import "@/styles/loupe.css"
 import { useEditor } from "../context"
-import { useInspector } from "../inspector/inspect"
+import { useInspector } from "../analyzer/inspect"
 import {
   followInspector,
   loupeName,
@@ -103,6 +103,7 @@ function Magnifier({ controller, draggable }: { controller: LoupeController; dra
   const spot = useRef<HTMLDivElement>(null)
   const ring = useRef<HTMLDivElement>(null)
   const drag = useRef<{ id: number; dx: number; dy: number; rect: DOMRect; release: () => void } | null>(null)
+  const press = useRef<{ id: number; x: number; y: number; far: boolean } | null>(null)
   const rimPx = useSetting("loupe.rimPx")
   const r = useLoupeState(controller, (s) => (s.tag === "shown" ? s.area.r : 0))
   const dragging = useLoupeState(controller, (s) => s.tag === "shown" && s.dragging)
@@ -166,6 +167,7 @@ function Magnifier({ controller, draggable }: { controller: LoupeController; dra
   }
 
   const end = (e: PointerEvent<HTMLDivElement>) => {
+    if (press.current?.id === e.pointerId) press.current = null
     const d = drag.current
     if (!d || d.id !== e.pointerId) return
     drag.current = null
@@ -175,9 +177,11 @@ function Magnifier({ controller, draggable }: { controller: LoupeController; dra
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     // LP7: a second pointer during a drag is ignored.
-    if (!draggable || e.button !== 0 || !finePointer(e) || drag.current) return
+    if (e.button !== 0 || press.current) return
     const s = controller.state()
     if (s.tag !== "shown") return
+    press.current = { id: e.pointerId, x: e.clientX, y: e.clientY, far: false }
+    if (!draggable || !finePointer(e)) return
     const rect = e.currentTarget.closest('[data-layer="image"]')!.getBoundingClientRect()
     const p = framePoint(e, rect)
     e.currentTarget.setPointerCapture(e.pointerId)
@@ -185,10 +189,22 @@ function Magnifier({ controller, draggable }: { controller: LoupeController; dra
     controller.send({ type: "DRAG_START" })
   }
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    const at = press.current
+    if (!at || at.id !== e.pointerId) return
+    at.far ||= Math.hypot(e.clientX - at.x, e.clientY - at.y) >= CLICK_SLOP_PX
     const d = drag.current
-    if (!d || d.id !== e.pointerId) return
+    // Under the click slop the loupe holds still, so a click never nudges it before dismissing it.
+    if (!d || !at.far) return
     const p = framePoint(e, d.rect)
     controller.send({ type: "DRAG_MOVE", x: p.x + d.dx, y: p.y + d.dy })
+  }
+  // LP14: a click on the loupe dismisses it, ending a finding's inspection too, and the LOUPE toggle turns off.
+  const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
+    const p = press.current
+    end(e)
+    if (!p || p.id !== e.pointerId || p.far || Math.hypot(e.clientX - p.x, e.clientY - p.y) >= CLICK_SLOP_PX) return
+    inspector.escape()
+    controller.send({ type: "HIDE" })
   }
 
   return (
@@ -206,7 +222,7 @@ function Magnifier({ controller, draggable }: { controller: LoupeController; dra
         onKeyDown={onKeyDown}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        onPointerUp={end}
+        onPointerUp={onPointerUp}
         onPointerCancel={end}
         onLostPointerCapture={end}
       />

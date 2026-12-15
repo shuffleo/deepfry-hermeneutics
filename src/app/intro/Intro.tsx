@@ -23,7 +23,8 @@ type Props = {
   phase: Phase
   dispatch: Dispatch<HomeEvent>
   view: LoadedView | null
-  // Skipped or finished: the intro takes no input and fades out once the editor under it is ready.
+  // Skipped or landed: the intro takes no input and leaves once the editor under it is ready, by the short pan or, under
+  // reduced motion, a fade.
   leaving: boolean
   editorReady: boolean
 }
@@ -96,23 +97,10 @@ function usePreloadFrames(frames: readonly Frame[], upTo: number, onDecoded: (ro
   }, [frames, upTo])
 }
 
-// AX1's fade over the editor, then GONE.
-function useLeave(root: RefObject<HTMLElement | null>, go: boolean, fadeMs: number, dispatch: Dispatch<HomeEvent>) {
-  useEffect(() => {
-    const el = root.current
-    if (!go || !el) return
-    const fade = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: fadeMs, fill: "forwards" })
-    fade.finished.then(
-      () => dispatch({ type: "GONE" }),
-      () => {},
-    )
-    return () => fade.cancel()
-  }, [root, go, fadeMs, dispatch])
-}
-
 // IN1: Gemini's chat, recreated, in which the first two prompts type out and send, and Gemini's replies develop into
 // the reel's first images. From round 3 the rounds send themselves on Theatre's ramp (IN7, IN8, IN12), then the
-// outro carries the images into the editor. Over it all sits "Skip intro" (IN10), and Esc does the same.
+// outro gathers the images into a stack and pans down to the editor. Over it all sits "Skip intro" (IN10), and Esc
+// does the same.
 export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
   const s = useSettings()
   const motion = useMotion()
@@ -195,7 +183,6 @@ export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
     decoded.current.add(r)
     cadence.current?.decoded(r)
   })
-  useLeave(root, leaving && editorReady, s["a11y.reducedFadeMs"], dispatch)
   useEffect(() => {
     if (leaving) return
     const onKey = (e: KeyboardEvent) => {
@@ -343,6 +330,7 @@ export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
         root={root}
         motion={motion}
         editorReady={editorReady}
+        leaving={leaving}
         still={still}
         load={p.auto || outroSeen}
         prepare={p.round >= PREPARE_FROM || outroSeen}

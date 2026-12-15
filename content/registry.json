@@ -11,7 +11,8 @@
       "M_Id": "nano-banana-pro",
       "M_Label": "Nano Banana Pro",
       "M_Vendor": "Google",
-      "M_Order": 1
+      "M_Order": 1,
+      "M_Tag": "NANO-BANANA"
     }
   ]
 }

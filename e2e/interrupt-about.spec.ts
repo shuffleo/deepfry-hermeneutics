@@ -27,21 +27,24 @@ const MEASURES: Record<string, (f: Frame) => number> = {
 const STEEPEST = 4.2 / 400
 
 // The motion turns back from where it is: no frame moves further than the steepest motion could in the time since
-// the frame before, so nothing snaps to the start or the end. A read can fall on either side of GSAP's tick, so one
-// gap may hold two ticks of motion. Frames come 17 to 300 ms apart across the browsers, and where they are slow
-// the check can only catch larger jumps.
+// the frame before, so nothing snaps to the start or the end. A read can fall on either side of GSAP's tick, so the
+// motion between two reads began no earlier than the read before them; with frames of uneven length, as Firefox
+// draws, that can be two short gaps' worth or more. Frames come 17 to 300 ms apart across the browsers, and where
+// they are slow the check can only catch larger jumps.
 function expectContinuous({ frames }: Recording) {
   const shown = frames.filter((f) => f.mounted && f.surface && f.size)
   for (let i = 1; i < shown.length; i++) {
     const gap = shown[i].t - shown[i - 1].t
+    const since = Math.max(2 * gap, i > 1 ? shown[i].t - shown[i - 2].t : 0)
     for (const [name, of] of Object.entries(MEASURES)) {
       const step = Math.abs(of(shown[i]) - of(shown[i - 1]))
-      expect(step, `${name} ${gap.toFixed(0)} ms after the frame before`).toBeLessThanOrEqual(Math.min(1, STEEPEST * 2 * gap) + 0.05)
+      expect(step, `${name} ${gap.toFixed(0)} ms after the frame before`).toBeLessThanOrEqual(Math.min(1, STEEPEST * since) + 0.05)
     }
   }
 }
 
-const playKey = (page: Page) => page.locator('[data-region="transport"]').getByRole("button", { name: "Play" })
+// TR1: the PLAY toggle shows only with play.touchKey on, in the panel's toolbar.
+const playKey = (page: Page) => page.getByRole("button", { name: "Play", exact: true })
 
 // The focused element, if it sits in the surface GSAP moves, where its ring travels with the morph.
 const focusInSurface = (page: Page) =>
@@ -50,6 +53,37 @@ const focusInSurface = (page: Page) =>
     if (!active?.closest('[data-part="about"] > [data-kit="dialog-surface"]')) return null
     return active.getAttribute("data-part") ?? active.textContent
   })
+
+test("@interrupt About's fade keeps its opacity when Esc reverses it", async ({ page, settings }) => {
+  await page.clock.install()
+  // The fake performance clock does not expose resource timings; listen for the chunk instead.
+  const warm = page.waitForResponse((response) => /\/About-[\w-]+\.js$/.test(new URL(response.url()).pathname))
+  await settings({ ...SLOW, "delight.morph": false }, { tools: false })
+  await aboutKey(page).focus()
+  await warm
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
+  await page.keyboard.press("Enter")
+  await page.clock.runFor(HALF)
+  expect(await motionOf(page)).toBe("opening")
+
+  const surface = page.locator('[data-part="about"] > [data-kit="dialog-surface"]')
+  const opacity = () => surface.evaluate((el) => Number(getComputedStyle(el).opacity))
+  const before = await opacity()
+  expect(before).toBeGreaterThan(0.7)
+  await page.keyboard.press("Escape")
+  expect(await motionOf(page)).toBe("closing")
+  expect(await opacity()).toBeCloseTo(before)
+
+  const frameMs = 16
+  let previous = before
+  for (let frame = 0; frame < 3; frame++) {
+    await page.clock.runFor(frameMs)
+    const next = await opacity()
+    expect(Math.abs(next - previous), "opacity step after reversal").toBeLessThanOrEqual(4.2 / SLOW["about.closeMs"] * frameMs + 0.05)
+    previous = next
+  }
+  expect(previous, "the reversed fade is moving").toBeLessThan(before)
+})
 
 for (const morph of [true, false]) {
   test.describe(`@interrupt About with delight.morph ${morph ? "on" : "off"}`, () => {
@@ -88,7 +122,7 @@ for (const morph of [true, false]) {
     })
 
     test("a press through the closing overlay lands on the control beneath, which keeps focus", async ({ page, settings }, info) => {
-      await openSlow(page, settings, { "delight.morph": morph })
+      await openSlow(page, settings, { "delight.morph": morph, "play.touchKey": true })
       await press(aboutKey(page), info)
       await waitSettledOpen(page)
       await page.keyboard.press("Escape")

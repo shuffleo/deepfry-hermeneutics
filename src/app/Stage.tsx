@@ -30,7 +30,7 @@ export function Stage() {
   useEffect(() => player.mount(canvas.current!), [player])
   // The poster fills the screen until the canvas draws, which waits on WebGL and a fetched, decoded still; the canvas
   // stays hidden till then.
-  const [poster] = useState(() => posterOf(manifest, player.snapshot().at))
+  const [poster] = useState(() => posterOf(manifest, timeline, player.snapshot().at))
 
   const { V_AspectW, V_AspectH, V_Rounds } = manifest.view
   const alt = manifest.frames[round - 1]?.F_Alt

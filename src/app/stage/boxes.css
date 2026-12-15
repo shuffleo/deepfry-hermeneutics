@@ -1,4 +1,4 @@
-/* ST8: the inspected label's boxes in its color, with a chip naming the label at each box's corner. */
+/* ST4: each box in its label's color, with a chip naming the label at its corner. */
 [data-part="box-layer"] {
   position: absolute;
   inset: 0;
@@ -21,6 +21,29 @@
     fill: var(--box);
     stroke: var(--box);
   }
+
+  & rect,
+  & [data-part="chip"] {
+    transition: opacity 120ms var(--ease-settle);
+  }
+
+  /* The box the pointer means stands out over the others, which step back. */
+  &[data-hot] rect:not([data-hot]) {
+    opacity: 0.35;
+  }
+
+  &[data-hot] [data-part="chip"]:not([data-hot]) {
+    opacity: 0.45;
+  }
+
+  & rect[data-hot] {
+    stroke-width: calc(var(--box-stroke) + 1px);
+    filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.6));
+  }
+
+  & [data-part="chip"][data-hot] {
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35);
+  }
 }
 
 /* Its height is CHIP_H in Boxes.tsx. */
@@ -36,4 +59,9 @@
   font: 500 11px/18px var(--sans, system-ui);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Leo: the curated Traditional name leads, a size up so its strokes stay open beside the 11 px English. */
+[data-part="chip"] [data-part="label-hant"] {
+  font-size: 12px;
 }

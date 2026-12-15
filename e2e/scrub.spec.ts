@@ -1,9 +1,8 @@
 import path from "node:path"
 import { axisOf } from "../src/model/anchor"
 import { anchorAt, startOf } from "../src/model/timeline"
-import { expect, test, VIEW } from "./fixtures"
+import { demoPageFor, expect, test, VIEW } from "./fixtures"
 import { engine, manifestOf } from "./probes/engine"
-import { PERF_PROJECTS, runProbe, type ScrubResult } from "./probes/perf"
 import { stillDistance } from "./probes/still"
 import { randomRounds, SETTLE_MS, settledOn, timeline, timelineOf } from "./probes/timeline"
 
@@ -11,14 +10,15 @@ const PUBLIC = path.resolve(import.meta.dirname, "../public")
 // The plan's bar for a settled frame against its still.
 const DHASH_MAX = 4
 
-test.describe("@scrub", () => {
-  test("fifty random taps each settle on the tapped frame's still", async ({ page, open, browserName }, info) => {
+// TL7: the strip and the reel scrub on /demo/ only.
+test.describe("@demo @scrub", () => {
+  test("fifty random taps each settle on the tapped frame's still", async ({ page, demo, browserName }, info) => {
     const touch = !!info.project.use.hasTouch
     const settle = browserName === "webkit" ? SETTLE_MS.webkit : SETTLE_MS.default
     test.setTimeout(browserName === "webkit" ? 900_000 : 300_000)
     const e = engine(page)
     const t = timeline(page)
-    await open()
+    await demo(demoPageFor(info))
     await e.ready()
     const { tl, rounds } = await timelineOf(page)
     const manifest = await manifestOf(page, VIEW)
@@ -46,14 +46,14 @@ test.describe("@scrub", () => {
     }
   })
 
-  test("a fast scrub races through the transitions between and lands on the tapped frame", async ({ page, open, settings, browserName }, info) => {
+  test("a fast scrub races through the transitions between and lands on the tapped frame", async ({ page, demo, browserName }, info) => {
     const touch = !!info.project.use.hasTouch
     const e = engine(page)
     const t = timeline(page)
     // With skim off, a click on the strip fast-scrubs, as a tap on a reel tile does. The race to 37 is stretched from
     // 560 ms to 2 s, so even software Firefox beside another worker presents ten or more frames on the way.
-    if (touch) await open()
-    else await settings({ "skim.enabled": false, "dev.paneOpen": false, "scrub.tapPerFrameMs": 50, "scrub.tapMaxMs": 2000 })
+    if (touch) await demo(demoPageFor(info))
+    else await demo("/demo/", { demo: { "skim.enabled": false, "scrub.tapPerFrameMs": 50, "scrub.tapMaxMs": 2000 } })
     await e.ready()
     const { tl, rounds } = await timelineOf(page)
     await e.reset()
@@ -78,10 +78,10 @@ test.describe("@scrub", () => {
     expect(between.size, "rounds the stage passed through on the way").toBeGreaterThanOrEqual(3)
   })
 
-  test("the Slider's keys fast-scrub to the frame they step to", async ({ page, open, browserName }) => {
+  test("the Slider's keys fast-scrub to the frame they step to", async ({ page, demo, browserName }, info) => {
     const e = engine(page)
     const t = timeline(page)
-    await open()
+    await demo(demoPageFor(info))
     await e.ready()
     const { tl } = await timelineOf(page)
     const settle = browserName === "webkit" ? SETTLE_MS.webkit : SETTLE_MS.default
@@ -99,11 +99,11 @@ test.describe("@scrub", () => {
     }
   })
 
-  test("a tap during playback keeps playing from the tapped frame", async ({ page, open }, info) => {
+  test("a tap during playback keeps playing from the tapped frame", async ({ page, demo }, info) => {
     const touch = !!info.project.use.hasTouch
     const e = engine(page)
     const t = timeline(page)
-    await open()
+    await demo(demoPageFor(info))
     await e.ready()
     const { tl, rounds } = await timelineOf(page)
     const play = page.getByRole("button", { name: "Play" })
@@ -121,20 +121,23 @@ test.describe("@scrub", () => {
       await page.mouse.down()
       await page.mouse.up()
     }
+    // Playback leaves the tapped frame after one frame's hold, so the poll samples often enough to catch it there. The
+    // playhead moves once a frame is drawn, about once a second in software WebKit on CI, so it can read the tapped
+    // frame's start and then the next frame.
     await expect
       .poll(async () => {
         const { tag, at } = await e.position()
-        return { tag, past: at > startOf(tl, target), within: at < startOf(tl, target + 1) }
-      }, { timeout: SETTLE_MS.webkit })
-      .toEqual({ tag: "playing", past: true, within: true })
+        return { tag, from: at >= startOf(tl, target), within: at < startOf(tl, target + 1) }
+      }, { timeout: SETTLE_MS.webkit, intervals: [50] })
+      .toEqual({ tag: "playing", from: true, within: true })
     await expect(play).toHaveAttribute("aria-pressed", "true")
   })
 
-  test("the playhead follows playback: along the strip, or with the reel moving under it", async ({ page, open }, info) => {
+  test("the playhead follows playback: along the strip, or with the reel moving under it", async ({ page, demo }, info) => {
     const touch = !!info.project.use.hasTouch
     const e = engine(page)
     const t = timeline(page)
-    await open()
+    await demo(demoPageFor(info))
     await e.ready()
     const { tl, rounds } = await timelineOf(page)
     await e.send({ type: "PLAY" })
@@ -156,11 +159,11 @@ test.describe("@scrub", () => {
     }
   })
 
-  test("a drag along the strip scrubs live and settles on the nearest frame at release", async ({ page, open, browserName }, info) => {
+  test("a drag along the strip scrubs live and settles on the nearest frame at release", async ({ page, demo, browserName }, info) => {
     test.skip(!!info.project.use.hasTouch, "the strip is the fine pointer's timeline")
     const e = engine(page)
     const t = timeline(page)
-    await open()
+    await demo(demoPageFor(info))
     await e.ready()
     const { tl, rounds } = await timelineOf(page)
     const from = await t.stripPoint(9, rounds)
@@ -177,32 +180,5 @@ test.describe("@scrub", () => {
     await expect(page.locator('[data-part="skimmer"]'), "a drag ends the skim").toBeHidden()
     await page.mouse.up()
     await settledOn(page, tl, Math.round(to.axis) + 1, browserName === "webkit" ? SETTLE_MS.webkit : SETTLE_MS.default)
-  })
-})
-
-// tap-scrub, drag-scrub and settle through the probe page, which Leo also runs on his devices.
-test.describe("@perf", () => {
-  test("tap-scrub, drag-scrub and settle", async ({ page }, info) => {
-    test.skip(!PERF_PROJECTS.includes(info.project.name), "perf runs on the perf projects")
-    test.setTimeout(330_000)
-    const run = await runProbe<ScrubResult>(page, "scrub", { throttle: info.project.name === "touch-throttled" })
-    await info.attach(`perf-scrub-${info.project.name}.json`, { body: JSON.stringify(run, null, 2), contentType: "application/json" })
-    const { tap, drag, settle } = run.play
-    const phone = run.touch
-    const ms = phone ? 80 : 50
-    const fps = phone ? 24 : 30
-    expect.soft(tap.firstFrameP95Ms, "tap-scrub: first frame toward the target, p95").toBeLessThanOrEqual(ms)
-    expect.soft(tap.minFps, "tap-scrub: distinct frames per second").toBeGreaterThanOrEqual(fps)
-    expect.soft(tap.maxHoldMs, "tap-scrub: longest held frame").toBeLessThanOrEqual(100)
-    expect.soft(tap.late, "tap-scrub: taps not on their still by the scrub's duration plus 100 ms").toBe(0)
-    expect.soft(tap.offTarget, "tap-scrub: taps that landed elsewhere").toBe(0)
-    for (const [speed, r] of Object.entries({ slow: drag.slow, fast: drag.fast, skim: drag.skim })) {
-      expect.soft(r.p95DelayMs, `drag-scrub ${speed}: p95 input to frame`).toBeLessThanOrEqual(ms)
-      expect.soft(r.blank, `drag-scrub ${speed}: blank frames`).toBe(0)
-    }
-    expect.soft(drag.slow.fps, "drag-scrub: distinct frames per second, steady drag").toBeGreaterThanOrEqual(fps)
-    expect.soft(drag.slow.thumbShare, "drag-scrub: thumb share at the slow speed").toBeLessThanOrEqual(0.1)
-    expect.soft(settle.dragMs - settle.idleMs, "settle: pointer up to the still, past scrub.idleMs").toBeLessThanOrEqual(phone ? 150 : 100)
-    expect.soft(settle.wheelMs - settle.idleMs, "settle: last wheel event to the still, past scrub.idleMs").toBeLessThanOrEqual(phone ? 150 : 100)
   })
 })

@@ -29,8 +29,8 @@ export type MediaStore<B extends Bitmap = Bitmap> = {
   dispose(): void
 }
 
-// Firefox fails every running fetch as a reload or navigation begins, before pagehide. The page that leaves takes the
-// pending report with it, so only a fetch that failed on a page that stayed is reported.
+// Firefox fails every running fetch, and WebKit every pending blob read, as a reload or navigation begins, before
+// pagehide. The page that leaves takes the pending report with it, so only a failure on a page that stayed is reported.
 const FAILURE_REPORT_MS = 1000
 
 export function createMediaStore<B extends Bitmap>(o: Options<B>): MediaStore<B> {
@@ -47,6 +47,10 @@ export function createMediaStore<B extends Bitmap>(o: Options<B>): MediaStore<B>
   let disposed = false
 
   const changed = () => o.onChange?.()
+  const report = (message: string, e: unknown) =>
+    setTimeout(() => {
+      if (!disposed) console.error(message, e)
+    }, FAILURE_REPORT_MS)
 
   const decodeStage = (r: Round) => {
     const blob = stageBlobs.get(r)
@@ -61,7 +65,7 @@ export function createMediaStore<B extends Bitmap>(o: Options<B>): MediaStore<B>
       },
       (e: unknown) => {
         decoding.delete(r)
-        if (!disposed) console.error(`media: still ${r} did not decode`, e)
+        report(`media: still ${r} did not decode`, e)
       },
     )
   }
@@ -75,7 +79,7 @@ export function createMediaStore<B extends Bitmap>(o: Options<B>): MediaStore<B>
             thumbs.set(need.round, bitmap)
             changed()
           },
-          (e: unknown) => console.error(`media: thumb ${need.round} did not decode`, e),
+          (e: unknown) => report(`media: thumb ${need.round} did not decode`, e),
         )
         return
       case "stage":
@@ -97,11 +101,7 @@ export function createMediaStore<B extends Bitmap>(o: Options<B>): MediaStore<B>
           (blob) => {
             if (!disposed) take(need, blob)
           },
-          (e: unknown) => {
-            setTimeout(() => {
-              if (!disposed) console.error(`media: ${need.url} did not load`, e)
-            }, FAILURE_REPORT_MS)
-          },
+          (e: unknown) => report(`media: ${need.url} did not load`, e),
         )
         .finally(() => {
           active--

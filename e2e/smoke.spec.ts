@@ -1,5 +1,6 @@
 import { parseManifest, parseRegistry } from "../src/model/schema"
-import { expect, expectNoSoundControls, test, VIEW } from "./fixtures"
+import { expect, expectNoSoundControls, pressSpace, soundsStarted, test, VIEW } from "./fixtures"
+import { engine } from "./probes/engine"
 
 test.describe("@smoke", () => {
   test("loads its view by ?v=", async ({ page, open }) => {
@@ -23,14 +24,20 @@ test.describe("@smoke", () => {
     }
   })
 
-  test("plays with no mute key, no level meter, no sound and no video", async ({ page, open }) => {
+  // Space is the page's shortcut, not a press on a kit key, so it plays without the kit's press sound.
+  test("Space plays with no mute key, no level meter, no video and no sound", async ({ page, open }) => {
+    const e = engine(page)
     await open()
     await expect(page.locator("[data-layout]")).toBeVisible()
+    await e.ready()
     await expectNoSoundControls(page)
-    await page.getByRole("button", { name: "Play" }).click()
-    await expect(page.getByRole("button", { name: "Play" })).toHaveAttribute("aria-pressed", "true")
+    await pressSpace(page)
+    await expect.poll(async () => (await e.position()).tag).toBe("playing")
     await page.waitForTimeout(1500)
-    await page.getByRole("button", { name: "Play" }).click()
+    expect(await soundsStarted(page), "sounds from Space or while it played").toEqual([])
+    await pressSpace(page)
+    await expect.poll(async () => (await e.position()).tag).toBe("paused")
+    expect(await soundsStarted(page), "sounds from Space").toEqual([])
     await expectNoSoundControls(page)
   })
 

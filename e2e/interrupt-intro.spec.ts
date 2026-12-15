@@ -16,8 +16,8 @@ async function interrupt(page: Page, info: TestInfo, how: "Skip intro" | "Esc") 
   else await press(intro(page).skip, info)
 }
 
-// IN10 and the Interruption section: Skip intro and Esc stop the intro at any point, crossfade to the editor on
-// frame 01 and leave nothing of the outro behind. WebKit draws the layer too seldom here to step through it.
+// IN10 and the Interruption section: Skip intro and Esc stop the intro at any point, run the short pan to the editor
+// on frame 01 and leave nothing of the outro behind. interrupt-outro.spec.ts stops the outro.
 test.describe("@interrupt", () => {
   test.beforeEach(({ browserName }, info) => {
     info.slow(browserName === "webkit", "WebKit draws the intro's blurred layers in software here, many times their length")
@@ -76,33 +76,5 @@ test.describe("@interrupt", () => {
       })
     }
 
-    for (const moment of ["the grid", "the deal"] as const) {
-      test(`${how} during ${moment} of the outro lands on frame 01 with every plane disposed`, async ({ page, settings, browserName }, info) => {
-        test.skip(browserName === "webkit", "WebKit draws the outro's layer about once a second here")
-        test.setTimeout(120_000)
-        await pausedClock(page)
-        await settings({}, { intro: true, query: { intro: "outro" } })
-        const ui = intro(page)
-        const layer = outro(page)
-        if (moment === "the grid") {
-          await advance(page, async () => ((await layer.probe())?.moment ?? "") === "grid", { stepMs: FRAME_MS, maxMs: 20_000 })
-        } else {
-          await advance(page, async () => (await ui.root.getAttribute("data-step")) === "awaiting-tap", { stepMs: FRAME_MS, maxMs: 20_000 })
-          await press(layer.tap, info)
-          await page.clock.runFor(400)
-          expect((await layer.probe())!.moment).toBe("deal")
-        }
-        await expect(ui.skip).toBeVisible()
-        await interrupt(page, info, how)
-        await page.clock.resume()
-        await expect(ui.root).toHaveCount(0, ENDS)
-        await expect(layer.canvas).toHaveCount(0)
-        const probe = (await layer.probe())!
-        expect(probe.disposed).toBe(true)
-        expect(probe.memory).toEqual({ geometries: 0, textures: 0 })
-        await expectEditorOnFrame01(page)
-        await expect(page.locator('[data-part="editor"]')).toHaveCSS("opacity", "1")
-      })
-    }
   }
 })

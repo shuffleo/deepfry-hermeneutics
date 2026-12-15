@@ -1,0 +1,16 @@
+# RAM++ tags and Grounding DINO boxes, run by analysis/ground/run.py.
+# RAM++'s code (the ram package) installs separately with --no-deps: see analysis/setup.sh.
+# transformers stays at 4.55.4: RAM++'s BERT imports apply_chunking_to_forward and
+# find_pruneable_heads_and_indices from transformers.modeling_utils, which later releases removed.
+# timm 0.4.12 and fairscale 0.4.4 are the versions RAM++'s code was written against, with numpy 1.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.5.1+cpu
+torchvision==0.20.1+cpu
+transformers==4.55.4
+huggingface_hub==0.34.4
+timm==0.4.12
+fairscale==0.4.4
+numpy==1.26.4
+scipy==1.17.1
+Pillow==13.0.0
+pytest==9.2.0

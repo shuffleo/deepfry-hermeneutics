@@ -1,14 +1,14 @@
-import { defineRows, num, pct, px } from "../spec.ts"
+import { bool, defineRows, num, px } from "../spec.ts"
 
 export const rows = defineRows({
-  "layout.phoneMaxW": num("L1", "Phone breakpoint, width", px(320, 1024), 600),
-  "layout.shortMaxH": num("L1", "Short breakpoint, height", px(320, 800), 500),
-  "layout.phone.stageMaxH": num("L3", "Phone stage height cap", pct(20, 80), 44),
-  "layout.panel.minW": num("L5", "Inspector width, min", px(200, 480), 280),
-  "layout.panel.vw": num("L5", "Inspector width, preferred", { min: 15, max: 50, step: 1, unit: "vw" }, 30),
-  "layout.panel.maxW": num("L5", "Inspector width, max", px(300, 640), 420),
-  "layout.topBarH.phone": num("L7", "Top bar, phone", px(40, 64), 44),
-  "layout.topBarH.wide": num("L7", "Top bar, wider", px(40, 72), 48),
-  "layout.transportH.phone": num("L7", "Transport, phone", px(44, 72), 52),
-  "layout.transportH.wide": num("L7", "Transport, wider", px(48, 80), 60),
+  "layout.splitMinW": num("L1", "Split from width", px(480, 1400), 700),
+  "layout.splitMinAspect": num("L1", "Split from width ÷ height", { min: 0.5, max: 2, step: 0.05 }, 0.9),
+  "layout.padTop": num("L4", "Page padding, top", px(0, 64), 28),
+  "layout.pad": num("L4", "Page padding", px(0, 48), 16),
+  "layout.cardGap": num("L4", "Gap between cards", px(0, 48), 12),
+  "layout.panelW": num("L6", "Panel card width", px(280, 480), 336),
+  "layout.topBarH": num("L10", "Sheet top bar", px(48, 96), 64),
+  "layout.wheelRowH": num("L10", "Page wheel row", px(48, 96), 64),
+  "layout.chartMinH": num("L11", "Chart from height", px(320, 1200), 600),
+  "panel.phoneChart": bool("L11", "Mini chart in the sheet", true),
 })

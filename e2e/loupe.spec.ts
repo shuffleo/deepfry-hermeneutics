@@ -1,11 +1,11 @@
 import path from "node:path"
 import type { Page } from "@playwright/test"
-import { startOf, buildTimeline } from "../src/model/timeline"
+import { startOf } from "../src/model/timeline"
 import { round } from "../src/model/types"
 import { DEFAULTS } from "../src/settings/file"
-import { expect, test, VIEW } from "./fixtures"
-import { engine, manifestOf } from "./probes/engine"
-import { inspector, isPhone } from "./probes/panel"
+import { expect, pressSpace, test, VIEW } from "./fixtures"
+import { engine, manifestOf, timelineFor } from "./probes/engine"
+import { panel, showPanel } from "./probes/panel"
 import { timeline } from "./probes/timeline"
 import {
   droppedShare,
@@ -157,24 +157,24 @@ test.describe("@loupe", () => {
     const grab = { x: c.x + 10, y: c.y + 6 }
     await page.mouse.move(grab.x, grab.y)
     await page.mouse.down()
-    const inspector = (await page.locator('[data-region="inspector"]').boundingBox())!
-    await page.mouse.move(inspector.x + inspector.width / 2, inspector.y + inspector.height / 2, { steps: 12 })
+    const card = (await panel(page).card.boundingBox())!
+    await page.mouse.move(card.x + card.width / 2, card.y + card.height / 2, { steps: 12 })
     const drop = { x: grab.x - 90, y: grab.y + 70 }
     await page.mouse.move(drop.x, drop.y, { steps: 12 })
 
     const during = await page.evaluate(() => {
-      const play = document.querySelector('[aria-label="Play"]')!
-      const r = play.getBoundingClientRect()
+      const key = [...document.querySelectorAll('[data-part="panel-card"] button')].find((b) => b.textContent?.trim() === "Loupe")!
+      const r = key.getBoundingClientRect()
       const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
       return {
-        transportInert: !!document.querySelector('[data-part="transport"]')!.closest("[inert]"),
-        inspectorInert: !!document.querySelector('[data-region="inspector"]')!.closest("[inert]"),
+        panelInert: !!document.querySelector('[data-part="panel-card"]')!.closest("[inert]"),
+        wheelInert: !!document.querySelector('[data-part="pagewheel"]')!.closest("[inert]"),
         stageInert: !!document.querySelector('[data-region="stage"]')!.closest("[inert]"),
-        playTakesClick: !!hit && play.contains(hit),
+        keyTakesClick: !!hit && key.contains(hit),
         selection: getSelection()?.toString() ?? "",
       }
     })
-    expect(during).toEqual({ transportInert: true, inspectorInert: true, stageInert: false, playTakesClick: false, selection: "" })
+    expect(during).toEqual({ panelInert: true, wheelInert: true, stageInert: false, keyTakesClick: false, selection: "" })
     await page.mouse.up()
 
     const px = onePixel(b)
@@ -184,17 +184,38 @@ test.describe("@loupe", () => {
     expect(await page.evaluate(() => getSelection()?.toString() ?? "")).toBe("")
   })
 
+  // LP14, from Leo's feedback.
+  test("a click on the loupe dismisses it and turns the LOUPE toggle off, and a click on the image brings it back there", async ({ page, open }) => {
+    await open()
+    await engine(page).ready()
+    const b = await imageBox(page)
+    const spot = onImage(b, { x: 0.3, y: 0.4 })
+    await page.mouse.click(spot.x, spot.y)
+    await waitShown(page, { x: 0.3, y: 0.4 }, onePixel(b))
+    await expect(loupeKey(page)).toHaveAttribute("aria-pressed", "true")
+    // A release 3 px from the press is still a click.
+    await page.mouse.move(spot.x, spot.y)
+    await page.mouse.down()
+    await page.mouse.move(spot.x + 3, spot.y)
+    await page.mouse.up()
+    await waitHidden(page)
+    await expect(loupeKey(page)).toHaveAttribute("aria-pressed", "false")
+    await expect(magnifier(page)).toHaveCount(0)
+    await page.mouse.click(spot.x, spot.y)
+    await waitShown(page, { x: 0.3, y: 0.4 }, onePixel(b))
+  })
+
   test("it stays up through play, magnifying what the stage draws", async ({ page, open }) => {
     await open()
     const e = engine(page)
     await e.ready()
     await loupeKey(page).click()
     await waitShown(page)
-    await page.getByRole("button", { name: "Play" }).click()
+    await pressSpace(page)
     await expect.poll(async () => (await e.position()).at, ENDS).toBeGreaterThan(1500)
     expect(await lens(page)).toMatchObject({ scale: 1, opacity: 1, source: "stage", settledAt: null })
     await expect(loupeKey(page)).toHaveAttribute("aria-pressed", "true")
-    await page.getByRole("button", { name: "Play" }).click()
+    await pressSpace(page)
   })
 
   test("on a settled frame the lens shows the zoom tier's own pixels, and never loads it for a frame no larger than the stage tier", async ({ page, open }) => {
@@ -202,7 +223,7 @@ test.describe("@loupe", () => {
     const e = engine(page)
     await e.ready()
     const manifest = await manifestOf(page, VIEW)
-    const tl = buildTimeline(manifest.transitions)
+    const tl = timelineFor(manifest)
 
     await e.send({ type: "TAP", to: round(5) })
     await expect.poll(async () => (await e.position()).at, ENDS).toBe(startOf(tl, round(5)))
@@ -226,12 +247,13 @@ test.describe("@loupe", () => {
     expect(zoomFetches.map((u) => u.replace(/^.*\/frames\//, ""))).toEqual([frame.F_Src.zoom.replace(/^.*\/frames\//, "")])
   })
 
-  test("while a skim shows another frame, the lens magnifies that frame and not the playhead's", async ({ page, open }) => {
-    await open()
+  // TL7: only the demo strip skims.
+  test("on the demo strip, while a skim shows another frame, the lens magnifies that frame and not the playhead's @demo", async ({ page, demo }) => {
+    await demo("/demo/")
     const e = engine(page)
     await e.ready()
     const manifest = await manifestOf(page, VIEW)
-    const tl = buildTimeline(manifest.transitions)
+    const tl = timelineFor(manifest)
     const r = round(20)
     await e.send({ type: "TAP", to: r })
     await expect.poll(async () => (await e.position()).at, ENDS).toBe(startOf(tl, r))
@@ -251,48 +273,52 @@ test.describe("@loupe", () => {
     await expect(magnifier(page)).toHaveCount(1)
   })
 
-  // PN4: n003 (R11) and n008 (R36) carry areas.
-  test("a note with an area borrows the loupe once its scrub lands, and Esc on the magnifier ends the inspection with it", async ({ page, open }) => {
+  // PN11: n003 (R11) and n008 (R36) carry areas.
+  test("a finding with an area borrows the loupe once its seek lands, and Esc on the magnifier ends the inspection with it", async ({ page, open }) => {
     await open()
     await engine(page).ready()
-    const notes = inspector(page)
-    await notes.noteRow("n003").click()
+    const findings = panel(page)
+    await findings.finding("n003").click()
     await waitShown(page, { x: 0.5, y: 0.35 })
     await expect(magnifier(page)).toHaveAccessibleName("Magnifier at 50% across, 35% down, 2.5 times")
     // The page's Esc ends the inspection, and the loupe goes back to what the user had: nothing.
     await page.keyboard.press("Escape")
     await waitHidden(page)
 
-    await notes.noteRow("n008").click()
+    await findings.finding("n008").click()
     await waitShown(page, { x: 0.3, y: 0.6 })
     await magnifier(page).focus()
     await page.keyboard.press("Escape")
     await waitHidden(page)
     await expect(loupeKey(page)).toBeFocused()
-    // A tap on the note being inspected clears it, so this one shows the loupe only if Esc ended the inspection.
-    await notes.noteRow("n008").click()
+    // A tap on the finding being inspected clears it, so this one shows the loupe only if Esc ended the inspection.
+    await findings.finding("n008").click()
     await waitShown(page, { x: 0.3, y: 0.6 })
-    await page.getByRole("button", { name: "Play" }).click()
+    await pressSpace(page)
     await waitHidden(page)
-    await page.getByRole("button", { name: "Play" }).click()
+    await pressSpace(page)
   })
 })
 
 test.describe("@loupe on touch", () => {
-  test("touch profiles find no loupe key, and a note with an area still shows its loupe", async ({ page, open }, info) => {
+  test("touch profiles find no loupe key, a finding with an area still shows its loupe, and a tap on it dismisses it", async ({ page, open }, info) => {
     test.skip(!info.project.use.hasTouch, "the loupe key is for fine pointers (LP1)")
     await open()
-    await expect(page.getByRole("button", { name: "Play" })).toBeVisible()
+    await expect(page.getByRole("navigation", { name: "Frames" })).toBeVisible()
     await expect(loupeKey(page)).toHaveCount(0)
     await expect(magnifier(page)).toHaveCount(0)
 
-    // PN4 holds on every device.
+    // PN11 holds on every device.
     await engine(page).ready()
-    if (isPhone(info)) await page.getByRole("button", { name: "All notes" }).click()
-    await inspector(page).noteRow("n003").click()
+    await showPanel(page)
+    await panel(page).finding("n003").click()
     await waitShown(page, { x: 0.5, y: 0.35 })
-    // The phone's notes sheet hides the rest of the page from assistive tech while it is open, so read the label itself.
-    await expect(page.locator('[data-part="loupe"]')).toHaveAttribute("aria-label", "Magnifier at 50% across, 35% down, 2.5 times")
+    // A raised sheet can hide the rest of the page from assistive tech, so read the label itself.
+    const loupe = page.locator('[data-part="loupe"]')
+    await expect(loupe).toHaveAttribute("aria-label", "Magnifier at 50% across, 35% down, 2.5 times")
+    // LP14
+    await loupe.tap()
+    await waitHidden(page)
   })
 })
 
@@ -345,7 +371,7 @@ test.describe("@perf", () => {
     const e = engine(page)
     await e.ready()
     const manifest = await manifestOf(page, VIEW)
-    const tl = buildTimeline(manifest.transitions)
+    const tl = timelineFor(manifest)
     const r = round(20)
     await e.send({ type: "TAP", to: r })
     await expect.poll(async () => (await e.position()).at, ENDS).toBe(startOf(tl, r))

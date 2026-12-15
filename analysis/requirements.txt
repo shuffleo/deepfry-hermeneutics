@@ -1,5 +1,12 @@
+# The metrics in content/<view>/measures.json, run by analysis/measure.py. See analysis/README.md.
+--extra-index-url https://download.pytorch.org/whl/cpu
 scikit-image==0.26.0
 PyWavelets==1.8.0
 Pillow==13.0.0
 numpy==2.5.5
 scipy==1.18.1
+torch==2.5.1+cpu
+torchvision==0.20.1+cpu
+lpips==0.1.4
+piq==0.8.0
+pytest==9.2.0

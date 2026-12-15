@@ -1,16 +1,19 @@
 import { describe, expect, it } from "vitest"
-import { hkTransitions } from "./fixtures"
+import { DEFAULTS } from "../settings/file.ts"
+import { hkTimeline } from "./fixtures"
 import { hold, type HoldGesture } from "./hold"
 import { inspect, type Inspect } from "./inspect"
 import { loupe, type Loupe, type LoupeConfig } from "./loupe"
 import { INTRO_START, phase, skip, type Phase, type PhaseEvent } from "./phase"
-import { player, positionOf, type PlayerConfig, type PlayerState } from "./player"
+import { player, positionOf, retime, type PlayerConfig, type PlayerState } from "./player"
 import { skim, type Skim, type SkimConfig } from "./skim"
 import { anchorAt, buildTimeline, startOf } from "./timeline"
 import { ms, round } from "./types"
 
-const tl = buildTimeline(hkTransitions)
+// The analyzer's player: frames held play.frameMs apart, and a tap seeks.
+const tl = hkTimeline
 const cfg: PlayerConfig = {
+  tap: "seek",
   tapBaseMs: 200,
   tapPerFrameMs: 10,
   tapMaxMs: 700,
@@ -25,6 +28,9 @@ const cfg: PlayerConfig = {
   reducedMotion: false,
 }
 const ctx = { tl, cfg }
+// The demo timelines' player, on 3 s frames: a tap races through the frames between and settles.
+const demoTl = buildTimeline(50, 3000)
+const demo = { tl: demoTl, cfg: { ...cfg, tap: "race" as const } }
 
 describe("HoldGesture", () => {
   const holdCfg = { holdMs: 500 }
@@ -70,87 +76,122 @@ describe("PlayerState", () => {
     expect(player({ tag: "loading" }, { type: "READY" }, ctx)).toEqual({ tag: "paused", at: 0 })
   })
 
-  it("settles with resume: true when a frame is tapped during play", () => {
-    const s = player(playing, { type: "TAP", to: round(10), now: 4000 }, ctx)
-    expect(s).toEqual({ tag: "settling", from: 3000, to: 27000, startedAt: 4000, durationMs: 280, resume: true })
-    expect(player(s, { type: "TICK", now: 4280 }, ctx)).toEqual({ tag: "playing", from: 27000, startedAt: 4280 })
-  })
-
-  it("settles paused when the tap comes while paused", () => {
-    const s = player({ tag: "paused", at: ms(0) }, { type: "TAP", to: round(2), now: 0 }, ctx)
-    expect(s).toMatchObject({ tag: "settling", resume: false, durationMs: 210 })
-    expect(player(s, { type: "TICK", now: 210 }, ctx)).toEqual({ tag: "paused", at: 3000 })
-  })
-
-  it("settles a drag on the nearest frame", () => {
-    let s = player(playing, { type: "SCRUB_START", via: "drag", now: 2000 }, ctx)
-    expect(s).toEqual({ tag: "scrubbing", at: 1000, via: "drag", resume: true })
-    s = player(s, { type: "SCRUB_MOVE", at: ms(10_400) }, ctx)
-    s = player(s, { type: "SCRUB_END", now: 3000 }, ctx)
-    expect(s).toEqual({ tag: "settling", from: 10_400, to: 9000, startedAt: 3000, durationMs: 150, resume: true })
-  })
-
-  it("stops on the last frame and restarts from frame 1", () => {
-    const ended = player(playing, { type: "TICK", now: 1000 + 147_000 }, ctx)
+  it("holds each frame for play.frameMs and stops on the last frame, then restarts from frame 1", () => {
+    expect(DEFAULTS["play.frameMs"]).toBe(1000)
+    const at = (now: number) => positionOf(playing, now, ctx)
+    expect(anchorAt(tl, at(1000 + 999))).toEqual({ round: 1, pos: 0.999 })
+    expect(anchorAt(tl, at(1000 + 1000))).toEqual({ round: 2, pos: 0 })
+    const ended = player(playing, { type: "TICK", now: 1000 + tl.total }, ctx)
     expect(ended).toEqual({ tag: "ended" })
     expect(player(ended, { type: "PLAY", now: 5 }, ctx)).toEqual({ tag: "playing", from: 0, startedAt: 5 })
   })
 
-  it("ramps the shuttle and lands on the next frame in its direction", () => {
-    let s = player({ tag: "paused", at: ms(0) }, { type: "SHUTTLE_START", dir: 1, now: 0 }, ctx)
-    s = player(s, { type: "TICK", now: 1500 }, ctx)
-    expect(s.tag === "shuttling" && s.rate).toBe(8)
-    const at = positionOf(s, 1500, ctx)
-    expect(at).toBeGreaterThan(1500 * 2)
-    s = player(s, { type: "SHUTTLE_END", now: 1500 }, ctx)
-    expect(s).toMatchObject({ tag: "settling", resume: false })
-    expect(s.tag === "settling" && s.to % 3000).toBe(0)
-    expect(s.tag === "settling" && s.to > at).toBe(true)
+  it("seeks a tapped page at once, paused or playing on from it (TL3)", () => {
+    expect(player({ tag: "paused", at: ms(0) }, { type: "TAP", to: round(37), now: 10 }, ctx)).toEqual({ tag: "paused", at: startOf(tl, 37) })
+    expect(player(playing, { type: "TAP", to: round(37), now: 4000 }, ctx)).toEqual({ tag: "playing", from: startOf(tl, 37), startedAt: 4000 })
+    expect(player(playing, { type: "TAP", to: round(50), now: 4000 }, ctx)).toEqual({ tag: "paused", at: tl.total })
+  })
+
+  it("seeks a note's anchor between frames, as a note at R07+0.50 asks", () => {
+    expect(player({ tag: "paused", at: ms(0) }, { type: "TAP", to: round(7), pos: 0.5, now: 0 }, ctx)).toEqual({ tag: "paused", at: startOf(tl, 7) + 500 })
+  })
+
+  it("plays from a given position", () => {
+    for (const s of [{ tag: "paused", at: ms(0) }, { tag: "ended" }, playing] satisfies PlayerState[])
+      expect(player(s, { type: "PLAY", at: ms(10_400), now: 7000 }, ctx)).toEqual({ tag: "playing", from: 10_400, startedAt: 7000 })
+    expect(player({ tag: "paused", at: ms(0) }, { type: "PLAY", at: tl.total, now: 7000 }, ctx)).toEqual({ tag: "playing", from: 0, startedAt: 7000 })
+  })
+})
+
+// TR7: play.frameMs moves under the player and the playhead keeps its frame.
+describe("retime", () => {
+  const slow = buildTimeline(50, 2000)
+
+  it("keeps a paused or scrubbing playhead on the same anchor", () => {
+    expect(retime({ tag: "paused", at: ms(startOf(tl, 10) + 250) }, 0, ctx, slow)).toEqual({ tag: "paused", at: startOf(slow, 10) + 500 })
+    expect(retime({ tag: "scrubbing", at: ms(startOf(tl, 3)), via: "drag", resume: true }, 0, ctx, slow)).toMatchObject({ at: startOf(slow, 3) })
+  })
+
+  it("carries playback on from the anchor on screen, at the new pace", () => {
+    const s = retime({ tag: "playing", from: ms(0), startedAt: 0 }, 4500, ctx, slow)
+    expect(s).toEqual({ tag: "playing", from: startOf(slow, 5) + 1000, startedAt: 4500 })
+    expect(anchorAt(slow, positionOf(s, 4500 + 1000, { tl: slow, cfg })).round).toBe(6)
+  })
+
+  it("moves a shuttle and a settle with it, and leaves the ends alone", () => {
+    const shuttle: PlayerState = { tag: "shuttling", at: ms(startOf(tl, 20)), dir: 1, rate: 2, resume: false, since: 0, last: 0 }
+    expect(retime(shuttle, 0, ctx, slow)).toMatchObject({ at: startOf(slow, 20), since: 0, last: 0 })
+    const settling: PlayerState = { tag: "settling", from: ms(startOf(tl, 2)), to: ms(startOf(tl, 4)), startedAt: 0, durationMs: 100, resume: false }
+    expect(retime(settling, 0, ctx, slow)).toMatchObject({ from: startOf(slow, 2), to: startOf(slow, 4) })
+    expect(retime({ tag: "ended" }, 0, ctx, slow)).toEqual({ tag: "ended" })
+  })
+})
+
+// The demo strip and reel (TL7) keep the fast scrub and the settle.
+describe("PlayerState, demo timelines", () => {
+  const playing: PlayerState = { tag: "playing", from: ms(0), startedAt: 1000 }
+
+  it("settles with resume: true when a frame is tapped during play", () => {
+    const s = player(playing, { type: "TAP", to: round(10), now: 4000 }, demo)
+    expect(s).toEqual({ tag: "settling", from: 3000, to: 27000, startedAt: 4000, durationMs: 280, resume: true })
+    expect(player(s, { type: "TICK", now: 4280 }, demo)).toEqual({ tag: "playing", from: 27000, startedAt: 4280 })
+  })
+
+  it("settles paused when the tap comes while paused", () => {
+    const s = player({ tag: "paused", at: ms(0) }, { type: "TAP", to: round(2), now: 0 }, demo)
+    expect(s).toMatchObject({ tag: "settling", resume: false, durationMs: 210 })
+    expect(player(s, { type: "TICK", now: 210 }, demo)).toEqual({ tag: "paused", at: 3000 })
+  })
+
+  it("settles a drag on the nearest frame", () => {
+    let s = player(playing, { type: "SCRUB_START", via: "drag", now: 2000 }, demo)
+    expect(s).toEqual({ tag: "scrubbing", at: 1000, via: "drag", resume: true })
+    s = player(s, { type: "SCRUB_MOVE", at: ms(10_400) }, demo)
+    s = player(s, { type: "SCRUB_END", now: 3000 }, demo)
+    expect(s).toEqual({ tag: "settling", from: 10_400, to: 9000, startedAt: 3000, durationMs: 150, resume: true })
   })
 
   it("retargets a tap during a scrub from where the scrub has reached", () => {
-    const first = player({ tag: "paused", at: ms(0) }, { type: "TAP", to: round(11), now: 0 }, ctx)
+    const first = player({ tag: "paused", at: ms(0) }, { type: "TAP", to: round(11), now: 0 }, demo)
     expect(first).toMatchObject({ tag: "settling", to: 30_000, durationMs: 300 })
-    const reached = positionOf(first, 150, ctx)
-    const second = player(first, { type: "TAP", to: round(3), now: 150 }, ctx)
+    const reached = positionOf(first, 150, demo)
+    const second = player(first, { type: "TAP", to: round(3), now: 150 }, demo)
     expect(second).toMatchObject({ tag: "settling", from: reached, to: 6000, startedAt: 150, resume: false })
 
-    const dragging = player(player(playing, { type: "SCRUB_START", via: "drag", now: 2000 }, ctx), { type: "SCRUB_MOVE", at: ms(40_000) }, ctx)
-    expect(player(dragging, { type: "TAP", to: round(2), now: 2100 }, ctx)).toMatchObject({ tag: "settling", from: 40_000, to: 3000, resume: true })
+    const dragging = player(player(playing, { type: "SCRUB_START", via: "drag", now: 2000 }, demo), { type: "SCRUB_MOVE", at: ms(40_000) }, demo)
+    expect(player(dragging, { type: "TAP", to: round(2), now: 2100 }, demo)).toMatchObject({ tag: "settling", from: 40_000, to: 3000, resume: true })
   })
 
   it("settles a wheel or reel scrub on the nearest frame when the scroll goes idle", () => {
     for (const via of ["wheel", "reel"] as const) {
-      let s = player({ tag: "paused", at: ms(9000) }, { type: "SCRUB_START", via, now: 0 }, ctx)
-      s = player(s, { type: "SCRUB_MOVE", at: ms(10_600) }, ctx)
-      expect(player(s, { type: "SCRUB_END", now: 500 }, ctx)).toEqual({ tag: "settling", from: 10_600, to: 12_000, startedAt: 500, durationMs: 150, resume: false })
+      let s = player({ tag: "paused", at: ms(9000) }, { type: "SCRUB_START", via, now: 0 }, demo)
+      s = player(s, { type: "SCRUB_MOVE", at: ms(10_600) }, demo)
+      expect(player(s, { type: "SCRUB_END", now: 500 }, demo)).toEqual({ tag: "settling", from: 10_600, to: 12_000, startedAt: 500, durationMs: 150, resume: false })
     }
   })
 
   it("lands at once when the scrub already rests on a frame, as a snapped reel does", () => {
-    let s = player(playing, { type: "SCRUB_START", via: "reel", now: 2000 }, ctx)
-    s = player(s, { type: "SCRUB_MOVE", at: ms(21_000) }, ctx)
-    expect(player(s, { type: "SCRUB_END", now: 2500 }, ctx)).toEqual({ tag: "playing", from: 21_000, startedAt: 2500 })
-    const paused = player({ tag: "paused", at: ms(21_000) }, { type: "SCRUB_START", via: "reel", now: 0 }, ctx)
-    expect(player(paused, { type: "SCRUB_END", now: 100 }, ctx)).toEqual({ tag: "paused", at: 21_000 })
+    let s = player(playing, { type: "SCRUB_START", via: "reel", now: 2000 }, demo)
+    s = player(s, { type: "SCRUB_MOVE", at: ms(21_000) }, demo)
+    expect(player(s, { type: "SCRUB_END", now: 2500 }, demo)).toEqual({ tag: "playing", from: 21_000, startedAt: 2500 })
+    const paused = player({ tag: "paused", at: ms(21_000) }, { type: "SCRUB_START", via: "reel", now: 0 }, demo)
+    expect(player(paused, { type: "SCRUB_END", now: 100 }, demo)).toEqual({ tag: "paused", at: 21_000 })
   })
 
   it("cuts to the tapped frame with no scrub tween under reduced motion", () => {
-    const reduced = { tl, cfg: { ...cfg, reducedMotion: true } }
+    const reduced = { tl: demoTl, cfg: { ...demo.cfg, reducedMotion: true } }
     expect(player({ tag: "paused", at: ms(0) }, { type: "TAP", to: round(37), now: 10 }, reduced)).toEqual({ tag: "paused", at: 108_000 })
     expect(player(playing, { type: "TAP", to: round(37), now: 4000 }, reduced)).toEqual({ tag: "playing", from: 108_000, startedAt: 4000 })
   })
 
   it("fast-scrubs to an anchor between frames, as a note at R07+0.50 asks", () => {
-    const s = player({ tag: "paused", at: ms(0) }, { type: "TAP", to: round(7), pos: 0.5, now: 0 }, ctx)
+    const s = player({ tag: "paused", at: ms(0) }, { type: "TAP", to: round(7), pos: 0.5, now: 0 }, demo)
     expect(s).toEqual({ tag: "settling", from: 0, to: 19_500, startedAt: 0, durationMs: 265, resume: false })
-    expect(player(s, { type: "TICK", now: 265 }, ctx)).toEqual({ tag: "paused", at: 19_500 })
-    const reduced = { tl, cfg: { ...cfg, reducedMotion: true } }
-    expect(player({ tag: "paused", at: ms(0) }, { type: "TAP", to: round(7), pos: 0.5, now: 0 }, reduced)).toEqual({ tag: "paused", at: 19_500 })
+    expect(player(s, { type: "TICK", now: 265 }, demo)).toEqual({ tag: "paused", at: 19_500 })
   })
 
   it("commits a skim position and settles it on the nearest frame, keeping playback running", () => {
-    expect(player({ tag: "paused", at: ms(0) }, { type: "SEEK", at: ms(10_400), now: 500 }, ctx)).toEqual({
+    expect(player({ tag: "paused", at: ms(0) }, { type: "SEEK", at: ms(10_400), now: 500 }, demo)).toEqual({
       tag: "settling",
       from: 10_400,
       to: 9000,
@@ -158,32 +199,31 @@ describe("PlayerState", () => {
       durationMs: 150,
       resume: false,
     })
-    expect(player(playing, { type: "SEEK", at: ms(10_400), now: 2000 }, ctx)).toMatchObject({ tag: "settling", from: 10_400, resume: true })
-  })
-
-  it("plays from a given position, as Space does from the skimmer", () => {
-    for (const s of [{ tag: "paused", at: ms(0) }, { tag: "ended" }, playing] satisfies PlayerState[])
-      expect(player(s, { type: "PLAY", at: ms(10_400), now: 7000 }, ctx)).toEqual({ tag: "playing", from: 10_400, startedAt: 7000 })
-    expect(player({ tag: "paused", at: ms(0) }, { type: "PLAY", at: tl.total, now: 7000 }, ctx)).toEqual({ tag: "playing", from: 0, startedAt: 7000 })
+    expect(player(playing, { type: "SEEK", at: ms(10_400), now: 2000 }, demo)).toMatchObject({ tag: "settling", from: 10_400, resume: true })
   })
 
   it("eases a settle along the tap curve", () => {
     const s: PlayerState = { tag: "settling", from: ms(0), to: ms(1000), startedAt: 0, durationMs: 100, resume: false }
-    expect(positionOf(s, 50, ctx)).toBeCloseTo(500, 0)
-    expect(positionOf(s, 10, ctx)).toBeLessThan(100)
+    expect(positionOf(s, 50, demo)).toBeCloseTo(500, 0)
+    expect(positionOf(s, 10, demo)).toBeLessThan(100)
+  })
+
+  it("steps on from where a fast scrub is heading", () => {
+    const racing = player({ tag: "paused", at: ms(0) }, { type: "TAP", to: round(11), now: 0 }, demo)
+    expect(player(racing, { type: "STEP", dir: 1, now: 50 }, demo)).toEqual({ tag: "paused", at: startOf(demoTl, 12) })
   })
 })
 
 describe("STEP", () => {
   const step = (s: PlayerState, dir: 1 | -1, now = 0) => player(s, { type: "STEP", dir, now }, ctx)
 
-  it("cuts from the middle of transition 04→05 to frame 05 going forward and frame 04 going back", () => {
+  it("goes from partway through frame 04's hold to frame 05 forward and frame 04 back", () => {
     const mid: PlayerState = { tag: "paused", at: ms((startOf(tl, 4) + startOf(tl, 5)) / 2) }
     expect(step(mid, 1)).toEqual({ tag: "paused", at: startOf(tl, 5) })
     expect(step(mid, -1)).toEqual({ tag: "paused", at: startOf(tl, 4) })
   })
 
-  it("cuts from a frame to its neighbours and holds on the first and last frames", () => {
+  it("goes from a frame to its neighbours and holds on the first and last frames", () => {
     const on7: PlayerState = { tag: "paused", at: startOf(tl, 7) }
     expect(step(on7, 1)).toEqual({ tag: "paused", at: startOf(tl, 8) })
     expect(step(on7, -1)).toEqual({ tag: "paused", at: startOf(tl, 6) })
@@ -192,17 +232,13 @@ describe("STEP", () => {
     expect(step({ tag: "ended" }, -1)).toEqual({ tag: "paused", at: startOf(tl, 49) })
   })
 
-  it("keeps playback running from the frame it cuts to", () => {
+  it("keeps playback running from the frame it lands on", () => {
     const playing: PlayerState = { tag: "playing", from: ms(0), startedAt: 1000 }
-    expect(step(playing, 1, 5500)).toEqual({ tag: "playing", from: startOf(tl, 3), startedAt: 5500 })
-  })
-
-  it("steps on from where a fast scrub is heading", () => {
-    const racing = player({ tag: "paused", at: ms(0) }, { type: "TAP", to: round(11), now: 0 }, ctx)
-    expect(step(racing, 1, 50)).toEqual({ tag: "paused", at: startOf(tl, 12) })
+    expect(step(playing, 1, 5500)).toEqual({ tag: "playing", from: startOf(tl, 6), startedAt: 5500 })
   })
 })
 
+// TR3, TR4: a long press on an arrow or a wheel key.
 describe("SHUTTLE", () => {
   const start = (at: number, dir: 1 | -1, c = ctx) => player({ tag: "paused", at: ms(at) }, { type: "SHUTTLE_START", dir, now: 0 }, c)
   const tick = (s: PlayerState, now: number, c = ctx) => player(s, { type: "TICK", now }, c)
@@ -222,8 +258,8 @@ describe("SHUTTLE", () => {
   })
 
   it("runs backwards at the same rates", () => {
-    const s = tick(start(60_000, -1), cfg.rampMs)
-    expect(positionOf(s, cfg.rampMs, ctx)).toBeCloseTo(60_000 - ((cfg.minRate + cfg.maxRate) / 2) * cfg.rampMs, 6)
+    const s = tick(start(40_000, -1), cfg.rampMs)
+    expect(positionOf(s, cfg.rampMs, ctx)).toBeCloseTo(40_000 - ((cfg.minRate + cfg.maxRate) / 2) * cfg.rampMs, 6)
   })
 
   it("clamps at both ends and lands on the end frame there", () => {
@@ -236,22 +272,22 @@ describe("SHUTTLE", () => {
     expect(player(on, { type: "SHUTTLE_END", now: 5000 }, ctx)).toEqual({ tag: "paused", at: tl.total })
   })
 
-  it("lands on the next frame in the direction of travel, or the nearest with shuttle.release nearest", () => {
-    // 400 ms into the ramp covers about a third of a 3 s transition.
-    const now = 400
+  it("lands at once on the next frame in the direction of travel, or the nearest with shuttle.release nearest", () => {
+    // 200 ms into the ramp covers about half a frame's hold.
+    const now = 200
     const fwd = tick(start(startOf(tl, 10), 1), now)
     const fwdAt = positionOf(fwd, now, ctx)
     expect(anchorAt(tl, fwdAt).round).toBe(10)
     expect(anchorAt(tl, fwdAt).pos).toBeLessThan(0.5)
-    expect(player(fwd, { type: "SHUTTLE_END", now }, ctx)).toMatchObject({ tag: "settling", from: fwdAt, to: startOf(tl, 11) })
+    expect(player(fwd, { type: "SHUTTLE_END", now }, ctx)).toEqual({ tag: "paused", at: startOf(tl, 11) })
     const back = tick(start(startOf(tl, 10), -1), now)
     expect(anchorAt(tl, positionOf(back, now, ctx)).round).toBe(9)
-    expect(player(back, { type: "SHUTTLE_END", now }, ctx)).toMatchObject({ tag: "settling", to: startOf(tl, 9) })
+    expect(player(back, { type: "SHUTTLE_END", now }, ctx)).toEqual({ tag: "paused", at: startOf(tl, 9) })
 
     const nearest = { tl, cfg: { ...cfg, release: "nearest" as const } }
     for (const dir of [1, -1] as const) {
       const s = tick(start(startOf(tl, 10), dir, nearest), now, nearest)
-      expect(player(s, { type: "SHUTTLE_END", now }, nearest)).toMatchObject({ tag: "settling", to: startOf(tl, 10) })
+      expect(player(s, { type: "SHUTTLE_END", now }, nearest)).toEqual({ tag: "paused", at: startOf(tl, 10) })
     }
   })
 
@@ -259,10 +295,9 @@ describe("SHUTTLE", () => {
     const playing: PlayerState = { tag: "playing", from: ms(0), startedAt: 0 }
     let s = player(playing, { type: "SHUTTLE_START", dir: 1, now: 1000 }, ctx)
     expect(s).toMatchObject({ tag: "shuttling", at: 1000, resume: true })
+    const at = positionOf(s, 1500, ctx)
     s = player(s, { type: "SHUTTLE_END", now: 1500 }, ctx)
-    expect(s).toMatchObject({ tag: "settling", resume: true })
-    const landed = player(s, { type: "TICK", now: 1500 + (s.tag === "settling" ? s.durationMs : 0) }, ctx)
-    expect(landed).toMatchObject({ tag: "playing", from: startOf(tl, 2) })
+    expect(s).toEqual({ tag: "playing", from: startOf(tl, anchorAt(tl, at).round + 1), startedAt: 1500 })
   })
 })
 
@@ -273,8 +308,7 @@ describe("Phase", () => {
       { tag: "intro", round: round(1), step, auto: false } as const,
       { tag: "intro", round: round(9), step, auto: true } as const,
     ]),
-    { tag: "outro", variant: "stack-grid", step: "running" },
-    { tag: "outro", variant: "crt-off", step: "awaiting-tap" },
+    ...(["gathering", "resting", "panning"] as const).map((step) => ({ tag: "outro", step }) as const),
   ]
 
   it("lands in the editor at 0 from every intro and outro step, once", () => {
@@ -282,12 +316,12 @@ describe("Phase", () => {
       const once = skip({ phase: start, player: { tag: "playing", from: ms(9000), startedAt: 0 } })
       expect(once).toEqual({ phase: editor, player: { tag: "paused", at: 0 } })
       expect(skip(once)).toBe(once)
-      expect(phase(once.phase, { type: "SKIP" }, { rounds: 50, variant: "stack-grid" })).toBe(once.phase)
+      expect(phase(once.phase, { type: "SKIP" }, { rounds: 50 })).toBe(once.phase)
     }
   })
 
   it("keeps the first two sends manual", () => {
-    const opts = { rounds: 50, variant: "stack-grid" } as const
+    const opts = { rounds: 50 } as const
     let p: Phase = INTRO_START
     const autos: boolean[] = []
     for (let i = 0; i < 4; i++) {
@@ -297,41 +331,47 @@ describe("Phase", () => {
     expect(autos).toEqual([false, true, true, true])
   })
 
-  it("moves from the last round to the outro, from a tap to the deal, and from the landing to the editor", () => {
-    const opts = { rounds: 2, variant: "mahjong" } as const
+  it("runs gathering, resting, panning and the editor once each, in that order", () => {
+    const opts = { rounds: 2 } as const
     let p: Phase = { tag: "intro", round: round(2), step: "developing", auto: false }
-    p = phase(p, { type: "DEVELOPED" }, opts)
-    expect(p).toEqual({ tag: "outro", variant: "mahjong", step: "running" })
-    p = phase(phase(p, { type: "OUTRO_DONE" }, opts), { type: "TAP" }, opts)
-    expect(p).toEqual({ tag: "outro", variant: "mahjong", step: "dealing" })
-    p = phase(p, { type: "LANDED" }, opts)
+    const seen: string[] = []
+    const events: PhaseEvent[] = [{ type: "DEVELOPED" }, { type: "OUTRO_DONE" }, { type: "TAP" }, { type: "LANDED" }]
+    for (const e of events) {
+      for (let i = 0; i < 3; i++) {
+        const next = phase(p, e, opts)
+        if (next !== p) seen.push(next.tag === "outro" ? next.step : next.tag)
+        p = next
+      }
+    }
+    expect(seen).toEqual(["gathering", "resting", "panning", "editor"])
     expect(p).toEqual(editor)
     expect(phase(p, { type: "ENDED" }, opts)).toEqual({ ...editor, playedThrough: true })
   })
 
   it("moves from the outro to the editor once, whichever step it lands from", () => {
-    const opts = { rounds: 50, variant: "stack-grid" } as const
+    const opts = { rounds: 50 } as const
     const late: PhaseEvent[] = [{ type: "LANDED" }, { type: "TAP" }, { type: "OUTRO_DONE" }, { type: "DEVELOPED" }, { type: "SENT" }]
-    for (const step of ["running", "dealing"] as const) {
-      const landed = phase({ tag: "outro", variant: "stack-grid", step }, { type: "LANDED" }, opts)
+    for (const step of ["gathering", "panning"] as const) {
+      const landed = phase({ tag: "outro", step }, { type: "LANDED" }, opts)
       expect(landed, step).toEqual(editor)
       for (const e of late) expect(phase(landed, e, opts), `${step}, then ${e.type}`).toBe(landed)
     }
-    const waiting: Phase = { tag: "outro", variant: "stack-grid", step: "awaiting-tap" }
-    expect(phase(waiting, { type: "LANDED" }, opts), "the cluster waits for its tap").toBe(waiting)
-    const dealing: Phase = { tag: "outro", variant: "stack-grid", step: "dealing" }
-    expect(phase(dealing, { type: "TAP" }, opts)).toBe(dealing)
+    const resting: Phase = { tag: "outro", step: "resting" }
+    expect(phase(resting, { type: "LANDED" }, opts), "the stack waits for its tap").toBe(resting)
+    const panning: Phase = { tag: "outro", step: "panning" }
+    expect(phase(panning, { type: "TAP" }, opts)).toBe(panning)
+    expect(phase({ tag: "outro", step: "gathering" }, { type: "TAP" }, opts), "no pan before the stack rests").toEqual({ tag: "outro", step: "gathering" })
   })
 
   it("sends rounds 3 to 49 as soon as each is ready, the next prompt starting with the send", () => {
-    const opts = { rounds: 50, variant: "stack-grid" } as const
+    const opts = { rounds: 50 } as const
     let p: Phase = { tag: "intro", round: round(3), step: "typing", auto: true }
     for (let r = 3; r < 50; r++) {
       p = phase(phase(p, { type: "TYPED" }, opts), { type: "SEND" }, opts)
       expect(p).toEqual({ tag: "intro", round: r + 1, step: "typing", auto: true })
     }
     for (const type of ["TYPED", "SEND", "SENT", "DEVELOPED"] as const) p = phase(p, { type }, opts)
-    expect(p).toEqual({ tag: "outro", variant: "stack-grid", step: "running" })
+    expect(p).toEqual({ tag: "outro", step: "gathering" })
   })
 })
 
@@ -466,13 +506,12 @@ describe("Inspect", () => {
     expect(inspect(note, { type: "LEFT_NOTE", id: "n002" })).toBe(note)
   })
 
-  it("moves to another row and toggles off on the same one", () => {
-    expect(inspect(note, { type: "STAT", label: "neon-sign" })).toEqual({ tag: "stat", label: "neon-sign" })
+  it("moves to another finding and toggles off on the same one", () => {
+    expect(inspect(note, { type: "NOTE", id: "n002" })).toEqual({ tag: "note", id: "n002" })
     expect(inspect(note, { type: "NOTE", id: "n001" })).toEqual({ tag: "none" })
   })
 
-  it("keeps a stat inspection through steps", () => {
-    const stat: Inspect = { tag: "stat", label: "neon-sign" }
-    expect(inspect(stat, { type: "STEP" })).toBe(stat)
+  it("keeps a finding's inspection through steps", () => {
+    expect(inspect(note, { type: "STEP" })).toBe(note)
   })
 })

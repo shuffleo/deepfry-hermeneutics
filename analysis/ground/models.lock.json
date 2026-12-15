@@ -1,0 +1,50 @@
+{
+  "tagger": {
+    "repo": "xinyu1205/recognize-anything-plus-model",
+    "revision": "84d4aee3a0265c4e0df1f714f0572011d1bf2ec3",
+    "files": [
+      {
+        "name": "ram_plus_swin_large_14m.pth",
+        "size": 3010210801,
+        "sha256": "497c178836ba66698ca226c7895317e6e800034be986452dbd2593298d50e87d"
+      }
+    ],
+    "weights": "ram_plus_swin_large_14m.pth",
+    "license": "Apache-2.0"
+  },
+  "tagCode": {
+    "repo": "https://github.com/xinyu1205/recognize-anything",
+    "revision": "7cb804a8609e9f4b1a50b7f31436d2df40bb9481",
+    "package": "ram",
+    "license": "Apache-2.0"
+  },
+  "tagTokenizer": {
+    "repo": "google-bert/bert-base-uncased",
+    "revision": "86b5e0934494bd15c9632b12f734a8a67f723594",
+    "files": [
+      { "name": "vocab.txt", "size": 231508 },
+      { "name": "tokenizer_config.json", "size": 48 },
+      { "name": "config.json", "size": 570 }
+    ],
+    "license": "Apache-2.0"
+  },
+  "detector": {
+    "repo": "IDEA-Research/grounding-dino-base",
+    "revision": "12bdfa3120f3e7ec7b434d90674b3396eccf88eb",
+    "files": [
+      {
+        "name": "model.safetensors",
+        "size": 933400872,
+        "sha256": "5548f844c928c4b6f411fa8cbcc2bfa8dbbba437cb1d513975519f93c2a9ed21"
+      },
+      { "name": "config.json", "size": 1737 },
+      { "name": "preprocessor_config.json", "size": 457 },
+      { "name": "tokenizer.json", "size": 711396 },
+      { "name": "tokenizer_config.json", "size": 1237 },
+      { "name": "special_tokens_map.json", "size": 125 },
+      { "name": "vocab.txt", "size": 231508 }
+    ],
+    "weights": "model.safetensors",
+    "license": "Apache-2.0"
+  }
+}

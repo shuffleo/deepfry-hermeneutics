@@ -1,14 +1,17 @@
 import type { PlayerState } from "@/model/player"
+import type { Timeline } from "@/model/timeline"
 import type { Ms } from "@/model/types"
+import type { Share } from "./crossfade"
 import type { PlayerInput, TransportEvent } from "./player"
 import type { StageTier } from "./tier"
 
-// still: a frame's own picture. blend: two stills mixed by the image shader. thumb: the scrub fallback, drawn while
-// the stage tier is not decoded.
+// still: a frame's own picture. blend: a crossfade between stills (MD1). thumb: the fast-motion fallback, drawn while
+// the stage tier is not decoded, or while it crosses frames faster than scrub.thumbAboveFps.
 export type FrameSource = "still" | "blend" | "thumb"
 
-// One frame the stage presented: the timeline time asked for, the time of what is on screen, and when.
-export type PresentedFrame = { requested: Ms; shown: Ms; source: FrameSource; ts: number }
+// One frame the stage presented: the timeline time asked for, the start of the frame it shows or is crossfading to,
+// the stills mixed on screen with their weights (the target last), and when.
+export type PresentedFrame = { requested: Ms; shown: Ms; source: FrameSource; layers: readonly Share[]; ts: number }
 
 export type EngineMetrics = {
   decodedBytes: number
@@ -48,6 +51,8 @@ export type Capture = { width: number; height: number; data: number[] }
 export interface EngineProbe {
   // The playhead as of the clock's last tick or event, with that tick's time.
   position(): { at: Ms; now: number; tag: PlayerState["tag"] }
+  // The view's frames at play.frameMs.
+  timeline(): Timeline
   send(e: PlayerInput): void
   presented(): readonly PresentedFrame[]
   // Every transport event, with the clock time it happened at.
