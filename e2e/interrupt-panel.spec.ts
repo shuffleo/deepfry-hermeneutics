@@ -3,7 +3,7 @@ import { findingOrder } from "../src/model/notes"
 import { DEFAULTS } from "../src/settings/file"
 import { expect, test, VIEW } from "./fixtures"
 import { engine, manifestOf, timelineFor } from "./probes/engine"
-import { deviceOf, isPhone, key, openCard, panel, sheetSettled, shownHeight } from "./probes/panel"
+import { deviceOf, isPhone, key, openCard, panel, sheetSettled, showPanel, shownHeight, tabTo, watchCards } from "./probes/panel"
 import { settledOn } from "./probes/timeline"
 
 const PHONE = { width: 393, height: 852 }
@@ -166,9 +166,73 @@ test.describe("@interrupt", () => {
       await expect(cardTitled(page, a.G_Name)).toBeVisible()
       await nameB.hover()
       await expect(cardTitled(page, b.G_Name)).toBeVisible()
-      await expect(openCard(page)).toHaveCount(1)
+      // Leo: one card at a time, and no timer the first name started closes the second's or brings the first back.
+      const seen = await watchCards(page, CARD_DELAY + CARD_CLOSE_DELAY * 2)
+      expect(seen.most, "cards at once").toBe(1)
+      expect(seen.titles.filter((t) => t.includes(a.G_Name)), "the first card after the second showed").toEqual([])
+      await expect(cardTitled(page, b.G_Name)).toBeVisible()
       await page.mouse.move(0, 0)
       await expect(openCard(page)).toHaveCount(0)
+    })
+
+    test("a name the pointer passes on its way to the next never opens its card once that one has", async ({ page, open }) => {
+      await open()
+      const { a, b, nameA, nameB } = await names(page)
+      await nameA.hover()
+      await page.waitForTimeout(CARD_DELAY / 2)
+      await nameB.hover()
+      await expect(cardTitled(page, b.G_Name)).toBeVisible()
+      const seen = await watchCards(page, CARD_DELAY * 2)
+      expect(seen.most, "cards at once").toBe(1)
+      expect(seen.titles.filter((t) => t.includes(a.G_Name)), "the passed name's card").toEqual([])
+    })
+
+    test("focus on one name and the pointer on another: one card, the pointer's, and the focused one's never comes back", async ({ page, open }) => {
+      await open()
+      const { a, b, nameA, nameB } = await names(page)
+      await tabTo(page, nameA)
+      await expect(cardTitled(page, a.G_Name)).toBeVisible()
+      await nameB.hover()
+      await expect(cardTitled(page, b.G_Name)).toBeVisible()
+      await expect(openCard(page)).toHaveCount(1)
+      await page.mouse.move(0, 0)
+      const seen = await watchCards(page, CARD_DELAY * 2 + CARD_CLOSE_DELAY * 2)
+      expect(seen.most, "cards at once").toBeLessThanOrEqual(1)
+      expect(seen.titles.filter((t) => t.includes(a.G_Name)), "the focused name's card came back").toEqual([])
+      // Tabbing on means the next name, by keyboard, and only its card shows.
+      await page.keyboard.press("Tab")
+      await expect.poll(async () => (await watchCards(page, CARD_DELAY * 2)).most).toBeLessThanOrEqual(1)
+    })
+  })
+
+  test.describe("hover cards by touch", () => {
+    test.skip(({ hasTouch }) => !hasTouch, "a tap opens them on touch screens")
+
+    test("a tap opens one card, the next name's tap takes it over, the same name or a tap away closes it, and none comes back", async ({ page, open }) => {
+      await open()
+      await showPanel(page)
+      const manifest = await manifestOf(page, VIEW)
+      const [a, b] = manifest.metrics.filter((m) => m.G_Tab === "color").toSorted((x, y) => x.G_Order - y.G_Order)
+      const p = panel(page)
+      const [nameA, nameB] = [a!, b!].map((m) => p.readout(m.G_Id).locator('[data-kit="readout-name"]'))
+      const titled = (m: typeof a) => openCard(page).locator("strong", { hasText: m!.G_Name })
+
+      await nameA!.tap()
+      await expect(titled(a)).toBeVisible()
+      await nameB!.tap()
+      await expect(titled(b)).toBeVisible()
+      let seen = await watchCards(page, CARD_DELAY + CARD_CLOSE_DELAY)
+      expect(seen.most, "cards at once").toBe(1)
+      expect(seen.titles.filter((t) => t.includes(a!.G_Name)), "the first card after the second showed").toEqual([])
+
+      await nameB!.tap()
+      await expect(openCard(page)).toHaveCount(0)
+      await nameA!.tap()
+      await expect(titled(a)).toBeVisible()
+      await p.readout(a!.G_Id).locator('[data-part="readout-value"]').tap()
+      await expect(openCard(page)).toHaveCount(0)
+      seen = await watchCards(page, CARD_DELAY + CARD_CLOSE_DELAY)
+      expect(seen.most, "a card came back").toBe(0)
     })
   })
 

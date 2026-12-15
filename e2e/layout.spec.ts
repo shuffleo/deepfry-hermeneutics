@@ -388,7 +388,8 @@ test.describe("@layout", () => {
       'region "Viewer"',
       [`figure "Round 1 of ${manifest.view.V_Rounds}."`, ['navigation "Frames"', ['button "Previous page"', 'slider "Frames"', 'button "Next page"']]],
     ]
-    const screen: Aria[] = [['tablist "Measures"', tabs], `text: ${tag}`, 'tabpanel "Color"', 'list "Findings"']
+    // Leo: five tabs take the model's tag's room.
+    const screen: Aria[] = [['tablist "Measures"', tabs], ...(tabs.length < 5 ? [`text: ${tag}`] : []), 'tabpanel "Color"', 'list "Findings"']
     await open()
     const editor = page.locator("[data-layout]")
     await expect(editor).toBeVisible()

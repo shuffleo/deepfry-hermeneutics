@@ -233,9 +233,56 @@
   background: var(--metric);
 }
 
-[data-hover-card] [data-part="card-formula"] {
-  font-variant-numeric: tabular-nums;
-  white-space: pre-wrap;
+/* PN5, Leo: the card's math is native MathML printed like the rest of the LCD: its own mono face at its size, its ink
+   and faint print shadow, upright as on a calculator. A line too wide for the glass scrolls rather than spilling. */
+[data-hover-card] {
+  & math {
+    font-family: inherit;
+    font-size: inherit;
+    font-variant-numeric: tabular-nums;
+    color: inherit;
+  }
+
+  & [data-part="card-equation"] {
+    grid-column: 2;
+    min-height: 16px;
+    margin-block: 2px !important;
+    overflow-x: auto;
+    scrollbar-width: none;
+    color: #141413;
+    font-size: 11px;
+    text-shadow: var(--lcd-print);
+
+    & math {
+      display: block math;
+      margin: 0;
+    }
+  }
+
+  /* A radical is drawn from its element's first font, and Spec Mono has no √, so roots take a system mono that has
+     one and hand the card's face back to what they hold. */
+  & :is(msqrt, mroot) {
+    font-family: ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace;
+
+    & > * {
+      font-family: var(--mono, monospace);
+    }
+  }
+
+  & [data-nobreak] {
+    white-space: nowrap;
+  }
+
+  /* WebKit holds the print's last step, 13 of 14, so a full line kept losing its last 7%. Once printed, a line has no
+     clip at all. */
+  & [data-kit="hover-lcd"] > *:not(#_) {
+    animation-fill-mode: backwards;
+  }
+
+  & [data-part="card-side"] b {
+    font-weight: 700;
+    color: #141413;
+  }
 }
 
 /* PN7: the tab's lines across the frames, the playhead's white line and DECAY's rupture ticks. */

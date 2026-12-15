@@ -5,7 +5,7 @@ import { round, type ViewManifest } from "../src/model/types"
 import { DEFAULTS } from "../src/settings/file"
 import { expect, test, VIEW } from "./fixtures"
 import { engine, manifestOf, timelineFor } from "./probes/engine"
-import { key, panel, press } from "./probes/panel"
+import { key, panel, press, showPanel } from "./probes/panel"
 import { SETTLE_MS, settledOn } from "./probes/timeline"
 
 type Box = { x: number; y: number; width: number; height: number }
@@ -57,10 +57,14 @@ function drawnBoxes(page: Page): Promise<Box[]> {
 
 function expectWithin(drawn: Box[], want: Box[], what: string) {
   expect(drawn.length, `${what}: boxes`).toBe(want.length)
-  const order = (a: Box, b: Box) => a.y - b.y || a.x - b.x
-  const [d, w] = [drawn.toSorted(order), want.toSorted(order)]
-  for (const [i, box] of d.entries()) {
-    for (const k of ["x", "y", "width", "height"] as const) expect(Math.abs(box[k] - w[i]![k]), `${what}: box ${i + 1} ${k} within 1 px`).toBeLessThanOrEqual(1)
+  // Each box the file holds against the nearest drawn one, as boxes whose tops differ by a fraction of a pixel sort
+  // either way.
+  const keys = ["x", "y", "width", "height"] as const
+  const gap = (a: Box, b: Box) => Math.max(...keys.map((k) => Math.abs(a[k] - b[k])))
+  const left = [...drawn]
+  for (const [i, w] of want.entries()) {
+    const box = left.splice(left.reduce((best, d, j) => (gap(d, w) < gap(left[best]!, w) ? j : best), 0), 1)[0]!
+    for (const k of keys) expect(Math.abs(box[k] - w[k]), `${what}: box ${i + 1} ${k} within 1 px`).toBeLessThanOrEqual(1)
   }
 }
 
@@ -227,6 +231,62 @@ test.describe("@bbox", () => {
 
     await page.mouse.click(deep!.x, deep!.y)
     await expect(page.locator('[data-part="loupe"]'), "LP1: the click still shows the loupe").toBeVisible()
+  })
+
+  // Leo: the BBOX layer, chips and all, stays under the loupe. The lens is drawn on the stage's canvas, so the layer is
+  // cut away where the lens and its rim stand, and follows it as it moves.
+  test("the loupe stands over the boxes and their chips: the layer is cut away under the lens and its rim as it moves", async ({ page, open, browserName }, info) => {
+    const manifest = await manifestOf(page, VIEW)
+    const touch = !!info.project.use.hasTouch
+    const r = touch ? 1 : densest(manifest)
+    await open()
+    await engine(page).ready()
+    if (!touch) await goTo(page, timelineFor(manifest), r, browserName)
+    await press(key(page, "Bbox"), info)
+    await expect(panel(page).boxes).toBeVisible()
+    if (touch) {
+      // LP1: no loupe key on a touch screen; a finding with an area lends the loupe its spot.
+      await showPanel(page)
+      await panel(page).finding("n003").click()
+    } else await press(key(page, "Loupe"), info)
+    const lens = page.locator('[data-part="loupe"]')
+    await expect(lens).toBeVisible()
+
+    const hole = () =>
+      page.locator('[data-part="box-layer"]').evaluate((el) => {
+        const cs = getComputedStyle(el)
+        const m = /circle at ([\d.]+)px ([\d.]+)px, (?:transparent|rgba\([^)]*\)) ([\d.]+)px/.exec(cs.maskImage || cs.getPropertyValue("-webkit-mask-image"))
+        const s = el.getBoundingClientRect()
+        return m ? { x: s.x + Number(m[1]), y: s.y + Number(m[2]), r: Number(m[3]) } : null
+      })
+    const ring = async () => {
+      const b = (await lens.boundingBox())!
+      return { x: b.x + b.width / 2, y: b.y + b.height / 2, r: b.width / 2 }
+    }
+    const lined = async () => {
+      const [h, g] = [await hole(), await ring()]
+      return h ? Math.max(Math.hypot(h.x - g.x, h.y - g.y), Math.abs(h.r - 1 - g.r)) : Infinity
+    }
+    await expect.poll(lined, { message: "the hole stands on the lens, as wide as it and its rim" }).toBeLessThan(1.5)
+    const g0 = await ring()
+    const nearest = (b: Box) => Math.hypot(Math.max(b.x - g0.x, 0, g0.x - b.x - b.width), Math.max(b.y - g0.y, 0, g0.y - b.y - b.height))
+    const under = (await boxesOf(page, '[data-part="box"], [data-part="chip"]')).filter((b) => nearest(b) < g0.r)
+    expect(under.length, `frame ${r} draws boxes or chips where the lens stands`).toBeGreaterThan(0)
+
+    if (touch) {
+      // LP14
+      await lens.tap()
+    } else {
+      await lens.focus()
+      for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowRight")
+      await expect.poll(lined, { message: "the hole follows the lens" }).toBeLessThan(1.5)
+      const g = await ring()
+      await page.mouse.move(g.x, g.y)
+      await page.waitForTimeout(200)
+      await expect(panel(page).boxes.locator("[data-hot]"), "the lens points at no box").toHaveCount(0)
+      await page.keyboard.press("Escape")
+    }
+    await expect.poll(hole, { message: "with the loupe gone, nothing is cut away" }).toBeNull()
   })
 
   // A phone draws the boxes too small for a finger to land inside two of them clear of every outline, so a finger

@@ -23,12 +23,14 @@ test.describe("@panel", () => {
     await expect(title.locator("span").last()).toHaveCSS("color", rgb("#8f8d87"))
   })
 
-  // PN3: COLOR and DECAY, then LOGS, CONTRAST, COUNTS, or both CONTRAST and LOGS.
+  // PN3: COLOR and DECAY, then LOGS, CONTRAST, COUNTS, both CONTRAST and LOGS, or all three. Leo: five tabs take the
+  // model's tag's room.
   for (const [third, tabs] of [
     ["logs", ["Color", "Decay", "Logs"]],
     ["contrast", ["Color", "Decay", "Contrast"]],
     ["counts", ["Color", "Decay", "Counts"]],
     ["four", ["Color", "Decay", "Contrast", "Logs"]],
+    ["five", ["Color", "Decay", "Contrast", "Logs", "Counts"]],
   ] as const) {
     test(`panel.third on ${third} gives the tabs ${tabs.join(", ")}`, async ({ page, settings }, info) => {
       test.skip(deviceOf(info) === "desktop-webkit", WEBKIT_DUPLICATE)
@@ -37,6 +39,7 @@ test.describe("@panel", () => {
       await showPanel(page)
       const p = panel(page)
       await expect(p.tabs.getByRole("tab")).toHaveText([...tabs])
+      await expect(page.locator('[data-part="screen-tag"]'), "the model's tag").toHaveCount(tabs.length < 5 ? 1 : 0)
       if (tabs.includes("Contrast" as never)) {
         // The contrast measures lead the hidden ones in metrics.json's G_Order.
         const hidden = manifest.metrics.filter((m) => m.G_Tab === "hidden").toSorted((a, b) => a.G_Order - b.G_Order).slice(0, 3)

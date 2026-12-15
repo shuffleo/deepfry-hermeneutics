@@ -81,6 +81,13 @@ export function cardTitle(spec: Pick<MetricSpec, "G_Name" | "G_Alias">, names: N
   return names === "both" && spec.G_Alias ? `${spec.G_Name} · ${spec.G_Alias}` : readoutName(spec, names)
 }
 
+// PN5: a card's Higher and Lower lines open on their word, in bold, once: in place where the line starts with it
+// ("Higher means…"), and ahead of the line where it doesn't ("Higher: More vivid…").
+export type Side = "Higher" | "Lower"
+export function sideLine(side: Side, text: string): { side: Side; rest: string } {
+  return { side, rest: new RegExp(`^${side}\\b`).test(text) ? text.slice(side.length) : `: ${text}` }
+}
+
 // PN7: the frames whose step SSIM to the frame before falls below chart.ruptureBelow, numbered from 1.
 export function ruptures(stepSsim: readonly number[], below: number): number[] {
   return stepSsim.flatMap((v, i) => (v < below ? [i + 1] : []))

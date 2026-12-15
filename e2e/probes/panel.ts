@@ -82,6 +82,35 @@ export async function expectFrame(page: Page, r: number, options: { timeout?: nu
 // The kit hover card that is open, wherever ui-sdk renders it.
 export const openCard = (page: Page) => page.locator("[data-hover-card]:visible")
 
+// Focus by keyboard, as a hover card opens on focus-visible.
+export async function tabTo(page: Page, target: Locator) {
+  for (let i = 0; i < 40; i++) {
+    if (await target.evaluate((el) => el === document.activeElement)) return
+    await page.keyboard.press("Tab")
+  }
+  throw new Error("Tab never reached it")
+}
+
+// Every frame for `ms`: the most hover cards on screen at once, and the titles of all that showed.
+export const watchCards = (page: Page, ms: number) =>
+  page.evaluate(
+    (ms) =>
+      new Promise<{ most: number; titles: string[] }>((done) => {
+        const titles = new Set<string>()
+        let most = 0
+        const end = performance.now() + ms
+        const look = () => {
+          const cards = [...document.querySelectorAll<HTMLElement>("[data-hover-card]")].filter((c) => c.checkVisibility())
+          most = Math.max(most, cards.length)
+          for (const c of cards) titles.add(c.querySelector("strong")?.textContent ?? "")
+          if (performance.now() < end) requestAnimationFrame(look)
+          else done({ most, titles: [...titles] })
+        }
+        look()
+      }),
+    ms,
+  )
+
 type ManifestNote = Omit<Note, "N_At"> & { N_At: string }
 
 // Serves the view's manifest with its notes changed, for findings the committed content does not have yet. Call it
