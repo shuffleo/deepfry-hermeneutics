@@ -107,8 +107,8 @@ function Analysis({ manifest }: { manifest: ViewManifest }) {
       <header>
         <h1>Analysis</h1>
         <p>
-          {manifest.view.V_Label}: the stored values from <code>measures.json</code>, RAM++'s tags and Grounding DINO's boxes from{" "}
-          <code>tags.json</code> and <code>stats.json</code>, on each frame. {runCredit(manifest.run)}.
+          {manifest.view.V_Label}: the stored values from <code>measures.json</code>, RAM++'s tags and the reviewed Grounding DINO boxes
+          from <code>tags.json</code> and <code>stats.json</code>, on each frame. {runCredit(manifest.run)}.
         </p>
       </header>
       <nav data-part="stepper" aria-label="Frames">
@@ -227,8 +227,9 @@ function Labels({ manifest, r }: { manifest: ViewManifest; r: number }) {
       <h2 id="analysis-labels">Leo's labels</h2>
       <table data-part="label-rows">
         <caption>
-          {rows.length} labels, each boxed in its own Grounding DINO pass on all {rounds} frames. Every box is the detector's proposal at{" "}
-          {manifest.run.D_BoxThr} or above, unreviewed.
+          {rows.length} labels, each boxed in its own Grounding DINO pass on all {rounds} frames. Every box was proposed at{" "}
+          {manifest.run.D_BoxThr} or above and kept by two review passes; a relabelled box keeps the label and score it was proposed
+          with.
         </caption>
         <thead>
           <tr>

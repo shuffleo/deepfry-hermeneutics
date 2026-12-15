@@ -1,14 +1,18 @@
 # Tags and boxes: RAM++ and Grounding DINO
 
-`run.py` tags every still of a view with RAM++ and boxes the tags and Leo's count labels with Grounding DINO. It writes
-`content/<view>/tags.json` (RAM++ tags, their boxes and the run block) and the `gdino` events of
-`content/<view>/stats.json` (boxes on Leo's labels). Both models run offline on the CPU; the committed output is what
-the UI reads.
+`run.py` tags every still of a view with RAM++ and boxes the tags and Leo's count labels with Grounding DINO. Those
+boxes are proposals: it writes them to `content/<view>/proposals/tags.json` and `proposals/stats.json`, never to the
+files the UI reads. Two review passes then judge every proposal by eye, and `review.py` writes what they keep to
+`content/<view>/tags.json` (RAM++ tags, the kept tag boxes and the run block) and the boxes of
+`content/<view>/stats.json`. "Reviewing the boxes" says how. Both models run offline on the CPU.
 
 ```sh
 analysis/setup.sh                                                   # once: uv venvs for both scripts
-analysis/ground/.venv/bin/python analysis/ground/run.py             # --view hk.nano-banana-pro --threads 4
-analysis/ground/.venv/bin/python -m pytest analysis/tests           # the tagger, the grounder and the committed run
+analysis/ground/.venv/bin/python analysis/ground/run.py             # proposals; --view hk.nano-banana-pro --threads 4
+analysis/ground/.venv/bin/python analysis/ground/review.py sheets --out DIR   # numbered crops for the reviewers
+analysis/ground/.venv/bin/python analysis/ground/review.py record ...         # review.json; see "Reviewing the boxes"
+analysis/ground/.venv/bin/python analysis/ground/review.py apply              # the site's tags.json and stats.json
+analysis/ground/.venv/bin/python -m pytest analysis/tests           # the tagger, the grounder, the review, the committed run
 ```
 
 ## Models
@@ -44,8 +48,8 @@ RAM++'s code was written against them. That is why this environment stands apart
    `config.json`. A box the model gives to a distractor is dropped. A phrase that is both a tag and a count label is
    grounded only here.
 5. **Store.** Boxes in frame units with 3 decimals, top-left origin, clipped to the frame. Boxes over `maxBoxArea` of the
-   frame are dropped. `S_Conf` is the box score with 3 decimals. A rerun replaces only `gdino` events in `stats.json` and
-   keeps its labels and any `hand` events.
+   frame are dropped. `S_Conf` is the box score with 3 decimals and `S_Src` is `gdino`. The boxes go to `proposals/`
+   with the site's labels; the site's own files are untouched, so a rerun's boxes show only after a review of them.
 
 ### Why each label gets its own pass
 
@@ -61,6 +65,80 @@ with 6 to 29 tags beside them (`person`, `crowd`, `sign`, `neon light`), the tag
 Alone, a phrase finds more, including things that are not there. "chinese characters" alone returned one box over the
 whole frame on frames 13, 37 and 41; `maxBoxArea` 0.5 drops it, and every box like it on tags such as `city` or
 `collage`. Each label pass costs about 4 s a frame on the CPU.
+
+## Reviewing the boxes
+
+A detector's score says how sure the model is, not whether the box is right: the samples under "What the proposals
+were" found whole labels wrong at every score. So a box reaches the site only when two review passes keep it, whatever
+it scored, and only reviewed boxes are committed to the files the UI reads.
+
+1. **Sheets.** `review.py sheets` draws every proposal, Leo's labels and tags alike, as a numbered crop: the box in
+   yellow with context around it, 24 to a sheet, one label to a sheet, under that label's rule from `rubric.json`. A
+   crop shows no score, no phrase and no other box. `index.json` maps each number to the proposal's id, such as
+   `R01/neon-sign/1a2b3c4d`: its frame, its label and a digest of what the detector wrote.
+2. **Two blind passes.** The sheets are split into six groups by label. Pass A gives each group to a fresh AI agent
+   whose only context is the rubric and its sheets; pass B does the same with six other fresh agents. Neither pass sees
+   the other's verdicts. Each crop gets one of `accept`, `reject`, `uncertain`, or `relabel:<id>` when the box is
+   wrong for its label but its main content is clearly one of Leo's count labels, as surely as an accept would be. A
+   relabel never names a tag, and a box wrong in any other way is a plain reject. Verdicts other than accept carry a
+   short note.
+3. **Adjudication.** Where the passes disagree, the adjudicator looks again on a larger crop and records a verdict and
+   a reason. Where a rule left a gap and similar boxes came out differently, the adjudicator picks one reading and
+   applies it to every such box, agreed ones included, each with its reason. The rulings are listed below.
+4. **Pairs.** A relabelled box may sit on an object another box already covers, such as the rickshaw the minibus,
+   tram and fish tank labels all boxed. For each relabel, `review.py` nominates the boxes on the same frame that were
+   proposed for the target label or relabelled to it and overlap it by IoU 0.3 or more, or cover 70% of the smaller
+   box (`NOMINATE_IOU`, `NOMINATE_IOS`). Overlap only nominates. The adjudicator looks at the relabel beside its
+   nominees and records which one, if any, shows the same object. Relabels confirmed as one object form a group, which
+   keeps its accepted box for the target label, or failing one its first relabel; the others become `merge` and add
+   nothing. A relabel whose nominees are other objects stays a box of its own, and an unclear pair makes it uncertain.
+   `record` refuses to run while a disagreement or a nominated pair has no recorded look, and a link between two
+   relabels must be recorded on both.
+5. **Audit.** A random sample of agreed verdicts is looked at again, for what both passes got wrong the same way.
+6. **Record and apply.** `review.py record` writes `content/<view>/review.json`: who reviewed and when, the sha256 of
+   the rubric and both proposal files, and for every proposal in order its two verdicts and notes, the final verdict
+   (`accept`, `reject`, `uncertain`, `relabel` with `A_To`, or `merge` with `A_Pair`) and the adjudicator's reason.
+   `review.py apply` writes the site's files from it. `review.py check`, pytest and Vitest fail when those files
+   differ from what the review says, or when the rubric or the proposals changed after it.
+
+What reaches the site:
+
+- An accepted box, as the detector wrote it: `S_Src: "gdino"` with its `S_Conf`.
+- A kept relabel, as `S_Src: "review"`. `S_Label` is the label the review gave it; `S_From` and `S_FromConf` are the
+  label it was proposed for and the detector's score for that phrase. It has no `S_Conf`: the detector never scored
+  the new label, so no score passes for confidence in it. BBOX shows review boxes while `bbox.minConf` is at or below
+  the run's `D_BoxThr` (0.25), the only floor their proposal cleared, and hides them above it. `/dev/analysis/` marks
+  each one as relabelled, with the label and score it came from.
+- `hand` boxes, untouched.
+
+Rejected, uncertain and merged boxes stay in `proposals/` and `review.json` only.
+
+What the review does not do:
+
+- It finds no missed objects. A thing the detector never boxed stays unboxed; recall is what the proposals had.
+- It moves no edges. An accepted loose box stays loose.
+- It does not judge RAM++'s frame tags (`frameTags` in `tags.json`), only boxes.
+- It drops every uncertain box, so labels whose cue is often hidden, such as older person, lose right boxes with the
+  wrong ones.
+- Its reviewers are AI agents reading pixels against a rubric. Their verdicts are a careful reading, not ground truth.
+
+Rulings where the rubric left a gap, applied to every box they touch:
+
+- A dense crowd is not `tag:person`, which is one person or a few; crowds are `tag:crowd`. Nor is a box over half a
+  market street, stalls and all.
+- The green double-decker on R18 to R22 is a tram: an upper-deck window row and one central headlight. A box showing
+  only a vehicle's lettered lower front with twin headlights, as on R30 to R36, is uncertain: too cropped to tell a
+  minibus from a van.
+- A lettered board relabels to neon sign when it is plainly a shop or street signboard (招牌), otherwise to Chinese
+  characters.
+- The retro film poster on R37 to R48 is an old poster; the likeness is not sure enough for Bruce Lee. The yellow
+  kung-fu prints lettered BRUCE LEE on R01 to R04 are Bruce Lee.
+- The man seen from behind with a backpack on R27 to R36 grips a bamboo pole across his shoulders: a porter.
+- The green-canopied cart seen from behind on R24 to R29 is the rickshaw of R03 to R12; nothing shows a motor.
+- A person who fits two labels, such as an older woman with a shoulder pole, relabels to the one whose cue the box
+  shows most surely.
+- A rider seen from behind, boxed as older person, is uncertain, not relabelled: an unreadable age makes the label
+  unreadable, not wrong, and a relabel needs a wrong label.
 
 ## Leo's labels
 
@@ -166,7 +244,7 @@ had shown to be right. A more concrete phrase stays only where it named the same
 | Key | Value | What it does |
 |---|---|---|
 | `tagSize` | 384 | RAM++'s input size, as trained |
-| `boxThreshold` | 0.25 | Grounding DINO's box score floor, so the lowest score committed. Leo chose 0.25 for BBOX's `bbox.minConf` (pr-26) with every label shown, so the site draws every box kept here |
+| `boxThreshold` | 0.25 | Grounding DINO's box score floor, so the lowest score committed. Leo chose 0.25 for BBOX's `bbox.minConf` (pr-26) with every label shown, so the site draws every box the review keeps |
 | `textThreshold` | 0.2 | the floor for a box's best phrase token |
 | `nmsIou` | 0.5 | class-wise NMS overlap |
 | `maxTextTokens` | 256 | the text encoder's limit, special tokens included |
@@ -189,9 +267,9 @@ Face cache. Frame numbers are the true order.
 | Wall time | 1 h 38 min 25 s, nearly all of it Grounding DINO's 27 passes a frame (one for the tags, one per label), about 4 s each |
 | Peak memory | 2926 MB resident |
 | RAM++ | 662 tags over the 50 frames from 46 distinct tags: 21 to 29 a frame through R12, 6 to 13 from R13, where `collage`, `art` and `image` appear |
-| Boxes on tags | 1033 at 0.25 or more, 356 at 0.35 or more; 942 of them on `person` |
-| Boxes on Leo's labels | 1281 at 0.25 or more, 458 at 0.35 or more, on every frame; each label below |
-| Output | `tags.json` 19.6 KB gzip (budget 200 KB), `stats.json` 17.2 KB gzip, measured as `pnpm size` measures |
+| Boxes on tags | 1033 proposed at 0.25 or more, 356 at 0.35 or more, 942 of them on `person`; 868 kept by the review |
+| Boxes on Leo's labels | 1281 proposed at 0.25 or more, 458 at 0.35 or more; 803 after the review, still on every frame; each label below |
+| Output | the site's `tags.json` 17.6 KB gzip (budget 200 KB) and `stats.json` 11.7 KB gzip, measured as `pnpm size` measures; the proposals were 19.6 KB and 17.2 KB. Neither `proposals/` nor `review.json` (38.8 KB gzip) is shipped |
 
 The first run (03:12 HKT) had the first four labels. Leo then renamed the stills for rounds 24 to 50 to their true
 order, and the output moved with them by each still's sha256 (`E_Hash`); a full rerun on the renamed stills (12:10
@@ -199,13 +277,64 @@ HKT) reproduced both files byte for byte apart from `D_At`. This run added Leo's
 rider's new phrase. The RAM++ tags, every tag box and the boxes on neon sign, chinese characters and lion dance came
 out byte for byte as in the 03:12 run: each pass depends only on its own prompt and the still.
 
-### What the boxes are
+### The review
 
-Every box is the detector's proposal, unreviewed. To see what they are, up to 8 boxes per label were drawn at random
+Finished 15 Dec 2026, 16:25 HKT, as "Reviewing the boxes" describes, on 118 sheets of all 2314 proposals.
+
+| | |
+|---|---|
+| Passes agreed | 2138 of 2314 (92%): 1145 of the 1281 boxes on Leo's labels, 993 of the 1033 tag boxes |
+| Disagreements | 176, each settled by the adjudicator; the most were on person (40), air con (35), older person (22) and plastic toys (12) |
+| Agreed verdicts overridden | 3: the crowd box on R05, and two rejects the audit found should have been relabels |
+| Pairs looked at | 225 relabels had nominees; every one showed the same object as one of them, so 213 merged and 12 kept their group's place, having no accepted box for the target label |
+| Audit | 60 agreed verdicts drawn at random (seed 20261215). All 60 judged the box rightly; 2 rejects, a porter on R35 and the rickshaw on R25, should have been relabels onto objects already kept, and were overridden with no change to the counts |
+| Final verdicts | 1609 accept, 62 relabel, 213 merge, 168 reject, 262 uncertain |
+
+| Label | Proposed | Passes agreed | Accepted | Rejected | Uncertain | Relabelled away | Relabels kept on it | On the site |
+|---|---|---|---|---|---|---|---|---|
+| Neon 招牌 | 245 | 240 | 230 | 9 | 1 | 5 | 13 | 243 |
+| Chinese characters | 86 | 81 | 74 | 0 | 0 | 12 | 3 | 77 |
+| Delivery rider | 79 | 74 | 52 | 20 | 1 | 6 | 2 | 54 |
+| 舞獅 Lion dance | 41 | 38 | 19 | 0 | 8 | 14 | 1 | 20 |
+| Minibus | 71 | 62 | 42 | 1 | 0 | 28 | 1 | 43 |
+| Taxi | 2 | 2 | 2 | 0 | 0 | 0 | 0 | 2 |
+| Tram | 52 | 44 | 9 | 0 | 7 | 36 | 5 | 14 |
+| Stall | 4 | 4 | 3 | 0 | 0 | 1 | 7 | 10 |
+| Air con | 52 | 17 | 8 | 2 | 42 | 0 | 0 | 8 |
+| Old building | 24 | 24 | 24 | 0 | 0 | 0 | 0 | 24 |
+| Bruce Lee | 0 | 0 | 0 | 0 | 0 | 0 | 8 | 8 |
+| Hello Kitty | 63 | 52 | 7 | 2 | 5 | 49 | 0 | 7 |
+| Laundry | 12 | 12 | 2 | 0 | 10 | 0 | 0 | 2 |
+| Qipao | 4 | 4 | 1 | 1 | 0 | 2 | 0 | 1 |
+| Plastic toys | 58 | 46 | 0 | 8 | 10 | 40 | 0 | 0 |
+| Lantern | 139 | 137 | 129 | 4 | 6 | 0 | 0 | 129 |
+| Joss paper | 10 | 10 | 0 | 0 | 0 | 10 | 0 | 0 |
+| Fish tank | 10 | 8 | 0 | 6 | 0 | 4 | 0 | 0 |
+| Porter | 62 | 55 | 39 | 9 | 12 | 2 | 0 | 39 |
+| Rickshaw | 11 | 9 | 11 | 0 | 0 | 0 | 9 | 20 |
+| Siu mei | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| Scaffolding | 16 | 16 | 15 | 1 | 0 | 0 | 0 | 15 |
+| Calendar | 5 | 4 | 0 | 1 | 0 | 4 | 0 | 0 |
+| Altar | 1 | 1 | 0 | 1 | 0 | 0 | 0 | 0 |
+| Old poster | 56 | 49 | 14 | 0 | 9 | 33 | 12 | 26 |
+| Older person | 178 | 156 | 60 | 10 | 108 | 0 | 1 | 61 |
+
+"Relabelled away" counts kept and merged relabels; "Relabels kept on it" counts relabels from other labels and from
+tags that became this label's boxes. Of the tag boxes, 868 were accepted (788 on person), 93 rejected, 43 uncertain,
+and 29 relabelled to Leo's labels (21 kept, 8 merged): pictures of people that are Bruce Lee prints or old posters,
+and signs that are shop signboards. Labels that lost most of their boxes lost them to what the proposals' samples
+already showed: lion heads, minibuses and trams boxed as Hello Kitty and plastic toys, signboards boxed as joss paper
+and old posters. Air con and older person lost theirs mostly to uncertain: wall units too small to tell from window
+boxes, and people whose age doesn't show.
+
+### What the proposals were
+
+Every proposal is the detector's box, before review. To see what they are, up to 8 boxes per label were drawn at random
 from each score band, 0.25 to 0.30, 0.30 to 0.35 and 0.35 or more, and judged by eye. "About right" scales each
 band's share to the band's size; a box that could not be judged, such as a person seen from behind for "older
-person", counts as not right. These are one reviewer's judgments on samples, not ground truth, and the floors are
-suggestions: the site shows every label from 0.25, as Leo chose.
+person", counts as not right. These are one reviewer's judgments on samples, not ground truth. They are why the review
+exists: no floor in the last column removes the wrong boxes of tram, Hello Kitty or delivery rider, so the review
+judges every box instead, and the site shows every label from 0.25, as Leo chose.
 
 | Label | Boxes | 0.35 or more | Frames | Right in the samples, by band | About right | The wrong boxes | A floor that would help |
 |---|---|---|---|---|---|---|---|
@@ -251,6 +380,9 @@ Wrong boxes the phrases could not remove, on all 50 frames:
 For these three, no score floor separates right boxes from wrong. Plastic toys, joss paper, fish tank, calendar and
 altar are wrong throughout but score below 0.39. Many boxes sit on one object under two labels: older person and
 porter share 49 (the porters are mostly older), minibus and tram 47, Hello Kitty and minibus 37, Hello Kitty and lion
-dance 29. `/dev/analysis/` lists each box with its score.
+dance 29. The review keeps such an object under each label that is right for it, so an older porter counts under
+both, and moves the rest to the right label, once, as "The review" counts. `/dev/analysis/` lists
+each box the site shows, with its score or the label and score it was relabelled from.
 
-Levers for Leo: the phrase in `L_Prompt`, a distractor in `config.json`, and `bbox.minConf` on the site.
+Levers for Leo: the phrase in `L_Prompt`, a distractor in `config.json`, a rule in `rubric.json` (which voids the
+review until it is done again), and `bbox.minConf` on the site.

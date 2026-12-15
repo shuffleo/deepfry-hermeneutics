@@ -64,6 +64,18 @@ test.describe("@analysis", () => {
     }
   })
 
+  test("scores a detector box by its own score, and a relabelled box only by the label and score it was proposed with", async ({ page }) => {
+    const manifest = await manifestOf(page, VIEW)
+    const name = new Map(manifest.statLabels.map((l) => [l.L_Id, l.L_Name]))
+    const r = manifest.stats.find((s) => s.S_Src === "review")!.S_At.round
+    await openAt(page, manifest, r)
+    const own = manifest.stats.filter((s) => s.S_At.round === r && s.S_Box)
+    const scores = (src: string) => page.locator(`[data-part="box-rows"] tbody tr[data-src="${src}"] td:nth-child(2)`).allTextContents()
+    const relabelled = own.filter((s) => s.S_Src === "review").map((s) => `relabelled from ${name.get(s.S_From!)} (${name.get(s.S_From!)} ${s.S_FromConf})`)
+    expect((await scores("review")).toSorted(), `R${r}: review boxes`).toEqual(relabelled.toSorted())
+    expect((await scores("gdino")).toSorted(), `R${r}: detector boxes`).toEqual(own.filter((s) => s.S_Src === "gdino").map((s) => String(s.S_Conf)).toSorted())
+  })
+
   test("lists every RAM++ tag of frames 1, 13, 32 and 50 with its score, and the run", async ({ page }) => {
     const manifest = await manifestOf(page, VIEW)
     for (const r of ROUNDS) {
