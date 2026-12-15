@@ -6,6 +6,7 @@ The plan is `planning/hk-maxxing-plan-2026-12.md`. Each PR builds one box of its
 
 - Run the checks relevant to the change before pushing, e.g. `pnpm test path/to/file.test.ts` or `pnpm e2e path/to/spec.spec.ts --project=desktop-chromium`. Use `pnpm check` for a full local run when needed; it runs TypeScript, Vitest, both builds, the size check and Playwright.
 - `pnpm dev` serves the editor with "Save as defaults" in the pane. `pnpm build && pnpm preview` serves what a Workers preview serves, on port 4173. `pnpm preview:production` builds and serves what `main` deploys, with developer mode compiled out, on port 4174; `@launch` runs against it.
+- Test deployed routing and cache headers with `node --test scripts/worker-routing.test.mjs` against `HKM_PRODUCTION=1 pnpm dlx wrangler@4.173.1 dev --local` (or set `WORKER_URL` to a Workers deployment). Vite preview does not exercise Workers routing.
 - `PW_TAGS=@perf pnpm e2e --grep @perf` opts into performance tests. Flash tests opt in separately with `PW_TAGS=@flash`; `PW_SHARD=1/3` selects one shard.
 - `pnpm analysis:setup` builds the two Python environments in `analysis/`; `pnpm analysis` reruns the metrics, RAM++ and Grounding DINO on the stills and rebuilds the manifests. The build fails when a still changed after the analysis ran.
 - `pnpm vendor`, `pnpm icons` and `pnpm fonts` regenerate vendored files from their pinned sources. `pnpm settings:import <file>` lands a settings file exported from the pane.
