@@ -99,6 +99,7 @@ test.describe("@metrics", () => {
           await expect(card, `${spec.G_Id} by ${how}`).toHaveCount(1)
           for (const text of texts) await expect(card, `${spec.G_Id} by ${how}`).toContainText(text)
           await expect(card.locator('[data-part="card-equation"] math[display="block"]'), `${spec.G_Id}: one display equation`).toHaveCount(1)
+          await expect(card.locator('[data-part="card-equation"]').getByRole("math"), `${spec.G_Id}: read as math by assistive tech`).toHaveCount(1)
           for (const word of ["Higher", "Lower"]) await expect(card.locator("b", { hasText: new RegExp(`^${word}$`) }), `${spec.G_Id}: ${word} in bold`).toHaveCount(1)
           const shown = await card.evaluate((c) => {
             const math = c.querySelector('[data-part="card-equation"] math')!
