@@ -61,6 +61,14 @@ describe("the outro's pan", () => {
         expect(card.y - card.h / 2, `frame ${i + 1} stays in the viewport at ${fraction}`).toBeGreaterThan(0)
       }
     }
+    // Sample the authored timeline, independently of software GL frame delivery.
+    // A two-frame paint gap near the handoff should not remove a pile of translucent cards at once.
+    const tail = order.slice(1).map((i) => planes[i]!)
+    tl.time(tl.duration() - 0.35)
+    expect(tail.some((p) => p.opacity > 0 && p.opacity < 1), "the trail fades before it lands").toBe(true)
+    tl.time(tl.duration() - 0.16)
+    expect(tail.filter((p) => p.opacity > 0).length, "the lead flies alone near the DOM handoff").toBe(0)
+    expect(planes[0]!.opacity).toBe(1)
     tl.progress(1)
     expect(camera.y).toBe(H)
     expect(moved.at(-1)).toBe(H)

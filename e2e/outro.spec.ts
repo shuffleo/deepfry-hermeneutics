@@ -92,11 +92,18 @@ test.describe("@outro", () => {
     await expect(ui.root).toHaveAttribute("data-step", "panning")
     const pan: Scenes[] = []
     const handover: { editor: number; canvas: number; diff: number }[] = []
+    let leadOnlyFrames = 0
     for (let t = 0, after = 0; after < 3; t += FRAME_MS) {
       if (t > 20_000) throw new Error("the pan never handed over to the analyzer")
       await page.clock.runFor(FRAME_MS)
       const s = await scenesOf(page)
-      if (s.canvas) pan.push(s)
+      if (s.canvas) {
+        pan.push(s)
+        if (s.editor <= 2) {
+          expect((await layer.probe())!.visibleCards, "only frame 01 remains visibly drawn just before the DOM handoff").toBe(1)
+          leadOnlyFrames++
+        }
+      }
       if (s.canvas === 0 || s.editor <= HANDOVER_PX) handover.push({ editor: s.editor, canvas: s.canvas, diff: await presented(page, stage, want) })
       if (s.canvas === 0) after++
     }
@@ -110,6 +117,7 @@ test.describe("@outro", () => {
       if (i > 0) expect(s.intro!, `frame ${i}: the camera only moves down`).toBeLessThanOrEqual(pan[i - 1]!.intro! + 1e-6)
     })
     expect(pan.some((s) => s.intro! < -s.height * 0.25 && s.intro! > -s.height * 0.75), "the camera passes between the scenes").toBe(true)
+    expect(leadOnlyFrames, "the lead has time to settle on its own before the swap").toBeGreaterThan(2)
     expect(handover.some((h) => h.canvas === 1) && handover.some((h) => h.canvas === 0), "captures either side of the handover").toBe(true)
     for (const h of handover) expect(h.diff, `frame 01 on the stage, canvas ${h.canvas ? "on" : "gone"}`).toBeLessThanOrEqual(MATCH)
 

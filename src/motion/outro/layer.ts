@@ -25,6 +25,7 @@ export type Camera = { y: number }
 
 export type OutroProbe = {
   planes: number
+  visibleCards: number
   landed: (number | "stage")[]
   moment: string | null
   disposed: boolean
@@ -198,7 +199,7 @@ export function createLayer(o: {
     return mesh
   })
   o.host.append(canvas)
-  const probe: OutroProbe = { planes: o.planes.length, landed: [], moment: null, disposed: false, lead: null, memory: null }
+  const probe: OutroProbe = { planes: o.planes.length, visibleCards: 0, landed: [], moment: null, disposed: false, lead: null, memory: null }
   window.__hkOutro = probe
   const group: Group = { x: width / 2, y: height / 2, scale: 1 }
   const offset = { x: 0, y: 0 }
@@ -206,6 +207,7 @@ export function createLayer(o: {
 
   const render = () => {
     if (probe.disposed) return
+    let visible = 0
     o.planes.forEach((p, i) => {
       const mesh = meshes[i]!
       const u = mesh.material.uniforms
@@ -215,6 +217,7 @@ export function createLayer(o: {
       mesh.rotation.z = (-p.rot * Math.PI) / 180
       mesh.renderOrder = p.z
       mesh.visible = p.opacity > 0
+      if (mesh.visible) visible++
       u.size!.value.set(w, h)
       u.radius!.value = Math.min(p.radius * group.scale, w / 2, h / 2)
       u.opacity!.value = p.opacity
@@ -222,6 +225,7 @@ export function createLayer(o: {
     })
     camera.position.y = -viewH / 2 - cam.y
     renderer.render(scene, camera)
+    probe.visibleCards = visible
   }
 
   return {
@@ -260,6 +264,7 @@ export function createLayer(o: {
       for (const b of o.sources) b.close()
       bitmaps.clear()
       probe.memory = { geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures }
+      probe.visibleCards = 0
       probe.disposed = true
       renderer.dispose()
       renderer.forceContextLoss()

@@ -60,7 +60,8 @@ export function pan(o: Pan): GSAPTimeline {
   tail.forEach(({ plane, travel }, k) => {
     const at = delays[k + 1]!
     tl.to(travel, { fraction: 1, duration: flight, ease: "power3.inOut" }, at)
-    tl.to(plane, { opacity: 0, duration: flight * 0.45, ease: "power1.in" }, at + flight * 0.55)
+    // Overlapping translucent cards can still read as opaque. Ease them out early and leave frame 01 alone at the swap.
+    tl.to(plane, { opacity: 0, duration: flight * 0.4, ease: "power2.out" }, at + flight * 0.42)
   })
   return tl
 }
