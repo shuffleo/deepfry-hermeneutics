@@ -80,7 +80,7 @@ test.describe("@panel", () => {
         expect(await p.tabPanel.locator('[data-part="readout"]').evaluateAll((els) => els.map((el) => el.getAttribute("data-metric")))).toEqual(hidden.map((m) => m.G_Id))
       }
       if (tabs.includes("Counts" as never)) {
-        const labels = manifest.statLabels.filter((l) => l.L_Src !== "ram")
+        const labels = manifest.statLabels.filter((l) => l.L_Src !== "ram" && l.L_Id !== "chinese-chars")
         await press(p.tab("Counts"), info)
         await expect(p.tabPanel.locator('[data-part="readout"]')).toHaveCount(labels.length)
         if (!info.project.use.hasTouch) {
