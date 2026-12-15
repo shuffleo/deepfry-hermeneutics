@@ -164,4 +164,29 @@ describe("applySettingsFile", () => {
   it("writes defaults.json byte for byte as committed", () => {
     expect(defaultsFileText(DEFAULTS)).toBe(defaultsText)
   })
+
+  it("holds Leo's saved choices for HV3, PN3 and ST2, as the file the pane's export of them imports to", () => {
+    const leo = { "panel.third": "five", "bbox.show": "all", "bbox.minConf": 0.25, "hover.grid": 30, "hover.radius": 2.5, "hover.strength": 0.3, "hover.aberration": 0.3, "hover.trail": 0.7 } as const
+    const r = applySettingsFile(ROW_DEFAULTS, { schema: 1, exportedAt: "2026-12-15T03:40:00.000Z", values: leo })
+    expect(r.ok && r.changes.map(formatChange)).toEqual([
+      "HV3 Blocks per axis (hover.grid): 22 → 30",
+      "HV3 Push radius, blocks (hover.radius): 4 → 2.5",
+      "HV3 Strength (hover.strength): 0.6 → 0.3",
+      "HV3 RGB split (hover.aberration): 0.12 → 0.3",
+      "HV3 Trail (hover.trail): 0.93 → 0.7",
+      'PN3 Third tab (panel.third): "logs" → "five"',
+      'ST2 Boxes shown (bbox.show): "labels" → "all"',
+      "ST2 Box confidence floor (bbox.minConf): 0.35 → 0.25",
+    ])
+    expect(r.ok && r.text).toBe(defaultsText)
+    for (const [key, value] of Object.entries(leo)) expect(DEFAULTS[key as keyof typeof leo], key).toBe(value)
+    // Each sits on its slider: inside the row's range and on its step.
+    for (const [key, value] of Object.entries(leo)) {
+      const e = registry[key as keyof typeof leo]
+      if (e.kind !== "number" || typeof value !== "number") continue
+      expect(value, key).toBeGreaterThanOrEqual(e.min)
+      expect(value, key).toBeLessThanOrEqual(e.max)
+      expect(Math.abs(Math.round((value - e.min) / e.step) * e.step + e.min - value), `${key} on its step`).toBeLessThan(1e-9)
+    }
+  })
 })

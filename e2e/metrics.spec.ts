@@ -1,10 +1,11 @@
-import type { Locator, Page } from "@playwright/test"
+import type { Page } from "@playwright/test"
+import { screenTabs } from "../src/model/metrics"
 import type { Timeline } from "../src/model/timeline"
 import { round, type MetricSpec, type ViewManifest } from "../src/model/types"
 import { DEFAULTS } from "../src/settings/file"
 import { expect, test, VIEW } from "./fixtures"
 import { engine, manifestOf, timelineFor } from "./probes/engine"
-import { deviceOf, openCard, panel, press, showPanel, WEBKIT_DUPLICATE } from "./probes/panel"
+import { deviceOf, openCard, panel, press, showPanel, tabTo, WEBKIT_DUPLICATE } from "./probes/panel"
 import { SETTLE_MS, settledOn } from "./probes/timeline"
 
 const FRAMES = [1, 13, 32, 50]
@@ -24,15 +25,6 @@ function shown(spec: MetricSpec, value: number) {
 }
 
 const valuesOf = (manifest: ViewManifest, id: string) => manifest.measures.find((m) => m.G_Id === id)!.G_Values
-
-// Focus by keyboard, as a hover card opens on focus-visible.
-async function tabTo(page: Page, target: Locator) {
-  for (let i = 0; i < 40; i++) {
-    if (await target.evaluate((el) => el === document.activeElement)) return
-    await page.keyboard.press("Tab")
-  }
-  throw new Error("Tab never reached it")
-}
 
 async function goTo(page: Page, tl: Timeline, r: number, browserName: string) {
   await engine(page).send({ type: "TAP", to: round(r) })
@@ -79,9 +71,12 @@ test.describe("@metrics", () => {
     await expect(p.readout("similarity").locator('[data-part="readout-value"]')).toHaveText(shown(spec, 1 - valuesOf(manifest, "similarity")[31]!))
   })
 
-  // PN5: hover or focus on a fine pointer, a tap on touch.
-  test("each readout's name opens its hover card with its title, what it measures, its formula, higher, lower and the source", async ({ page, open }, info) => {
+  // PN5: hover or focus on a fine pointer, a tap on touch. Leo: the formula is math in the card's own print, never its
+  // source, and Higher and Lower open their lines in bold, once.
+  test("each readout's name opens its hover card with its title, what it measures, its formula as math, higher, lower and the source", async ({ page, open, browserName }, info) => {
     test.skip(deviceOf(info) === "desktop-webkit", WEBKIT_DUPLICATE)
+    // Every readout's card opens and closes, and software WebKit on CI takes one to two seconds a tap.
+    if (browserName === "webkit") test.setTimeout(120_000)
     const manifest = await manifestOf(page, VIEW)
     const touch = !!info.project.use.hasTouch
     await open()
@@ -92,7 +87,8 @@ test.describe("@metrics", () => {
       await press(p.tab(label), info)
       for (const spec of readoutsOn(manifest, tab)) {
         const name = p.readout(spec.G_Id).locator('[data-kit="readout-name"]')
-        const texts = [spec.G_Name, spec.G_What, spec.G_Formula, `Higher: ${spec.G_High}`, `Lower: ${spec.G_Low}`, spec.G_Cite]
+        const side = (word: string, text: string) => (text.startsWith(word) ? text : `${word}: ${text}`)
+        const texts = [spec.G_Name, spec.G_What, side("Higher", spec.G_High), side("Lower", spec.G_Low), spec.G_Cite]
         const ways: [string, () => Promise<unknown>, () => Promise<unknown>][] = touch
           ? [["tap", () => name.tap(), () => name.tap()]]
           : [
@@ -104,6 +100,18 @@ test.describe("@metrics", () => {
           const card = openCard(page)
           await expect(card, `${spec.G_Id} by ${how}`).toHaveCount(1)
           for (const text of texts) await expect(card, `${spec.G_Id} by ${how}`).toContainText(text)
+          await expect(card.locator('[data-part="card-equation"] math[display="block"]'), `${spec.G_Id}: one display equation`).toHaveCount(1)
+          await expect(card.locator('[data-part="card-equation"]').getByRole("math"), `${spec.G_Id}: read as math by assistive tech`).toHaveCount(1)
+          for (const word of ["Higher", "Lower"]) await expect(card.locator("b", { hasText: new RegExp(`^${word}$`) }), `${spec.G_Id}: ${word} in bold`).toHaveCount(1)
+          const shown = await card.evaluate((c) => {
+            const math = c.querySelector('[data-part="card-equation"] math')!
+            const line = c.querySelector("p")!
+            return { text: c.textContent!, mathFace: getComputedStyle(math).fontFamily, lineFace: getComputedStyle(line).fontFamily }
+          })
+          expect(shown.text, `${spec.G_Id}: no source`).not.toContain(spec.G_Formula)
+          expect(shown.text, `${spec.G_Id}: no TeX`).not.toMatch(/\\[a-zA-Z]+|\$/)
+          expect(shown.text, `${spec.G_Id}: Higher and Lower once each`).not.toMatch(/\b(Higher|Lower):?\s+\1\b/)
+          expect(shown.mathFace, `${spec.G_Id}: the math prints in the card's face`).toBe(shown.lineFace)
           await hide()
           await expect(card, `${spec.G_Id} closes after ${how}`).toHaveCount(0)
         }
@@ -111,28 +119,38 @@ test.describe("@metrics", () => {
     }
   })
 
-  // PN7: on split, where the chart shows, one line per readout in its color, the playhead line at the frame, and on
-  // DECAY a tick at each frame whose step SSIM falls under chart.ruptureBelow.
+  // PN7, L11: wherever the chart shows, on split or as the sheet's mini chart, one line per readout in its color, the
+  // playhead line at the frame, and on DECAY a tick at each frame whose step SSIM falls under chart.ruptureBelow.
   test("the chart draws one line per readout in its color, the playhead line at the frame's x, and DECAY's rupture ticks", async ({ page, open, browserName }, info) => {
     test.skip(deviceOf(info) === "desktop-webkit", WEBKIT_DUPLICATE)
     const manifest = await manifestOf(page, VIEW)
     const tl = timelineFor(manifest)
     await open()
     await engine(page).ready()
-    test.skip((await page.locator("[data-layout]").getAttribute("data-layout")) !== "split", "the sheet has no chart (L11)")
+    const sheet = (await page.locator("[data-layout]").getAttribute("data-layout")) === "sheet"
+    test.skip(sheet && !DEFAULTS["panel.phoneChart"], "the sheet has no chart while panel.phoneChart is off (L11)")
+    await showPanel(page)
     const p = panel(page)
     const total = manifest.frames.length
+    const expectLines = async (specs: MetricSpec[], message?: string) => {
+      const lines = p.chart.locator("path")
+      await expect(lines, message).toHaveCount(specs.length)
+      expect(await lines.evaluateAll((els) => els.map((el) => [el.getAttribute("data-metric"), el.getAttribute("stroke")])), message).toEqual(specs.map((s) => [s.G_Id, s.G_Color]))
+    }
     for (const [tab, label] of Object.entries(TABS) as [keyof typeof TABS, "Color" | "Decay"][]) {
       await press(p.tab(label), info)
-      const specs = readoutsOn(manifest, tab)
-      const lines = p.chart.locator("path")
-      await expect(lines).toHaveCount(specs.length)
-      expect(await lines.evaluateAll((els) => els.map((el) => [el.getAttribute("data-metric"), el.getAttribute("stroke")]))).toEqual(specs.map((s) => [s.G_Id, s.G_Color]))
+      await expectLines(readoutsOn(manifest, tab))
       const ticks = await p.chart.locator('[data-part="rupture"]').evaluateAll((els) => els.map((el) => Number(el.getAttribute("data-round"))))
       if (tab === "decay") {
         const step = valuesOf(manifest, "stepSsim")
         expect(ticks).toEqual(step.flatMap((v, i) => (v < DEFAULTS["chart.ruptureBelow"] ? [i + 1] : [])))
       } else expect(ticks).toEqual([])
+    }
+    // The mini chart sits beside the screen, so a tab without lines leaves the last tab's lines in it.
+    if (sheet && screenTabs(DEFAULTS["panel.third"]).includes("logs")) {
+      await press(p.tab("Logs"), info)
+      await expectLines(readoutsOn(manifest, "decay"), "LOGS keeps DECAY's lines in the mini chart")
+      await press(p.tab("Decay"), info)
     }
 
     for (const r of [13, 32]) {

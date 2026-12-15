@@ -18,6 +18,7 @@ export const wired = [
   "delight.vaul",
   "delight.vaulPeek",
   "delight.vaulUp",
+  "delight.vaulMs",
   "delight.blur",
   "delight.blurHeight",
   "delight.blurMaxPx",

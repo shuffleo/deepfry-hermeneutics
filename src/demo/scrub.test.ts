@@ -286,10 +286,10 @@ describe("the skim", () => {
 })
 
 describe("the demo's rows", () => {
-  it("are TL7's, and none of them is in the register or the analyzer's pane", () => {
+  it("are TL7's and OT8's, and none of them is in the register or the analyzer's pane", () => {
     for (const key of DEMO_KEYS) {
       expect(SETTING_KEYS, key).not.toContain(key)
-      expect(DEMO_ROWS[key].decision, key).toBe("TL7")
+      expect(DEMO_ROWS[key].decision, key).toBe(key.startsWith("outro.stack-grid.") ? "OT8" : "TL7")
     }
     expect(SETTING_KEYS).not.toContain("timeline.kind")
     expect(SETTING_KEYS).not.toContain("timeline.mode")

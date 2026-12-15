@@ -1,7 +1,8 @@
 import path from "node:path"
+import type { Page } from "@playwright/test"
 import { startOf } from "../src/model/timeline"
 import { DEFAULTS } from "../src/settings/file"
-import { expect, test, VIEW } from "./fixtures"
+import { expect, pressSpace, soundsStarted, test, VIEW } from "./fixtures"
 import { engine, manifestOf } from "./probes/engine"
 import { stillDistance } from "./probes/still"
 import { SETTLE_MS, settledOn, timelineOf } from "./probes/timeline"
@@ -11,6 +12,17 @@ const PUBLIC = path.resolve(import.meta.dirname, "../public")
 const DHASH_MAX = 4
 // The drum's numbers sit 46 px apart.
 const PAGE_PX = 46
+
+// Every navigator.vibrate call, in every engine: the stub gives WebKit the Vibration API too, so the kit's haptics
+// take that path everywhere, and no call needs a user activation to be counted.
+async function countVibrations(page: Page) {
+  await page.addInitScript(() => {
+    const calls: unknown[] = []
+    ;(window as unknown as { __vibrations: typeof calls }).__vibrations = calls
+    Object.defineProperty(Navigator.prototype, "vibrate", { configurable: true, value: (pattern: unknown) => (calls.push(pattern), true) })
+  })
+  return () => page.evaluate(() => (window as unknown as { __vibrations: unknown[] }).__vibrations.length)
+}
 
 test.describe("@pagewheel", () => {
   test("the page wheel is the analyzer's only timeline", async ({ page, open }) => {
@@ -89,5 +101,32 @@ test.describe("@pagewheel", () => {
       await settledOn(page, tl, r, settle)
       await expect(wheel).toHaveAttribute("aria-valuenow", String(r))
     }
+  })
+
+  // The drum's tick, a haptic and the kit's sound, answers the user's own turn. Playback turns it once a frame, where a
+  // tick would buzz an Android phone and click through the whole film after its first tap, and Chrome logs each
+  // vibrate call made before a tap as an error.
+  test("playback turns the drum without a haptic or a sound, and a turn the user makes ticks with both", async ({ page, open }) => {
+    test.setTimeout(90_000)
+    const vibrations = await countVibrations(page)
+    const sounds = async () => (await soundsStarted(page)).length
+    const e = engine(page)
+    await open()
+    await e.ready()
+    const wheel = page.getByRole("slider", { name: "Frames" })
+
+    await pressSpace(page)
+    await expect.poll(async () => (await e.position()).tag).toBe("playing")
+    const playing = await sounds()
+    await expect(wheel).toHaveAttribute("aria-valuenow", "5", { timeout: 30_000 })
+    expect(await sounds(), "sounds while playback turned the drum from 1 to 5").toBe(playing)
+    await pressSpace(page)
+    expect(await vibrations(), "navigator.vibrate calls while playback turned the drum from 1 to 5").toBe(0)
+
+    const paused = await sounds()
+    await wheel.focus()
+    await page.keyboard.press("ArrowRight")
+    await expect.poll(vibrations, { message: "navigator.vibrate calls after the user turned the drum a page" }).toBeGreaterThan(0)
+    await expect.poll(sounds, { message: "sounds after the user turned the drum a page" }).toBeGreaterThan(paused)
   })
 })

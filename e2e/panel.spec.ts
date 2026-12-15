@@ -1,6 +1,7 @@
 import type { Locator } from "@playwright/test"
-import { expect, test, VIEW } from "./fixtures"
-import { manifestOf } from "./probes/engine"
+import { DEFAULTS } from "../src/settings/file"
+import { expect, pressSpace, test, VIEW } from "./fixtures"
+import { engine, manifestOf } from "./probes/engine"
 import { deviceOf, key, openCard, panel, press, showPanel, WEBKIT_DUPLICATE } from "./probes/panel"
 
 const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(", ")})`
@@ -23,12 +24,46 @@ test.describe("@panel", () => {
     await expect(title.locator("span").last()).toHaveCSS("color", rgb("#8f8d87"))
   })
 
-  // PN3: COLOR and DECAY, then LOGS, CONTRAST, COUNTS, or both CONTRAST and LOGS.
+  // Leo: the dot is spec-01's power LED in the accent, lit and glowing while the stills play however they were started,
+  // the kit's warm gray LED (#cfcdc7) at rest, and switched without a fade under reduced motion.
+  test("the dot glows in the accent while the stills play, from the keyboard too, and rests gray when paused", async ({ page, open }, info) => {
+    const dot = page.locator('[data-part="panel-dot"]').first()
+    const toggle = async () => {
+      if (info.project.use.hasTouch) await engine(page).send({ type: (await engine(page).position()).tag === "playing" ? "PAUSE" : "PLAY" })
+      else await pressSpace(page)
+    }
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    await open()
+    await engine(page).ready()
+    await expect(dot).toHaveCSS("background-color", rgb("#cfcdc7"))
+    await expect(dot).toHaveCSS("box-shadow", "none")
+    await expect(dot).toHaveCSS("transition-duration", "0s")
+    await toggle()
+    await expect.poll(async () => (await engine(page).position()).tag).toBe("playing")
+    await expect(dot).toHaveCSS("background-color", rgb(DEFAULTS["look.accent"]))
+    // The kit's LED glow, in the accent.
+    const glow = await page.evaluate((accent) => {
+      const probe = document.body.appendChild(document.createElement("span"))
+      probe.style.boxShadow = `0 0 4px 1px color-mix(in oklab, ${accent} 50%, transparent)`
+      const shadow = getComputedStyle(probe).boxShadow
+      probe.remove()
+      return shadow
+    }, DEFAULTS["look.accent"])
+    await expect(dot).toHaveCSS("box-shadow", glow)
+    await toggle()
+    await expect.poll(async () => (await engine(page).position()).tag).toBe("paused")
+    await expect(dot).toHaveCSS("background-color", rgb("#cfcdc7"))
+    await expect(dot).toHaveCSS("box-shadow", "none")
+  })
+
+  // PN3: COLOR and DECAY, then LOGS, CONTRAST, COUNTS, both CONTRAST and LOGS, or all three. Leo: five tabs take the
+  // model's tag's room.
   for (const [third, tabs] of [
     ["logs", ["Color", "Decay", "Logs"]],
     ["contrast", ["Color", "Decay", "Contrast"]],
     ["counts", ["Color", "Decay", "Counts"]],
     ["four", ["Color", "Decay", "Contrast", "Logs"]],
+    ["five", ["Color", "Decay", "Contrast", "Logs", "Counts"]],
   ] as const) {
     test(`panel.third on ${third} gives the tabs ${tabs.join(", ")}`, async ({ page, settings }, info) => {
       test.skip(deviceOf(info) === "desktop-webkit", WEBKIT_DUPLICATE)
@@ -37,6 +72,7 @@ test.describe("@panel", () => {
       await showPanel(page)
       const p = panel(page)
       await expect(p.tabs.getByRole("tab")).toHaveText([...tabs])
+      await expect(page.locator('[data-part="screen-tag"]'), "the model's tag").toHaveCount(tabs.length < 5 ? 1 : 0)
       if (tabs.includes("Contrast" as never)) {
         // The contrast measures lead the hidden ones in metrics.json's G_Order.
         const hidden = manifest.metrics.filter((m) => m.G_Tab === "hidden").toSorted((a, b) => a.G_Order - b.G_Order).slice(0, 3)
@@ -48,10 +84,12 @@ test.describe("@panel", () => {
         await press(p.tab("Counts"), info)
         await expect(p.tabPanel.locator('[data-part="readout"]')).toHaveCount(labels.length)
         if (!info.project.use.hasTouch) {
-          // With nothing focusable inside, the panel itself is the next tab stop, and its focus shows.
+          // With nothing focusable inside, the list itself is the next tab stop, so a keyboard scrolls it where it overflows,
+          // and its focus shows.
           await page.keyboard.press("Tab")
-          await expect(p.tabPanel).toBeFocused()
-          await expect(p.tabPanel).toHaveCSS("outline-style", "solid")
+          const stop = p.tabPanel.locator('[data-kit="scroll-area-viewport"]')
+          await expect(stop).toBeFocused()
+          await expect(stop).toHaveCSS("outline-style", "solid")
         }
       }
     })

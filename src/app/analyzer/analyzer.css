@@ -8,6 +8,11 @@
   --lcd-ink: rgb(20 20 19 / 0.55);
   --lcd-head: rgb(20 20 19 / 0.6);
   --type: calc(1px * var(--look-typeScale, 1));
+
+  /* The sheet rests translated below the bottom edge, which would otherwise scroll the page. */
+  &[data-sheet] {
+    overflow: clip;
+  }
 }
 
 [data-part="analyzer"][data-font="azeret"] {
@@ -27,11 +32,27 @@
   gap: 8px;
   min-height: 16px;
 
+  /* Leo: spec-01's power LED, in the panel's red: lit and glowing while the stills play, the kit's warm gray at rest.
+     --led-glow is redeclared here because the skin works it out once from its own near-black --led-color. */
   & [data-part="panel-dot"] {
-    width: 5px;
-    height: 5px;
+    --led-color: var(--look-accent);
+    --led-glow: 0 0 4px 1px color-mix(in oklab, var(--led-color) 50%, transparent);
+    width: var(--led-size, 5px);
+    height: var(--led-size, 5px);
     border-radius: 50%;
-    background: var(--look-accent);
+    corner-shape: round;
+    background: var(--led-off);
+    transition:
+      background 160ms var(--ease-settle),
+      box-shadow 160ms var(--ease-settle);
+
+    &[data-on] {
+      background: var(--led-color);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
   }
 
   & [data-part="panel-title"] {
@@ -155,9 +176,16 @@
   }
 }
 
-/* PN8: LOGS keeps the screen's height, as tall as readouts over a chart, wherever it is. */
-[data-part="screen-panel"][data-tab="logs"] {
+/* PN8: LOGS keeps the screen's height, as tall as readouts over a chart, wherever it is. COUNTS, which can hold
+   two dozen labels, does too. */
+[data-part="screen-panel"]:is([data-tab="logs"], [data-tab="counts"]) {
   height: calc(44px + 8px + var(--chart-h, 72px));
+}
+
+/* The tabs switch at once. The kit keeps a closing panel shown until every transition inside it ends, such as LOGS'
+   scrollbar fading after it follows the playhead, and both panels would stack in the screen meanwhile. */
+[data-part="screen-panel"][data-ending-style] {
+  display: none;
 }
 
 /* PN4, LK6: three readouts: a 7 px label over a 17 px Light value. */
@@ -167,12 +195,13 @@
   gap: 8px;
   margin: 0;
 
+  /* Where a narrow screen wraps one label to two lines, the values still share a line. */
   & [data-part="readout"] {
     position: relative;
     display: grid;
+    grid-template-rows: auto auto 1fr;
     gap: 4px;
     min-height: 40px;
-    align-content: start;
   }
 
   & dt {
@@ -184,7 +213,15 @@
     color: var(--screen-dim);
   }
 
+  /* Leo: a label's Traditional name takes its own line over the English, at a size Han stays legible at. */
+  & dt [data-part="label-hant"] {
+    display: block;
+    font-size: calc(10 * var(--type));
+    letter-spacing: 0.04em;
+  }
+
   & dd {
+    align-self: end;
     margin: 0;
     font-weight: 300;
     font-size: calc(17 * var(--type));
@@ -226,9 +263,56 @@
   background: var(--metric);
 }
 
-[data-hover-card] [data-part="card-formula"] {
-  font-variant-numeric: tabular-nums;
-  white-space: pre-wrap;
+/* PN5, Leo: the card's math is native MathML printed like the rest of the LCD: its own mono face at its size, its ink
+   and faint print shadow, upright as on a calculator. A line too wide for the glass scrolls rather than spilling. */
+[data-hover-card] {
+  & math {
+    font-family: inherit;
+    font-size: inherit;
+    font-variant-numeric: tabular-nums;
+    color: inherit;
+  }
+
+  & [data-part="card-equation"] {
+    grid-column: 2;
+    min-height: 16px;
+    margin-block: 2px !important;
+    overflow-x: auto;
+    scrollbar-width: none;
+    color: #141413;
+    font-size: 11px;
+    text-shadow: var(--lcd-print);
+
+    & math {
+      display: block math;
+      margin: 0;
+    }
+  }
+
+  /* A radical is drawn from its element's first font, and Spec Mono has no √, so roots take a system mono that has
+     one and hand the card's face back to what they hold. */
+  & :is(msqrt, mroot) {
+    font-family: ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace;
+
+    & > * {
+      font-family: var(--mono, monospace);
+    }
+  }
+
+  & [data-nobreak] {
+    white-space: nowrap;
+  }
+
+  /* WebKit holds the print's last step, 13 of 14, so a full line kept losing its last 7%. Once printed, a line has no
+     clip at all. */
+  & [data-kit="hover-lcd"] > *:not(#_) {
+    animation-fill-mode: backwards;
+  }
+
+  & [data-part="card-side"] b {
+    font-weight: 700;
+    color: #141413;
+  }
 }
 
 /* PN7: the tab's lines across the frames, the playhead's white line and DECAY's rupture ticks. */
@@ -310,7 +394,8 @@
 }
 
 [data-part="finding-scroll"],
-[data-part="logs"] {
+[data-part="logs"],
+[data-part="counts"] {
   position: relative;
   display: grid;
   flex: 1;
@@ -321,6 +406,24 @@
   & [data-kit="scroll-area-viewport"] {
     overscroll-behavior: contain;
   }
+
+  /* Leo: the scrollbar shows only while the list scrolls, and fades once it stops. */
+  & [data-kit="scroll-area-scrollbar"] {
+    opacity: 0;
+    transition: opacity 240ms var(--ease-settle);
+
+    &[data-visible] {
+      opacity: 1;
+      transition-duration: 120ms;
+    }
+  }
+}
+
+/* Each list keeps its text out of the scrollbar's 16 px, with 4 px to spare. */
+[data-part="logs"] [data-kit="scroll-area-content"],
+[data-part="counts"] [data-kit="scroll-area-content"],
+[data-part="finding-scroll"] [data-part="finding"] {
+  padding-inline-end: 20px;
 }
 
 [data-blur] {
@@ -328,6 +431,25 @@
 
   & [data-kit="scroll-area-content"] {
     padding-bottom: calc(var(--blur-height) * 1cqh);
+  }
+}
+
+/* DL4 on the screen's glass, after Leo: the list's own text fades out over blurHeight while rows remain below, and
+   the fade slides away as the list reaches its end. */
+[data-blur="fade"] [data-kit="scroll-area-viewport"] {
+  --fade: calc(var(--blur-height) * 1cqh);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--fade)), transparent);
+  mask-size: 100% calc(100% + var(--fade));
+  mask-repeat: no-repeat;
+  mask-position: 0 calc(-1 * var(--fade));
+  transition: mask-position 160ms var(--ease-settle);
+
+  [data-at-y-end] > & {
+    mask-position: 0 0;
+  }
+
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    mask-image: none;
   }
 }
 
@@ -503,52 +625,66 @@
   box-shadow: none;
 }
 
-/* L8, DL3: the peeking sheet: the panel's header at the bottom edge, which a tap or a swipe up raises. */
-[data-part="sheet-peek"] {
+/* L8 to L10, DL3: the panel's one sheet, vaulUp of the analyzer tall. Down, only its top vaulPeek shows above the
+   bottom edge, the header, which a tap or a swipe up raises; up, all of it shows. It slides between the two on
+   transform alone, over delight.vaulMs with the kit's settle ease, and follows a dragging finger with no transition. */
+[data-part="panel-sheet"] {
   position: absolute;
   inset: auto 4px 0;
   z-index: 30;
   box-sizing: border-box;
-  height: var(--sheet-peek);
-  padding: 12px 16px 0;
-  border-radius: 32px 32px 0 0;
-  background: linear-gradient(180deg, #f5f5f2, #ecece8);
-  box-shadow:
-    inset 0 1px 0 #fff,
-    0 -8px 24px -12px rgb(83 80 70 / 0.3);
-  cursor: pointer;
-  touch-action: none;
-
-  &[hidden] {
-    display: none;
-  }
-}
-
-/* L9, DL3: the raised sheet: Vaul's or the ui-sdk Drawer's, vaulUp of the height, with the panel's parts inside. */
-[data-part="panel-sheet"] {
-  position: fixed;
-  inset: auto 4px 0;
-  z-index: 40;
-  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  height: calc(var(--sheet-up) * 100dvh);
-  outline: none;
+  height: calc(var(--sheet-up) * 100%);
   border-radius: 32px 32px 0 0;
   background: linear-gradient(180deg, #f5f5f2, #ecece8);
   box-shadow:
     inset 0 1px 0 #fff,
     0 -10px 30px -12px rgb(83 80 70 / 0.35);
   color: var(--ink);
+  translate: 0 calc(100% - var(--sheet-peek));
+  transition: translate var(--sheet-ms, 450ms) var(--ease-settle);
+  touch-action: none;
 
-  /* Vaul times its own moves inline; reduced motion makes them instant. */
+  &[data-snap="peek"] {
+    cursor: pointer;
+  }
+
+  &[data-snap="up"] {
+    translate: 0 0;
+  }
+
+  &[data-dragging] {
+    user-select: none;
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    transition-duration: 0s !important;
-    animation-duration: 0s !important;
+    transition-duration: 0s;
   }
 }
 
+/* The screen and the findings, inert while the sheet peeks, lay out as the sheet body's own items. Where the key hangs
+   beside the screen row, the row starts inside the peek, so below the header they fade out as the sheet lowers and in
+   as it rises, and show while a finger drags it. */
+[data-part="sheet-rest"] {
+  display: contents;
+
+  & > * {
+    transition: opacity var(--sheet-ms, 450ms) var(--ease-settle);
+
+    @media (prefers-reduced-motion: reduce) {
+      transition-duration: 0s;
+    }
+  }
+}
+
+[data-part="panel-sheet"][data-snap="peek"]:not([data-dragging]) [data-part="sheet-rest"] > * {
+  opacity: 0;
+}
+
 [data-part="sheet-body"] {
+  container: sheet / inline-size;
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -557,9 +693,61 @@
   padding: 12px 16px max(12px, env(safe-area-inset-bottom));
 }
 
+/* L9, Figma 3:6668: the kit's round keys at 40 px, 12 px from the sheet's top and right edges, 4 px nearer the edge
+   than the sheet's padding. */
 [data-skin="hardware"] [data-part="sheet-key"][data-kit="button"]:not(#_):not(#_):not(#_) {
   width: 40px;
   min-width: 40px;
   height: 40px;
-  border-radius: 50%;
+}
+
+[data-part="panel-header"] > [data-part="sheet-key"] {
+  margin-inline-end: -4px;
+}
+
+/* L11, Figma 20:94: in the sheet the chart is a mini chart in a 99 px display of its own, 12 px right of the screen
+   and as tall as it. The readouts keep their longest word, so a narrow phone narrows the mini chart, not them. */
+[data-part="screen"][data-mini] {
+  display: flex;
+  gap: 12px;
+
+  & > [data-kit="display"]:not([data-part="mini-chart"]) {
+    flex: 1 1 0;
+    min-width: min-content;
+  }
+
+  & [data-part="readouts"] {
+    grid-template-columns: repeat(3, minmax(min-content, 1fr));
+  }
+}
+
+[data-part="mini-chart"][data-kit="display"] {
+  flex: 0 1 99px;
+  min-width: 56px;
+
+  & > [data-kit="display-bezel"],
+  & [data-kit="display-screen"] {
+    display: grid;
+  }
+
+  & [data-part="chart"] {
+    height: auto;
+    margin: 0;
+  }
+}
+
+/* Figma 20:125: where the screen's readouts (242 px), the mini chart (99 px), the gap and the Close key's 48 px column
+   fit side by side, the key hangs beside the screen row, which ends 12 px before it. Narrower, or with no mini chart,
+   the screen runs the full width under the key. */
+@container sheet (width >= 401px) {
+  [data-part="sheet-body"]:has([data-part="screen"][data-mini]) > [data-part="panel-header"] > [data-part="sheet-key"] {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    margin: 0;
+  }
+
+  [data-part="sheet-body"] [data-part="screen"][data-mini] {
+    margin-inline-end: 48px;
+  }
 }

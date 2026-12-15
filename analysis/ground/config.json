@@ -6,7 +6,23 @@
   "maxTextTokens": 256,
   "maxBoxArea": 0.5,
   "distractors": {
-    "delivery-worker": ["person"]
+    "delivery-worker": ["person"],
+    "minibus": ["taxi"],
+    "taxi": ["minibus"],
+    "tram": ["minibus", "bus"],
+    "hawker-stall": ["neon sign"],
+    "bruce-lee": ["neon sign", "lion dance"],
+    "qipao": ["person", "car"],
+    "joss-paper": ["sign"],
+    "fish-tank": ["car", "bus"],
+    "porter": ["person"],
+    "rickshaw": ["motorcycle", "minibus"],
+    "siu-mei": ["lion dance"],
+    "bamboo-scaffolding": ["neon sign", "clothes"],
+    "calendar": ["sign"],
+    "altar": ["car", "bus", "lion dance"],
+    "vintage-poster": ["neon sign"],
+    "older-person": ["young person"]
   },
   "hide": [],
   "palette": [

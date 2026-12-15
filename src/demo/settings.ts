@@ -1,11 +1,12 @@
 import type { ScrubMotion, ScrubSource } from "../engine/player.ts"
 import { validateEntry } from "../settings/file.ts"
-import { bool, color, defineRows, ease, ms, num, opt, px, type ValueOf } from "../settings/spec.ts"
+import { GSAP_EASES } from "../settings/rows/outro.ts"
+import { bool, color, defineRows, ease, ms, num, opt, pct, px, type ValueOf } from "../settings/spec.ts"
 import { DEMO_SETTINGS_KEY } from "../settings/storage.ts"
 
-// TL7: the demo timelines' rows. They stay out of the decision register, so the analyzer's pane, its settings file and
-// defaults.json never list them; /demo/ shows them in a pane of its own under ?devmode=true. Node reads this file too,
-// through Playwright, so it imports by relative path.
+// TL7 and OT8: the demo timelines' rows and the stack-grid outro's. They stay out of the decision register, so the
+// analyzer's pane, its settings file and defaults.json never list them; the demos show them in a pane of their own
+// under ?devmode=true. Node reads this file too, through Playwright, so it imports by relative path.
 export const DEMO_ROWS = defineRows({
   "strip.h": num("TL7", "Strip height", px(48, 120), 72),
   "reel.tileH.phone": num("TL7", "Reel tile, phone", px(48, 120), 72),
@@ -26,6 +27,15 @@ export const DEMO_ROWS = defineRows({
   "skim.leaveMs": num("TL7", "Skim leave time", ms(600), 120),
   "skim.whilePlaying": opt("TL7", "Skim while playing", ["preview", "off"], "preview"),
   "look.skimmer": color("TL7", "Skimmer", "#ff453a"),
+  "outro.stack-grid.columns": num("OT8", "Columns", { min: 2, max: 16, step: 1 }, 8),
+  "outro.stack-grid.scatter": num("OT8", "Scatter", pct(0, 60), 20),
+  "outro.stack-grid.rotation": num("OT8", "Rotation", { min: 0, max: 45, step: 1, unit: "°" }, 10),
+  "outro.stack-grid.seed": num("OT8", "Seed", { min: 0, max: 9999, step: 1 }, 1),
+  "outro.stack-grid.gridMs": num("OT8", "Grid", ms(4000, 50, 100), 900),
+  "outro.stack-grid.clusterMs": num("OT8", "Cluster", ms(4000, 50, 100), 700),
+  "outro.stack-grid.dealMs": num("OT8", "Deal", ms(4000, 50, 100), 1100),
+  "outro.stack-grid.spread": num("OT8", "Spread", ms(3000, 50), 600),
+  "outro.stack-grid.spreadEase": opt("OT8", "Spread ease", GSAP_EASES, "power2.out"),
 })
 
 export type DemoKey = keyof typeof DEMO_ROWS

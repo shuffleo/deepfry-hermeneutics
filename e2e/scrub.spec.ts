@@ -121,13 +121,15 @@ test.describe("@demo @scrub", () => {
       await page.mouse.down()
       await page.mouse.up()
     }
-    // Playback leaves the tapped frame after one frame's hold, so the poll samples often enough to catch it there.
+    // Playback leaves the tapped frame after one frame's hold, so the poll samples often enough to catch it there. The
+    // playhead moves once a frame is drawn, about once a second in software WebKit on CI, so it can read the tapped
+    // frame's start and then the next frame.
     await expect
       .poll(async () => {
         const { tag, at } = await e.position()
-        return { tag, past: at > startOf(tl, target), within: at < startOf(tl, target + 1) }
+        return { tag, from: at >= startOf(tl, target), within: at < startOf(tl, target + 1) }
       }, { timeout: SETTLE_MS.webkit, intervals: [50] })
-      .toEqual({ tag: "playing", past: true, within: true })
+      .toEqual({ tag: "playing", from: true, within: true })
     await expect(play).toHaveAttribute("aria-pressed", "true")
   })
 

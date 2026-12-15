@@ -1,16 +1,17 @@
 import type { SettingKey } from "../registry.ts"
 
-// OT1, OT4 and stack-grid's OT6 and OT7. The other variants' rows join with their variants in pr-14.
+// OT1 to OT5: the stack, the grid and its breath, the pan and the short pan.
 export const wired = [
-  "outro.variant",
-  "outro.pace",
-  "outro.stack-grid.columns",
-  "outro.stack-grid.scatter",
-  "outro.stack-grid.rotation",
-  "outro.stack-grid.seed",
-  "outro.stack-grid.gridMs",
-  "outro.stack-grid.clusterMs",
-  "outro.stack-grid.dealMs",
-  "outro.stack-grid.spread",
-  "outro.stack-grid.spreadEase",
+  "outro.seed",
+  "outro.breathMs",
+  "outro.panMs",
+  "outro.panEase",
+  "outro.gatherMs",
+  "outro.spread",
+  "outro.spreadEase",
+  "outro.gridMs",
+  "outro.columns",
+  "outro.scatter",
+  "outro.rotation",
+  "outro.skipPanMs",
 ] as const satisfies readonly SettingKey[]

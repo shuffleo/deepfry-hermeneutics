@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react"
 import { stageInput } from "@/engine/engine"
 import type { Player } from "@/engine/player"
 import { cubicBezier } from "@/model/ease"
-import { frameToStage, type View2D } from "@/model/geometry"
+import { frameToStage, type Point, type View2D } from "@/model/geometry"
 import { EASE_SETTLE, GLIDE_MS, loupe, type Loupe, type LoupeConfig, type LoupeEvent } from "@/model/loupe"
 import type { Area, ViewManifest } from "@/model/types"
 import { registry, type Settings } from "@/settings/registry"
@@ -233,11 +233,14 @@ export function useLoupeVisible(controller: LoupeController): boolean {
   return useSyncExternalStore(controller.onFrame, read, read)
 }
 
+// Where the lens's centre stands on the image, as shares of its size, through the touch zoom `view`.
+export const lensAt = (p: Point, view: View2D): Point => frameToStage(p, UNIT, view)
+
 // The DOM that follows the lens: `spot` spans the image and moves its top left corner to the lens's centre by a share
-// of its own size, through the touch zoom `view`, and `ring` sits centred there at the rim's full size for `r`, scaled
-// with the lens. Both only translate and scale, so following the lens never lays out.
+// of its own size, and `ring` sits centred there at the rim's full size for `r`, scaled with the lens. Both only
+// translate and scale, so following the lens never lays out.
 export function placeLoupe(spot: HTMLElement, ring: HTMLElement, p: Presented, r: number, view: View2D) {
-  const at = frameToStage(p, UNIT, view)
+  const at = lensAt(p, view)
   spot.style.translate = `${at.x * 100}% ${at.y * 100}%`
   ring.style.scale = String(p.scale * (r > 0 ? p.r / r : 1))
   ring.style.opacity = String(p.opacity)

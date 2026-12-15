@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, type TestInfo } from "@playwright/test"
 import type { Note } from "../../src/model/types"
 import type { DeviceName } from "../devices"
+import { SETTLE_MS } from "./timeline"
 
 export const deviceOf = (info: TestInfo) => info.project.name as DeviceName | "touch-throttled"
 export const isPhone = (info: TestInfo) => deviceOf(info) === "iphone-16"
@@ -11,12 +12,12 @@ export const WEBKIT_DUPLICATE = "the iPhone and the iPad cover this on WebKit"
 export type TabName = "Color" | "Decay" | "Contrast" | "Counts" | "Logs"
 
 // The panel's parts wherever the arrangement puts them: the panel card when split, the raised sheet otherwise. The
-// peek holds only the header and the key that raises the sheet.
+// sheet arrangement always has the one sheet; peeking, it shows its header and the key that raises it, and the rest
+// is inert below the edge.
 export function panel(page: Page) {
-  const shown = page.locator('[data-part="panel-card"], [data-part="panel-sheet"]')
+  const shown = page.locator('[data-part="panel-card"], [data-part="panel-sheet"][data-snap="up"]')
   return {
     card: page.locator('[data-part="panel-card"]'),
-    peek: page.locator('[data-part="sheet-peek"]'),
     sheet: page.locator('[data-part="panel-sheet"]'),
     raise: page.getByRole("button", { name: "Show the analysis" }),
     close: page.locator('[data-part="panel-sheet"]').getByRole("button", { name: "Close" }),
@@ -25,6 +26,9 @@ export function panel(page: Page) {
     tabPanel: shown.getByRole("tabpanel"),
     readout: (id: string) => shown.locator(`[data-part="readout"][data-metric="${id}"]`),
     chart: shown.locator('[data-part="chart"]'),
+    // The sheet's own display for the chart, beside the screen.
+    mini: shown.locator('[data-part="mini-chart"]'),
+    screenDisplay: shown.locator('[data-part="screen"] > [data-kit="display"]:not([data-part])'),
     findings: shown.getByRole("list", { name: "Findings" }),
     finding: (id: string) => shown.locator(`[data-part="finding"][data-row="${id}"]`),
     currentFindings: shown.locator('[data-part="finding"][aria-current="true"]'),
@@ -33,14 +37,35 @@ export function panel(page: Page) {
   }
 }
 
-// Raises the sheet in the sheet arrangement; the split arrangement shows the panel already.
+// Raises the sheet in the sheet arrangement and waits for it to land; the split arrangement shows the panel already.
 export async function showPanel(page: Page) {
   const p = panel(page)
   const layout = page.locator("[data-layout]")
   await expect(layout).toBeVisible()
-  if ((await layout.getAttribute("data-layout")) !== "sheet" || (await p.sheet.isVisible())) return
+  if ((await layout.getAttribute("data-layout")) !== "sheet" || (await p.sheet.getAttribute("data-snap")) === "up") return
   await p.raise.click()
-  await p.sheet.waitFor()
+  await sheetSettled(page)
+}
+
+// How much of the sheet shows above the window's bottom edge.
+export const shownHeight = (sheet: Locator) => sheet.evaluate((node) => Math.round(window.innerHeight - node.getBoundingClientRect().top))
+
+// Resolves once the sheet has stopped sliding and the stage and the wheel row have stopped following it. Software
+// WebKit on CI draws about once a second, and a slide takes a few of its frames to start, end and drop.
+export async function sheetSettled(page: Page) {
+  const webkit = page.context().browser()?.browserType().name() === "webkit"
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () =>
+            ['[data-part="panel-sheet"]', '[data-region="stage"]', '[data-region="timeline"]', '[data-region="top"]']
+              .flatMap((s) => [...document.querySelectorAll(s)])
+              .flatMap((el) => el.getAnimations()).length,
+        ),
+      { message: "the sheet and the stage settle", timeout: SETTLE_MS[webkit ? "webkit" : "default"] },
+    )
+    .toBe(0)
 }
 
 // The toolbar key by its label, wherever the arrangement puts it.
@@ -59,6 +84,35 @@ export async function expectFrame(page: Page, r: number, options: { timeout?: nu
 
 // The kit hover card that is open, wherever ui-sdk renders it.
 export const openCard = (page: Page) => page.locator("[data-hover-card]:visible")
+
+// Focus by keyboard, as a hover card opens on focus-visible.
+export async function tabTo(page: Page, target: Locator) {
+  for (let i = 0; i < 40; i++) {
+    if (await target.evaluate((el) => el === document.activeElement)) return
+    await page.keyboard.press("Tab")
+  }
+  throw new Error("Tab never reached it")
+}
+
+// Every frame for `ms`: the most hover cards on screen at once, and the titles of all that showed.
+export const watchCards = (page: Page, ms: number) =>
+  page.evaluate(
+    (ms) =>
+      new Promise<{ most: number; titles: string[] }>((done) => {
+        const titles = new Set<string>()
+        let most = 0
+        const end = performance.now() + ms
+        const look = () => {
+          const cards = [...document.querySelectorAll<HTMLElement>("[data-hover-card]")].filter((c) => c.checkVisibility())
+          most = Math.max(most, cards.length)
+          for (const c of cards) titles.add(c.querySelector("strong")?.textContent ?? "")
+          if (performance.now() < end) requestAnimationFrame(look)
+          else done({ most, titles: [...titles] })
+        }
+        look()
+      }),
+    ms,
+  )
 
 type ManifestNote = Omit<Note, "N_At"> & { N_At: string }
 

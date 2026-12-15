@@ -349,21 +349,21 @@ def write(out_path: Path, measures: list[dict]) -> None:
 # planning/artistic-narrative.md quotes the stored measures, rounded, as text so the check knows its decimals.
 # Shares in percent, as the narrative writes them.
 NARRATIVE = {
-    "nearBlack": {1: "17.7", 13: "2.8", 30: "5.0", 50: "5.6"},
-    "chroma": {1: "13.6", 13: "20.5", 30: "22.0", 50: "21.7"},
-    "redCast": {1: "3.2", 13: "11.0", 30: "10.7", 50: "9.7"},
-    "rmsContrast": {1: "0.229", 13: "0.183", 30: "0.165", 50: "0.173"},
-    "similarity": {1: "1.00", 13: "0.28", 30: "0.10", 50: "0.08"},
-    "noise": {1: "3.1", 13: "3.8", 30: "4.9", 50: "5.5"},
-    "stepSsim": {40: "0.16", 45: "0.32", 43: "0.41", 32: "0.46"},
+    "nearBlack": {1: "17.7", 13: "2.8", 30: "4.6", 50: "4.8"},
+    "chroma": {1: "13.6", 13: "20.5", 30: "22.3", 50: "22.2"},
+    "redCast": {1: "3.2", 13: "11.0", 30: "10.8", 50: "9.9"},
+    "rmsContrast": {1: "0.229", 13: "0.183", 30: "0.170", 50: "0.170"},
+    "similarity": {1: "1.00", 13: "0.28", 30: "0.11", 50: "0.08"},
+    "noise": {1: "3.1", 13: "3.8", 30: "5.0", 50: "5.1"},
+    "stepSsim": {37: "0.46", 22: "0.56", 49: "0.57", 24: "0.59", 36: "0.59"},
 }
-# Its sharpest ruptures, deepest first: the four lowest stepSsim rounds.
-NARRATIVE_RUPTURES = [40, 45, 43, 32]
+# Its deepest step and the cluster after it, deepest first: the five lowest stepSsim rounds.
+NARRATIVE_RUPTURES = [37, 22, 49, 24, 36]
 NARRATIVE_RED_PEAK = "11.7"
 # "1 - SSIM to R01", the narrative's simulacrum, at R50.
 NARRATIVE_SIMULACRUM = "0.92"
-# "About 60% more saturated", "noise rises by roughly 75%": R01 to R50, to the nearest 5%.
-NARRATIVE_RISES = {"chroma": 60, "noise": 75}
+# Mean chroma and estimated noise, R01 to R50, in percent.
+NARRATIVE_RISES = {"chroma": "64", "noise": "63"}
 # Mean stepSsim over each run of rounds, "about 0.95" before the round 13 plateau break and "about 0.66" after it.
 NARRATIVE_PLATEAUS = {(6, 12): "0.95", (13, 21): "0.66"}
 PERCENT = {"nearBlack"}
@@ -407,12 +407,8 @@ def narrative_failures(stored: dict[str, list[float]], log: Callable[[str], None
     check("simulacrum R50", 1 - stored["similarity"][-1], NARRATIVE_SIMULACRUM)
     for (a, b), text in NARRATIVE_PLATEAUS.items():
         check(f"stepSsim R{a:02d}-R{b:02d} mean", float(np.mean(stored["stepSsim"][a - 1 : b])), text)
-    for key, want in NARRATIVE_RISES.items():
-        rise = (stored[key][-1] / stored[key][0] - 1) * 100
-        ok = round(rise / 5) * 5 == want
-        log(f"  {key + ' rise':22} narrative about {want}% measures.json {rise:.1f}% {'ok' if ok else 'FAIL'}")
-        if not ok:
-            failures.append(f"{key} rise: narrative about {want}%, measures.json {rise:.1f}%")
+    for key, text in NARRATIVE_RISES.items():
+        check(f"{key} rise %", (stored[key][-1] / stored[key][0] - 1) * 100, text)
     step = stored["stepSsim"]
     lowest = sorted(range(2, len(step) + 1), key=lambda r: step[r - 1])[: len(NARRATIVE_RUPTURES)]
     log("  stepSsim lowest rounds " + ", ".join(f"R{r:02d} {step[r - 1]:.3f}" for r in lowest))

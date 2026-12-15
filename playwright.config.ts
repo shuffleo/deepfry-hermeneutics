@@ -1,5 +1,6 @@
 import { defineConfig, type Project } from "@playwright/test"
 import { DEVICES, TOUCH_THROTTLED } from "./e2e/devices"
+import { PRODUCTION_URL } from "./vite-plugins/launch"
 
 // @perf and @flash run only when named, as in PW_TAGS=@perf.
 const opted = new Set(process.env.PW_TAGS?.split(",") ?? [])
@@ -26,9 +27,9 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects,
-  webServer: {
-    command: "pnpm preview",
-    url: "http://localhost:4173",
-    reuseExistingServer: !process.env.CI,
-  },
+  webServer: [
+    { command: "pnpm preview", url: "http://localhost:4173", reuseExistingServer: !process.env.CI },
+    // @launch: the build Workers Builds makes of main, with developer mode compiled out, built fresh from this checkout.
+    { command: "pnpm preview:production", url: PRODUCTION_URL, reuseExistingServer: !process.env.CI },
+  ],
 })
