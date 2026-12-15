@@ -24,16 +24,16 @@ export function StatsCounts({ limit }: { limit?: number }) {
   const onFrame = useOnFrame()
   const labels = useMemo(() => manifest.statLabels.filter((l) => l.L_Kind === "count"), [manifest.statLabels])
   const peaks = useMemo(
-    () => new Map(labels.map((l) => [l.L_Id, Math.max(0, ...seriesOf(manifest.stats, l.L_Id, rounds(timeline)))])),
-    [labels, manifest.stats, timeline],
+    () => new Map(labels.map((l) => [l.L_Id, Math.max(0, ...seriesOf(manifest.stats, l.L_Id, rounds(timeline), 0, manifest.run.D_BoxThr))])),
+    [labels, manifest.stats, manifest.run.D_BoxThr, timeline],
   )
-  const counts = useMemo(() => tally(manifest.stats, round(reached)), [manifest.stats, reached])
+  const counts = useMemo(() => tally(manifest.stats, round(reached), 0, manifest.run.D_BoxThr), [manifest.stats, manifest.run.D_BoxThr, reached])
 
   const rows: Row[] = labels.slice(0, limit).map((label) => {
     const { count, total } = counts.get(label.L_Id) ?? { count: 0, total: 0 }
     const pressed = inspect.tag === "stat" && inspect.label === label.L_Id
     // ST9: on a frame with none of the label's boxes, the pressed row says so.
-    const empty = pressed && onFrame > 0 && boxesAt(manifest.stats, label.L_Id, round(onFrame)).length === 0
+    const empty = pressed && onFrame > 0 && boxesAt(manifest.stats, label.L_Id, round(onFrame), 0, manifest.run.D_BoxThr).length === 0
     return { label, count, total, peak: peaks.get(label.L_Id) ?? 0, pressed, empty }
   })
   if (!rows.length) return <p data-part="empty">No counts on this view yet.</p>

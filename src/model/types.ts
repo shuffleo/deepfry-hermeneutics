@@ -88,28 +88,93 @@ export interface Note {
   N_Area?: Area
 }
 
+// A count is one of Leo's labels, named by hand; a tag is a RAM++ tag, with an id like "tag:neon-light".
 export interface StatLabel {
   L_Id: string
+  // Short English, for chips and rows.
   L_Name: string
+  // RAM++'s own Chinese name, machine output, on tags only.
+  L_NameZh?: string
+  // Hong Kong Traditional Chinese as Leo wrote it, on his labels only; never converted from L_NameZh.
+  L_NameHant?: string
   L_Kind: "count" | "tag"
-  L_Src: "hand" | "yolo26"
+  L_Src: "hand" | "ram"
+  // Grounding DINO's phrase, English and lowercase. Every count has one.
+  L_Prompt?: string
   L_Color: string
 }
 
+// One box on a frame. S_Conf is the detector's score for S_Label's own prompt and nothing else, so a "review" box,
+// placed by the detector and named by the reviewer, has none: S_From and S_FromConf are the label and score it was
+// proposed with. analysis/ground/review.py writes the "gdino" and "review" events and keeps the "hand" ones.
 export interface StatEvent {
   S_Label: string
   S_At: Anchor
   S_Box?: Box
   S_Conf?: number
+  S_Src: "gdino" | "review" | "hand"
+  S_From?: string
+  S_FromConf?: number
 }
 
+export type Template = "i" | "V" | "L" | "I" | "T" | "Y" | "X"
+
+// One metric's value on every frame, index round - 1. Its label, tab and hover-card text are its MetricSpec.
 export interface Measure {
   G_Id: string
-  G_Name: string
   G_Method: string
   G_Src: "script" | "hand"
-  G_Color: string
   G_Values: number[]
+  // Harmony's winning Matsuda template on each frame.
+  G_Fit?: Template[]
+}
+
+export type MetricTab = "color" | "decay" | "contrast" | "hidden"
+
+// content/metrics.json: how the panel shows a measure, the same for every view.
+export interface MetricSpec {
+  G_Id: string
+  G_Name: string
+  G_Tab: MetricTab
+  G_Order: number
+  G_Unit: "" | "%" | "bits"
+  G_Digits: number
+  G_Color: string
+  G_What: string
+  G_Formula: string
+  G_High: string
+  G_Low: string
+  G_Cite: string
+  // The artistic narrative's name for it, for panel.names.
+  G_Alias?: string
+}
+
+// Who tagged and boxed the frames: each model as "repo@revision", the weights file after a colon.
+export interface DetectRun {
+  D_Tagger: string
+  D_TagCode: string
+  D_TagSize: number
+  D_TagTok: string
+  D_Detector: string
+  D_BoxThr: number
+  D_TextThr: number
+  D_NmsIou: number
+  // Boxes over this share of the frame are dropped.
+  D_MaxArea: number
+  // Phrases grounded beside a count label's own, whose boxes are dropped: { "delivery-worker": ["person"] }.
+  D_Distract: Record<string, string[]>
+  // The phrase the run boxed for each count label, so a label with no boxes is known to have run.
+  D_Prompts: Record<string, string>
+  D_Libs: Record<string, string>
+  D_Device: "cpu" | "cuda" | "mps"
+  D_At: string
+}
+
+// Every RAM++ tag above its threshold on one frame, and the master it ran on.
+export interface FrameTags {
+  E_At: Anchor
+  E_Hash: string
+  E_Tags: { id: string; score: number }[]
 }
 
 export interface ViewManifest {
@@ -121,4 +186,7 @@ export interface ViewManifest {
   statLabels: StatLabel[]
   stats: StatEvent[]
   measures: Measure[]
+  metrics: MetricSpec[]
+  frameTags: FrameTags[]
+  run: DetectRun
 }

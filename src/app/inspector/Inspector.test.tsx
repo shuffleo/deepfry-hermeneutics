@@ -13,7 +13,7 @@ const note = (id: string, r: number, kind: string, body: string, area?: Note["N_
   N_Body: body,
   ...(area ? { N_Area: area } : {}),
 })
-const ev = (label: string, r: number): StatEvent => ({ S_Label: label, S_At: { round: round(r), pos: 0 }, S_Box: { x: 0.1, y: 0.1, w: 0.2, h: 0.2 } })
+const ev = (label: string, r: number): StatEvent => ({ S_Label: label, S_At: { round: round(r), pos: 0 }, S_Box: { x: 0.1, y: 0.1, w: 0.2, h: 0.2 }, S_Src: "hand" })
 
 // Hand-counted at R11: neon 2 on the frame and 2 so far, lion 0 on the frame and 1 so far.
 const R11 = startOf(hkTimeline, round(11))

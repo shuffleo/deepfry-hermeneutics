@@ -4,8 +4,10 @@ import { boxesAt, seriesOf, tally } from "./stats"
 import { buildTimeline } from "./timeline"
 import { ms, round, type Note, type StatEvent } from "./types"
 
+// The run's D_BoxThr; with no floor (0) every kind of box shows.
+const THR = 0.25
 const on = (r: number) => ({ round: round(r), pos: 0 })
-const ev = (label: string, r: number, box?: StatEvent["S_Box"]): StatEvent => ({ S_Label: label, S_At: on(r), S_Box: box })
+const ev = (label: string, r: number, box?: StatEvent["S_Box"]): StatEvent => ({ S_Label: label, S_At: on(r), S_Box: box, S_Src: "hand" })
 
 // Hand-counted: neon 2 on R01, 1 on R03, 3 on R04; lion 1 on R02, 1 on R05.
 const stats: StatEvent[] = [
@@ -21,37 +23,66 @@ const stats: StatEvent[] = [
 
 describe("tally", () => {
   it("counts the frame at the playhead and the running total up to it", () => {
-    const t = tally(stats, round(3))
+    const t = tally(stats, round(3), 0, THR)
     expect(t.get("neon")).toEqual({ count: 1, total: 3 })
     expect(t.get("lion")).toEqual({ count: 0, total: 1 })
   })
 
   it("ignores everything after the round", () => {
-    expect(tally(stats, round(1)).get("lion")).toBeUndefined()
-    expect(tally(stats, round(5)).get("neon")).toEqual({ count: 0, total: 6 })
+    expect(tally(stats, round(1), 0, THR).get("lion")).toBeUndefined()
+    expect(tally(stats, round(5), 0, THR).get("neon")).toEqual({ count: 0, total: 6 })
   })
 })
 
 describe("seriesOf", () => {
   it("gives one count per round", () => {
-    expect(seriesOf(stats, "neon", 5)).toEqual([2, 0, 1, 3, 0])
-    expect(seriesOf(stats, "lion", 5)).toEqual([0, 1, 0, 0, 1])
-    expect(seriesOf(stats, "missing", 5)).toEqual([0, 0, 0, 0, 0])
+    expect(seriesOf(stats, "neon", 5, 0, THR)).toEqual([2, 0, 1, 3, 0])
+    expect(seriesOf(stats, "lion", 5, 0, THR)).toEqual([0, 1, 0, 0, 1])
+    expect(seriesOf(stats, "missing", 5, 0, THR)).toEqual([0, 0, 0, 0, 0])
   })
 
   it("drops events under the confidence floor", () => {
-    const tags = [{ ...ev("bus", 1), S_Conf: 0.3 }, { ...ev("bus", 1), S_Conf: 0.9 }]
-    expect(seriesOf(tags, "bus", 2, 0.4)).toEqual([1, 0])
+    const tags: StatEvent[] = [
+      { ...ev("bus", 1), S_Conf: 0.3, S_Src: "gdino" },
+      { ...ev("bus", 1), S_Conf: 0.9, S_Src: "gdino" },
+    ]
+    expect(seriesOf(tags, "bus", 2, 0.4, THR)).toEqual([1, 0])
+  })
+})
+
+// One box of each kind on R01: the detector's own at 0.3, a reviewed relabel from a 0.6 tram box, and a hand box.
+// A relabel has no score for its own label, so it passes only a floor at or below the run's threshold, 0.25.
+describe("the box floor", () => {
+  const box = { x: 0.1, y: 0.1, w: 0.2, h: 0.2 }
+  const kinds: StatEvent[] = [
+    { ...ev("minibus", 1, box), S_Conf: 0.3, S_Src: "gdino" },
+    { ...ev("minibus", 1, box), S_Src: "review", S_From: "tram", S_FromConf: 0.6 },
+    { ...ev("minibus", 1, box), S_Src: "hand" },
+  ]
+  const shown = (minConf: number, boxThr: number) => [
+    tally(kinds, round(1), minConf, boxThr).get("minibus")?.count ?? 0,
+    seriesOf(kinds, "minibus", 1, minConf, boxThr)[0],
+    boxesAt(kinds, "minibus", round(1), minConf, boxThr).length,
+  ]
+
+  it("shows every kind at or below the run's threshold", () => {
+    expect(shown(0, 0.25)).toEqual([3, 3, 3])
+    expect(shown(0.25, 0.25)).toEqual([3, 3, 3])
+  })
+
+  it("hides a relabel above the run's threshold, whatever its proposal scored", () => {
+    expect(shown(0.3, 0.25)).toEqual([2, 2, 2])
+    expect(shown(0.4, 0.25)).toEqual([1, 1, 1])
   })
 })
 
 describe("boxesAt", () => {
   it("returns the boxes for one label on one frame", () => {
-    expect(boxesAt(stats, "neon", round(1))).toEqual([
+    expect(boxesAt(stats, "neon", round(1), 0, THR)).toEqual([
       { x: 0.1, y: 0.1, w: 0.2, h: 0.1 },
       { x: 0.5, y: 0.5, w: 0.1, h: 0.1 },
     ])
-    expect(boxesAt(stats, "neon", round(3))).toEqual([])
+    expect(boxesAt(stats, "neon", round(3), 0, THR)).toEqual([])
   })
 })
 

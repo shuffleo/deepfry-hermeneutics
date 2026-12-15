@@ -26,6 +26,7 @@ function loadEditor() {
 // Memoized: the intro's phase lives here and changes several times a round, and the covered editor's props do not.
 const Editor = memo(lazy(loadEditor))
 const ContactSheet = lazy(() => import("@/dev/ContactSheet"))
+const AnalysisPage = lazy(() => import("@/dev/AnalysisPage"))
 
 function afterFirstPaint(fn: () => void): () => void {
   let timer = 0
@@ -89,6 +90,8 @@ function Page() {
       return <Home />
     case "contact-sheet":
       return <ContactSheet />
+    case "analysis":
+      return <AnalysisPage />
     default:
       return unreachable(page)
   }

@@ -7,6 +7,7 @@ The plan is `planning/hk-maxxing-plan-2026-12.md`. Each PR builds one box of its
 - `pnpm check` runs everything CI runs: `tsc -b`, Vitest, the build, `pnpm size` and Playwright. It must be green before a push.
 - `pnpm dev` serves the editor with "Save as defaults" in the pane. `pnpm build && pnpm preview` serves what Pages serves, on port 4173.
 - `pnpm e2e --project desktop-chromium` runs one Playwright project. `PW_TAGS=@perf` opts into `@perf` (and `@flash`) specs; `PW_SHARD=1/3` shards.
+- `pnpm analysis:setup` builds the two Python environments in `analysis/`; `pnpm analysis` reruns the metrics, RAM++ and Grounding DINO on the stills and rebuilds the manifests. The build fails when a still changed after the analysis ran.
 - `pnpm vendor`, `pnpm icons` and `pnpm fonts` regenerate vendored files from their pinned sources. `pnpm settings:import <file>` lands a settings file exported from the pane.
 
 ## Libraries
