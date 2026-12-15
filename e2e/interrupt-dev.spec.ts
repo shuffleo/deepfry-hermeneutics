@@ -22,8 +22,18 @@ async function waiting(page: Page, seed: () => Promise<void>) {
 }
 
 // Presses the key from the page at chosen points and reads Record's opacity on every frame. The key rides the pane's
-// edge, so a pointer press at a fixed spot would miss it.
-function pressAndTrace(page: Page, pressWhen: "midway" | "five quick", ms: number) {
+// edge, so a pointer press at a fixed spot would miss it. Those presses are untrusted, so a held Shift stands for the
+// hand on the key, and the kit's press sounds count as deliberate.
+async function pressAndTrace(page: Page, pressWhen: "midway" | "five quick", ms: number) {
+  await page.keyboard.down("Shift")
+  try {
+    return await trace(page, pressWhen, ms)
+  } finally {
+    await page.keyboard.up("Shift")
+  }
+}
+
+function trace(page: Page, pressWhen: "midway" | "five quick", ms: number) {
   return page.evaluate(
     async ({ pressWhen, ms }) => {
       const key = document.querySelector<HTMLElement>('button[aria-label="Developer mode"]')!
