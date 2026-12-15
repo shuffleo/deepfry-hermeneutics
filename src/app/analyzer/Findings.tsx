@@ -10,8 +10,9 @@ import { useInspector } from "./inspect"
 import { useActiveFindings } from "./playhead"
 import { ScrollList } from "./ScrollList"
 
-// Only developer mode opens a finding, so the editor's chunk loads then and never for a viewer.
-const FindingEditor = lazy(() => import("@/dev/FindingEditor"))
+// Only developer mode opens a finding, so the editor's chunk loads then and never for a viewer. The production build
+// leaves it out (DV9).
+const FindingEditor = __HK_DEVMODE__ ? lazy(() => import("@/dev/FindingEditor")) : null
 
 const frameOf = (a: Anchor) => `${String(a.round).padStart(2, "0")}${a.pos > 0 ? "+" : ""}`
 
@@ -94,6 +95,7 @@ const insertAt = (ordered: readonly Note[], at: Anchor) => {
 }
 
 function OpenRow({ row, at, editing, note }: { row: string; at: Anchor; editing: Editing; note?: Note }) {
+  if (!FindingEditor) return null
   return (
     <li>
       <div data-part="finding" data-row={row} data-editing={editing.mode}>

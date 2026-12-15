@@ -34,4 +34,5 @@ function AnnotateKeys() {
   return null
 }
 
-export const part: Keyed = { order: 80, Component: AnnotateKeys }
+// DV9: the production build has no Record and no editing, so it registers neither key.
+export const part: Keyed = { order: 80, Component: __HK_DEVMODE__ ? AnnotateKeys : () => null }
