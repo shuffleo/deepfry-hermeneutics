@@ -209,7 +209,7 @@ function checkSheet(m: Measured, fine: boolean) {
   expect(m.peekHeading, "the peek shows the panel's header").not.toBeNull()
   expect(bottom(timeline!), "the wheel row clears the peek").toBeLessThanOrEqual(peek!.y + 0.5)
 
-  expect(m.chart, `L11: no chart in the sheet while panel.phoneChart is ${DEFAULTS["panel.phoneChart"]}`).toBeNull()
+  expect(m.chart, "L8, L11: the peek holds the header, and any chart waits in the raised sheet").toBeNull()
 }
 
 test.describe("@layout", () => {
@@ -295,7 +295,48 @@ test.describe("@layout", () => {
     near(right(sheet) - right(close), 12, "Close 12 px in from the sheet's right edge")
     await expect(p.tabs).toBeVisible()
     await expect(p.findings).toBeVisible()
-    await expect(p.chart, "no chart in the sheet").toHaveCount(0)
+
+    // L11, Figma 20:94: with panel.phoneChart, the tab's lines in a mini chart: a display of its own 99 px wide, as tall
+    // as the screen and 12 px to its right.
+    if (!DEFAULTS["panel.phoneChart"]) return void (await expect(p.chart, "no chart in the sheet").toHaveCount(0))
+    await expect(p.mini.locator('[data-part="chart"]')).toBeVisible()
+    const screen = (await p.screenDisplay.boundingBox())!
+    const mini = (await p.mini.boundingBox())!
+    near(mini.width, 99, "the mini chart's width")
+    near(mini.y, screen.y, "the mini chart's top")
+    near(mini.height, screen.height, "the mini chart's height")
+    near(mini.x - right(screen), 12, "the gap between the screen and the mini chart")
+    const spill = await p.sheet.locator('[data-part="readout"] :is(dt, dd)').evaluateAll((els) => els.map((el) => el.scrollWidth - el.clientWidth))
+    expect(spill, "every readout fits its column").toEqual(spill.map(() => 0))
+
+    // Figma 20:125: where the screen's readouts, the mini chart and the Close key's column fit side by side, the key
+    // hangs beside the row, which ends 12 px before it. The iPhone's sheet is too narrow, so its row runs the full
+    // width under the key.
+    if (deviceOf(info) === "ipad-pro-11") {
+      near(close.x - right(mini), 12, "the row ends 12 px before Close")
+      expect(screen.y, "the row starts beside Close").toBeLessThan(bottom(close))
+    } else {
+      near(right(sheet) - right(mini), 16, "the row spans the sheet's padding")
+      below(screen, close, "the row starts under Close")
+    }
+  })
+
+  test("with panel.phoneChart off, the raised sheet has no chart and its screen runs the full width under Close", async ({ page, settings }, info) => {
+    test.skip(deviceOf(info) !== "iphone-16" && deviceOf(info) !== "ipad-pro-11", "the sheet arrangement is the iPhone's and the iPad's in portrait")
+    await settings({ "panel.phoneChart": false }, { tools: false })
+    const p = panel(page)
+    await p.raise.click()
+    const H = page.viewportSize()!.height
+    await expect.poll(async () => H - (await p.sheet.boundingBox())!.y, { message: "vaulUp of the height" }).toBeCloseTo((H * DEFAULTS["delight.vaulUp"]) / 100, -1)
+    await expect(p.tabs).toBeVisible()
+    await expect(p.chart).toHaveCount(0)
+    await expect(p.mini).toHaveCount(0)
+    const sheet = (await p.sheet.boundingBox())!
+    const close = (await p.close.boundingBox())!
+    const screen = (await p.screenDisplay.boundingBox())!
+    near(right(sheet) - right(close), 12, "Close 12 px in from the sheet's right edge")
+    near(right(sheet) - right(screen), 16, "the screen spans the sheet's padding")
+    below(screen, close, "the screen starts under Close")
   })
 
   test("the analyzer's accessibility tree", async ({ page, open }, info) => {

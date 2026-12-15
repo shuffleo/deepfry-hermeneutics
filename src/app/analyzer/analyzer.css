@@ -167,12 +167,13 @@
   gap: 8px;
   margin: 0;
 
+  /* Where a narrow screen wraps one label to two lines, the values still share a line. */
   & [data-part="readout"] {
     position: relative;
     display: grid;
+    grid-template-rows: auto auto 1fr;
     gap: 4px;
     min-height: 40px;
-    align-content: start;
   }
 
   & dt {
@@ -185,6 +186,7 @@
   }
 
   & dd {
+    align-self: end;
     margin: 0;
     font-weight: 300;
     font-size: calc(17 * var(--type));
@@ -549,6 +551,8 @@
 }
 
 [data-part="sheet-body"] {
+  container: sheet / inline-size;
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -567,4 +571,51 @@
 
 [data-part="panel-header"] > [data-part="sheet-key"] {
   margin-inline-end: -4px;
+}
+
+/* L11, Figma 20:94: in the sheet the chart is a mini chart in a 99 px display of its own, 12 px right of the screen
+   and as tall as it. The readouts keep their longest word, so a narrow phone narrows the mini chart, not them. */
+[data-part="screen"][data-mini] {
+  display: flex;
+  gap: 12px;
+
+  & > [data-kit="display"]:not([data-part="mini-chart"]) {
+    flex: 1 1 0;
+    min-width: min-content;
+  }
+
+  & [data-part="readouts"] {
+    grid-template-columns: repeat(3, minmax(min-content, 1fr));
+  }
+}
+
+[data-part="mini-chart"][data-kit="display"] {
+  flex: 0 1 99px;
+  min-width: 56px;
+
+  & > [data-kit="display-bezel"],
+  & [data-kit="display-screen"] {
+    display: grid;
+  }
+
+  & [data-part="chart"] {
+    height: auto;
+    margin: 0;
+  }
+}
+
+/* Figma 20:125: where the screen's readouts (242 px), the mini chart (99 px), the gap and the Close key's 48 px column
+   fit side by side, the key hangs beside the screen row, which ends 12 px before it. Narrower, or with no mini chart,
+   the screen runs the full width under the key. */
+@container sheet (width >= 401px) {
+  [data-part="sheet-body"]:has(> [data-part="screen"][data-mini]) > [data-part="panel-header"] > [data-part="sheet-key"] {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    margin: 0;
+  }
+
+  [data-part="sheet-body"] > [data-part="screen"][data-mini] {
+    margin-inline-end: 48px;
+  }
 }

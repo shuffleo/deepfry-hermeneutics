@@ -56,8 +56,8 @@ export function PanelSheet({ up, onUpChange }: { up: boolean; onUpChange: (up: b
   )
 }
 
-// What the raised sheet holds: the header with its Close key, the screen and the findings. The sheet has no chart
-// unless panel.phoneChart adds it, and no toolbar row, since the top bar holds those keys.
+// What the raised sheet holds: the header with its Close key, the screen with panel.phoneChart's mini chart beside it,
+// and the findings. It has no toolbar row, since the top bar holds those keys.
 export function SheetBody({ Title, close }: { Title: (props: { id?: string; children: ReactNode }) => ReactNode; close: ReactNode }) {
   return (
     <div data-part="sheet-body">

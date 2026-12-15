@@ -25,6 +25,9 @@ export function panel(page: Page) {
     tabPanel: shown.getByRole("tabpanel"),
     readout: (id: string) => shown.locator(`[data-part="readout"][data-metric="${id}"]`),
     chart: shown.locator('[data-part="chart"]'),
+    // The sheet's own display for the chart, beside the screen.
+    mini: shown.locator('[data-part="mini-chart"]'),
+    screenDisplay: shown.locator('[data-part="screen"] > [data-kit="display"]:not([data-part])'),
     findings: shown.getByRole("list", { name: "Findings" }),
     finding: (id: string) => shown.locator(`[data-part="finding"][data-row="${id}"]`),
     currentFindings: shown.locator('[data-part="finding"][aria-current="true"]'),
