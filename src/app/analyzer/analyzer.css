@@ -86,11 +86,11 @@
   &[data-chart]:not([data-mini]) {
     --panel-content-h: calc(44 * var(--type) + 8px + var(--chart-h));
   }
+}
 
-  /* The mini chart narrows the readouts enough for their labels to wrap. */
-  &[data-mini] {
-    --panel-content-h: calc(48 * var(--type));
-  }
+/* The sheet has room for a wrapped Logs prompt above the fade without squeezing Findings out. */
+[data-layout="sheet"] [data-part="screen"] {
+  --panel-content-h: 80px;
 }
 
 [data-skin="hardware"] [data-part="screen"] [data-kit="display-bezel"]:not(#_) {
