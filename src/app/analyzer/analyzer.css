@@ -32,11 +32,27 @@
   gap: 8px;
   min-height: 16px;
 
+  /* Leo: spec-01's power LED, in the panel's red: lit and glowing while the stills play, the kit's warm gray at rest.
+     --led-glow is redeclared here because the skin works it out once from its own near-black --led-color. */
   & [data-part="panel-dot"] {
-    width: 5px;
-    height: 5px;
+    --led-color: var(--look-accent);
+    --led-glow: 0 0 4px 1px color-mix(in oklab, var(--led-color) 50%, transparent);
+    width: var(--led-size, 5px);
+    height: var(--led-size, 5px);
     border-radius: 50%;
-    background: var(--look-accent);
+    corner-shape: round;
+    background: var(--led-off);
+    transition:
+      background 160ms var(--ease-settle),
+      box-shadow 160ms var(--ease-settle);
+
+    &[data-on] {
+      background: var(--led-color);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
   }
 
   & [data-part="panel-title"] {

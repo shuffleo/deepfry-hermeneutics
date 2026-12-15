@@ -1,4 +1,6 @@
 import { useId, type ReactNode } from "react"
+import { useEditor } from "../context"
+import { usePlaying } from "../play"
 import { Findings } from "./Findings"
 import { Screen } from "./Screen"
 import { ToolbarRow } from "./Toolbar"
@@ -13,10 +15,13 @@ const H2: Heading = ({ id, children }) => (
 
 // PN1: the panel's header: the dot, AI-50 and HERMENEUTICS, and in the sheet arrangement the key that raises or
 // closes it. A sheet passes its own title part as `Heading`. A div, since a header outside a section is a banner.
+// Leo: the dot is spec-01's maker's plate power LED, lit while the stills play, however play was started.
 export function PanelHeader({ id, end, Heading = H2 }: { id?: string; end?: ReactNode; Heading?: Heading }) {
+  const { player } = useEditor()
+  const playing = usePlaying(player)
   return (
     <div data-part="panel-header">
-      <span data-part="panel-dot" aria-hidden />
+      <span data-part="panel-dot" data-device-power data-on={playing || undefined} aria-hidden />
       <Heading id={id}>
         <span translate="no">AI-50</span> <span>Hermeneutics</span>
       </Heading>

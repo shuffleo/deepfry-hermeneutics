@@ -1,6 +1,7 @@
 import type { Locator } from "@playwright/test"
-import { expect, test, VIEW } from "./fixtures"
-import { manifestOf } from "./probes/engine"
+import { DEFAULTS } from "../src/settings/file"
+import { expect, pressSpace, test, VIEW } from "./fixtures"
+import { engine, manifestOf } from "./probes/engine"
 import { deviceOf, key, openCard, panel, press, showPanel, WEBKIT_DUPLICATE } from "./probes/panel"
 
 const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(", ")})`
@@ -21,6 +22,38 @@ test.describe("@panel", () => {
     await expect(title).toHaveCSS("font-weight", "500")
     await expect(title.locator("span").first()).toHaveCSS("color", rgb("#1d1d1c"))
     await expect(title.locator("span").last()).toHaveCSS("color", rgb("#8f8d87"))
+  })
+
+  // Leo: the dot is spec-01's power LED in the accent, lit and glowing while the stills play however they were started,
+  // the kit's warm gray LED (#cfcdc7) at rest, and switched without a fade under reduced motion.
+  test("the dot glows in the accent while the stills play, from the keyboard too, and rests gray when paused", async ({ page, open }, info) => {
+    const dot = page.locator('[data-part="panel-dot"]').first()
+    const toggle = async () => {
+      if (info.project.use.hasTouch) await engine(page).send({ type: (await engine(page).position()).tag === "playing" ? "PAUSE" : "PLAY" })
+      else await pressSpace(page)
+    }
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    await open()
+    await engine(page).ready()
+    await expect(dot).toHaveCSS("background-color", rgb("#cfcdc7"))
+    await expect(dot).toHaveCSS("box-shadow", "none")
+    await expect(dot).toHaveCSS("transition-duration", "0s")
+    await toggle()
+    await expect.poll(async () => (await engine(page).position()).tag).toBe("playing")
+    await expect(dot).toHaveCSS("background-color", rgb(DEFAULTS["look.accent"]))
+    // The kit's LED glow, in the accent.
+    const glow = await page.evaluate((accent) => {
+      const probe = document.body.appendChild(document.createElement("span"))
+      probe.style.boxShadow = `0 0 4px 1px color-mix(in oklab, ${accent} 50%, transparent)`
+      const shadow = getComputedStyle(probe).boxShadow
+      probe.remove()
+      return shadow
+    }, DEFAULTS["look.accent"])
+    await expect(dot).toHaveCSS("box-shadow", glow)
+    await toggle()
+    await expect.poll(async () => (await engine(page).position()).tag).toBe("paused")
+    await expect(dot).toHaveCSS("background-color", rgb("#cfcdc7"))
+    await expect(dot).toHaveCSS("box-shadow", "none")
   })
 
   // PN3: COLOR and DECAY, then LOGS, CONTRAST, COUNTS, both CONTRAST and LOGS, or all three. Leo: five tabs take the
