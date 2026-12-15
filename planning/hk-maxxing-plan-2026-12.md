@@ -1262,26 +1262,11 @@ The outro runs in one layer, `src/motion/outro/layer.ts`: a full-screen three.js
 
 Every PR is test first. Its first commit adds the failing unit or Playwright spec, and the next commits make it pass. Playwright arrived in pr-01, and every later PR adds specs to the same suite.
 
-### Local verification while GitHub Actions is blocked
+### Local verification and CI
 
-GitHub Actions is blocked on billing, so no workflow runs on a push. `.github/workflows/ci.yml` stays in the repo, pr-23 drops its media job, and it runs again when billing returns. Until then each PR proves itself locally, on its own head commit, on the worker's VM, and its body carries the evidence:
+Run only checks relevant to the change locally and record the commands and results in the PR. For UI changes, include the Workers Builds preview URL once verified and note anything Leo should check on a real device. For layout changes, attach `@layout` screenshots from every profile so Leo can compare them with Figma and his iPad.
 
-- `pnpm tsc -b`, exit 0.
-- `pnpm vitest run`, with the passed and failed counts.
-- Targeted Playwright: the tags its Live box names, plus `@smoke`, in the projects the box names (all 5 device projects unless it says otherwise), with the passed and failed counts per project. A spec that cannot run on Linux, such as a real-device check, is listed as Leo's.
-- Its Workers Builds preview URL for the branch, read from the Cloudflare bot's comment or check run on the PR, opened once to confirm it loads the analyzer. A failed preview build is fixed in the PR. A failure on Cloudflare's side is reported in the body with the build log link.
-- After any rebase, the three commands run again on the new head, and the evidence block in the body is rewritten from that run.
-
-The evidence block in each PR body reads:
-
-```text
-Verification (local, head <sha>, <date> HKT)
-- pnpm tsc -b: pass
-- pnpm vitest run: <n> passed, 0 failed
-- pnpm e2e --grep "<tags>" --project <projects>: <n> passed, 0 failed (<per project>)
-- Preview: <Workers Builds preview URL>
-- Leo checks on devices: <list, or none>
-```
+GitHub Actions runs desktop Chromium and iPhone 16 on pull requests, and all five device projects on pushes to `main` and on manual runs. Both keep the TypeScript, unit, build, size and media checks, plus a separate flash job. Agents subscribe to CI on the PR's head and to review events, then end the turn instead of polling (see `AGENTS.md`).
 
 ### Playwright projects
 
@@ -1334,7 +1319,7 @@ Specs tagged `@interrupt` hit every animated piece of UI chrome with a new input
 
 ### Tags
 
-Specs are tagged `@smoke`, `@layout`, `@kit`, `@play`, `@pagewheel`, `@step`, `@shuttle`, `@panel`, `@metrics`, `@logs`, `@findings`, `@bbox`, `@loupe`, `@hover`, `@zoom`, `@devmode`, `@annotate`, `@intro`, `@outro`, `@about`, `@settings`, `@analysis`, `@demo`, `@a11y`, `@interrupt`, `@delight`, `@launch`, `@flash` and `@perf`. `pnpm check` runs `tsc -b`, Vitest, and every tag except `@perf` and `@flash` in the 5 device projects. `@perf` runs on `desktop-chromium`, `desktop-webkit` and `touch-throttled`. `@flash` runs on `desktop-chromium` and `iphone-16`. A PR worker runs at least the tags its Live box names; pr-18 runs everything. Each PR that changes layout attaches `@layout` screenshots from every profile, so Leo can hold them against Figma and his own iPad.
+Specs are tagged `@smoke`, `@layout`, `@kit`, `@play`, `@pagewheel`, `@step`, `@shuttle`, `@panel`, `@metrics`, `@logs`, `@findings`, `@bbox`, `@loupe`, `@hover`, `@zoom`, `@devmode`, `@annotate`, `@intro`, `@outro`, `@about`, `@settings`, `@analysis`, `@demo`, `@a11y`, `@interrupt`, `@delight`, `@launch`, `@flash` and `@perf`. The regular suite excludes `@perf` and `@flash`. Opt in to `@perf` with `PW_TAGS=@perf pnpm e2e --grep @perf`; performance specs use `desktop-chromium`, `desktop-webkit` and `touch-throttled`. The separate CI flash job uses Chromium to check both desktop and iPhone 16 viewports. Run `pnpm e2e --project=touch-throttled --grep @pinch` locally for the extra CDP pinch checks.
 
 ## Delivery
 
