@@ -32,9 +32,20 @@ export function checkRun(issues: string[], prefix: string, run: DetectRun, label
       }
     }
   }
-  const counts = new Set(labels.filter((l) => l.L_Kind === "count").map((l) => l.L_Id))
+  const counts = labels.filter((l) => l.L_Kind === "count")
+  const ids = new Set(counts.map((l) => l.L_Id))
   for (const id of Object.keys(run.D_Distract)) {
-    if (!counts.has(id)) issues.push(`${prefix}run.D_Distract: "${id}" is not a count label`)
+    if (!ids.has(id)) issues.push(`${prefix}run.D_Distract: "${id}" is not a count label`)
+  }
+  for (const id of Object.keys(run.D_Prompts)) {
+    if (!ids.has(id)) issues.push(`${prefix}run.D_Prompts: "${id}" is not a count label`)
+  }
+  for (const l of counts) {
+    const ran = run.D_Prompts[l.L_Id]
+    if (ran === undefined) issues.push(`${prefix}run.D_Prompts: count label "${l.L_Id}" was not in the run; run pnpm analysis:ground`)
+    else if (ran !== l.L_Prompt) {
+      issues.push(`${prefix}run.D_Prompts.${l.L_Id}: the run boxed "${ran}", the label's L_Prompt is "${l.L_Prompt}"; run pnpm analysis:ground`)
+    }
   }
 }
 

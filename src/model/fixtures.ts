@@ -45,6 +45,7 @@ export const fixtureRun: DetectRun = {
   D_NmsIou: 0.5,
   D_MaxArea: 0.5,
   D_Distract: {},
+  D_Prompts: {},
   D_Libs: { python: "3.12.3" },
   D_Device: "cpu",
   D_At: "2026-12-15T03:12:56+08:00",

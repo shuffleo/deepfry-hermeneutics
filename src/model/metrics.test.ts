@@ -3,7 +3,7 @@ import measuresJson from "../../content/hk.nano-banana-pro/measures.json"
 import metricsJson from "../../content/metrics.json"
 import { DEFAULTS } from "../settings/file.ts"
 import { registry } from "../settings/registry.ts"
-import { cardTitle, formatReadout, metricsOn, readoutName, readoutsOn, ruptures, screenTabs, shownValue } from "./metrics.ts"
+import { cardTitle, formatReadout, metricsOn, readoutName, readoutsOn, ruptures, screenTabs, shownValue, sideLine } from "./metrics.ts"
 import type { MetricSpec } from "./types.ts"
 
 const specs = metricsJson.metrics as MetricSpec[]
@@ -31,12 +31,14 @@ describe("shownValue", () => {
 })
 
 describe("screenTabs", () => {
-  it("puts panel.third after COLOR and DECAY, or CONTRAST and LOGS for four", () => {
+  it("puts panel.third after COLOR and DECAY, CONTRAST and LOGS for four, and the box labels' COUNTS too for five", () => {
     expect(screenTabs("logs")).toEqual(["color", "decay", "logs"])
     expect(screenTabs("contrast")).toEqual(["color", "decay", "contrast"])
     expect(screenTabs("counts")).toEqual(["color", "decay", "counts"])
     expect(screenTabs("four")).toEqual(["color", "decay", "contrast", "logs"])
-    expect(screenTabs(DEFAULTS["panel.third"])).toEqual(["color", "decay", "logs"])
+    expect(screenTabs("five")).toEqual(["color", "decay", "contrast", "logs", "counts"])
+    // Leo chose five for PN3.
+    expect(screenTabs(DEFAULTS["panel.third"])).toEqual(["color", "decay", "contrast", "logs", "counts"])
   })
 })
 
@@ -61,10 +63,29 @@ describe("formatReadout", () => {
 
   it("prints the real readouts at frames 1, 13, 32 and 50", () => {
     const at = (id: string, r: number) => formatReadout(spec(id), values(id)[r - 1]!)
-    expect([1, 13, 32, 50].map((r) => at("colorfulness", r))).toEqual(["52.5", "61.8", "63.1", "63.4"])
-    expect([1, 13, 32, 50].map((r) => at("similarity", r))).toEqual(["1.000", "0.282", "0.089", "0.079"])
-    expect([1, 13, 32, 50].map((r) => at("quality", r))).toEqual(["88%", "88%", "93%", "89%"])
-    expect([1, 13, 32, 50].map((r) => at("drift", r))).toEqual(["0.000", "0.523", "0.664", "0.682"])
+    expect([1, 13, 32, 50].map((r) => at("colorfulness", r))).toEqual(["52.5", "61.8", "61.3", "64.1"])
+    expect([1, 13, 32, 50].map((r) => at("similarity", r))).toEqual(["1.000", "0.282", "0.104", "0.082"])
+    expect([1, 13, 32, 50].map((r) => at("quality", r))).toEqual(["88%", "88%", "87%", "76%"])
+    expect([1, 13, 32, 50].map((r) => at("drift", r))).toEqual(["0.000", "0.523", "0.671", "0.684"])
+  })
+})
+
+describe("sideLine", () => {
+  it("bolds the word a line starts with in place, and leads with it where the line doesn't", () => {
+    expect(sideLine("Higher", "Higher means grainier.")).toEqual({ side: "Higher", rest: " means grainier." })
+    expect(sideLine("Lower", "Lower means cleaner.")).toEqual({ side: "Lower", rest: " means cleaner." })
+    expect(sideLine("Higher", "More vivid.")).toEqual({ side: "Higher", rest: ": More vivid." })
+    expect(sideLine("Lower", "Lowering the floor.")).toEqual({ side: "Lower", rest: ": Lowering the floor." })
+  })
+
+  it("never says Higher or Lower twice on any measure's line", () => {
+    for (const m of metricsJson.metrics) {
+      for (const [side, text] of [["Higher", m.G_High], ["Lower", m.G_Low]] as const) {
+        const { rest } = sideLine(side, text)
+        expect(`${side}${rest}`, m.G_Id).not.toMatch(new RegExp(`^${side}\\W+${side}\\b`, "i"))
+        expect(`${side}${rest}`.endsWith(text.replace(new RegExp(`^${side}`), "")), m.G_Id).toBe(true)
+      }
+    }
   })
 })
 
@@ -83,7 +104,7 @@ describe("readoutName and cardTitle", () => {
 describe("ruptures", () => {
   it("flags the frames whose step SSIM falls below chart.ruptureBelow", () => {
     expect(ruptures([1, 0.9, 0.2, 0.6, 0.1], 0.5)).toEqual([3, 5])
-    expect(ruptures(values("stepSsim"), DEFAULTS["chart.ruptureBelow"])).toEqual([32, 40, 43, 45])
+    expect(ruptures(values("stepSsim"), DEFAULTS["chart.ruptureBelow"])).toEqual([37])
     expect(ruptures(values("stepSsim"), DEFAULTS["chart.ruptureBelow"])).not.toContain(13)
   })
 })

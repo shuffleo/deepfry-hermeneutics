@@ -308,8 +308,7 @@ describe("Phase", () => {
       { tag: "intro", round: round(1), step, auto: false } as const,
       { tag: "intro", round: round(9), step, auto: true } as const,
     ]),
-    { tag: "outro", variant: "stack-grid", step: "running" },
-    { tag: "outro", variant: "crt-off", step: "awaiting-tap" },
+    ...(["gathering", "resting", "panning"] as const).map((step) => ({ tag: "outro", step }) as const),
   ]
 
   it("lands in the editor at 0 from every intro and outro step, once", () => {
@@ -317,12 +316,12 @@ describe("Phase", () => {
       const once = skip({ phase: start, player: { tag: "playing", from: ms(9000), startedAt: 0 } })
       expect(once).toEqual({ phase: editor, player: { tag: "paused", at: 0 } })
       expect(skip(once)).toBe(once)
-      expect(phase(once.phase, { type: "SKIP" }, { rounds: 50, variant: "stack-grid" })).toBe(once.phase)
+      expect(phase(once.phase, { type: "SKIP" }, { rounds: 50 })).toBe(once.phase)
     }
   })
 
   it("keeps the first two sends manual", () => {
-    const opts = { rounds: 50, variant: "stack-grid" } as const
+    const opts = { rounds: 50 } as const
     let p: Phase = INTRO_START
     const autos: boolean[] = []
     for (let i = 0; i < 4; i++) {
@@ -332,41 +331,47 @@ describe("Phase", () => {
     expect(autos).toEqual([false, true, true, true])
   })
 
-  it("moves from the last round to the outro, from a tap to the deal, and from the landing to the editor", () => {
-    const opts = { rounds: 2, variant: "mahjong" } as const
+  it("runs gathering, resting, panning and the editor once each, in that order", () => {
+    const opts = { rounds: 2 } as const
     let p: Phase = { tag: "intro", round: round(2), step: "developing", auto: false }
-    p = phase(p, { type: "DEVELOPED" }, opts)
-    expect(p).toEqual({ tag: "outro", variant: "mahjong", step: "running" })
-    p = phase(phase(p, { type: "OUTRO_DONE" }, opts), { type: "TAP" }, opts)
-    expect(p).toEqual({ tag: "outro", variant: "mahjong", step: "dealing" })
-    p = phase(p, { type: "LANDED" }, opts)
+    const seen: string[] = []
+    const events: PhaseEvent[] = [{ type: "DEVELOPED" }, { type: "OUTRO_DONE" }, { type: "TAP" }, { type: "LANDED" }]
+    for (const e of events) {
+      for (let i = 0; i < 3; i++) {
+        const next = phase(p, e, opts)
+        if (next !== p) seen.push(next.tag === "outro" ? next.step : next.tag)
+        p = next
+      }
+    }
+    expect(seen).toEqual(["gathering", "resting", "panning", "editor"])
     expect(p).toEqual(editor)
     expect(phase(p, { type: "ENDED" }, opts)).toEqual({ ...editor, playedThrough: true })
   })
 
   it("moves from the outro to the editor once, whichever step it lands from", () => {
-    const opts = { rounds: 50, variant: "stack-grid" } as const
+    const opts = { rounds: 50 } as const
     const late: PhaseEvent[] = [{ type: "LANDED" }, { type: "TAP" }, { type: "OUTRO_DONE" }, { type: "DEVELOPED" }, { type: "SENT" }]
-    for (const step of ["running", "dealing"] as const) {
-      const landed = phase({ tag: "outro", variant: "stack-grid", step }, { type: "LANDED" }, opts)
+    for (const step of ["gathering", "panning"] as const) {
+      const landed = phase({ tag: "outro", step }, { type: "LANDED" }, opts)
       expect(landed, step).toEqual(editor)
       for (const e of late) expect(phase(landed, e, opts), `${step}, then ${e.type}`).toBe(landed)
     }
-    const waiting: Phase = { tag: "outro", variant: "stack-grid", step: "awaiting-tap" }
-    expect(phase(waiting, { type: "LANDED" }, opts), "the cluster waits for its tap").toBe(waiting)
-    const dealing: Phase = { tag: "outro", variant: "stack-grid", step: "dealing" }
-    expect(phase(dealing, { type: "TAP" }, opts)).toBe(dealing)
+    const resting: Phase = { tag: "outro", step: "resting" }
+    expect(phase(resting, { type: "LANDED" }, opts), "the stack waits for its tap").toBe(resting)
+    const panning: Phase = { tag: "outro", step: "panning" }
+    expect(phase(panning, { type: "TAP" }, opts)).toBe(panning)
+    expect(phase({ tag: "outro", step: "gathering" }, { type: "TAP" }, opts), "no pan before the stack rests").toEqual({ tag: "outro", step: "gathering" })
   })
 
   it("sends rounds 3 to 49 as soon as each is ready, the next prompt starting with the send", () => {
-    const opts = { rounds: 50, variant: "stack-grid" } as const
+    const opts = { rounds: 50 } as const
     let p: Phase = { tag: "intro", round: round(3), step: "typing", auto: true }
     for (let r = 3; r < 50; r++) {
       p = phase(phase(p, { type: "TYPED" }, opts), { type: "SEND" }, opts)
       expect(p).toEqual({ tag: "intro", round: r + 1, step: "typing", auto: true })
     }
     for (const type of ["TYPED", "SEND", "SENT", "DEVELOPED"] as const) p = phase(p, { type }, opts)
-    expect(p).toEqual({ tag: "outro", variant: "stack-grid", step: "running" })
+    expect(p).toEqual({ tag: "outro", step: "gathering" })
   })
 })
 

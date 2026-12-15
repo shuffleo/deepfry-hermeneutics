@@ -51,7 +51,10 @@ for (const morph of [true, false]) {
 test.describe("@delight About's scramble", () => {
   test.beforeEach(aboutProjects)
 
-  test("keeps the dialog's size from the first frame to the last, hides its copy and reads whole from the start", async ({ page, settings }, info) => {
+  test("keeps the dialog's size from the first frame to the last, hides its copy and reads whole from the start", async ({ page, settings, browserName }, info) => {
+    // On a runner, software WebKit waits out the whole scramble at about a frame a second while the stage decodes
+    // its full-tier stills (a 2x screen at 1440 x 900, MD6).
+    if (browserName === "webkit") test.setTimeout(180_000)
     await settings({}, { tools: false })
     const stop = await recordFrames(page)
     await press(aboutKey(page), info)

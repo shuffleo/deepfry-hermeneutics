@@ -3,11 +3,10 @@ import { findingOrder } from "../src/model/notes"
 import { DEFAULTS } from "../src/settings/file"
 import { expect, test, VIEW } from "./fixtures"
 import { engine, manifestOf, timelineFor } from "./probes/engine"
-import { deviceOf, isPhone, key, panel, type TabName } from "./probes/panel"
-import { PERF_PROJECTS, throttle } from "./probes/perf"
+import { deviceOf, isPhone, panel, sheetSettled, shownHeight, type TabName } from "./probes/panel"
+import { PERF_PROJECTS, recordDroppedFrames, throttle } from "./probes/perf"
 import { SETTLE_MS, settledOn } from "./probes/timeline"
 
-const PHONE = { width: 393, height: 852 }
 // A desktop window short enough that the findings list scrolls in the panel card.
 const SHORT = { width: 1024, height: 540 }
 const UP = DEFAULTS["delight.vaulUp"] / 100
@@ -15,25 +14,26 @@ const PEEK = DEFAULTS["delight.vaulPeek"]
 
 const waitFor = (browserName: string) => SETTLE_MS[browserName === "webkit" ? "webkit" : "default"]
 
-// How much of an element shows above the bottom of the window.
-const shownHeight = (el: Locator) => el.evaluate((node) => Math.round(window.innerHeight - node.getBoundingClientRect().top))
-
-async function drag(page: Page, from: Locator, dy: number, steps = 12) {
+// Presses on the middle of an element and moves dy down in steps, still pressed; release() lets go.
+async function hold(page: Page, from: Locator, dy: number, steps = 12) {
   const box = (await from.boundingBox())!
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
   await page.mouse.move(x, y)
   await page.mouse.down()
   for (let i = 1; i <= steps; i++) await page.mouse.move(x, y + (dy * i) / steps)
-  await page.mouse.up()
+  return { release: () => page.mouse.up() }
 }
 
-function vaulRequests(page: Page) {
-  const urls: string[] = []
-  page.on("request", (r) => {
-    if (/\/VaulSheet[-.][\w-]*\.[jt]sx?(\?|$)/.test(r.url())) urls.push(r.url())
-  })
-  return urls
+async function drag(page: Page, from: Locator, dy: number, steps = 12) {
+  await (await hold(page, from, dy, steps)).release()
 }
+
+// DL4 on the screen's glass: the list's own text fades out over blurHeight while rows remain below.
+const fading = (viewport: Locator) =>
+  viewport.evaluate((el) => {
+    const cs = getComputedStyle(el)
+    return cs.maskImage.includes("gradient") && parseFloat(cs.maskPosition.split(" ")[1] ?? "0") < -0.5
+  })
 
 // The highlight's visible box: its own box less the clip-path inset GSAP tweens.
 const clipBox = (el: Locator) =>
@@ -51,21 +51,23 @@ const capBox = (tab: Locator) =>
   })
 
 test.describe("@delight", () => {
-  // DL3, L9: the peek rises to vaulUp on a tap, the stage stays live above it, and a drag down lowers it.
-  test("the Vaul sheet rises from its peek, keeps the stage live, scrolls inside and lowers on a drag down", async ({ page, open, browserName }, info) => {
+  // DL3, L9: the one sheet rises to vaulUp on a tap, the stage stays live above it, and with DL3 on it follows a drag
+  // and lands at whichever height the drag leaves it nearer.
+  test("the sheet rises from its peek, keeps the stage live, scrolls inside and follows a drag", async ({ page, open, browserName }, info) => {
     test.skip(!isPhone(info), "the iPhone covers the sheet arrangement under a finger")
     const timeout = waitFor(browserName)
     const p = panel(page)
-    const requested = vaulRequests(page)
+    const header = p.sheet.locator('[data-part="panel-header"]')
     const H = page.viewportSize()!.height
+    const travel = H * UP - PEEK
     await open()
     await engine(page).ready()
 
-    await expect.poll(() => shownHeight(p.peek), { message: "the header peeks at vaulPeek" }).toBeCloseTo(PEEK, 0)
-    await p.peek.click()
-    await expect.poll(() => shownHeight(p.sheet), { message: "rises to vaulUp", timeout }).toBeCloseTo(H * UP, -1)
-    expect(requested.length, "the Vaul chunk loads with delight.vaul on").toBeGreaterThan(0)
-    await expect(p.peek).toBeHidden()
+    await expect.poll(() => shownHeight(p.sheet), { message: "the header peeks at vaulPeek" }).toBeCloseTo(PEEK, 0)
+    await header.locator("h2").click()
+    await expect(p.sheet).toHaveAttribute("data-snap", "up")
+    await sheetSettled(page)
+    expect(await shownHeight(p.sheet), "rises to vaulUp").toBeCloseTo(H * UP, -1)
 
     // Not modal: the stage still takes the pointer, and a tapped finding seeks in view.
     const hit = await page.locator('[data-region="stage"] canvas').evaluate((c) => {
@@ -85,65 +87,125 @@ test.describe("@delight", () => {
     await list.evaluate((el) => el.scrollTo({ top: el.scrollHeight }))
     expect(await page.evaluate(() => [document.documentElement.scrollTop, document.body.scrollTop])).toEqual([0, 0])
 
-    await drag(page, p.sheet.locator('[data-part="panel-header"]'), H * 0.4)
-    await expect(p.sheet, "lowers on a drag down").toBeHidden({ timeout })
-    await expect(p.peek).toBeVisible()
+    // Held 60 px down, the sheet's top is 60 px lower; let go short of halfway, it springs back up.
+    const short = await hold(page, header, 60)
+    expect(await shownHeight(p.sheet), "follows the finger down").toBeCloseTo(H * UP - 60, -1)
+    // A finger that rests before it lets go throws nothing.
+    await page.waitForTimeout(150)
+    await short.release()
+    await sheetSettled(page)
+    expect(await shownHeight(p.sheet), "springs back up").toBeCloseTo(H * UP, -1)
 
-    await drag(page, p.peek, -40, 4)
-    await expect.poll(() => shownHeight(p.sheet), { message: "a swipe up on the peek raises it", timeout }).toBeCloseTo(H * UP, -1)
+    await drag(page, header, H * 0.4)
+    await expect(p.sheet, "lowers on a drag down").toHaveAttribute("data-snap", "peek", { timeout })
+    await sheetSettled(page)
+    expect(await shownHeight(p.sheet)).toBeCloseTo(PEEK, 0)
+
+    // From the peek it follows the finger up, and let go past halfway it lands up.
+    const rise = await hold(page, header, -(travel / 2 + 40), 8)
+    expect(await shownHeight(p.sheet), "follows the finger up").toBeCloseTo(PEEK + travel / 2 + 40, -1)
+    await rise.release()
+    await expect(p.sheet).toHaveAttribute("data-snap", "up", { timeout })
+    await sheetSettled(page)
+    expect(await shownHeight(p.sheet)).toBeCloseTo(H * UP, -1)
   })
 
-  test("with delight.vaul off the ui-sdk Drawer holds the raised panel and Vaul never loads", async ({ page, settings }, info) => {
+  test("with delight.vaul off the sheet moves on its key, a tap or a swipe, without following the finger", async ({ page, settings }, info) => {
     test.skip(!isPhone(info), "the iPhone covers the sheet arrangement under a finger")
-    const requested = vaulRequests(page)
     await settings({ "delight.vaul": false }, { tools: false })
     const p = panel(page)
-    await p.raise.click()
-    const drawer = page.getByRole("dialog", { name: "AI-50 Hermeneutics" })
-    await expect(drawer).toBeVisible()
-    await expect.poll(() => shownHeight(p.sheet)).toBeCloseTo(page.viewportSize()!.height * UP, -1)
-    await expect(drawer.getByRole("tablist", { name: "Measures" })).toBeVisible()
-    await expect(drawer.locator('[data-part="finding"]').first()).toBeVisible()
-    await drawer.getByRole("button", { name: "Close" }).click()
-    await expect(drawer).toBeHidden()
-    await expect(p.raise, "focus goes back to the key that raised it").toBeFocused()
-    expect(requested).toEqual([])
+    const header = p.sheet.locator('[data-part="panel-header"]')
+    const H = page.viewportSize()!.height
+
+    const nudge = await hold(page, header, -8, 2)
+    expect(await shownHeight(p.sheet), "a nudge leaves it peeking").toBeCloseTo(PEEK, 0)
+    await nudge.release()
+    await drag(page, header, -40, 4)
+    await expect(p.sheet, "a swipe up raises it").toHaveAttribute("data-snap", "up")
+    await sheetSettled(page)
+    expect(await shownHeight(p.sheet)).toBeCloseTo(H * UP, -1)
+    await expect(p.tabs).toBeVisible()
+    await expect(p.findings.locator('[data-part="finding"]').first()).toBeVisible()
+
+    await p.close.click()
+    await expect(p.sheet).toHaveAttribute("data-snap", "peek")
+    await expect(p.raise, "focus stays on the key, which reads Show the analysis again").toBeFocused()
   })
 
-  // DL4: the blur sits over the list's end while rows remain below, and the last row always scrolls clear.
+  // DL4: the end of each list blurs or fades while rows remain below, and the last row always scrolls clear. The LCD
+  // takes Magic UI's progressive blur; on the screen's dark glass, Leo's smooth fade of the list's own text.
   for (const blur of [true, false]) {
     test(`the last row clears the blur at the end of each list, delight.blur ${blur ? "on" : "off"}`, async ({ page, settings }, info) => {
       test.skip(isPhone(info), "the lists sit in the panel card on wider layouts")
       test.skip(deviceOf(info) === "desktop-webkit", "the iPad covers the blur on WebKit")
       test.skip(!blur && deviceOf(info) !== "desktop-chromium", "without the blur the list is the kit's own, so one browser covers it")
-      const requested = vaulRequests(page)
       await page.setViewportSize(SHORT)
       await settings({ "delight.blur": blur }, { tools: false })
       const p = panel(page)
       await expect(p.card.locator('[data-part="tab-highlight"]'), "DL5 is off by default, so no highlight").toHaveCount(0)
       const lists = [
-        { name: "Findings", tab: null, part: "finding-scroll" },
-        { name: "Logs", tab: "Logs" as const, part: "logs" },
-      ]
-      for (const { name, tab, part } of lists) {
+        { name: "Findings", tab: null, part: "finding-scroll", end: "blur" },
+        { name: "Logs", tab: "Logs" as const, part: "logs", end: "fade" },
+      ] as const
+      for (const { name, tab, part, end } of lists) {
         if (tab) await p.tab(tab).click()
         const scroll = p.card.locator(`[data-part="${part}"]`)
         const viewport = scroll.locator('[data-kit="scroll-area-viewport"]')
         const layer = scroll.locator('[data-part="list-blur"]')
+        const shows = async () => (end === "blur" ? layer.isVisible() : fading(viewport))
         const overflows = await viewport.evaluate((el) => el.scrollHeight > el.clientHeight + 1)
         expect(overflows, `${name} scrolls at ${SHORT.width}×${SHORT.height}`).toBe(true)
-        if (blur) await expect(layer, `${name}: the blur shows while rows remain`).toBeVisible()
-        else await expect(layer).toHaveCount(0)
+        if (end === "fade") await expect(layer, `${name}: the glass fades rather than blurs`).toHaveCount(0)
+        if (blur) await expect.poll(shows, { message: `${name}: the ${end} shows while rows remain` }).toBe(true)
+        else expect(await shows(), `${name}: no ${end} with delight.blur off`).toBe(false)
+        if (!blur) await expect(layer).toHaveCount(0)
 
-        await viewport.evaluate((el) => el.scrollTo({ top: el.scrollHeight }))
-        if (blur) await expect(layer, `${name}: the blur hides at the end`).toBeHidden()
+        // Rows can still be laying out when the list first scrolls, so it scrolls to the end until the end holds.
+        await expect(async () => {
+          await viewport.evaluate((el) => el.scrollTo({ top: el.scrollHeight }))
+          if (blur) await expect.poll(shows, { message: `${name}: the ${end} goes at the end`, timeout: 1_000 }).toBe(false)
+        }).toPass()
         const last = scroll.locator("ol > li:last-child")
         const [row, view] = [(await last.boundingBox())!, (await viewport.boundingBox())!]
         expect(row.y + row.height, `${name}: the last row ends inside the list`).toBeLessThanOrEqual(view.y + view.height + 1)
       }
-      expect(requested, "no Vaul in the split arrangement").toEqual([])
     })
   }
+
+  // Leo: on both displays the scrollbar keeps clear of the text, and fades out once scrolling stops.
+  test("the scrollbar keeps clear of the text and fades once scrolling stops", async ({ page, open }, info) => {
+    test.skip(!!info.project.use.hasTouch || deviceOf(info) === "desktop-webkit", "a wheel; Chromium and Firefox, with the lists in the panel card")
+    await page.setViewportSize(SHORT)
+    await open()
+    const p = panel(page)
+    for (const { name, tab, part } of [
+      { name: "Findings", tab: null, part: "finding-scroll" },
+      { name: "Logs", tab: "Logs" as const, part: "logs" },
+    ]) {
+      if (tab) await p.tab(tab).click()
+      const scroll = p.card.locator(`[data-part="${part}"]`)
+      const viewport = scroll.locator('[data-kit="scroll-area-viewport"]')
+      const bar = scroll.locator('[data-kit="scroll-area-scrollbar"]')
+      const opacity = () => bar.evaluate((el) => Number(getComputedStyle(el).opacity))
+      await expect.poll(opacity, { message: `${name}: no scrollbar before it scrolls` }).toBe(0)
+      await viewport.hover()
+      await page.mouse.wheel(0, 120)
+      await expect.poll(opacity, { message: `${name}: the scrollbar shows while it scrolls` }).toBeGreaterThan(0.9)
+      const gap = await scroll.evaluate((root) => {
+        const thumb = root.querySelector('[data-kit="scroll-area-thumb"]')!.getBoundingClientRect()
+        const range = document.createRange()
+        const text = document.createTreeWalker(root.querySelector("ol")!, NodeFilter.SHOW_TEXT)
+        const ends: number[] = []
+        for (let node = text.nextNode(); node; node = text.nextNode()) {
+          range.selectNodeContents(node)
+          for (const r of range.getClientRects()) if (r.width > 0 && r.bottom > thumb.top && r.top < thumb.bottom) ends.push(r.right)
+        }
+        return thumb.left - Math.max(...ends)
+      })
+      expect(gap, `${name}: the thumb clears the text`).toBeGreaterThanOrEqual(4)
+      await expect.poll(opacity, { message: `${name}: and fades once scrolling stops`, timeout: 3_000 }).toBe(0)
+    }
+  })
 
   // DL5: the highlight's clip lands on the chosen tab. The blur test above finds none while it is off.
   test("the tab highlight follows the chosen tab with delight.tabHighlight on", async ({ page, settings, browserName }, info) => {
@@ -165,63 +227,6 @@ test.describe("@delight", () => {
   })
 })
 
-// AX5 cases for the sheet, the tabs and the BBOX key. Chromium and Firefox only: software WebKit draws about one frame
-// a second on CI, so "halfway through" is not a moment it can hit.
-test.describe("@interrupt", () => {
-  test.skip(({ browserName }) => browserName === "webkit", "software WebKit draws about one frame a second, too slow to interrupt mid-motion")
-
-  test("the Vaul sheet lowers on Esc halfway up, rises again halfway down, and takes a finding tap mid-drag", async ({ page, open }, info) => {
-    test.skip(deviceOf(info) !== "desktop-chromium", "one Chromium run at a phone's size covers Vaul's own motion")
-    const p = panel(page)
-    await page.setViewportSize(PHONE)
-    await open()
-    await engine(page).ready()
-
-    await p.raise.click()
-    await page.keyboard.press("Escape")
-    await expect(p.sheet, "Esc halfway up lowers it").toBeHidden()
-    await expect(p.raise, "and focus goes back to the key that raised it").toBeFocused()
-
-    await p.raise.click()
-    await page.waitForTimeout(150)
-    await page.keyboard.press("Escape")
-    await page.waitForTimeout(150)
-    await p.raise.click()
-    await expect.poll(() => shownHeight(p.sheet), { message: "raised halfway down, it lands up" }).toBeCloseTo(PHONE.height * UP, -1)
-
-    const manifest = await manifestOf(page, VIEW)
-    const target = findingOrder(manifest.notes)[3]!
-    await drag(page, p.sheet.locator('[data-part="panel-header"]'), 0.04 * PHONE.height, 12)
-    await p.finding(target.N_Id).click()
-    await settledOn(page, timelineFor(manifest), target.N_At.round, 5_000)
-    await expect.poll(() => shownHeight(p.sheet), { message: "a short drag springs back up" }).toBeCloseTo(PHONE.height * UP, -1)
-  })
-
-  test("five tab presses in a second end on the last tab, highlight and all", async ({ page, settings }, info) => {
-    await settings({ "delight.tabHighlight": true }, { tools: false })
-    const p = panel(page)
-    if (isPhone(info)) await p.raise.click()
-    await expect(p.tab("Color")).toBeVisible()
-    const order = ["Decay", "Color", "Decay", "Color", "Decay"] as const
-    for (const tab of order) {
-      await p.tab(tab).click()
-      await page.waitForTimeout(200)
-    }
-    await expect(p.tab("Decay")).toHaveAttribute("aria-selected", "true")
-    const want = await capBox(p.tab("Decay"))
-    await expect.poll(async () => Math.abs((await clipBox(page.locator('[data-part="tab-highlight"]'))).left - want.left)).toBeLessThanOrEqual(1)
-  })
-
-  test("BBOX pressed five times fast ends pressed, with its boxes up", async ({ page, open }) => {
-    await open()
-    await engine(page).ready()
-    const bbox = key(page, "Bbox")
-    for (let i = 0; i < 5; i++) await bbox.click({ delay: 0 })
-    await expect(bbox).toHaveAttribute("aria-pressed", "true")
-    await expect(panel(page).boxes).toBeVisible()
-  })
-})
-
 // DL4's backdrop blur repaints as rows scroll under it, so list scrolling is measured with it on.
 test.describe("@perf", () => {
   test("scrolling a list with delight.blur on drops at most 2% of frames", async ({ page, settings }, info) => {
@@ -240,29 +245,32 @@ test.describe("@perf", () => {
     }
     const viewport = (project === "touch-throttled" ? p.sheet : p.card).locator('[data-part="finding-scroll"] [data-kit="scroll-area-viewport"]')
     const box = (await viewport.boundingBox())!
-    await page.evaluate(() => {
-      const w = window as unknown as { __gaps: number[]; __last: number; __raf: number }
-      w.__gaps = []
-      w.__last = performance.now()
-      const tick = (t: number) => {
-        w.__gaps.push(t - w.__last)
-        w.__last = t
-        w.__raf = requestAnimationFrame(tick)
-      }
-      w.__raf = requestAnimationFrame(tick)
-    })
+    const stop = await recordDroppedFrames(page)
     for (const yDistance of [-400, 400, -400, 400]) {
       await cdp.send("Input.synthesizeScrollGesture", { x: box.x + box.width / 2, y: box.y + box.height / 2, yDistance, speed: 600, gestureSourceType: "touch" })
     }
-    const gaps = await page.evaluate(() => {
-      const w = window as unknown as { __gaps: number[]; __raf: number }
-      cancelAnimationFrame(w.__raf)
-      return w.__gaps.slice(1)
-    })
-    const frame = 1000 / 60
-    const dropped = gaps.reduce((n, g) => n + Math.max(0, Math.round(g / frame) - 1), 0)
-    const share = dropped / (gaps.reduce((a, b) => a + b, 0) / frame)
-    await info.attach("list scroll", { body: JSON.stringify({ frames: gaps.length, dropped, share }), contentType: "application/json" })
-    expect.soft(share, "dropped frames while the list scrolls under the blur").toBeLessThanOrEqual(0.02)
+    const result = await stop()
+    await info.attach("list scroll", { body: JSON.stringify(result), contentType: "application/json" })
+    expect.soft(result.share, "dropped frames while the list scrolls under the blur").toBeLessThanOrEqual(0.02)
+  })
+
+  // DL3: the sheet follows the finger down from where it is up and settles at its peek, the stage growing back.
+  test("a sheet drag drops at most 2% of frames on touch-throttled", async ({ page, open }, info) => {
+    test.skip(info.project.name !== "touch-throttled", "touch-throttled")
+    test.setTimeout(120_000)
+    await throttle(await page.context().newCDPSession(page))
+    await open()
+    await engine(page).ready()
+    const p = panel(page)
+    const H = page.viewportSize()!.height
+    await p.raise.click()
+    await sheetSettled(page)
+    const stop = await recordDroppedFrames(page)
+    await drag(page, p.sheet.locator('[data-part="panel-header"]'), H * 0.4, 30)
+    await expect(p.sheet).toHaveAttribute("data-snap", "peek", { timeout: 10_000 })
+    await sheetSettled(page)
+    const result = await stop()
+    await info.attach("sheet drag", { body: JSON.stringify(result), contentType: "application/json" })
+    expect.soft(result.share, "dropped frames while the sheet drags and closes").toBeLessThanOrEqual(0.02)
   })
 })

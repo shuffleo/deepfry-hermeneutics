@@ -57,6 +57,32 @@ export type TransportResult = {
   shuttle: { forward: ShuttleRun; back: ShuttleRun; pass: boolean }
 }
 
+// Times every animation frame from now until the returned stop(), which counts the 60 Hz frames that never drew and
+// their share of the time measured.
+export async function recordDroppedFrames(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { __gaps: number[]; __last: number; __raf: number }
+    w.__gaps = []
+    w.__last = performance.now()
+    const tick = (t: number) => {
+      w.__gaps.push(t - w.__last)
+      w.__last = t
+      w.__raf = requestAnimationFrame(tick)
+    }
+    w.__raf = requestAnimationFrame(tick)
+  })
+  return async () => {
+    const gaps = await page.evaluate(() => {
+      const w = window as unknown as { __gaps: number[]; __raf: number }
+      cancelAnimationFrame(w.__raf)
+      return w.__gaps.slice(1)
+    })
+    const frame = 1000 / 60
+    const dropped = gaps.reduce((n, g) => n + Math.max(0, Math.round(g / frame) - 1), 0)
+    return { frames: gaps.length, dropped, share: dropped / (gaps.reduce((a, b) => a + b, 0) / frame) }
+  }
+}
+
 // The 4x CPU throttle and the 10 Mbps, 100 ms network of the touch-throttled project.
 export async function throttle(cdp: CDPSession) {
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 })

@@ -22,9 +22,12 @@
   }
 }
 
-/* L8: on phones it fills the width inside the safe areas. */
-[data-skin="hardware"][data-layout="phone"] [data-kit="dialog"][data-part="about"] {
+/* L8: on phones it fills the width inside the safe areas, hangs from the top and fits the smallest viewport, so the
+   browser's toolbars never cover its foot, wherever the browser lays out fixed boxes. */
+[data-skin="hardware"][data-device="phone"] [data-kit="dialog"][data-part="about"] {
+  --about-max-h: calc(100svh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 2 * var(--about-inset));
   width: auto;
+  margin-block: 0 auto;
 }
 
 [data-part="about-backdrop"][data-motion="closing"] {

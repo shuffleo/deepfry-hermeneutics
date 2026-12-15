@@ -43,8 +43,8 @@ function expectContinuous({ frames }: Recording) {
   }
 }
 
-// TR1: the PLAY toggle shows only with play.touchKey on.
-const playKey = (page: Page) => page.locator('[data-region="transport"]').getByRole("button", { name: "Play" })
+// TR1: the PLAY toggle shows only with play.touchKey on, in the panel's toolbar.
+const playKey = (page: Page) => page.getByRole("button", { name: "Play", exact: true })
 
 // The focused element, if it sits in the surface GSAP moves, where its ring travels with the morph.
 const focusInSurface = (page: Page) =>
@@ -53,6 +53,37 @@ const focusInSurface = (page: Page) =>
     if (!active?.closest('[data-part="about"] > [data-kit="dialog-surface"]')) return null
     return active.getAttribute("data-part") ?? active.textContent
   })
+
+test("@interrupt About's fade keeps its opacity when Esc reverses it", async ({ page, settings }) => {
+  await page.clock.install()
+  // The fake performance clock does not expose resource timings; listen for the chunk instead.
+  const warm = page.waitForResponse((response) => /\/About-[\w-]+\.js$/.test(new URL(response.url()).pathname))
+  await settings({ ...SLOW, "delight.morph": false }, { tools: false })
+  await aboutKey(page).focus()
+  await warm
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
+  await page.keyboard.press("Enter")
+  await page.clock.runFor(HALF)
+  expect(await motionOf(page)).toBe("opening")
+
+  const surface = page.locator('[data-part="about"] > [data-kit="dialog-surface"]')
+  const opacity = () => surface.evaluate((el) => Number(getComputedStyle(el).opacity))
+  const before = await opacity()
+  expect(before).toBeGreaterThan(0.7)
+  await page.keyboard.press("Escape")
+  expect(await motionOf(page)).toBe("closing")
+  expect(await opacity()).toBeCloseTo(before)
+
+  const frameMs = 16
+  let previous = before
+  for (let frame = 0; frame < 3; frame++) {
+    await page.clock.runFor(frameMs)
+    const next = await opacity()
+    expect(Math.abs(next - previous), "opacity step after reversal").toBeLessThanOrEqual(4.2 / SLOW["about.closeMs"] * frameMs + 0.05)
+    previous = next
+  }
+  expect(previous, "the reversed fade is moving").toBeLessThan(before)
+})
 
 for (const morph of [true, false]) {
   test.describe(`@interrupt About with delight.morph ${morph ? "on" : "off"}`, () => {

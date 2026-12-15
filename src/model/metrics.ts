@@ -30,11 +30,12 @@ export function shownValue(id: string, value: number, similarity: SimilarityMode
   return id === "similarity" && similarity === "inverse" ? 1 - value : value
 }
 
-export type Third = "logs" | "contrast" | "counts" | "four"
+export type Third = "logs" | "contrast" | "counts" | "four" | "five"
 export type ScreenTab = "color" | "decay" | "contrast" | "counts" | "logs"
 export type Names = "figma" | "narrative" | "both"
 
-// PN3: COLOR and DECAY, then the third tab panel.third picks, or both CONTRAST and LOGS.
+// PN3: COLOR and DECAY, then the third tab panel.third picks, both CONTRAST and LOGS, or those and the box labels'
+// COUNTS too.
 export function screenTabs(third: Third): ScreenTab[] {
   switch (third) {
     case "logs":
@@ -43,6 +44,8 @@ export function screenTabs(third: Third): ScreenTab[] {
       return ["color", "decay", third]
     case "four":
       return ["color", "decay", "contrast", "logs"]
+    case "five":
+      return ["color", "decay", "contrast", "logs", "counts"]
     default:
       return unreachable(third)
   }
@@ -76,6 +79,13 @@ export function readoutName(spec: Pick<MetricSpec, "G_Name" | "G_Alias">, names:
 
 export function cardTitle(spec: Pick<MetricSpec, "G_Name" | "G_Alias">, names: Names): string {
   return names === "both" && spec.G_Alias ? `${spec.G_Name} · ${spec.G_Alias}` : readoutName(spec, names)
+}
+
+// PN5: a card's Higher and Lower lines open on their word, in bold, once: in place where the line starts with it
+// ("Higher means…"), and ahead of the line where it doesn't ("Higher: More vivid…").
+export type Side = "Higher" | "Lower"
+export function sideLine(side: Side, text: string): { side: Side; rest: string } {
+  return { side, rest: new RegExp(`^${side}\\b`).test(text) ? text.slice(side.length) : `: ${text}` }
 }
 
 // PN7: the frames whose step SSIM to the frame before falls below chart.ruptureBelow, numbered from 1.

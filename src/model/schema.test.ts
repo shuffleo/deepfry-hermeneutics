@@ -13,6 +13,33 @@ import { fixtureRun } from "./fixtures"
 import { metricsOn } from "./metrics"
 import { ContentError, parseContent, parseContentRegistry, parseManifest, parseRegistry } from "./schema"
 
+// Leo's 23 labels in his order, his Chinese as he wrote it, after the four from before; 外賣員 is delivery-worker.
+// Hello Kitty keeps its own name, with no Chinese.
+const LEO_LABELS = [
+  ["minibus", "小巴", "Minibus", "minibus"],
+  ["taxi", "的士", "Taxi", "taxi"],
+  ["tram", "電車", "Tram", "double-decker tram"],
+  ["hawker-stall", "小販攤檔", "Stall", "hawker stall"],
+  ["air-conditioner", "冷氣機", "Air con", "air conditioner"],
+  ["old-building", "舊樓", "Old building", "old tenement building"],
+  ["bruce-lee", "李小龍", "Bruce Lee", "bruce lee"],
+  ["hello-kitty", undefined, "Hello Kitty", "hello kitty"],
+  ["laundry", "晾衣服", "Laundry", "clothes hanging to dry"],
+  ["qipao", "旗袍", "Qipao", "qipao dress"],
+  ["plastic-toys", "塑膠玩具", "Plastic toys", "plastic toys"],
+  ["lantern", "燈籠", "Lantern", "lantern"],
+  ["joss-paper", "冥紙", "Joss paper", "joss paper"],
+  ["fish-tank", "魚缸", "Fish tank", "fish tank"],
+  ["porter", "擔挑力夫", "Porter", "porter carrying a shoulder pole"],
+  ["rickshaw", "人力車", "Rickshaw", "rickshaw"],
+  ["siu-mei", "燒味", "Siu mei", "roast meat"],
+  ["bamboo-scaffolding", "竹棚", "Scaffolding", "bamboo scaffolding"],
+  ["calendar", "日曆", "Calendar", "calendar"],
+  ["altar", "祭壇", "Altar", "altar"],
+  ["vintage-poster", "舊海報", "Old poster", "vintage poster"],
+  ["older-person", "老人家", "Older person", "elderly person"],
+]
+
 const hashOf = (r: number) => String(r % 10).repeat(64)
 const frame = (r: number, w = 1600, h = 900) => ({
   F_Round: r,
@@ -67,7 +94,7 @@ function manifest() {
     ],
     metrics: [spec("harmony", "color", 1), spec("noise", "hidden", 1)],
     frameTags: [1, 2, 3, 4, 5].map((r) => ({ E_At: `R0${r}`, E_Hash: hashOf(r), E_Tags: [{ id: "tag:sign", score: 0.9 }] })),
-    run: { ...fixtureRun, D_Distract: { neon: ["person"] } } as Record<string, unknown>,
+    run: { ...fixtureRun, D_Distract: { neon: ["person"] }, D_Prompts: { neon: "neon sign" } } as Record<string, unknown>,
   }
 }
 
@@ -176,6 +203,34 @@ describe("parseManifest", () => {
     rejects(m, 'statLabels.0.L_Prompt: count label "neon" needs a Grounding DINO phrase')
   })
 
+  it("keeps a curated L_NameHant beside L_Name and RAM++'s L_NameZh, and refuses it on a RAM++ tag", () => {
+    const m = manifest()
+    m.statLabels[0] = { ...m.statLabels[0], L_NameHant: "霓虹招牌" }
+    const parsed = parseManifest(JSON.parse(JSON.stringify(m)))
+    expect(parsed.statLabels.map((l) => [l.L_Id, l.L_Name, l.L_NameHant, l.L_NameZh])).toEqual([
+      ["neon", "Neon", "霓虹招牌", undefined],
+      ["tag:sign", "sign", undefined, "标志"],
+    ])
+    const tag = manifest()
+    tag.statLabels[1] = { ...tag.statLabels[1]!, L_NameHant: "標誌" }
+    rejects(tag, `statLabels.1.L_NameHant: "tag:sign" is a RAM++ tag; its Chinese stays RAM++'s own in L_NameZh`)
+  })
+
+  it("rejects a count label the run did not box, or boxed with another phrase, so a label with no boxes is known to have run", () => {
+    const missing = manifest()
+    missing.run.D_Prompts = {}
+    rejects(missing, 'run.D_Prompts: count label "neon" was not in the run; run pnpm analysis:ground')
+    const changed = manifest()
+    changed.statLabels[0]!.L_Prompt = "neon light sign"
+    rejects(changed, 'run.D_Prompts.neon: the run boxed "neon sign", the label\'s L_Prompt is "neon light sign"; run pnpm analysis:ground')
+    const extra = manifest()
+    extra.run.D_Prompts = { neon: "neon sign", "tag:sign": "sign" }
+    rejects(extra, 'run.D_Prompts: "tag:sign" is not a count label')
+    const quiet = manifest()
+    quiet.stats = []
+    expect(parseManifest(quiet).stats).toEqual([])
+  })
+
   it("rejects frames off the view's ratio, out of order or missing", () => {
     const off = manifest()
     off.frames[1] = frame(2, 1600, 1000)
@@ -198,6 +253,39 @@ describe("parseManifest", () => {
     expect(() => parseManifest(m)).toThrow(/notes\.0\.N_Kind: "ghost"/)
     expect(() => parseManifest(m)).toThrow(/stats\.0\.S_Box/)
     expect(() => parseManifest(m)).toThrow(/stats\.0\.S_Conf/)
+  })
+
+  it("keeps a reviewed relabel's proposal label and score apart from its own label", () => {
+    const withStat = (s: Record<string, unknown>) => {
+      const m = manifest()
+      m.statLabels.push({ L_Id: "tram", L_Name: "Tram", L_Kind: "count", L_Src: "hand", L_Prompt: "tram", L_Color: "#00aa88" })
+      m.run.D_Prompts = { neon: "neon sign", tram: "tram" }
+      m.stats.push({ S_Label: "neon", S_At: "R02", S_Box: { x: 0.1, y: 0.1, w: 0.2, h: 0.2 }, ...s })
+      return m
+    }
+    const review = { S_Src: "review", S_From: "tram", S_FromConf: 0.6 }
+    expect(parseManifest(withStat(review)).stats[1]).toMatchObject({ S_Src: "review", S_From: "tram", S_FromConf: 0.6 })
+    expect(parseManifest(withStat({ ...review, S_From: "tag:sign" })).stats[1]!.S_From).toBe("tag:sign")
+    rejects(withStat({ ...review, S_Conf: 0.6 }), "stats.1.S_Conf: a review box has no score for its own label")
+    rejects(withStat({ S_Src: "review", S_From: "tram" }), "stats.1: a review box needs S_From and S_FromConf")
+    rejects(withStat({ ...review, S_From: "neon" }), 'stats.1.S_From: a review box was relabelled from another label, not "neon"')
+    rejects(withStat({ ...review, S_From: "bus" }), 'stats.1.S_From: "bus" is not a stat label')
+    rejects(withStat({ ...review, S_FromConf: 1.4 }), "stats.1.S_FromConf: 1.4 is outside 0..1")
+    rejects(withStat({ ...review, S_Label: "tag:sign", S_From: "neon" }), 'stats.1.S_Label: a review box names a count label, not "tag:sign"')
+    rejects(withStat({ S_Src: "gdino" }), "stats.1.S_Conf: a gdino box needs its score")
+    rejects(withStat({ S_Src: "gdino", S_Conf: 0.4, S_From: "tram", S_FromConf: 0.6 }), "stats.1: only a review box has S_From and S_FromConf")
+    rejects(withStat({ S_Src: "hand", S_Conf: 0.4 }), "stats.1.S_Conf: a hand box has no score")
+    rejects(withStat({ S_Src: "hand", S_From: "tram" }), "stats.1: only a review box has S_From and S_FromConf")
+  })
+
+  it("holds every detector score to the run's D_BoxThr, so the boxes and the run that floors them agree", () => {
+    const m = manifest()
+    m.stats.push(
+      { S_Label: "neon", S_At: "R02", S_Conf: 0.2, S_Src: "gdino" },
+      { S_Label: "neon", S_At: "R02", S_Src: "review", S_From: "tag:sign", S_FromConf: 0.2 },
+    )
+    rejects(m, "stats.1.S_Conf: 0.2 is under the run's D_BoxThr 0.25")
+    rejects(m, "stats.2.S_FromConf: 0.2 is under the run's D_BoxThr 0.25")
   })
 
   it("caps a note's loupe zoom at loupe.zoomMax", () => {
@@ -310,18 +398,21 @@ describe("content/hk.nano-banana-pro", () => {
     expect(content.notes.filter((n) => n.N_Area).map((n) => n.N_At.round)).toEqual([11, 36])
   })
 
-  it("holds Leo's four labels with their phrases, boxed by Grounding DINO", () => {
+  it("holds Leo's labels in his Chinese and short English, each boxed by Grounding DINO on its own phrase", () => {
     const counts = content.statLabels.filter((l) => l.L_Kind === "count")
-    expect(counts.map((l) => [l.L_Id, l.L_Name, l.L_Prompt])).toEqual([
-      ["neon-sign", "Neon 招牌", "neon sign"],
-      ["chinese-chars", "Chinese characters", "chinese characters"],
-      ["delivery-worker", "Food delivery worker", "food delivery worker"],
-      ["lion-dance", "舞獅 Lion dance", "lion dance"],
+    expect(counts.map((l) => [l.L_Id, l.L_NameHant, l.L_Name, l.L_Prompt])).toEqual([
+      ["neon-sign", undefined, "Neon 招牌", "neon sign"],
+      ["chinese-chars", undefined, "Chinese characters", "chinese characters"],
+      ["delivery-worker", "外賣員", "Delivery rider", "delivery rider with delivery box"],
+      ["lion-dance", undefined, "舞獅 Lion dance", "lion dance"],
+      ...LEO_LABELS,
     ])
-    for (const label of counts) expect(content.stats.some((s) => s.S_Label === label.L_Id), label.L_Id).toBe(true)
+    expect(counts.every((l) => l.L_Src === "hand")).toBe(true)
+    expect(new Set(counts.map((l) => l.L_Color)).size).toBe(counts.length)
+    expect(content.run.D_Prompts).toEqual(Object.fromEntries(counts.map((l) => [l.L_Id, l.L_Prompt])))
     for (const s of content.stats) {
-      expect(s.S_Src).toBe("gdino")
-      expect(s.S_Conf).toBeGreaterThanOrEqual(content.run.D_BoxThr)
+      expect(["gdino", "review"]).toContain(s.S_Src)
+      expect(s.S_Conf ?? s.S_FromConf).toBeGreaterThanOrEqual(content.run.D_BoxThr)
       expect(s.S_Box!.w * s.S_Box!.h).toBeLessThanOrEqual(content.run.D_MaxArea)
     }
   })

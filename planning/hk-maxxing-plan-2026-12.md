@@ -740,7 +740,7 @@ Every decision the build makes about layout, interaction, motion and look, group
 | MD1 | Images only: every view is a run of stills, and every transition is a crossfade on the three.js stage | fixed, Leo's decision | |
 | MD2 | Crossfade ease | `cubic-bezier(0.42, 0, 0.58, 1)` | `image.ease` |
 | MD3 | Decode window: ±1 frame plus the last 2 chosen on phones and tablets, ±3 plus the last 4 on desktops | as stated | `decode.radius.touch`, `decode.radius.desktop`, `decode.recent.touch`, `decode.recent.desktop` |
-| MD4 | Stage tier: `mid` when the stage is 1008 device px wide or less, otherwise `full` | fixed | |
+| MD4 | Stage tier: `mid` when the stage is 1008 device px wide or less at load, otherwise `full`. A stage that grows past 1008 device px moves up to `full`; one that shrinks keeps its tier, so raising the sheet never swaps stills while the stage glides | fixed | |
 | MD5 | The `zoom` tier loads for the frame under the loupe or the touch zoom once the magnified view needs more pixels than the stage tier holds. One zoom frame stays decoded on phones and tablets, two on desktops. | fixed | |
 
 ### Loupe, desktop (LP)
@@ -848,7 +848,7 @@ Every decision the build makes about layout, interaction, motion and look, group
 |---|---|---|---|
 | ST1 | BBOX draws boxes on the frame under the playhead ("show or hide bounding boxes when user tap this"), each with its label chip | fixed, Figma | |
 | ST2 | Which boxes, and the confidence floor. Default for Leo to confirm. | Leo's labels, 0.35 | `bbox.show` (labels, tags, all), `bbox.minConf` |
-| ST3 | Boxes belong to frames: they hide while the playhead is between frames and return when it lands | fixed | |
+| ST3 | Boxes belong to the frame the stage shows whole. Playing, a frame's boxes show once the crossfade into it has run (`image.fadeMs`, or `a11y.reducedFadeMs` under reduced motion). Paused or ended, they show for the frame at the playhead, wherever it stopped. While a scrub, settle or shuttle carries the playhead, they show only on a frame it stands exactly on | fixed | |
 | ST4 | Box style | 2 px stroke, 12% fill, label chip on | `overlay.strokePx`, `overlay.fill`, `overlay.chips` |
 | ST5 | The count labels are data in `stats.json`, seeded with neon 招牌, Chinese characters, food delivery worker and 舞獅, each with its Grounding DINO phrase. Leo edits them in developer mode's Labels folder. | fixed, Leo's spec | |
 | ST6 | A polite status line names what BBOX shows, such as "6 boxes on frame 7: 3 neon signs, 2 Chinese characters, 1 food delivery worker" | fixed | |
@@ -992,7 +992,7 @@ The filmstrip, the reel, the hover skimmer, the tiles and the stack-grid outro l
 
 - One SVG layer sits inside the display above the canvas, sized to the image. With BBOX on it draws the frame's boxes from frame units through `frameToStage`, so the same boxes fit every tier, arrangement and zoom.
 - At most one inspection shows at a time (`Inspect`): a finding's loupe, or BBOX narrowed to one label. Showing one clears the other.
-- Boxes belong to frames, so they hide while the playhead is between frames and return when it lands. Each box carries its label chip in the label's color, and the layer is `aria-hidden`. The polite status line says what is shown (ST6).
+- Boxes belong to the frame the stage shows whole, so they come with each frame through playback once its crossfade has run, stay while paused, and hide during a crossfade or while a scrub carries the playhead across frames (ST3). Each box carries its label chip in the label's color, and the layer is `aria-hidden`. The polite status line says what is shown (ST6).
 
 ### Input map
 
@@ -1111,6 +1111,8 @@ Build the player chrome on ui-sdk under the spec-01 skin. It costs about 24 KB f
 
 ## Assets
 
+The asset inventory below describes the original Drive import. Rounds 24–50 now follow Leo's corrected order; the JPEG bytes and the native-size WebP copies were moved together.
+
 ### Verified on `main` (13 Dec 2026)
 
 - `stills/01.jpeg` to `stills/50.jpeg` are the masters, in generation order (Drive `createdTime`). They total 234.3 MB, of which 37.6 MB is C2PA metadata.
@@ -1124,8 +1126,8 @@ Build the player chrome on ui-sdk under the spec-01 skin. It costs about 24 KB f
 | Tier | Short side, HK size | Used by | Quality |
 |---|---|---|---|
 | `thumb` | 168, 168 × 225 | the fallback while frames change faster than decoding, the demo strip and reel tiles, the blurred start of each intro reveal | q80 |
-| `mid` | 1008, 1008 × 1350 | intro chat images, the outro planes, and the stage when its width in device pixels is 1008 or less, which covers phones | q90 |
-| `full` | 1344, 1344 × 1800 | the stage on larger screens | q92 until Leo picks from the contact sheet |
+| `mid` | 1008, 1008 × 1350 | intro chat images, the outro planes, and the stage when its width in device pixels is 1008 or less at load, which covers phones (MD4) | q90 |
+| `full` | 1344, 1344 × 1800 | the stage on larger screens, kept when the stage shrinks (MD4) | q92 until Leo picks from the contact sheet |
 | `zoom` | native, 896 × 1200 for frames 01 to 12 and 1792 × 2400 for 13 to 50 | the loupe and the touch zoom, one frame at a time, on demand | q90 until Leo picks from the contact sheet |
 
 - Frames 13 to 50 downscale from 1792 × 2400. Frames 01 to 12 upscale from 896 × 1200 with Lanczos3, 1.125× for `mid` and 1.5× for `full`. The `zoom` tier never resamples, so the loupe shows the pixels Gemini made. No AI upscaler touches any tier, because it would invent detail in a forensic piece. `F_NatW` and `F_NatH` keep the native size so a finding can point at it.
@@ -1507,7 +1509,7 @@ Each PR box lists Depends, Base, Files, Change, Result, Unit, Live, Perf, Eviden
 - [x] Change:
   - One `Player` object that React subscribes to through `useSyncExternalStore`. Its methods are `mount(canvas)`, `send(event)`, `snapshot()`, `subscribe(fn)` and `onTransport(fn)`.
   - Inside are the `PlayerState` reducer, a clock on `requestAnimationFrame`, and a prefetch queue in need order where a tapped target jumps the queue. The decode window follows MD5, with the thumbs always decoded.
-  - The stage tier is chosen by the stage's width in device pixels. The three.js stage's base pass has one plane, two textures and a `mix` uniform, with its backing store capped at the source width.
+  - The stage tier is chosen by the stage's width in device pixels at load, moves up when the stage grows past `mid`, and holds when it shrinks (MD4). The three.js stage's base pass has one plane, two textures and a `mix` uniform, with its backing store capped at the source width.
   - Image mode uses the MD2 and MD3 shader. Video mode uses `VideoSource` with S1, with per-boundary seam handling from the manifest.
   - A decoded-byte count that feeds the DEC panel, a missed-frame count that feeds DROP, context-loss recovery, and `play()` only from a user gesture.
   - The play `Toggle` in the transport (`data-pressed`, a tooltip showing Space), and the LCD digits and timecode following the playhead. Space toggles play through `registerShortcut`, and stays off while the Dialog is open or a text field has focus.
@@ -1682,7 +1684,7 @@ Each PR box lists Depends, Base, Files, Change, Result, Unit, Live, Perf, Eviden
   - `@layout` at every profile and landscape size checks geometry against the digest within 2 px or 2%: split on desktops and the iPad in landscape with the panel 336 px wide, card radius 32, display radius 28 and the screen 196 px tall; sheet on the iPhone and the iPad in portrait with the top bar order BBOX, LOUPE, then DEV, ABOUT, the sheet peeking at 64 px, and at 52% when up with the top bar hidden and the stage shrunk; no chart in the sheet; tabs in the order COLOR, DECAY, LOGS; readouts in Figma's order; the toolbar order Record (developer mode, desktop), LOUPE, BBOX, ABOUT; every control at least 40 × 40; no overflow. Screenshots attach to the PR.
   - `@metrics` finds each readout equal to `measures.json` at frames 1, 13, 32 and 50, opens each hover card by hover, focus and tap with its five texts, counts one chart line per metric, and finds the playhead line at the frame's x.
   - `@logs` finds 50 rows that follow playback, and a tap shows that frame. `@findings` taps a finding and finds its still by `image.fadeMs` plus 50 ms, finds the active row in the accent with both dashes, renders every paragraph of a multi-paragraph finding, and opens the loupe on an area finding.
-  - `@bbox` turns BBOX on and finds frame 7's boxes from `stats.json` above `bbox.minConf` within 1 px, none while between frames, and none with BBOX off, with the status line's text. `@devmode` finds the chevron at the right edge, vertically centred within 2 px, the side pane sliding in, and DEV opening the pane in a bottom sheet on the iPhone. `@delight` repeats the sheet with DL3 off. `@interrupt` covers the sheet, the tabs, the hover cards and the toggles. axe passes, and the ARIA snapshot matches.
+  - `@bbox` turns BBOX on and finds frame 7's boxes from `stats.json` above `bbox.minConf` within 1 px, kept while paused between frames and shown as playback reaches each frame, and none with BBOX off, with the status line's text. `@devmode` finds the chevron at the right edge, vertically centred within 2 px, the side pane sliding in, and DEV opening the pane in a bottom sheet on the iPhone. `@delight` repeats the sheet with DL3 off. `@interrupt` covers the sheet, the tabs, the hover cards and the toggles. axe passes, and the ARIA snapshot matches.
 - [ ] Perf: CLS 0 during load and across a rotation of the iPad and the iPhone. Analyzer CSS within 60 KB gzip. `step` holds with the chart and readouts updating. A sheet drag drops at most 2% of frames on `touch-throttled`.
 - [ ] Evidence: the local verification block with the preview URL.
 - [ ] Skills: `web-design-guidelines/SKILL.md` with `web-design-guidelines/references/command.md` as a review of this PR's diff, `gestures/SKILL.md` and `apple-design/SKILL.md` for the sheet, `interrupt-ui/SKILL.md`, and `prototype/SKILL.md`, method only, for `panel.third` and `panel.names`.

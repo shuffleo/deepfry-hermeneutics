@@ -3,6 +3,7 @@ import { formatAnchor, isAnchorText, parseAnchor } from "./anchor.ts"
 import { checkMeasures, TEMPLATES } from "./measures.ts"
 import { checkMetrics } from "./metrics.ts"
 import { checkFrameTags, checkHashes, checkRun, type ModelsLock } from "./tags.ts"
+import { unreachable } from "./unreachable.ts"
 import type {
   Anchor,
   Area,
@@ -95,6 +96,7 @@ const StatLabelS = v.object({
   L_Id: v.pipe(v.string(), v.regex(/^(tag:)?[a-z0-9][a-z0-9-]*$/, "a lowercase id, with tag: before a RAM++ tag's")),
   L_Name: Text,
   L_NameZh: v.optional(Text),
+  L_NameHant: v.optional(Text),
   L_Kind: v.picklist(["count", "tag"]),
   L_Src: v.picklist(["hand", "ram"]),
   L_Prompt: v.optional(Text),
@@ -105,7 +107,9 @@ const StatEventS = v.object({
   S_At: AnchorText,
   S_Box: v.optional(BoxS),
   S_Conf: v.optional(Num),
-  S_Src: v.picklist(["gdino", "hand"]),
+  S_Src: v.picklist(["gdino", "review", "hand"]),
+  S_From: v.optional(Text),
+  S_FromConf: v.optional(Num),
 })
 const MeasureS = v.object({
   G_Id: MetricId,
@@ -140,6 +144,7 @@ const DetectRunS = v.object({
   D_NmsIou: v.pipe(Num, v.minValue(0), v.maxValue(1)),
   D_MaxArea: v.pipe(Num, v.gtValue(0), v.maxValue(1)),
   D_Distract: v.record(v.string(), v.array(Text)),
+  D_Prompts: v.record(v.string(), Text),
   D_Libs: v.record(v.string(), Text),
   D_Device: v.picklist(["cpu", "cuda", "mps"]),
   D_At: v.pipe(v.string(), v.isoTimestamp("an ISO 8601 time with its offset")),
@@ -264,6 +269,7 @@ export function parseManifest(json: unknown, opts: Options = {}): ViewManifest {
   checkMetrics(issues, "", m.metrics, m.measures)
   checkFrameTags(issues, "", rounds, m.statLabels, m.frameTags)
   checkRun(issues, "", m.run, m.statLabels)
+  checkFloor(issues, "", m.stats, m.run)
   checkHashes(issues, m.frames, m.frameTags)
   return done(issues, m)
 }
@@ -304,6 +310,8 @@ export function parseContent(files: ContentFiles, opts: Options = {}): ViewConte
   checkStats(issues, "tags.json ", rounds, statLabels, tags.stats)
   checkFrameTags(issues, "tags.json ", rounds, statLabels, tags.frameTags)
   checkRun(issues, "tags.json ", tags.run, statLabels, lock)
+  checkFloor(issues, "stats.json ", stats.stats, tags.run)
+  checkFloor(issues, "tags.json ", tags.stats, tags.run)
   checkMeasures(issues, "measures.json ", rounds, measures)
   checkMetrics(issues, "metrics.json ", metrics, measures)
   return done(issues, {
@@ -393,17 +401,62 @@ function checkNotes(issues: string[], prefix: string, rounds: number, kinds: Not
 function checkLabels(issues: string[], prefix: string, labels: StatLabel[]) {
   labels.forEach((l, i) => {
     if (l.L_Kind === "count" && !l.L_Prompt) issues.push(`${prefix}statLabels.${i}.L_Prompt: count label "${l.L_Id}" needs a Grounding DINO phrase`)
+    if (l.L_Src === "ram" && l.L_NameHant !== undefined) {
+      issues.push(`${prefix}statLabels.${i}.L_NameHant: "${l.L_Id}" is a RAM++ tag; its Chinese stays RAM++'s own in L_NameZh`)
+    }
   })
 }
 
 function checkStats(issues: string[], prefix: string, rounds: number, labels: StatLabel[], stats: StatEvent[]) {
   if (prefix === "") checkUnique(issues, "statLabels", labels, (l) => l.L_Id)
-  const known = new Set(labels.map((l) => l.L_Id))
+  const kinds = new Map(labels.map((l) => [l.L_Id, l.L_Kind]))
   stats.forEach((s, i) => {
     const path = `${prefix}stats.${i}`
-    if (!known.has(s.S_Label)) issues.push(`${path}.S_Label: "${s.S_Label}" is not a stat label`)
+    if (!kinds.has(s.S_Label)) issues.push(`${path}.S_Label: "${s.S_Label}" is not a stat label`)
     checkAnchor(issues, `${path}.S_At`, s.S_At, rounds, true)
     if (s.S_Box) checkBox(issues, `${path}.S_Box`, s.S_Box)
     if (s.S_Conf !== undefined && !(s.S_Conf >= 0 && s.S_Conf <= 1)) issues.push(`${path}.S_Conf: ${s.S_Conf} is outside 0..1`)
+    checkSource(issues, path, s, kinds)
   })
+}
+
+// The run keeps no box under D_BoxThr, so a lower score came from another run than the one whose threshold floors it.
+function checkFloor(issues: string[], prefix: string, stats: StatEvent[], run: DetectRun) {
+  stats.forEach((s, i) => {
+    const path = `${prefix}stats.${i}`
+    if (s.S_Conf !== undefined && s.S_Conf < run.D_BoxThr) issues.push(`${path}.S_Conf: ${s.S_Conf} is under the run's D_BoxThr ${run.D_BoxThr}`)
+    if (s.S_FromConf !== undefined && s.S_FromConf < run.D_BoxThr) {
+      issues.push(`${path}.S_FromConf: ${s.S_FromConf} is under the run's D_BoxThr ${run.D_BoxThr}`)
+    }
+  })
+}
+
+// S_Conf is only ever the detector's score for S_Label's own prompt; a reviewed relabel carries its proposal's apart.
+function checkSource(issues: string[], path: string, s: StatEvent, kinds: Map<string, StatLabel["L_Kind"]>) {
+  const from = s.S_From !== undefined || s.S_FromConf !== undefined
+  switch (s.S_Src) {
+    case "gdino":
+      if (s.S_Conf === undefined) issues.push(`${path}.S_Conf: a gdino box needs its score`)
+      if (from) issues.push(`${path}: only a review box has S_From and S_FromConf`)
+      return
+    case "review":
+      if (s.S_Conf !== undefined) issues.push(`${path}.S_Conf: a review box has no score for its own label; its proposal's is S_FromConf`)
+      if (kinds.has(s.S_Label) && kinds.get(s.S_Label) !== "count") {
+        issues.push(`${path}.S_Label: a review box names a count label, not "${s.S_Label}"`)
+      }
+      if (s.S_From === undefined || s.S_FromConf === undefined) {
+        issues.push(`${path}: a review box needs S_From and S_FromConf`)
+        return
+      }
+      if (s.S_From === s.S_Label) issues.push(`${path}.S_From: a review box was relabelled from another label, not "${s.S_From}"`)
+      else if (!kinds.has(s.S_From)) issues.push(`${path}.S_From: "${s.S_From}" is not a stat label`)
+      if (!(s.S_FromConf >= 0 && s.S_FromConf <= 1)) issues.push(`${path}.S_FromConf: ${s.S_FromConf} is outside 0..1`)
+      return
+    case "hand":
+      if (s.S_Conf !== undefined) issues.push(`${path}.S_Conf: a hand box has no score`)
+      if (from) issues.push(`${path}: only a review box has S_From and S_FromConf`)
+      return
+    default:
+      unreachable(s.S_Src)
+  }
 }

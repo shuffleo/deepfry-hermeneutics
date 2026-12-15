@@ -69,13 +69,31 @@ describe("buildManifest", () => {
       noteKinds: [{ K_Id: "obs", K_Label: "Observation", K_Color: "#ffffff" }],
       notes: [{ N_Id: "n1", N_At: { round: 2 as never, pos: 0.5 }, N_Kind: "obs", N_Body: "x" }],
       statLabels: [{ L_Id: "taxi", L_Name: "Taxi", L_Kind: "count" as const, L_Src: "hand" as const, L_Prompt: "taxi", L_Color: "#ff0000" }],
-      stats: [{ S_Label: "taxi", S_At: { round: 3 as never, pos: 0 }, S_Src: "gdino" as const }],
+      stats: [{ S_Label: "taxi", S_At: { round: 3 as never, pos: 0 }, S_Conf: 0.5, S_Src: "gdino" as const }],
+      run: { ...fixtureRun, D_Prompts: { taxi: "taxi" } },
     }
     const m = buildManifest(c, frames)
     expect(m.notes[0]!.N_At).toBe("R02+0.50")
     expect(m.stats[0]!.S_At).toBe("R03")
     expect(m.frameTags.map((e) => e.E_At)).toEqual(["R01", "R02", "R03", "R04"])
     expect(parseManifest(JSON.parse(JSON.stringify(m))).notes[0]!.N_At).toEqual({ round: 2, pos: 0.5 })
+  })
+
+  it("carries Leo's Chinese, RAM++'s Chinese and the phrase the run boxed through to the app, and a label with no boxes", () => {
+    const c = {
+      ...content(view()),
+      statLabels: [
+        { L_Id: "porter", L_Name: "Porter", L_NameHant: "擔挑力夫", L_Kind: "count" as const, L_Src: "hand" as const, L_Prompt: "porter carrying a shoulder pole", L_Color: "#ad7f58" },
+        { L_Id: "rickshaw", L_Name: "Rickshaw", L_NameHant: "人力車", L_Kind: "count" as const, L_Src: "hand" as const, L_Prompt: "rickshaw", L_Color: "#e54666" },
+        { L_Id: "tag:sign", L_Name: "sign", L_NameZh: "标志", L_Kind: "tag" as const, L_Src: "ram" as const, L_Prompt: "sign", L_Color: "#0090ff" },
+      ],
+      stats: [{ S_Label: "porter", S_At: { round: 2 as never, pos: 0 }, S_Box: { x: 0.1, y: 0.1, w: 0.2, h: 0.4 }, S_Conf: 0.41, S_Src: "gdino" as const }],
+      run: { ...fixtureRun, D_Prompts: { porter: "porter carrying a shoulder pole", rickshaw: "rickshaw" } },
+    }
+    const parsed = parseManifest(JSON.parse(JSON.stringify(buildManifest(c, frames))))
+    expect(parsed.statLabels).toEqual(c.statLabels)
+    expect(parsed.run.D_Prompts).toEqual(c.run.D_Prompts)
+    expect(parsed.stats.map((s) => s.S_Label)).toEqual(["porter"])
   })
 
   it("carries the metric specs and the run block", () => {

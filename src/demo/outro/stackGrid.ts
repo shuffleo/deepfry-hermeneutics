@@ -1,14 +1,29 @@
-import { gsap } from "gsap"
+import type { gsap } from "gsap"
 import { seeded } from "@/motion/typing"
-import type { Settings } from "@/settings/registry"
-import type { Box, Outro, Plane, Variant } from "./variants"
+import { gridOf, spreadDelays, stackOf, stackOrder, stackSize, type Size, type View } from "@/motion/outro/gather"
+import type { Box, Group, Plane, Rect } from "@/motion/outro/layer"
+import type { DemoSettings } from "../settings"
 
-type View = { width: number; height: number }
-type Size = { w: number; h: number }
 export type StackGridParams = ReturnType<typeof stackGridParams>
-export type GridBox = Box & { cell: { x: number; y: number; w: number; h: number } }
+export type Landing = { round: number; key: number | "stage"; rect: Rect; behind: boolean }
+export type Moment = "gather" | "grid" | "cluster" | "rest" | "deal" | "landed"
 
-export function stackGridParams(s: Settings) {
+export type StackGrid = {
+  gsap: typeof gsap
+  params: StackGridParams
+  view: View
+  // The images' width over height.
+  aspect: number
+  // Plane i flies to landing i: frame 01's copy for the stage first, then frames 01 to 50. Each starts on its landing.
+  planes: Plane[]
+  landings: Landing[]
+  radii: number[]
+  group: Group
+  moment(m: Moment): void
+  landed(plane: number): void
+}
+
+export function stackGridParams(s: Readonly<DemoSettings>) {
   return {
     columns: s["outro.stack-grid.columns"],
     scatter: s["outro.stack-grid.scatter"],
@@ -22,49 +37,19 @@ export function stackGridParams(s: Settings) {
   }
 }
 
-// OT7: each image's delay in ms, frame 01 first at 0 and the last at `spread`. The ease spaces the gaps, so no two are
-// the same and the images never move as a uniform wave.
-export function spreadDelays(n: number, p: Pick<StackGridParams, "spread" | "spreadEase">): number[] {
-  const at = gsap.utils.distribute({ amount: p.spread, from: 0, ease: p.spreadEase })
-  const targets = Array.from({ length: n })
-  return targets.map((_, i) => at(i, targets[i], targets))
+// Frame 01 lands on the stage, and each frame on its tile. A frame without a tile, as with the page wheel, lands
+// stacked behind frame 01 on the stage.
+export function landings(frames: number, stage: Rect, tiles: ReadonlyMap<number, Rect>): Landing[] {
+  const out: Landing[] = [{ round: 1, key: "stage", rect: stage, behind: false }]
+  for (let round = 1; round <= frames; round++) {
+    const tile = tiles.get(round)
+    out.push({ round, key: round, rect: tile ?? stage, behind: !tile })
+  }
+  return out
 }
 
-// The stack's image: as tall as half the viewport allows, and never wider than most of it.
-export function stackSize(view: View, aspect: number): Size {
-  const h = Math.min(view.height * 0.46, (view.width * 0.7) / aspect)
-  return { w: h * aspect, h }
-}
-
-const STACK_STEP = 1.5
-
-export function stackOf(n: number, view: View, size: Size): Box[] {
-  return Array.from({ length: n }, (_, i) => ({
-    x: view.width / 2,
-    y: view.height / 2 + Math.min(i, 12) * STACK_STEP,
-    w: size.w,
-    h: size.h,
-    rot: 0,
-    z: n - i,
-  }))
-}
-
-export function gridOf(n: number, view: View, size: Size, p: StackGridParams): GridBox[] {
-  const aspect = size.w / size.h
-  const margin = Math.min(view.width, view.height) * 0.06
-  const rows = Math.ceil(n / p.columns)
-  const cw = (view.width - 2 * margin) / p.columns
-  const ch = (view.height - 2 * margin) / rows
-  const h = Math.min(ch * 0.86, (cw * 0.86) / aspect)
-  const random = seeded(p.seed)
-  const jitter = () => random() * 2 - 1
-  return Array.from({ length: n }, (_, i) => {
-    const cell = { x: margin + cw * ((i % p.columns) + 0.5), y: margin + ch * (Math.floor(i / p.columns) + 0.5), w: cw, h: ch }
-    const dx = (jitter() * cw * p.scatter) / 100
-    const dy = (jitter() * ch * p.scatter) / 100
-    return { x: cell.x + dx, y: cell.y + dy, w: h * aspect, h, rot: jitter() * p.rotation, z: n - i, cell }
-  })
-}
+// The index into the frames that plane i shows: frame 01 twice, for the stage and for its tile, then one plane each.
+export const frameOf = (plane: number) => Math.max(plane - 1, 0)
 
 export function clusterOf(n: number, view: View, size: Size, p: StackGridParams): Box[] {
   const w = size.w * 0.6
@@ -85,29 +70,31 @@ export function clusterOf(n: number, view: View, size: Size, p: StackGridParams)
   })
 }
 
-// Plane i shows frame max(i - 1, 0) + 1: the stage's copy of frame 01 rides on top of frame 01's own.
-const frameOf = (plane: number) => Math.max(plane - 1, 0)
-const zOf = (o: Outro, plane: number) => (plane === 0 ? o.planes.length + 1 : o.planes.length - plane)
+const zOf = (o: StackGrid, plane: number) => (plane === 0 ? o.planes.length + 1 : o.planes.length - plane)
 
-function boxes(o: Outro) {
-  const p = stackGridParams(o.settings)
+function boxes(o: StackGrid) {
+  const p = o.params
   const frames = o.planes.length - 1
   const size = stackSize(o.view, o.aspect)
-  return { p, frames, stack: stackOf(frames, o.view, size), grid: gridOf(frames, o.view, size, p), cluster: clusterOf(frames, o.view, size, p) }
+  return {
+    p,
+    stack: stackOf(stackOrder(frames, p.seed), o.view, size, p.seed),
+    grid: gridOf(frames, { x: 0, y: 0, ...o.view }, o.aspect, p),
+    cluster: clusterOf(frames, o.view, size, p),
+  }
 }
 
 const place = (b: Box) => ({ x: b.x, y: b.y, w: b.w, h: b.h, rot: b.rot })
 
-// OT6 stack-grid: the images gather into a stack, spread into a loose grid, and close into a cluster that breathes until
-// the tap; then they deal out, frame 01 first, onto the stage and the tiles.
-export const stackGrid: Variant = {
-  gather(o) {
+// OT8 stack-grid: the images gather into the outro's stack, spread into a loose grid, and close into a cluster that
+// breathes until the tap; then they deal out, frame 01 first, onto the stage and the tiles.
+export const stackGrid = {
+  gather(o: StackGrid): GSAPTimeline {
     const { p, stack, grid, cluster } = boxes(o)
     const delays = spreadDelays(o.planes.length - 1, p).map((d) => d / 1000)
     const gather = p.clusterMs / 1000
     const tl = o.gsap.timeline({ onStart: () => o.moment("gather") })
-    o.planes.forEach((plane: Plane, i) => (plane.z = zOf(o, i)))
-    tl.to(o.chrome, { opacity: 0, duration: gather * 0.6, ease: "power1.out" }, 0)
+    o.planes.forEach((plane, i) => (plane.z = zOf(o, i)))
     o.planes.forEach((plane, i) => {
       tl.to(plane, { ...place(stack[frameOf(i)]!), radius: 12, duration: gather, ease: "power2.inOut" }, 0)
       tl.to(plane, { blur: 0.55, duration: gather / 2, ease: "sine.in", yoyo: true, repeat: 1 }, 0)
@@ -128,13 +115,12 @@ export const stackGrid: Variant = {
     return tl
   },
 
-  deal(o) {
+  deal(o: StackGrid): GSAPTimeline {
     const { p } = boxes(o)
     const delays = spreadDelays(o.planes.length - 1, p).map((d) => d / 1000)
     const deal = p.dealMs / 1000
     const tl = o.gsap.timeline({ onStart: () => o.moment("deal") })
     tl.to(o.group, { scale: 1, duration: 0.2, ease: "power1.out" }, 0)
-    tl.to(o.editor, { opacity: 1, duration: deal * 0.6, ease: "power1.inOut" }, 0)
     o.planes.forEach((plane, i) => {
       const { rect, behind } = o.landings[i]!
       if (behind) plane.z = 0

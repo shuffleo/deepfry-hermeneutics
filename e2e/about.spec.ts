@@ -4,6 +4,7 @@ import { devices } from "@playwright/test"
 import { readChunkReport, staticClosure } from "../vite-plugins/chunk-report"
 import { aboutDialog, aboutKey, aboutProjects, DEFAULTS, ENDS, gsapTime, isSettledOpen, largestGsapStep, press, recordFrames, touches, untransformed, waitSettledOpen, warmAbout } from "./about-motion"
 import { expect, test } from "./fixtures"
+import { panel } from "./probes/panel"
 
 const ROOT = path.resolve(import.meta.dirname, "..")
 
@@ -75,6 +76,30 @@ test.describe("@about", () => {
     expect(Math.abs(box.x - (width - box.x - box.width)), "centred").toBeLessThan(1)
   })
 
+  // Leo's iPhone cut off its foot under the browser's toolbar.
+  test("on phones it hangs from the top and ends inside the smallest viewport, upright, sideways or short", async ({ page, open }, info) => {
+    test.skip(info.project.name !== "iphone-16", "the phone profile")
+    for (const viewport of [devices["iPhone 16"].viewport, devices["iPhone 16 landscape"].viewport, { width: 375, height: 480 }]) {
+      await page.setViewportSize(viewport)
+      await open()
+      await press(aboutKey(page), info)
+      await waitSettledOpen(page)
+      const box = (await aboutDialog(page).boundingBox())!
+      const small = await page.evaluate(() => {
+        const probe = document.body.appendChild(Object.assign(document.createElement("div"), { style: "position: fixed; height: 100svh" }))
+        const height = probe.getBoundingClientRect().height
+        probe.remove()
+        return height
+      })
+      const at = `${viewport.width}×${viewport.height}`
+      expect(Math.abs(box.y - 16), `hangs 16 px from the top at ${at}`).toBeLessThan(0.5)
+      expect(box.y + box.height, `ends 16 px inside the smallest viewport at ${at}`).toBeLessThanOrEqual(small - 16 + 0.5)
+      await expect(aboutDialog(page).getByRole("button", { name: "Close" })).toBeInViewport({ ratio: 1 })
+      await page.keyboard.press("Escape")
+      await expect(aboutDialog(page)).toBeHidden(ENDS)
+    }
+  })
+
   test("on the iPhone its copy scrolls inside it and the page behind does not move", async ({ page, open }, info) => {
     test.skip(info.project.name !== "iphone-16", "the phone profile")
     // Landscape is the iPhone's shortest view, where any About copy overflows.
@@ -96,12 +121,13 @@ test.describe("@about", () => {
     await expect(aboutDialog(page).getByRole("button", { name: "Close" })).toBeInViewport()
   })
 
-  test("in the short layout the key ends the transport row and opens it", async ({ page, open }, info) => {
-    test.skip(info.project.name !== "iphone-16", "the short layout is the phone in landscape")
+  // L1: a landscape phone is wide enough for the split arrangement, so ABOUT sits in the panel card's toolbar.
+  test("in landscape the phone splits, and the ABOUT key in the panel's toolbar opens it", async ({ page, open }, info) => {
+    test.skip(info.project.name !== "iphone-16", "the phone in landscape")
     await page.setViewportSize(devices["iPhone 16 landscape"].viewport)
     await open()
-    await expect(page.locator('[data-layout="short"]')).toBeVisible()
-    const key = page.locator('[data-region="transport"]').getByRole("button", { name: "About" })
+    await expect(page.locator('[data-layout="split"][data-device="phone"]')).toBeVisible()
+    const key = panel(page).card.getByRole("button", { name: "About" })
     await press(key, info)
     await expect(aboutDialog(page)).toBeVisible()
     await page.keyboard.press("Escape")

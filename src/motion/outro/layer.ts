@@ -12,13 +12,24 @@ import {
   Vector2,
   WebGLRenderer,
 } from "three"
-import type { Moment, Plane } from "./variants"
+
+export type Rect = { x: number; y: number; width: number; height: number }
+export type Point = { x: number; y: number }
+// A centre and a size in CSS px, a tilt in degrees and a stacking order, higher on top.
+export type Box = { x: number; y: number; w: number; h: number; rot: number; z: number }
+export type Plane = Box & { opacity: number; blur: number; radius: number }
+// A scale about (x, y) over every plane, which the stack breathes on.
+export type Group = { x: number; y: number; scale: number }
+// How far down the camera has moved from the scene the planes were laid out in, in CSS px.
+export type Camera = { y: number }
 
 export type OutroProbe = {
   planes: number
   landed: (number | "stage")[]
-  moment: Moment | null
+  moment: string | null
   disposed: boolean
+  // Frame 01's plane in viewport px as the layer hands over to the stage image.
+  lead: Rect | null
   // What the renderer still held after disposal: nothing, once the layer is gone.
   memory: { geometries: number; textures: number } | null
 }
@@ -29,10 +40,10 @@ declare global {
   }
 }
 
-// The planes away from the stage never draw wider than a cluster image, so their bitmaps stop at this width; the
-// ones that show large (frame 01 on the stage, and the last frame, over its reply when the outro starts) keep theirs.
+// The planes under the stack's top never show more than an edge, so their bitmaps stop at this width; the ones that
+// show large (frame 01 on the stage, and the last frame, over its reply when the outro starts) keep theirs.
 const SMALL_WIDTH = 384
-// A projection whose z = 0 plane maps one unit to one CSS px, so later variants can move planes in depth.
+// A projection whose z = 0 plane maps one unit to one CSS px.
 const FOV = 30
 const MAX_DPR = 2
 const MAX_MIP_BIAS = 6
@@ -94,17 +105,32 @@ export function prepare(urls: readonly string[]): Promise<ImageBitmap[]> {
   )
 }
 
+// Where a plane draws in the canvas, as a centre and a size: scaled about the group's centre, moved with the layout's
+// offset, and up by however far the camera has come down.
+export function screenOf(p: Box, group: Group, offset: Point, camera: Camera): { x: number; y: number; w: number; h: number } {
+  const s = group.scale
+  return {
+    x: offset.x + group.x + (p.x - group.x) * s,
+    y: offset.y + group.y + (p.y - group.y) * s - camera.y,
+    w: p.w * s,
+    h: p.h * s,
+  }
+}
+
 export type Layer = {
   canvas: HTMLCanvasElement
   planes: Plane[]
-  group: { x: number; y: number; scale: number }
+  group: Group
+  camera: Camera
   // How far the layout the planes were placed in sits from the root's top left now that the root has resized; the
   // planes keep their places around its centre.
-  offset: { x: number; y: number }
+  offset: Point
   probe: OutroProbe
   // Uploads the textures a few per frame, so the first frame of the outro does not upload all of them.
   warm(): Promise<void>
   render(): void
+  // Plane i as it draws now, in viewport px.
+  rectOf(plane: number): Rect
   resize(view: { width: number; height: number }): void
   dispose(): void
 }
@@ -127,7 +153,10 @@ export function createLayer(o: {
   renderer.setClearColor(0x000000, 0)
   renderer.outputColorSpace = LinearSRGBColorSpace
   const camera = new PerspectiveCamera(FOV, width / height, 1, 100_000)
+  const cam: Camera = { y: 0 }
+  let viewH = height
   const frame = (w: number, h: number) => {
+    viewH = h
     renderer.setSize(w, h, false)
     camera.aspect = w / h
     camera.position.set(w / 2, -h / 2, h / 2 / Math.tan((FOV / 2) * (Math.PI / 180)))
@@ -170,29 +199,29 @@ export function createLayer(o: {
     return mesh
   })
   o.host.append(canvas)
-  const probe: OutroProbe = { planes: o.planes.length, landed: [], moment: null, disposed: false, memory: null }
+  const probe: OutroProbe = { planes: o.planes.length, landed: [], moment: null, disposed: false, lead: null, memory: null }
   window.__hkOutro = probe
-  const group = { x: width / 2, y: height / 2, scale: 1 }
+  const group: Group = { x: width / 2, y: height / 2, scale: 1 }
   const offset = { x: 0, y: 0 }
+  const still: Camera = { y: 0 }
 
   const render = () => {
     if (probe.disposed) return
-    const s = group.scale
     o.planes.forEach((p, i) => {
       const mesh = meshes[i]!
       const u = mesh.material.uniforms
-      const w = p.w * s
-      const h = p.h * s
-      mesh.position.set(offset.x + group.x + (p.x - group.x) * s, -(offset.y + group.y + (p.y - group.y) * s), 0)
+      const { x, y, w, h } = screenOf(p, group, offset, still)
+      mesh.position.set(x, -y, 0)
       mesh.scale.set(w, h, 1)
       mesh.rotation.z = (-p.rot * Math.PI) / 180
       mesh.renderOrder = p.z
       mesh.visible = p.opacity > 0
       u.size!.value.set(w, h)
-      u.radius!.value = Math.min(p.radius * s, w / 2, h / 2)
+      u.radius!.value = Math.min(p.radius * group.scale, w / 2, h / 2)
       u.opacity!.value = p.opacity
       u.blur!.value = p.blur
     })
+    camera.position.y = -viewH / 2 - cam.y
     renderer.render(scene, camera)
   }
 
@@ -200,6 +229,7 @@ export function createLayer(o: {
     canvas,
     planes: o.planes,
     group,
+    camera: cam,
     offset,
     probe,
     async warm() {
@@ -210,6 +240,11 @@ export function createLayer(o: {
       }
     },
     render,
+    rectOf(i) {
+      const at = canvas.getBoundingClientRect()
+      const { x, y, w, h } = screenOf(o.planes[i]!, group, offset, cam)
+      return { x: at.x + x - w / 2, y: at.y + y - h / 2, width: w, height: h }
+    },
     resize(view) {
       if (probe.disposed) return
       frame(view.width, view.height)

@@ -5,14 +5,14 @@ import { useFollow } from "./follow"
 import { useReachedRound } from "./playhead"
 import { ScrollList } from "./ScrollList"
 
-// PN9: the 50 prompts in order, the current one lit and kept in view. A tap goes to that frame.
+// PN8: the 50 prompts in order, the current one lit and kept in view. A tap goes to that frame.
 export function Logs() {
   const { manifest, player } = useEditor()
   const reached = useReachedRound()
   const viewport = useRef<HTMLDivElement>(null)
   useFollow(viewport, String(reached))
   return (
-    <ScrollList part="logs" viewport={viewport}>
+    <ScrollList part="logs" viewport={viewport} end="fade">
       <ol data-part="log-list" aria-label="Prompts">
         {manifest.frames.map((f) => (
           <li key={f.F_Round}>

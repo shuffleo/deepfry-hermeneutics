@@ -1,9 +1,14 @@
 import { useSyncExternalStore } from "react"
+import { fadeMs } from "@/engine/config"
 import { activeNote, findingsAt } from "@/model/notes"
+import { boxedRound } from "@/model/stats"
 import { anchorAt } from "@/model/timeline"
 import type { Ms } from "@/model/types"
+import { useSettings } from "@/settings/store"
 import { useNotes } from "../annotate"
 import { useEditor } from "../context"
+import { REDUCED_MOTION } from "../loupe"
+import { useMedia } from "../useMedia"
 
 // A value read from the playhead on every player change but rendered only when it changes, so the lists and rows
 // render at an anchor or a frame rather than on every display frame of play.
@@ -38,11 +43,15 @@ export function useReachedRound(): number {
   return usePlayheadValue((at) => anchorAt(timeline, at).round)
 }
 
-// ST7: the frame the playhead rests on, or 0 between frames, where the boxes hide.
-export function useOnFrame(): number {
-  const { timeline } = useEditor()
-  return usePlayheadValue((at) => {
-    const a = anchorAt(timeline, at)
-    return a.pos === 0 ? a.round : 0
-  })
+// ST3: the frame the stage shows whole, whose boxes BBOX draws, playing or paused, or 0 while it crossfades or a scrub
+// carries it across frames.
+export function useBoxedRound(): number {
+  const { player, timeline } = useEditor()
+  const reduced = useMedia(REDUCED_MOTION)
+  const fade = fadeMs(useSettings(), reduced)
+  const get = () => {
+    const { state, at } = player.snapshot()
+    return boxedRound(timeline, state.tag, at, fade)
+  }
+  return useSyncExternalStore(player.subscribe, get, get)
 }
