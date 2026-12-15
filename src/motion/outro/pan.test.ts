@@ -50,10 +50,17 @@ describe("the outro's pan", () => {
     const last = order.at(-1)!
     expect(planes[0]!.y).toBeGreaterThan(stack[0]!.y)
     expect(planes[first]!.y).toBeGreaterThan(stack[first]!.y)
-    expect(planes[last]!.y).toBe(stack[last]!.y)
+    expect(planes[last]!.y - camera.y).toBeCloseTo(stack[last]!.y, 5)
     expect(planes[first]!.opacity).toBe(1)
     expect(camera.y).toBeGreaterThan(0)
     expect(camera.y).toBeLessThan(H)
+    for (const fraction of [0.25, 0.4, 0.55, 0.7, 0.85]) {
+      tl.progress(fraction)
+      for (const i of order.slice(1)) {
+        const card = screenOf(planes[i]!, group, { x: 0, y: 0 }, camera)
+        expect(card.y - card.h / 2, `frame ${i + 1} stays in the viewport at ${fraction}`).toBeGreaterThan(0)
+      }
+    }
     tl.progress(1)
     expect(camera.y).toBe(H)
     expect(moved.at(-1)).toBe(H)

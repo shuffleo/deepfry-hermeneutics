@@ -194,7 +194,6 @@ export function createLayer(o: {
       },
     })
     const mesh = new Mesh(geometry, material)
-    mesh.frustumCulled = false
     scene.add(mesh)
     return mesh
   })
