@@ -167,7 +167,7 @@
 
 /* A panel with nothing focusable inside, such as COUNTS, is a tab stop itself, so its focus shows like a tab's. */
 [data-part="screen-panel"] {
-  --panel-content-h: calc(44px + 8px + var(--chart-h));
+  --panel-content-h: calc(44 * var(--type) + 8px + var(--chart-h));
   box-sizing: content-box;
   min-height: var(--panel-content-h);
   padding-top: 10px;

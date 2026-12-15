@@ -55,6 +55,19 @@ test.describe("@metrics", () => {
     }
   })
 
+  test("the screen height stays fixed with large, wrapping metric names", async ({ page, settings }, info) => {
+    test.skip(deviceOf(info) !== "desktop-chromium", "wrapping readouts above an inline chart")
+    await settings({ "look.typeScale": 1.5, "panel.names": "narrative", "chart.h": 48 }, { tools: false })
+    await showPanel(page)
+    const p = panel(page)
+    await press(p.tab("Logs"), info)
+    const height = (await p.screenDisplay.boundingBox())!.height
+    for (const tab of ["Counts", "Color", "Decay", "Contrast"] as const) {
+      await press(p.tab(tab), info)
+      expect((await p.screenDisplay.boundingBox())!.height, `${tab} keeps the Logs display height`).toBeCloseTo(height, 0)
+    }
+  })
+
   test("metric card title, body and references share the same left and right insets", async ({ page, open }, info) => {
     test.skip(deviceOf(info) === "desktop-webkit", WEBKIT_DUPLICATE)
     await page.emulateMedia({ reducedMotion: "reduce" })
