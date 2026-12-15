@@ -412,11 +412,13 @@ test.describe("@bbox", () => {
     const COUNTS = Array.from({ length: 22 }, (_, n) => ({ L_Id: `count-${n + 5}`, L_Name: `Count label ${String(n + 5).padStart(2, "0")}`, L_NameHant: "測試標籤", L_Kind: "count", L_Src: "hand", L_Prompt: `thing ${n}`, L_Color: "#3e63dd" }))
     await page.route(/\/media\/(?!registry)[^?]+\.json/, async (route) => {
       const res = await route.fetch()
-      const m = (await res.json()) as { statLabels?: Record<string, string>[] }
+      const m = (await res.json()) as { statLabels?: Record<string, string>[]; run: { D_Prompts?: Record<string, string> } }
       if (!m.statLabels) return route.fulfill({ response: res })
       for (const l of m.statLabels) if (HANT[l.L_Id!]) l.L_NameHant = HANT[l.L_Id!]!
       m.statLabels.find((l) => l.L_Id === "delivery-worker")!.L_Name = "Delivery rider"
       m.statLabels.splice(m.statLabels.findIndex((l) => l.L_Src === "ram"), 0, ...COUNTS)
+      // Each count label's detection phrase, as analysis's DetectRun requires of every count.
+      m.run.D_Prompts = { ...m.run.D_Prompts, ...Object.fromEntries(COUNTS.map((c) => [c.L_Id, c.L_Prompt])) }
       await route.fulfill({ response: res, json: m })
     })
     const manifest = await manifestOf(page, VIEW)
