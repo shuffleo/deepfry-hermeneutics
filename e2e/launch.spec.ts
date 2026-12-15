@@ -17,7 +17,7 @@ const MARKERS = [
 ]
 // Modules only developer mode, the demo pages or the Theatre studio load.
 const DEV_ONLY = /^(src\/dev\/(?!flag\.ts$)|src\/demo\/|node_modules\/(tweakpane|@tweakpane|stats\.js|@theatre\/studio)\/)/
-const DEV_PAGES = ["/dev/", "/dev/contact-sheet/", "/dev/analysis/", "/demo/", "/demo/reel/", "/probe/"]
+const DEV_PAGES = ["/dev/", "/dev/contact-sheet/", "/dev/analysis/", "/demo/", "/demo/reel/", "/demo/outro/", "/probe/"]
 
 function files(dir: string): string[] {
   return readdirSync(dir, { recursive: true, withFileTypes: true })

@@ -22,13 +22,18 @@ export default defineConfig(({ command }) => {
     define: { __HK_DEVMODE__: JSON.stringify(!production) },
     build: {
       target: "es2023",
-      // TL7: the demo timelines are pages of their own on previews and `pnpm dev`, never on the production branch.
+      // TL7, OT8: the demo timelines and the stack-grid outro are pages of their own on previews and `pnpm dev`, never
+      // on the production branch.
       rollupOptions: {
         input: {
           index: path.resolve(import.meta.dirname, "index.html"),
           ...(production
             ? {}
-            : { demo: path.resolve(import.meta.dirname, "demo/index.html"), "demo-reel": path.resolve(import.meta.dirname, "demo/reel/index.html") }),
+            : {
+                demo: path.resolve(import.meta.dirname, "demo/index.html"),
+                "demo-reel": path.resolve(import.meta.dirname, "demo/reel/index.html"),
+                "demo-outro": path.resolve(import.meta.dirname, "demo/outro/index.html"),
+              }),
         },
       },
     },

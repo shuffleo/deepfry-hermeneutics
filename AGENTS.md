@@ -32,7 +32,7 @@ Parallel PRs add files instead of editing shared lists. Each collector validates
 ## Rules
 
 - `src/model` and `src/settings` run in Node too (the dev server, scripts, Playwright), so they import each other by relative path with the `.ts` extension, never through `@/`.
-- The film strip, the reel and their motion live in `src/demo/`, served at `/demo/` and `/demo/reel/` on dev and preview builds with their own rows in `src/demo/settings.ts`. Nothing outside `src/demo/` imports it; `src/demo/boundary.test.ts` fails otherwise.
+- The film strip, the reel, their motion and the stack-grid outro live in `src/demo/`, served at `/demo/`, `/demo/reel/` and `/demo/outro/` on dev and preview builds with their own rows in `src/demo/settings.ts`. Nothing outside `src/demo/` imports it; `src/demo/boundary.test.ts` fails otherwise.
 - `src/dev/flag.ts` is the only developer mode file in the first chunk. Everything else in `src/dev` loads lazily behind `?devmode=true`; `pnpm size` and `@devmode` fail otherwise.
 - The production build (Workers Builds of `main`, or `HKM_PRODUCTION=1`) compiles developer mode out: `__HK_DEVMODE__` is false there. Every `import()` into `src/dev` sits behind that constant so its chunk is never emitted; `pnpm size` and `@launch` fail otherwise.
 - Data fields use short entity prefixes, as in `V_Rounds`, `F_Prompt`, `N_At` and `S_Conf`.

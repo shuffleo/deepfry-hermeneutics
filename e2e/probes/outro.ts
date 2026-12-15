@@ -12,16 +12,35 @@ declare global {
 export type Rect = { x: number; y: number; width: number; height: number }
 export type Target = { round: number; kind: "stage" | "tile"; rect: Rect }
 
-// The outro's layer and its tap, found the way a screen reader finds the tap.
+// The outro's layer and its tap, the native button over the stack and its label.
 export function outro(page: Page) {
   return {
     canvas: page.locator('[data-part="outro-canvas"]'),
-    tap: page.getByRole("button", { name: "Open the editor" }),
+    tap: page.locator('button[data-part="outro-tap"]'),
     probe: () => page.evaluate(() => (window.__hkOutro ? { ...window.__hkOutro, landed: [...window.__hkOutro.landed] } : null)),
   }
 }
 
-// Where the outro's planes land: frame 01's place on the stage and each tile that shows, in the editor's own layout.
+export type Scenes = { height: number; intro: number | null; editor: number; editorOpacity: string; canvas: number; overflow: string }
+
+// Where the pan has put each scene: the intro's top and the analyzer's top in viewport px, the viewport's height, and
+// how many outro canvases are left.
+export function scenesOf(page: Page): Promise<Scenes> {
+  return page.evaluate(() => {
+    const intro = document.querySelector('[data-part="intro"]')
+    const editor = document.querySelector('[data-part="editor"]')!
+    return {
+      height: innerHeight,
+      intro: intro ? intro.getBoundingClientRect().y : null,
+      editor: editor.getBoundingClientRect().y,
+      editorOpacity: getComputedStyle(editor).opacity,
+      canvas: document.querySelectorAll('[data-part="outro-canvas"]').length,
+      overflow: getComputedStyle(document.documentElement).overflowY,
+    }
+  })
+}
+
+// Where frame 01 lands, the stage's picture, and each tile that shows, in the editor's own layout.
 export function targetsOf(page: Page): Promise<Target[]> {
   return page.evaluate(() => {
     const editor = document.querySelector('[data-part="editor"]')!
