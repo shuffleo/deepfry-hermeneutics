@@ -185,8 +185,9 @@ test.describe("@outro", () => {
     const before = await gridUnder()
     check(before, "as it shows")
 
+    // Larger: the grid keeps its size and recentres, so it stays wholly in view.
     const view = page.viewportSize()!
-    await page.setViewportSize({ width: Math.round(view.width * 0.8), height: Math.round(view.height * 0.9) })
+    await page.setViewportSize({ width: Math.round(view.width * 1.1), height: Math.round(view.height * 1.05) })
     await page.clock.runFor(10 * FRAME_MS)
     const after = await gridUnder()
     check(after, "resized")
