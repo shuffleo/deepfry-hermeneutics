@@ -286,8 +286,13 @@ test.describe("@layout", () => {
     expect(bottom(wheel), "the wheel row stays above the sheet").toBeLessThanOrEqual(sheetTop + 0.5)
     near(centerX(stage), page.viewportSize()!.width / 2, "the stage stays centred")
 
+    // L9, Figma 3:6668: the kit's round 40 px Close key, 12 px from the sheet's top and right edges.
+    const sheet = (await p.sheet.boundingBox())!
     const close = (await p.close.boundingBox())!
     expect([close.width, close.height], "the round 40 px Close key").toEqual([40, 40])
+    expect(await p.close.evaluate((el) => [el.getAttribute("data-shape"), getComputedStyle(el).borderTopLeftRadius]), "the kit's round key").toEqual(["round", "50%"])
+    near(close.y - sheet.y, 12, "Close 12 px under the sheet's top edge")
+    near(right(sheet) - right(close), 12, "Close 12 px in from the sheet's right edge")
     await expect(p.tabs).toBeVisible()
     await expect(p.findings).toBeVisible()
     await expect(p.chart, "no chart in the sheet").toHaveCount(0)

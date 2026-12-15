@@ -39,7 +39,7 @@ export function PanelSheet({ up, onUpChange }: { up: boolean; onUpChange: (up: b
       >
         <PanelHeader
           end={
-            <button ref={raise} type="button" data-kit="button" data-size="icon" data-part="sheet-key" aria-label="Show the analysis" aria-expanded={false}>
+            <button ref={raise} type="button" data-kit="button" data-shape="round" data-part="sheet-key" aria-label="Show the analysis" aria-expanded={false}>
               <Icon name="expand_less" />
             </button>
           }
@@ -83,7 +83,7 @@ function DrawerSheet({ up, onUpChange, returnFocus }: SheetProps) {
         <SheetBody
           Title={({ children }) => <DrawerTitle data-part="panel-title">{children}</DrawerTitle>}
           close={
-            <DrawerClose data-kit="button" data-size="icon" data-part="sheet-key" aria-label="Close">
+            <DrawerClose data-kit="button" data-shape="round" data-part="sheet-key" aria-label="Close">
               <Icon name="close" />
             </DrawerClose>
           }

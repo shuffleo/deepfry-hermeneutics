@@ -557,9 +557,14 @@
   padding: 12px 16px max(12px, env(safe-area-inset-bottom));
 }
 
+/* L9, Figma 3:6668: the kit's round keys at 40 px, 12 px from the sheet's top and right edges, 4 px nearer the edge
+   than the sheet's padding. */
 [data-skin="hardware"] [data-part="sheet-key"][data-kit="button"]:not(#_):not(#_):not(#_) {
   width: 40px;
   min-width: 40px;
   height: 40px;
-  border-radius: 50%;
+}
+
+[data-part="panel-header"] > [data-part="sheet-key"] {
+  margin-inline-end: -4px;
 }
