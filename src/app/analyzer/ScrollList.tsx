@@ -3,19 +3,20 @@ import { ScrollArea, ScrollAreaContent, ScrollAreaScrollbar, ScrollAreaThumb, Sc
 import { useSetting } from "@/settings/store"
 import { ListBlur } from "../delight/ListBlur"
 
-// L12: a list that scrolls inside itself, and with DL4 on ends under the progressive blur.
-export function ScrollList({ part, viewport, children }: { part: string; viewport?: Ref<HTMLDivElement>; children: ReactNode }) {
-  const blur = useSetting("delight.blur")
+// L12: a list that scrolls inside itself, its scrollbar showing only while it scrolls. With DL4 on its end blurs under
+// Magic UI's layers, or on the screen's dark glass, where a backdrop blur reads as a grey slab, fades out.
+export function ScrollList({ part, viewport, end = "blur", children }: { part: string; viewport?: Ref<HTMLDivElement>; end?: "blur" | "fade"; children: ReactNode }) {
+  const on = useSetting("delight.blur")
   const height = useSetting("delight.blurHeight")
   return (
-    <ScrollArea data-part={part} data-blur={blur ? "" : undefined} style={{ "--blur-height": height } as CSSProperties}>
+    <ScrollArea type="scroll" data-part={part} data-blur={on ? end : undefined} style={{ "--blur-height": height } as CSSProperties}>
       <ScrollAreaViewport ref={viewport} data-kit="scroll-area-viewport">
         <ScrollAreaContent data-kit="scroll-area-content">{children}</ScrollAreaContent>
       </ScrollAreaViewport>
       <ScrollAreaScrollbar data-kit="scroll-area-scrollbar">
         <ScrollAreaThumb data-kit="scroll-area-thumb" />
       </ScrollAreaScrollbar>
-      {blur && <ListBlur />}
+      {on && end === "blur" && <ListBlur />}
     </ScrollArea>
   )
 }

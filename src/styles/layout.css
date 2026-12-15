@@ -54,11 +54,12 @@ html {
 }
 
 /* The stage takes the largest size at the view's ratio that leaves the card its padding, its gap and the wheel row,
-   and leaves the panel card its width. */
+   and leaves the panel card its width. The wheel row ends as far above the card's edge as LOUPE, BBOX and ABOUT end
+   above the panel card's, so the two rows line up. */
 [data-layout="split"] [data-part="player-card"] {
   --wheel-h: 52px;
   --img-h: min(
-    100cqh - 16px - 8px - 15px - var(--wheel-h) - 2 * var(--bezel),
+    100cqh - 16px - 18px - 15px - var(--wheel-h) - 2 * var(--bezel),
     (100cqw - var(--layout-panelW) - var(--layout-cardGap) - 32px - 2 * var(--bezel)) * var(--ar-h) / var(--ar-w)
   );
   --display-w: calc(var(--img-h) * var(--ar-w) / var(--ar-h) + 2 * var(--bezel));
@@ -70,7 +71,16 @@ html {
   gap: 15px;
   width: max(var(--display-w) + 32px, min(480px, 100cqw - var(--layout-panelW) - var(--layout-cardGap)));
   height: 100cqh;
-  padding: 16px 16px 8px;
+  padding: 16px 16px 18px;
+}
+
+/* The stage is set into the player card's surface: the kit display's rim and lip without the shadow it casts. */
+[data-skin="hardware"][data-layout="split"] [data-region="stage"] [data-kit="display-bezel"]:not(#_) {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.12),
+    inset 0 -1px 0 rgb(0 0 0 / calc(0.8 * var(--shadow-k))),
+    0 0 0 1px rgb(0 0 0 / calc(0.55 * var(--shadow-k))),
+    0 1px 0 1px rgb(255 255 255 / 0.9);
 }
 
 [data-layout="split"] [data-part="panel-card"] {
@@ -100,9 +110,10 @@ html {
   padding-bottom: 0;
 }
 
+/* The wheel row keeps 8 px above the sheet, peeking or up; where that runs short, the stage gives way. */
 [data-layout="sheet"] [data-part="player-card"] {
   --wheel-h: var(--layout-wheelRowH);
-  --img-h: min((82cqw - 2 * var(--bezel)) * var(--ar-h) / var(--ar-w), 100cqh - 8px - 14px - var(--wheel-h) - 2 * var(--bezel));
+  --img-h: min((82cqw - 2 * var(--bezel)) * var(--ar-h) / var(--ar-w), 100cqh - 8px - 14px - var(--wheel-h) - 8px - 2 * var(--bezel));
   --display-w: calc(var(--img-h) * var(--ar-w) / var(--ar-h) + 2 * var(--bezel));
   box-sizing: border-box;
   display: flex;
@@ -111,7 +122,7 @@ html {
   gap: 14px;
   width: 100%;
   min-height: 0;
-  padding: 8px 0 0;
+  padding: 8px 0;
 }
 
 /* In the sheet arrangement the player is not a card: the stage and the wheel sit on the page. */

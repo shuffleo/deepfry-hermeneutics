@@ -12,7 +12,7 @@ export function Logs() {
   const viewport = useRef<HTMLDivElement>(null)
   useFollow(viewport, String(reached))
   return (
-    <ScrollList part="logs" viewport={viewport}>
+    <ScrollList part="logs" viewport={viewport} end="fade">
       <ol data-part="log-list" aria-label="Prompts">
         {manifest.frames.map((f) => (
           <li key={f.F_Round}>

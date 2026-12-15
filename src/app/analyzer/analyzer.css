@@ -8,6 +8,11 @@
   --lcd-ink: rgb(20 20 19 / 0.55);
   --lcd-head: rgb(20 20 19 / 0.6);
   --type: calc(1px * var(--look-typeScale, 1));
+
+  /* The sheet rests translated below the bottom edge, which would otherwise scroll the page. */
+  &[data-sheet] {
+    overflow: clip;
+  }
 }
 
 [data-part="analyzer"][data-font="azeret"] {
@@ -323,6 +328,23 @@
   & [data-kit="scroll-area-viewport"] {
     overscroll-behavior: contain;
   }
+
+  /* Leo: the scrollbar shows only while the list scrolls, and fades once it stops. */
+  & [data-kit="scroll-area-scrollbar"] {
+    opacity: 0;
+    transition: opacity 240ms var(--ease-settle);
+
+    &[data-visible] {
+      opacity: 1;
+      transition-duration: 120ms;
+    }
+  }
+}
+
+/* Each list keeps its text out of the scrollbar's 16 px, with 4 px to spare. */
+[data-part="logs"] [data-kit="scroll-area-content"],
+[data-part="finding-scroll"] [data-part="finding"] {
+  padding-inline-end: 20px;
 }
 
 [data-blur] {
@@ -330,6 +352,25 @@
 
   & [data-kit="scroll-area-content"] {
     padding-bottom: calc(var(--blur-height) * 1cqh);
+  }
+}
+
+/* DL4 on the screen's glass, after Leo: the list's own text fades out over blurHeight while rows remain below, and
+   the fade slides away as the list reaches its end. */
+[data-blur="fade"] [data-kit="scroll-area-viewport"] {
+  --fade: calc(var(--blur-height) * 1cqh);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--fade)), transparent);
+  mask-size: 100% calc(100% + var(--fade));
+  mask-repeat: no-repeat;
+  mask-position: 0 calc(-1 * var(--fade));
+  transition: mask-position 160ms var(--ease-settle);
+
+  [data-at-y-end] > & {
+    mask-position: 0 0;
+  }
+
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    mask-image: none;
   }
 }
 
@@ -505,49 +546,61 @@
   box-shadow: none;
 }
 
-/* L8, DL3: the peeking sheet: the panel's header at the bottom edge, which a tap or a swipe up raises. */
-[data-part="sheet-peek"] {
+/* L8 to L10, DL3: the panel's one sheet, vaulUp of the analyzer tall. Down, only its top vaulPeek shows above the
+   bottom edge, the header, which a tap or a swipe up raises; up, all of it shows. It slides between the two on
+   transform alone, over delight.vaulMs with the kit's settle ease, and follows a dragging finger with no transition. */
+[data-part="panel-sheet"] {
   position: absolute;
   inset: auto 4px 0;
   z-index: 30;
   box-sizing: border-box;
-  height: var(--sheet-peek);
-  padding: 12px 16px 0;
-  border-radius: 32px 32px 0 0;
-  background: linear-gradient(180deg, #f5f5f2, #ecece8);
-  box-shadow:
-    inset 0 1px 0 #fff,
-    0 -8px 24px -12px rgb(83 80 70 / 0.3);
-  cursor: pointer;
-  touch-action: none;
-
-  &[hidden] {
-    display: none;
-  }
-}
-
-/* L9, DL3: the raised sheet: Vaul's or the ui-sdk Drawer's, vaulUp of the height, with the panel's parts inside. */
-[data-part="panel-sheet"] {
-  position: fixed;
-  inset: auto 4px 0;
-  z-index: 40;
-  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  height: calc(var(--sheet-up) * 100dvh);
-  outline: none;
+  height: calc(var(--sheet-up) * 100%);
   border-radius: 32px 32px 0 0;
   background: linear-gradient(180deg, #f5f5f2, #ecece8);
   box-shadow:
     inset 0 1px 0 #fff,
     0 -10px 30px -12px rgb(83 80 70 / 0.35);
   color: var(--ink);
+  translate: 0 calc(100% - var(--sheet-peek));
+  transition: translate var(--sheet-ms, 450ms) var(--ease-settle);
+  touch-action: none;
 
-  /* Vaul times its own moves inline; reduced motion makes them instant. */
-  @media (prefers-reduced-motion: reduce) {
-    transition-duration: 0s !important;
-    animation-duration: 0s !important;
+  &[data-snap="peek"] {
+    cursor: pointer;
   }
+
+  &[data-snap="up"] {
+    translate: 0 0;
+  }
+
+  &[data-dragging] {
+    user-select: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition-duration: 0s;
+  }
+}
+
+/* The screen and the findings, inert while the sheet peeks, lay out as the sheet body's own items. Where the key hangs
+   beside the screen row, the row starts inside the peek, so below the header they fade out as the sheet lowers and in
+   as it rises, and show while a finger drags it. */
+[data-part="sheet-rest"] {
+  display: contents;
+
+  & > * {
+    transition: opacity var(--sheet-ms, 450ms) var(--ease-settle);
+
+    @media (prefers-reduced-motion: reduce) {
+      transition-duration: 0s;
+    }
+  }
+}
+
+[data-part="panel-sheet"][data-snap="peek"]:not([data-dragging]) [data-part="sheet-rest"] > * {
+  opacity: 0;
 }
 
 [data-part="sheet-body"] {
@@ -608,14 +661,14 @@
    fit side by side, the key hangs beside the screen row, which ends 12 px before it. Narrower, or with no mini chart,
    the screen runs the full width under the key. */
 @container sheet (width >= 401px) {
-  [data-part="sheet-body"]:has(> [data-part="screen"][data-mini]) > [data-part="panel-header"] > [data-part="sheet-key"] {
+  [data-part="sheet-body"]:has([data-part="screen"][data-mini]) > [data-part="panel-header"] > [data-part="sheet-key"] {
     position: absolute;
     top: 12px;
     right: 12px;
     margin: 0;
   }
 
-  [data-part="sheet-body"] > [data-part="screen"][data-mini] {
+  [data-part="sheet-body"] [data-part="screen"][data-mini] {
     margin-inline-end: 48px;
   }
 }

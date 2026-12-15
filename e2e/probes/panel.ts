@@ -11,12 +11,12 @@ export const WEBKIT_DUPLICATE = "the iPhone and the iPad cover this on WebKit"
 export type TabName = "Color" | "Decay" | "Contrast" | "Counts" | "Logs"
 
 // The panel's parts wherever the arrangement puts them: the panel card when split, the raised sheet otherwise. The
-// peek holds only the header and the key that raises the sheet.
+// sheet arrangement always has the one sheet; peeking, it shows its header and the key that raises it, and the rest
+// is inert below the edge.
 export function panel(page: Page) {
-  const shown = page.locator('[data-part="panel-card"], [data-part="panel-sheet"]')
+  const shown = page.locator('[data-part="panel-card"], [data-part="panel-sheet"][data-snap="up"]')
   return {
     card: page.locator('[data-part="panel-card"]'),
-    peek: page.locator('[data-part="sheet-peek"]'),
     sheet: page.locator('[data-part="panel-sheet"]'),
     raise: page.getByRole("button", { name: "Show the analysis" }),
     close: page.locator('[data-part="panel-sheet"]').getByRole("button", { name: "Close" }),
@@ -36,14 +36,33 @@ export function panel(page: Page) {
   }
 }
 
-// Raises the sheet in the sheet arrangement; the split arrangement shows the panel already.
+// Raises the sheet in the sheet arrangement and waits for it to land; the split arrangement shows the panel already.
 export async function showPanel(page: Page) {
   const p = panel(page)
   const layout = page.locator("[data-layout]")
   await expect(layout).toBeVisible()
-  if ((await layout.getAttribute("data-layout")) !== "sheet" || (await p.sheet.isVisible())) return
+  if ((await layout.getAttribute("data-layout")) !== "sheet" || (await p.sheet.getAttribute("data-snap")) === "up") return
   await p.raise.click()
-  await p.sheet.waitFor()
+  await sheetSettled(page)
+}
+
+// How much of the sheet shows above the window's bottom edge.
+export const shownHeight = (sheet: Locator) => sheet.evaluate((node) => Math.round(window.innerHeight - node.getBoundingClientRect().top))
+
+// Resolves once the sheet has stopped sliding and the stage and the wheel row have stopped following it.
+export async function sheetSettled(page: Page) {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () =>
+            ['[data-part="panel-sheet"]', '[data-region="stage"]', '[data-region="timeline"]', '[data-region="top"]']
+              .flatMap((s) => [...document.querySelectorAll(s)])
+              .flatMap((el) => el.getAnimations()).length,
+        ),
+      { message: "the sheet and the stage settle" },
+    )
+    .toBe(0)
 }
 
 // The toolbar key by its label, wherever the arrangement puts it.

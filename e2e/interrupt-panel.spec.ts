@@ -3,7 +3,7 @@ import { findingOrder } from "../src/model/notes"
 import { DEFAULTS } from "../src/settings/file"
 import { expect, test, VIEW } from "./fixtures"
 import { engine, manifestOf, timelineFor } from "./probes/engine"
-import { deviceOf, isPhone, key, openCard, panel } from "./probes/panel"
+import { deviceOf, isPhone, key, openCard, panel, sheetSettled, shownHeight } from "./probes/panel"
 import { settledOn } from "./probes/timeline"
 
 const PHONE = { width: 393, height: 852 }
@@ -12,8 +12,6 @@ const UP = DEFAULTS["delight.vaulUp"] / 100
 // after the pointer leaves.
 const CARD_DELAY = 600
 const CARD_CLOSE_DELAY = 300
-
-const shownHeight = (el: Locator) => el.evaluate((node) => Math.round(window.innerHeight - node.getBoundingClientRect().top))
 
 async function drag(page: Page, from: Locator, dy: number, steps = 12) {
   const box = (await from.boundingBox())!
@@ -37,8 +35,8 @@ const clipLeft = (el: Locator) =>
 test.describe("@interrupt", () => {
   test.skip(({ browserName }) => browserName === "webkit", "software WebKit draws about one frame a second, too slow to interrupt mid-motion")
 
-  test("the Vaul sheet lowers on Esc halfway up, rises again halfway down, and takes a finding tap mid-drag", async ({ page, open }, info) => {
-    test.skip(deviceOf(info) !== "desktop-chromium", "one Chromium run at a phone's size covers Vaul's own motion")
+  test("the sheet lowers on Esc halfway up, rises again halfway down, and takes a finding tap mid-drag", async ({ page, open }, info) => {
+    test.skip(deviceOf(info) !== "desktop-chromium", "one Chromium run at a phone's size covers the sheet's own motion")
     const p = panel(page)
     await page.setViewportSize(PHONE)
     await open()
@@ -46,22 +44,70 @@ test.describe("@interrupt", () => {
 
     await p.raise.click()
     await page.keyboard.press("Escape")
-    await expect(p.sheet, "Esc halfway up lowers it").toBeHidden()
-    await expect(p.raise, "and focus goes back to the key that raised it").toBeFocused()
+    await expect(p.sheet, "Esc halfway up lowers it").toHaveAttribute("data-snap", "peek")
+    await expect(p.raise, "and focus stays on the key that raised it").toBeFocused()
+    await sheetSettled(page)
+    expect(await shownHeight(p.sheet)).toBeCloseTo(DEFAULTS["delight.vaulPeek"], 0)
 
     await p.raise.click()
     await page.waitForTimeout(150)
     await page.keyboard.press("Escape")
     await page.waitForTimeout(150)
     await p.raise.click()
-    await expect.poll(() => shownHeight(p.sheet), { message: "raised halfway down, it lands up" }).toBeCloseTo(PHONE.height * UP, -1)
+    await sheetSettled(page)
+    expect(await shownHeight(p.sheet), "raised halfway down, it lands up").toBeCloseTo(PHONE.height * UP, -1)
 
     const manifest = await manifestOf(page, VIEW)
     const target = findingOrder(manifest.notes)[3]!
     await drag(page, p.sheet.locator('[data-part="panel-header"]'), 0.04 * PHONE.height, 12)
     await p.finding(target.N_Id).click()
     await settledOn(page, timelineFor(manifest), target.N_At.round, 5_000)
-    await expect.poll(() => shownHeight(p.sheet), { message: "a short drag springs back up" }).toBeCloseTo(PHONE.height * UP, -1)
+    await sheetSettled(page)
+    expect(await shownHeight(p.sheet), "a short drag springs back up").toBeCloseTo(PHONE.height * UP, -1)
+  })
+
+  // Leo: the key moves the one sheet, and the stage with it, a little further each frame: no jump, no second sheet
+  // sliding in, and no frame where either turns back.
+  test("the sheet and the stage move frame by frame on the key, with no jump", async ({ page, open }, info) => {
+    test.skip(deviceOf(info) !== "desktop-chromium", "one Chromium run at a phone's size covers the sheet's own motion")
+    const p = panel(page)
+    await page.setViewportSize(PHONE)
+    await open()
+    await engine(page).ready()
+    for (const [key, what] of [
+      [p.raise, "rising"],
+      [p.close, "lowering"],
+    ] as const) {
+      const frames = page.evaluate(
+        () =>
+          new Promise<[number, number, number][]>((done) => {
+            const rows: [number, number, number][] = []
+            const t0 = performance.now()
+            const tick = () => {
+              const sheet = document.querySelector('[data-part="panel-sheet"]')!.getBoundingClientRect().top
+              const stage = document.querySelector('[data-region="stage"]')!.getBoundingClientRect().height
+              rows.push([sheet, stage, document.querySelectorAll('[data-part="panel-sheet"], [data-part="sheet-peek"], [data-vaul-drawer]').length])
+              if (performance.now() - t0 < 1500) requestAnimationFrame(tick)
+              else done(rows)
+            }
+            requestAnimationFrame(tick)
+          }),
+      )
+      await key.click()
+      const rows = await frames
+      expect(new Set(rows.map(([, , n]) => n)), `${what}: one sheet throughout`).toEqual(new Set([1]))
+      for (const [i, label] of [
+        [0, "the sheet's top"],
+        [1, "the stage's height"],
+      ] as const) {
+        const values = rows.map((r) => r[i])
+        const steps = values.slice(1).map((v, j) => v - values[j]!)
+        const travel = values.at(-1)! - values[0]!
+        expect(Math.abs(travel), `${what}: ${label} moves`).toBeGreaterThan(20)
+        expect(steps.filter((s) => s * travel < -0.5), `${what}: ${label} never turns back`).toEqual([])
+        expect(Math.max(...steps.map(Math.abs)) / Math.abs(travel), `${what}: ${label}'s largest step in one frame`).toBeLessThan(0.5)
+      }
+    }
   })
 
   test("five tab presses in a second end on the last tab, highlight and all", async ({ page, settings }, info) => {
