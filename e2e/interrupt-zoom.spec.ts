@@ -39,11 +39,12 @@ function boxedRound(manifest: ViewManifest) {
   return round([...counts].sort((a, b) => b[1] - a[1])[0]![0])
 }
 
+// In each box's own order: the box a tap picks paints last, so the paint order moves.
 const drawnBoxes = (page: Page) =>
   page.locator('[data-part="boxes"] [data-part="box"]').evaluateAll((rects) =>
-    rects.map((rect) => {
-      const svg = (rect as SVGGraphicsElement).ownerSVGElement!.getBoundingClientRect()
-      const b = (rect as SVGGraphicsElement).getBBox()
+    (rects as SVGGraphicsElement[]).toSorted((a, b) => Number(a.dataset.i) - Number(b.dataset.i)).map((rect) => {
+      const svg = rect.ownerSVGElement!.getBoundingClientRect()
+      const b = rect.getBBox()
       return { x: svg.x + b.x, y: svg.y + b.y, width: b.width, height: b.height }
     }),
   )
@@ -188,14 +189,14 @@ test.describe("@interrupt touch zoom", () => {
 
     const p = panel(page)
     await p.raise.click()
-    await expect(p.sheet).toBeVisible()
+    await expect(p.sheet).toHaveAttribute("data-snap", "up")
     await expect.poll(async () => (await stageBox(page)).b.width, ENDS).toBeLessThan(b.width)
     const small = await restingStage(page)
     await waitView(page, v, 1e-9, "the view is in frame units, so a smaller stage keeps it")
     await boxesOn(small)
 
     await p.close.click()
-    await expect(p.sheet).toBeHidden()
+    await expect(p.sheet).toHaveAttribute("data-snap", "peek")
     await expect.poll(async () => Math.abs((await stageBox(page)).b.width - b.width), ENDS).toBeLessThanOrEqual(0.5)
     await waitView(page, v, 1e-9)
     await boxesOn((await stageBox(page)).b)

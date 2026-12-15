@@ -64,11 +64,12 @@ function boxedRound(manifest: ViewManifest) {
   return round([...counts].sort((a, b) => b[1] - a[1])[0]![0])
 }
 
+// In each box's own order: the box a tap picks paints last, so the paint order moves.
 const drawnBoxes = (page: Page) =>
   page.locator('[data-part="boxes"] [data-part="box"]').evaluateAll((rects) =>
-    rects.map((rect) => {
-      const svg = (rect as SVGGraphicsElement).ownerSVGElement!.getBoundingClientRect()
-      const b = (rect as SVGGraphicsElement).getBBox()
+    (rects as SVGGraphicsElement[]).toSorted((a, b) => Number(a.dataset.i) - Number(b.dataset.i)).map((rect) => {
+      const svg = rect.ownerSVGElement!.getBoundingClientRect()
+      const b = rect.getBBox()
       return { x: svg.x + b.x, y: svg.y + b.y, width: b.width, height: b.height }
     }),
   )
@@ -89,10 +90,11 @@ test.describe("@zoom on every device", () => {
 
     if (layout === "sheet") {
       const p = panel(page)
-      expect(await touchAction(page, '[data-part="sheet-peek"]')).toBe("none")
+      await expect(p.sheet).toHaveAttribute("data-snap", "peek")
+      expect(await touchAction(page, '[data-part="panel-sheet"]'), "the peeking sheet").toBe("none")
       await p.raise.click()
-      await expect(p.sheet).toBeVisible()
-      expect(await touchAction(page, '[data-part="panel-sheet"]')).toBe("none")
+      await expect(p.sheet).toHaveAttribute("data-snap", "up")
+      expect(await touchAction(page, '[data-part="panel-sheet"]'), "the raised sheet").toBe("none")
     }
   })
 
@@ -370,8 +372,11 @@ test.describe("@pinch", () => {
     const zoomed = await restingView(page)
     expect(await pageScale(page)).toBe(1)
 
-    for (const selector of ['[data-region="top"]', '[data-region="timeline"]', '[data-part="sheet-peek"]']) {
-      const r = (await page.locator(selector).first().boundingBox())!
+    const vh = page.viewportSize()!.height
+    for (const selector of ['[data-region="top"]', '[data-region="timeline"]', '[data-part="panel-sheet"]']) {
+      const box = (await page.locator(selector).first().boundingBox())!
+      // The peeking sheet shows only its top above the window's bottom edge.
+      const r = { ...box, height: Math.min(box.height, vh - box.y) }
       const at = { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }
       await cdpTouches(cdp, pinch(at, 20, even(Math.min(r.width * 0.8, 200)), { steps: 10 }))
       await page.waitForTimeout(300)

@@ -24,7 +24,7 @@ const REGIONS = [
   { name: "top bar", selector: '[data-region="top"]' },
   { name: "panel card", selector: '[data-part="panel-card"]' },
   { name: "player card", selector: '[data-part="player-card"]' },
-  { name: "sheet", selector: '[data-part="sheet-peek"], [data-part="panel-sheet"]' },
+  { name: "sheet", selector: '[data-part="panel-sheet"]' },
 ]
 // The sheet goes last, as a double tap on it may raise it over the rest.
 const ORDER = ["top bar", "stage", "wheel row", "toolbar", "player card", "panel card", "gap", "sheet"]
