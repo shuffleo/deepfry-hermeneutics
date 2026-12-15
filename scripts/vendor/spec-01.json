@@ -23,46 +23,54 @@
     "tooltip",
     "scroll-area"
   ],
-  "drop": {
-    "files": ["lib/sound.ts"],
-    "why": "the site makes no sound, so nothing may create an `AudioContext`. Haptics stay (`look.haptics`)."
-  },
   "patches": [
     {
-      "file": "lib/install.ts",
-      "why": "Installs no sounds.",
-      "from": "import { installSound } from \"@/kit/lib/sound\"\n",
-      "to": ""
+      "file": "lib/sound.ts",
+      "why": "A popup sounds as it opens only when the user's own press or key came in the last 1.5 s, the window the kit already gives a press. One the page opens by itself, like the settings drawer a phone restores at load, stays silent and makes no `AudioContext`.",
+      "from": "function unlock() {\n  if (enabled && typeof window !== \"undefined\") audio()\n}",
+      "to": "// When the user last pressed or typed, so a popup sounds only as their\n// own press or key opens it.\nlet gestureAt = -Infinity\n\nfunction unlock(event?: Event) {\n  if (event?.isTrusted) gestureAt = performance.now()\n  if (enabled && typeof window !== \"undefined\") audio()\n}"
     },
     {
-      "file": "lib/install.ts",
-      "why": "Installs no sounds.",
-      "from": "  installSound()\n",
-      "to": ""
+      "file": "lib/sound.ts",
+      "why": "A popup sounds as it opens only when the user's own press or key came in the last 1.5 s, the window the kit already gives a press. One the page opens by itself, like the settings drawer a phone restores at load, stays silent and makes no `AudioContext`.",
+      "from": "    // The press that opened it may have clicked already.\n    if (open && performance.now() - lastPlayed >= 150) play(\"open\")",
+      "to": "    // The press that opened it may have clicked already. One the page opens\n    // by itself, with no press or key just before, stays silent.\n    const now = performance.now()\n    if (open && now - lastPlayed >= 150 && now - gestureAt < 1500) play(\"open\")"
     },
     {
-      "file": "lib/install.ts",
-      "why": "Installs no sounds.",
-      "from": "the block caret, haptics and\n// sounds, keyboard-only",
-      "to": "the block caret, haptics,\n// keyboard-only"
+      "file": "ui/page-wheel.tsx",
+      "why": "The drum ticks only on a turn the user makes (a drag, a flick, a scroll, a key or a tap on it). A page change from outside, such as playback or a seek, turns it silently, so playback never calls `navigator.vibrate` or plays the kit's tick.",
+      "from": "  // `center` is the page last at the center, for the tick as each one passes.\n  const motion = React.useRef({ pos: page, target: page, frame: 0, last: 0, center: page })",
+      "to": "  // `center` is the page last at the center, for the tick as each one passes,\n  // and `felt` whether the user sent the drum on its way: only their turns tick.\n  const motion = React.useRef({ pos: page, target: page, frame: 0, last: 0, center: page, felt: false })"
     },
     {
-      "file": "lib/haptics.ts",
-      "why": "A haptic plays no sound.",
-      "from": "import { soundFor } from \"@/kit/lib/sound\"\n",
-      "to": ""
+      "file": "ui/page-wheel.tsx",
+      "why": "The drum ticks only on a turn the user makes (a drag, a flick, a scroll, a key or a tap on it). A page change from outside, such as playback or a seek, turns it silently, so playback never calls `navigator.vibrate` or plays the kit's tick.",
+      "from": "      // A tick as each page passes the center, as the drum turns.\n      if (rounded !== m.center) {\n        haptic(\"selection\")",
+      "to": "      // A tick as each page passes the center, as the user turns the drum.\n      if (rounded !== m.center) {\n        if (m.felt) haptic(\"selection\")"
     },
     {
-      "file": "lib/haptics.ts",
-      "why": "A haptic plays no sound.",
-      "from": "  // Every haptic also sounds (unless muted): see sound.ts.\n  soundFor(kind)\n",
-      "to": ""
+      "file": "ui/page-wheel.tsx",
+      "why": "The drum ticks only on a turn the user makes (a drag, a flick, a scroll, a key or a tap on it). A page change from outside, such as playback or a seek, turns it silently, so playback never calls `navigator.vibrate` or plays the kit's tick.",
+      "from": "  const aim = (target: number) => {\n    motion.current.target = target\n    run()",
+      "to": "  const aim = (target: number, felt = true) => {\n    motion.current.target = target\n    motion.current.felt = felt\n    run()"
     },
     {
-      "file": "ui/hardware.tsx",
-      "why": "Its comment no longer lists sounds.",
-      "from": "(haptics, sounds, keyboard-only",
-      "to": "(haptics, keyboard-only"
+      "file": "ui/page-wheel.tsx",
+      "why": "The drum ticks only on a turn the user makes (a drag, a flick, a scroll, a key or a tap on it). A page change from outside, such as playback or a seek, turns it silently, so playback never calls `navigator.vibrate` or plays the kit's tick.",
+      "from": "if (!drag.current && motion.current.target !== page) aim(page)",
+      "to": "if (!drag.current && motion.current.target !== page) aim(page, false)"
+    },
+    {
+      "file": "ui/page-wheel.tsx",
+      "why": "The drum ticks only on a turn the user makes (a drag, a flick, a scroll, a key or a tap on it). A page change from outside, such as playback or a seek, turns it silently, so playback never calls `navigator.vibrate` or plays the kit's tick.",
+      "from": "      m.target = give(m.target + delta / spacing / 1.5)\n      run()",
+      "to": "      aim(give(m.target + delta / spacing / 1.5))"
+    },
+    {
+      "file": "ui/page-wheel.tsx",
+      "why": "The drum ticks only on a turn the user makes (a drag, a flick, a scroll, a key or a tap on it). A page change from outside, such as playback or a seek, turns it silently, so playback never calls `navigator.vibrate` or plays the kit's tick.",
+      "from": "        const p = clamp(Math.round(motion.current.target))\n        motion.current.target = p\n        run()",
+      "to": "        const p = clamp(Math.round(motion.current.target))\n        aim(p)"
     }
   ],
   "skin": {
