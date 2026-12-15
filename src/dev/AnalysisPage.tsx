@@ -4,6 +4,7 @@ import { linePath } from "@/model/chart"
 import { metricsOn } from "@/model/metrics"
 import { runCredit, tagsAt } from "@/model/tags"
 import { round, type MetricTab, type StatEvent, type StatLabel, type ViewManifest } from "@/model/types"
+import { unreachable } from "@/model/unreachable"
 import "./pages.css"
 
 const TABS: { tab: MetricTab; title: string }[] = [
@@ -24,6 +25,41 @@ function Name({ label }: { label: StatLabel }) {
       {label.L_Name}
     </>
   )
+}
+
+// A review box has no score for its own label, so it shows the label and score it was proposed with, never a bare
+// number beside the label the reviewer gave it.
+function Score({ s, labels }: { s: StatEvent; labels: Map<string, StatLabel> }) {
+  switch (s.S_Src) {
+    case "gdino":
+      return <>{s.S_Conf}</>
+    case "review": {
+      const from = labels.get(s.S_From!)?.L_Name ?? s.S_From
+      return (
+        <>
+          relabelled from {from} ({from} {s.S_FromConf})
+        </>
+      )
+    }
+    case "hand":
+      return <>hand</>
+    default:
+      return unreachable(s.S_Src)
+  }
+}
+
+// Hand boxes first, then the detector's by score; a review box counts as the lowest the run kept, below them all.
+function rank(s: StatEvent): number {
+  switch (s.S_Src) {
+    case "hand":
+      return 2
+    case "gdino":
+      return s.S_Conf!
+    case "review":
+      return -1
+    default:
+      return unreachable(s.S_Src)
+  }
 }
 
 function startRound(search: string, rounds: number): number {
@@ -107,7 +143,7 @@ function FrameBoxes({ manifest, r }: { manifest: ViewManifest; r: number }) {
   const shown = (l: StatLabel | undefined) => !!l && (l.L_Kind === "count" ? counts : tags)
   const boxes = manifest.stats
     .filter((s): s is StatEvent & Required<Pick<StatEvent, "S_Box">> => s.S_At.round === r && !!s.S_Box && shown(labels.get(s.S_Label)))
-    .toSorted((a, b) => (b.S_Conf ?? 1) - (a.S_Conf ?? 1))
+    .toSorted((a, b) => rank(b) - rank(a))
 
   return (
     <section aria-labelledby="analysis-boxes">
@@ -120,9 +156,9 @@ function FrameBoxes({ manifest, r }: { manifest: ViewManifest; r: number }) {
             const b = s.S_Box
             const style = { left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: `${b.w * 100}%`, height: `${b.h * 100}%`, "--box": l.L_Color }
             return (
-              <div key={i} data-part="box" data-label={l.L_Id} style={style as CSSProperties}>
+              <div key={i} data-part="box" data-label={l.L_Id} data-src={s.S_Src} style={style as CSSProperties}>
                 <span data-part="chip">
-                  <Name label={l} /> {s.S_Conf ?? "hand"}
+                  <Name label={l} /> <Score s={s} labels={labels} />
                 </span>
               </div>
             )
@@ -156,11 +192,13 @@ function FrameBoxes({ manifest, r }: { manifest: ViewManifest; r: number }) {
           {boxes.map((s, i) => {
             const l = labels.get(s.S_Label)!
             return (
-              <tr key={i} data-label={l.L_Id}>
+              <tr key={i} data-label={l.L_Id} data-src={s.S_Src}>
                 <td>
                   <span data-part="swatch" style={{ background: l.L_Color }} /> <Name label={l} />
                 </td>
-                <td>{s.S_Conf ?? "hand"}</td>
+                <td>
+                  <Score s={s} labels={labels} />
+                </td>
                 <td>{[s.S_Box.x, s.S_Box.y, s.S_Box.w, s.S_Box.h].join(", ")}</td>
               </tr>
             )

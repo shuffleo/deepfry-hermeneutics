@@ -269,6 +269,7 @@ export function parseManifest(json: unknown, opts: Options = {}): ViewManifest {
   checkMetrics(issues, "", m.metrics, m.measures)
   checkFrameTags(issues, "", rounds, m.statLabels, m.frameTags)
   checkRun(issues, "", m.run, m.statLabels)
+  checkFloor(issues, "", m.stats, m.run)
   checkHashes(issues, m.frames, m.frameTags)
   return done(issues, m)
 }
@@ -309,6 +310,8 @@ export function parseContent(files: ContentFiles, opts: Options = {}): ViewConte
   checkStats(issues, "tags.json ", rounds, statLabels, tags.stats)
   checkFrameTags(issues, "tags.json ", rounds, statLabels, tags.frameTags)
   checkRun(issues, "tags.json ", tags.run, statLabels, lock)
+  checkFloor(issues, "stats.json ", stats.stats, tags.run)
+  checkFloor(issues, "tags.json ", tags.stats, tags.run)
   checkMeasures(issues, "measures.json ", rounds, measures)
   checkMetrics(issues, "metrics.json ", metrics, measures)
   return done(issues, {
@@ -414,6 +417,17 @@ function checkStats(issues: string[], prefix: string, rounds: number, labels: St
     if (s.S_Box) checkBox(issues, `${path}.S_Box`, s.S_Box)
     if (s.S_Conf !== undefined && !(s.S_Conf >= 0 && s.S_Conf <= 1)) issues.push(`${path}.S_Conf: ${s.S_Conf} is outside 0..1`)
     checkSource(issues, path, s, kinds)
+  })
+}
+
+// The run keeps no box under D_BoxThr, so a lower score came from another run than the one whose threshold floors it.
+function checkFloor(issues: string[], prefix: string, stats: StatEvent[], run: DetectRun) {
+  stats.forEach((s, i) => {
+    const path = `${prefix}stats.${i}`
+    if (s.S_Conf !== undefined && s.S_Conf < run.D_BoxThr) issues.push(`${path}.S_Conf: ${s.S_Conf} is under the run's D_BoxThr ${run.D_BoxThr}`)
+    if (s.S_FromConf !== undefined && s.S_FromConf < run.D_BoxThr) {
+      issues.push(`${path}.S_FromConf: ${s.S_FromConf} is under the run's D_BoxThr ${run.D_BoxThr}`)
+    }
   })
 }
 

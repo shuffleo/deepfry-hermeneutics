@@ -61,7 +61,7 @@ function Boxes() {
   const frame = useFrameRect(layer)
 
   const label = inspect.tag === "stat" ? manifest.statLabels.find((l) => l.L_Id === inspect.label) : undefined
-  const boxes = label && onFrame > 0 ? boxesAt(manifest.stats, label.L_Id, round(onFrame)).map((b) => toStage(b, frame)) : []
+  const boxes = label && onFrame > 0 ? boxesAt(manifest.stats, label.L_Id, round(onFrame), 0, manifest.run.D_BoxThr).map((b) => toStage(b, frame)) : []
   const status = label && onFrame > 0 ? `${label.L_Name}: ${boxes.length || "none"} marked on frame ${onFrame}.` : ""
 
   return (

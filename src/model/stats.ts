@@ -3,8 +3,9 @@ import { unreachable } from "./unreachable.ts"
 
 export type Tally = Map<string, { count: number; total: number }>
 
-// minConf is the box floor; boxThr is the run's D_BoxThr, the lowest score the detector kept.
-export function tally(stats: readonly StatEvent[], at: Round, minConf = 0, boxThr = 0): Tally {
+// minConf is the box floor; boxThr is the run's D_BoxThr, the lowest score the detector kept. Both are required, so
+// no caller can forget the threshold a reviewed relabel is held to.
+export function tally(stats: readonly StatEvent[], at: Round, minConf: number, boxThr: number): Tally {
   const out: Tally = new Map()
   for (const s of stats) {
     if (s.S_At.round > at || !passes(s, minConf, boxThr)) continue
@@ -16,7 +17,7 @@ export function tally(stats: readonly StatEvent[], at: Round, minConf = 0, boxTh
   return out
 }
 
-export function seriesOf(stats: readonly StatEvent[], labelId: string, rounds: number, minConf = 0, boxThr = 0): number[] {
+export function seriesOf(stats: readonly StatEvent[], labelId: string, rounds: number, minConf: number, boxThr: number): number[] {
   const out = Array.from({ length: rounds }, () => 0)
   for (const s of stats) {
     if (s.S_Label !== labelId || !passes(s, minConf, boxThr)) continue
@@ -26,7 +27,7 @@ export function seriesOf(stats: readonly StatEvent[], labelId: string, rounds: n
   return out
 }
 
-export function boxesAt(stats: readonly StatEvent[], labelId: string, at: Round, minConf = 0, boxThr = 0): Box[] {
+export function boxesAt(stats: readonly StatEvent[], labelId: string, at: Round, minConf: number, boxThr: number): Box[] {
   const out: Box[] = []
   for (const s of stats) {
     if (s.S_Label === labelId && s.S_At.round === at && s.S_Box && passes(s, minConf, boxThr)) out.push(s.S_Box)

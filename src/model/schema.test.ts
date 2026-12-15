@@ -278,6 +278,16 @@ describe("parseManifest", () => {
     rejects(withStat({ S_Src: "hand", S_From: "tram" }), "stats.1: only a review box has S_From and S_FromConf")
   })
 
+  it("holds every detector score to the run's D_BoxThr, so the boxes and the run that floors them agree", () => {
+    const m = manifest()
+    m.stats.push(
+      { S_Label: "neon", S_At: "R02", S_Conf: 0.2, S_Src: "gdino" },
+      { S_Label: "neon", S_At: "R02", S_Src: "review", S_From: "tag:sign", S_FromConf: 0.2 },
+    )
+    rejects(m, "stats.1.S_Conf: 0.2 is under the run's D_BoxThr 0.25")
+    rejects(m, "stats.2.S_FromConf: 0.2 is under the run's D_BoxThr 0.25")
+  })
+
   it("caps a note's loupe zoom at loupe.zoomMax", () => {
     const m = manifest()
     m.notes[0]!.N_Area!.zoom = 9
