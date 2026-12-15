@@ -1,0 +1,26 @@
+name: Sync dev preview
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dev-preview-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Fast-forward the preview to current main
+        run: |
+          git fetch origin main cursor/dev-preview-8889
+          git merge-base --is-ancestor refs/remotes/origin/cursor/dev-preview-8889 refs/remotes/origin/main
+          git push origin refs/remotes/origin/main:refs/heads/cursor/dev-preview-8889
