@@ -1,5 +1,5 @@
 import { parseManifest, parseRegistry } from "../src/model/schema"
-import { expect, expectNoSoundControls, test, VIEW } from "./fixtures"
+import { expect, expectNoSoundControls, soundsStarted, test, VIEW } from "./fixtures"
 
 test.describe("@smoke", () => {
   test("loads its view by ?v=", async ({ page, open }) => {
@@ -23,13 +23,17 @@ test.describe("@smoke", () => {
     }
   })
 
-  test("plays with no mute key, no level meter, no sound and no video", async ({ page, open }) => {
+  test("plays with no mute key, no level meter and no video, and only the press sounds", async ({ page, open }) => {
     await open()
     await expect(page.locator("[data-layout]")).toBeVisible()
     await expectNoSoundControls(page)
+    expect(await soundsStarted(page), "sounds before any press").toEqual([])
     await page.getByRole("button", { name: "Play" }).click()
     await expect(page.getByRole("button", { name: "Play" })).toHaveAttribute("aria-pressed", "true")
+    const pressed = (await soundsStarted(page)).length
+    expect(pressed, "sounds from the press").toBeGreaterThan(0)
     await page.waitForTimeout(1500)
+    expect(await soundsStarted(page), "sounds while it played").toHaveLength(pressed)
     await page.getByRole("button", { name: "Play" }).click()
     await expectNoSoundControls(page)
   })

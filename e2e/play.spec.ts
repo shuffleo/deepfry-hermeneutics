@@ -1,11 +1,11 @@
 import { buildTimeline, FRAME_TOLERANCE_MS, frameNumber, startOf } from "../src/model/timeline"
-import { expect, expectNoSoundControls, test, VIEW } from "./fixtures"
+import { expect, expectNoSoundControls, soundsStarted, test, VIEW } from "./fixtures"
 import { engine, manifestOf } from "./probes/engine"
 import { PERF_PROJECTS, runProbe } from "./probes/perf"
 
 test.describe("@play", () => {
   // On page.clock, so the 6 s are exact.
-  test("Space or Play plays for 6 s with the LCD on the playhead, and a second press stops it", async ({ page, open }, info) => {
+  test("Space or Play plays for 6 s with the LCD on the playhead and no sound of its own, and a second press stops it", async ({ page, open }, info) => {
     const touch = !!info.project.use.hasTouch
     const e = engine(page)
     await page.clock.install()
@@ -27,7 +27,9 @@ test.describe("@play", () => {
     await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
     await press()
     await expect(play).toHaveAttribute("aria-pressed", "true")
+    const pressed = (await soundsStarted(page)).length
     await page.clock.runFor(6000)
+    expect(await soundsStarted(page), "sounds while it played").toHaveLength(pressed)
 
     const playing = await read()
     expect(playing.tag).toBe("playing")
@@ -50,6 +52,35 @@ test.describe("@play", () => {
     expect(later.at, "the clock stays stopped").toBe(stopped.at)
     expect(later.lcd).toBe(frameNumber(tl, later.at))
     await expectNoSoundControls(page)
+  })
+
+  // The kit's drum ticks as each page passes its center. Playback turns it a page a frame, from outside, and only a
+  // turn the visitor makes ticks.
+  test("playback turns the page wheel without a sound, and a turn the visitor makes ticks", async ({ page, open }, info) => {
+    const touch = !!info.project.use.hasTouch
+    await page.clock.install()
+    await open({ devmode: "true", timeline: "pagewheel" })
+    await engine(page).ready()
+    const wheel = page.getByRole("slider", { name: "Frames" })
+    await expect(wheel).toHaveAttribute("aria-valuenow", "1")
+    const play = page.getByRole("button", { name: "Play" })
+    const press = () => (touch ? play.tap() : page.keyboard.press("Space"))
+
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+    await press()
+    await expect(play).toHaveAttribute("aria-pressed", "true")
+    const pressed = (await soundsStarted(page)).length
+    await page.clock.runFor(6000)
+    await expect(wheel, "playback turned the drum").not.toHaveAttribute("aria-valuenow", "1")
+    expect(await soundsStarted(page), "sounds while playback turned the drum").toHaveLength(pressed)
+
+    await press()
+    await expect(play).toHaveAttribute("aria-pressed", "false")
+    const stopped = (await soundsStarted(page)).length
+    await wheel.focus()
+    await page.keyboard.press("ArrowRight")
+    await page.clock.runFor(1000)
+    expect((await soundsStarted(page)).length, "a turn the visitor makes ticks").toBeGreaterThan(stopped)
   })
 
   test("the Play key's tooltip names its Space shortcut, and data-pressed follows playback", async ({ page, open }, info) => {
