@@ -131,11 +131,11 @@ test.describe("@engine", () => {
     if (browserName !== "webkit") expect(json.scenarios.fade.fadeFrames, "frames drawn during the crossfade into R02").toBeGreaterThan(0)
   })
 
-  test("picks the stage tier by device pixels and caps the backing store at the source's width", async ({ page, open }) => {
+  test("picks the stage tier by device pixels and caps the backing store at the source's width", async ({ page, open, browserName }) => {
     const e = engine(page)
     await open()
     await e.ready()
-    await expect.poll(async () => (await e.last())?.source).toBe("still")
+    await expect.poll(async () => (await e.last())?.source, { timeout: browserName === "webkit" ? SETTLE_MS.webkit : SETTLE_MS.default }).toBe("still")
     const css = await page.locator('[data-region="stage"] canvas').evaluate((c) => ({ w: c.clientWidth, dpr: devicePixelRatio }))
     const still = (await e.stage())!
     expect(still.tier).toBe(css.w * css.dpr <= 1008 ? "mid" : "full")
