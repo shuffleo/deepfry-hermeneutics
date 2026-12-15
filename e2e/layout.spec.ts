@@ -386,7 +386,7 @@ test.describe("@layout", () => {
     const loupe = info.project.use.hasTouch ? [] : ['button "Loupe"']
     const viewer: Aria = [
       'region "Viewer"',
-      [`figure "Round 1 of ${manifest.view.V_Rounds}."`, ['navigation "Frames"', ['button "Previous page"', 'slider "Frames"', 'button "Next page"']]],
+      [`figure ${JSON.stringify(`Round 1 of ${manifest.view.V_Rounds}.${manifest.frames[0]?.F_Alt ? ` ${manifest.frames[0].F_Alt}` : ""}`)}`, ['navigation "Frames"', ['button "Previous page"', 'slider "Frames"', 'button "Next page"']]],
     ]
     // Leo: five tabs take the model's tag's room.
     const screen: Aria[] = [['tablist "Measures"', tabs], ...(tabs.length < 5 ? [`text: ${tag}`] : []), 'tabpanel "Color"', 'list "Findings"']
