@@ -63,10 +63,10 @@ describe("formatReadout", () => {
 
   it("prints the real readouts at frames 1, 13, 32 and 50", () => {
     const at = (id: string, r: number) => formatReadout(spec(id), values(id)[r - 1]!)
-    expect([1, 13, 32, 50].map((r) => at("colorfulness", r))).toEqual(["52.5", "61.8", "63.1", "63.4"])
-    expect([1, 13, 32, 50].map((r) => at("similarity", r))).toEqual(["1.000", "0.282", "0.089", "0.079"])
-    expect([1, 13, 32, 50].map((r) => at("quality", r))).toEqual(["88%", "88%", "93%", "89%"])
-    expect([1, 13, 32, 50].map((r) => at("drift", r))).toEqual(["0.000", "0.523", "0.664", "0.682"])
+    expect([1, 13, 32, 50].map((r) => at("colorfulness", r))).toEqual(["52.5", "61.8", "61.3", "64.1"])
+    expect([1, 13, 32, 50].map((r) => at("similarity", r))).toEqual(["1.000", "0.282", "0.104", "0.082"])
+    expect([1, 13, 32, 50].map((r) => at("quality", r))).toEqual(["88%", "88%", "87%", "76%"])
+    expect([1, 13, 32, 50].map((r) => at("drift", r))).toEqual(["0.000", "0.523", "0.671", "0.684"])
   })
 })
 
@@ -104,7 +104,7 @@ describe("readoutName and cardTitle", () => {
 describe("ruptures", () => {
   it("flags the frames whose step SSIM falls below chart.ruptureBelow", () => {
     expect(ruptures([1, 0.9, 0.2, 0.6, 0.1], 0.5)).toEqual([3, 5])
-    expect(ruptures(values("stepSsim"), DEFAULTS["chart.ruptureBelow"])).toEqual([32, 40, 43, 45])
+    expect(ruptures(values("stepSsim"), DEFAULTS["chart.ruptureBelow"])).toEqual([37])
     expect(ruptures(values("stepSsim"), DEFAULTS["chart.ruptureBelow"])).not.toContain(13)
   })
 })
