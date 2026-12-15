@@ -19,7 +19,7 @@ async function interrupt(page: Page, info: TestInfo, how: "Skip intro" | "Esc") 
   else await press(intro(page).skip, info)
 }
 
-const MOMENTS = ["the gather", "the stack at rest", "the pan"] as const
+const MOMENTS = ["the gather", "the grid spreading", "the grid at rest", "the pan"] as const
 
 // OT5 and the Interruption section: Skip intro and Esc stop the outro wherever it is, run the short pan to the
 // analyzer on frame 01 and leave nothing of the outro behind. A pan already under way finishes within the short pan's
@@ -39,7 +39,11 @@ test.describe("@interrupt @outro", () => {
         const layer = outro(page)
         await advance(page, async () => ((await layer.probe())?.moment ?? "") === "gather", { stepMs: FRAME_MS, maxMs: 20_000 })
         if (moment === "the gather") await page.clock.runFor(DEFAULTS["outro.gatherMs"] / 3)
-        else {
+        else if (moment === "the grid spreading") {
+          await advance(page, async () => ((await layer.probe())?.moment ?? "") === "grid", { stepMs: FRAME_MS, maxMs: 20_000 })
+          await page.clock.runFor(DEFAULTS["outro.gridMs"] / 3)
+          expect((await layer.probe())!.moment).toBe("grid")
+        } else {
           await advance(page, async () => (await ui.root.getAttribute("data-step")) === "resting", { stepMs: FRAME_MS, maxMs: 20_000 })
           if (moment === "the pan") {
             await press(layer.tap, info)

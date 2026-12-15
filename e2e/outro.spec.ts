@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test"
+import { DEFAULTS } from "../src/settings/file"
 import { expect, pressSpace, test, VIEW } from "./fixtures"
 import { engine, manifestOf } from "./probes/engine"
 import { advance, ENDS, expectEditorOnFrame01, intro, introProjects, motionEngines, press } from "./probes/intro"
@@ -15,7 +16,7 @@ async function pausedClock(page: Page) {
 
 // A target shows the right kind of picture: not squeezed, cropped or far off in the run. Neighbouring frames differ by
 // as little as 0.012 here, under how differently the layer and the editor resample a frame (up to 0.09), so which frame
-// is on top of the stack is gather.test.ts's to check.
+// is where in the stack and the grid is gather.test.ts's to check.
 const MATCH = 0.15
 // OT6: frame 01's plane sits exactly over the stage's picture as the layer hands over.
 const HANDOVER_PX = 0.5
@@ -32,8 +33,34 @@ function near(a: Rect, b: Rect, px: number) {
 test.describe("@outro", () => {
   test.beforeEach(motionEngines)
 
+  // OT1, OT4: the stack spreads into a grid in the thread, with room under it for the label, and rests there.
+  test("the images rest in a grid across the thread, under Gemini's header and over its composer", async ({ page, settings }) => {
+    test.setTimeout(120_000)
+    await pausedClock(page)
+    await settings({}, { intro: true, tools: false, query: { intro: "outro" } })
+    const layer = outro(page)
+    await advance(page, async () => ((await layer.probe())?.moment ?? "") === "grid", { stepMs: FRAME_MS, maxMs: 20_000 })
+    await expect(layer.tap, "no tap while the grid spreads").toHaveCount(0)
+    await resting(page)
+    expect((await layer.probe())!.moment).toBe("rest")
+    const thread = (await page.locator('[data-part="intro"] [data-part="thread"]').boundingBox())!
+    const header = (await page.locator('[data-part="intro"] header').boundingBox())!
+    const composer = (await page.locator('[data-part="intro"] [data-part="composer"]').boundingBox())!
+    expect(thread.y, "the thread starts under the header").toBeGreaterThanOrEqual(header.y + header.height - 0.5)
+    expect(thread.y + thread.height, "and ends over the composer").toBeLessThanOrEqual(composer.y + 0.5)
+    for (let i = 0; i < 4; i++) {
+      const tap = (await layer.tap.boundingBox())!
+      expect(tap.width, "a grid across the thread, not a stack").toBeGreaterThan(thread.width * 0.6)
+      expect(tap.x, `breath ${i}`).toBeGreaterThanOrEqual(thread.x - 0.5)
+      expect(tap.x + tap.width, `breath ${i}`).toBeLessThanOrEqual(thread.x + thread.width + 0.5)
+      expect(tap.y, `breath ${i}`).toBeGreaterThanOrEqual(thread.y - 0.5)
+      expect(tap.y + tap.height, `breath ${i}: the label too`).toBeLessThanOrEqual(thread.y + thread.height + 0.5)
+      await page.clock.runFor(DEFAULTS["outro.breathMs"] / 4)
+    }
+  })
+
   // OT1 to OT3 and OT6, a capture every 16 ms of the page's clock from the tap to the analyzer.
-  test("a tap on the stack pans the camera down to the analyzer, frame 01 landing exactly on the stage", async ({ page, settings }, info) => {
+  test("a tap on the grid pans the camera down to the analyzer, frame 01 landing exactly on the stage", async ({ page, settings }, info) => {
     test.setTimeout(180_000)
     const m = await manifestOf(page, VIEW)
     await pausedClock(page)
@@ -87,7 +114,7 @@ test.describe("@outro", () => {
     await expect.poll(async () => (await engine(page).position()).tag, { message: "the analyzer takes input" }).toBe("playing")
   })
 
-  test("a tap on the label under the stack starts the pan too", async ({ page, settings }, info) => {
+  test("a tap on the label under the grid starts the pan too", async ({ page, settings }, info) => {
     test.setTimeout(120_000)
     await pausedClock(page)
     await settings({}, { intro: true, tools: false, query: { intro: "outro" } })
@@ -146,7 +173,7 @@ test.describe("@perf", () => {
     info.skip(!PERF_PROJECTS.includes(info.project.name) || browserName !== "chromium", "throttles come from Chromium's CDP")
   })
 
-  test("drops at most 2% of frames over the gather and the pan, and the analyzer is ready after", async ({ page, settings }, info) => {
+  test("drops at most 2% of frames over the gather, the grid and the pan, and the analyzer is ready after", async ({ page, settings }, info) => {
     test.setTimeout(120_000)
     if (info.project.name === "touch-throttled") await throttle(await page.context().newCDPSession(page))
     await page.addInitScript(() => {
@@ -171,11 +198,12 @@ test.describe("@perf", () => {
         const w = window as unknown as Recorded
         return { frames: [...w.__frames], moments: [...w.__moments] }
       })
-    await expect.poll(async () => (await read()).moments.map((m) => m.moment)).toEqual(["gather", "rest", "pan", "landed"])
+    await expect.poll(async () => (await read()).moments.map((m) => m.moment)).toEqual(["gather", "grid", "rest", "pan", "landed"])
     const { frames, moments } = await read()
     const at = (moment: string) => moments.find((m) => m.moment === moment)!.t
     const spans = [
-      { name: "gather", from: at("gather"), to: at("rest") },
+      { name: "gather", from: at("gather"), to: at("grid") },
+      { name: "grid", from: at("grid"), to: at("rest") },
       { name: "pan", from: at("pan"), to: at("landed") },
     ]
     const gapsIn = (from: number, to: number) => {

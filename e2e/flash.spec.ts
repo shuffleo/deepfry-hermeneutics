@@ -68,7 +68,7 @@ test.describe("@flash", () => {
     test.describe(where, () => {
       test.use(use)
       for (const still of [false, true]) {
-        test(`the intro, stack and pan never flash more than 3 times a second${still ? " under reduced motion" : ""}`, async ({ page }, info) => {
+        test(`the intro, stack, grid and pan never flash more than 3 times a second${still ? " under reduced motion" : ""}`, async ({ page }, info) => {
           test.setTimeout(900_000)
           if (still) await page.emulateMedia({ reducedMotion: "reduce" })
           const name = `outro-pan-${where.replace(/\W+/g, "-").toLowerCase()}${still ? "-reduced" : ""}`
