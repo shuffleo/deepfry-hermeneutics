@@ -21,6 +21,29 @@
     fill: var(--box);
     stroke: var(--box);
   }
+
+  & rect,
+  & [data-part="chip"] {
+    transition: opacity 120ms var(--ease-settle);
+  }
+
+  /* The box the pointer means stands out over the others, which step back. */
+  &[data-hot] rect:not([data-hot]) {
+    opacity: 0.35;
+  }
+
+  &[data-hot] [data-part="chip"]:not([data-hot]) {
+    opacity: 0.45;
+  }
+
+  & rect[data-hot] {
+    stroke-width: calc(var(--box-stroke) + 1px);
+    filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.6));
+  }
+
+  & [data-part="chip"][data-hot] {
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35);
+  }
 }
 
 /* Its height is CHIP_H in Boxes.tsx. */

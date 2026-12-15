@@ -7,8 +7,9 @@ import tagsJson from "../../content/hk.nano-banana-pro/tags.json"
 import viewJson from "../../content/hk.nano-banana-pro/view.json"
 import metricsJson from "../../content/metrics.json"
 import { DEFAULTS } from "../settings/file.ts"
+import { registry } from "../settings/registry.ts"
 import { parseContent } from "./schema.ts"
-import { bboxesOn, bboxStatus, showsLabel } from "./stats.ts"
+import { bboxesOn, bboxStatus, showsLabel, type BboxShow } from "./stats.ts"
 import { round } from "./types.ts"
 
 const content = parseContent({
@@ -22,7 +23,9 @@ const content = parseContent({
 })
 const { statLabels, stats } = content
 const minConf = DEFAULTS["bbox.minConf"]
-const on = (r: number, show = DEFAULTS["bbox.show"]) => bboxesOn(statLabels, stats, round(r), show, minConf)
+// ST2's floor before Leo lowered it, which the counts below were read at.
+const ROW_FLOOR = registry["bbox.minConf"].default
+const on = (r: number, show: BboxShow = "labels") => bboxesOn(statLabels, stats, round(r), show, minConf)
 // The rows of stats.json and tags.json that carry a box at or above the floor, counted straight from the files.
 const inFile = (file: { stats: { S_At: string; S_Box?: unknown; S_Conf?: number }[] }, r: number) =>
   file.stats.filter((e) => e.S_At === `R${String(r).padStart(2, "0")}` && e.S_Box && (e.S_Conf ?? 1) >= minConf).length
@@ -38,10 +41,14 @@ describe("showsLabel", () => {
 })
 
 describe("bboxesOn", () => {
-  it("draws 251 boxes of Leo's labels across the 50 frames at the default floor, at least one on every frame", () => {
-    const counts = Array.from({ length: 50 }, (_, i) => on(i + 1).length)
+  it("draws 251 boxes of Leo's labels across the 50 frames at the row's floor, at least one on every frame", () => {
+    const counts = Array.from({ length: 50 }, (_, i) => bboxesOn(statLabels, stats, round(i + 1), "labels", ROW_FLOOR).length)
     expect(counts.reduce((a, b) => a + b)).toBe(251)
     expect(Math.min(...counts)).toBeGreaterThanOrEqual(1)
+  })
+
+  it("at Leo's floor draws every box of his labels the file holds there, frame by frame", () => {
+    for (let r = 1; r <= 50; r++) expect(on(r)).toHaveLength(inFile(statsJson, r))
   })
 
   it("matches the files frame by frame for labels, tags and both", () => {
@@ -52,6 +59,10 @@ describe("bboxesOn", () => {
     }
   })
 
+  it("by Leo's default, draws his labels and the RAM++ tags together", () => {
+    for (const r of [1, 7, 13, 34, 50]) expect(on(r, DEFAULTS["bbox.show"])).toHaveLength(inFile(statsJson, r) + inFile(tagsJson, r))
+  })
+
   it("keeps only boxes at or above the floor", () => {
     expect(bboxesOn(statLabels, stats, round(7), "labels", 0.25).length).toBeGreaterThanOrEqual(on(7).length)
     expect(bboxesOn(statLabels, stats, round(7), "labels", 1).length).toBe(0)
@@ -60,8 +71,9 @@ describe("bboxesOn", () => {
 
 describe("bboxStatus", () => {
   it("names the frame and counts each label, in the labels' order", () => {
-    expect(bboxStatus(on(7), round(7))).toBe("7 boxes on frame 7: 4 Neon 招牌, 1 Chinese characters, 2 Food delivery worker.")
-    expect(bboxStatus(on(13), round(13))).toBe("4 boxes on frame 13: 2 Neon 招牌, 2 Food delivery worker.")
+    const at = (r: number) => bboxesOn(statLabels, stats, round(r), "labels", ROW_FLOOR)
+    expect(bboxStatus(at(7), round(7))).toBe("7 boxes on frame 7: 4 Neon 招牌, 1 Chinese characters, 2 Food delivery worker.")
+    expect(bboxStatus(at(13), round(13))).toBe("4 boxes on frame 13: 2 Neon 招牌, 2 Food delivery worker.")
   })
 
   it("says when a frame has none", () => {
