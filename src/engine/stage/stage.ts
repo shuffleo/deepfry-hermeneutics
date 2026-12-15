@@ -1,7 +1,7 @@
 import type { Device } from "@/app/arrangement"
 import { axisOf } from "@/model/anchor"
 import { cubicBezier, type Ease } from "@/model/ease"
-import type { Point } from "@/model/geometry"
+import { FIT, type Point, type View2D } from "@/model/geometry"
 import { anchorAt, startOf, type Timeline } from "@/model/timeline"
 import { round, type Ms, type Round, type ViewManifest } from "@/model/types"
 import type { Settings } from "@/settings/registry"
@@ -17,6 +17,7 @@ import { createSpeed, shownAt } from "../speed"
 import { backingSize, stageTier, tierAfterResize, type StageTier } from "../tier"
 import { createZoomTier, needsZoom } from "../zoomTier"
 import { createBasePass, mainLayer, type Layer, type Pass } from "./base"
+import { decodeOffThread, fetchChunks } from "./decodeOffThread"
 import { createHoverField, createHoverPass, type HoverConfig } from "./hover"
 import { createLensPass, type LensStyle, type LensView } from "./loupe"
 
@@ -31,8 +32,9 @@ export type StageDeps = {
   invalidate(): void
 }
 
-// What the app draws over the picture: the loupe's lens, and the fine pointer for the hover cue, both in frame units.
-export type StageInput = { lens: LensView | null; pointer: Point | null }
+// What the app draws over the picture: the loupe's lens, and the fine pointer for the hover cue, both in frame units;
+// and the touch zoom the picture and both of them are drawn through, with whether fingers hold it.
+export type StageInput = { lens: LensView | null; pointer: Point | null; view: View2D; touching: boolean }
 
 export type MountedStage = {
   input(next: StageInput): void
@@ -118,19 +120,22 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
   const zoomTier = createZoomTier({
     manifest,
     keep: device() === "desktop" ? 2 : 1,
-    fetch: fetchBlob,
-    decode: (blob) => createImageBitmap(blob),
+    fetch: fetchChunks,
+    decode: decodeOffThread,
     onChange: changed,
   })
   const lensPass = createLensPass(base, canvas)
   const hoverPass = createHoverPass(base)
   const field = createHoverField()
   const reduced = matchMedia(REDUCED_MOTION)
-  let input: StageInput = { lens: null, pointer: null }
+  let input: StageInput = { lens: null, pointer: null, view: FIT, touching: false }
   let overlaysDirty = false
   let hoverAt = 0
   let lensInfo: OverlayInfo["lens"] = null
   let hoverDrawn = false
+  let planeInfo: OverlayInfo["view"] = { ...FIT, source: "stage", zoomAt: null }
+  let planeZoom: ImageBitmap | null = null
+  let zoomWaiting = false
 
   const layerOf = (p: Picture<ImageBitmap>): Layer => ({ source: p.bitmap, width: p.bitmap.width, height: p.bitmap.height })
   const pick = (r: Round, standIn: boolean) => (standIn && media.thumb(r)) || media.still(r)
@@ -206,24 +211,39 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
     crosshair: s["loupe.crosshair"],
   })
 
-  // LP8: on a settled frame the lens samples the zoom tier once it is worth loading (MD8) and has arrived; until then,
-  // and while the picture moves, the stage's own picture. The round is the one on screen, which a skim moves off the
-  // playhead.
-  const zoomFor = (frame: Frame, lens: LensView, settled: boolean): ImageBitmap | null => {
+  // LP8, MD5: on a settled frame the lens and the touch zoom sample the zoom tier once `magnified` needs it (MD8) and
+  // it has arrived; until then, and while the picture moves, the stage's own picture. The round is the one on screen,
+  // which a skim moves off the playhead.
+  const zoomFor = (frame: Frame, magnified: number, settled: boolean): ImageBitmap | null => {
     if (!settled || frame.source !== "still") return null
     const r = frame.layers.at(-1)!.round
     const nativeWidth = manifest.frames[r - 1]?.F_NatW ?? 0
-    if (!needsZoom({ backingWidth: canvas.width, zoom: lens.zoom, stageWidth: mainLayer(frame.pass).width, nativeWidth })) return null
+    if (!needsZoom({ backingWidth: canvas.width, zoom: magnified, stageWidth: mainLayer(frame.pass).width, nativeWidth })) return null
     zoomTier.want(r)
-    return zoomTier.picture(r)
+    const picture = zoomTier.picture(r)
+    if (!picture) zoomWaiting = true
+    return picture
+  }
+
+  // ZM1: the plane is drawn through the touch zoom, from the zoom tier once its scale needs one. Its first draw uploads
+  // the whole native-size picture, which can take a slow phone several frames, so it comes on screen only while no
+  // finger is down and then stays through the gestures after.
+  const plane = (frame: Frame, settled: boolean, now: number): Pass => {
+    const view = input.view
+    const wanted = view.scale > 1 ? zoomFor(frame, view.scale, settled) : null
+    const zoom = wanted && (!input.touching || wanted === planeZoom) ? wanted : null
+    planeZoom = zoom
+    planeInfo = { ...view, source: zoom ? "zoom" : "stage", zoomAt: zoom ? (planeInfo.zoomAt ?? now) : null }
+    base.setView(view)
+    return zoom ? { layers: [{ layer: { source: zoom, width: zoom.width, height: zoom.height }, weight: 1 }] } : frame.pass
   }
 
   const drawOverlays = (frame: Frame, settled: boolean, now: number) => {
     overlaysDirty = false
     const s = settings.get()
     const lens = lensShows(input.lens) ? input.lens : null
-    const zoom = lens ? zoomFor(frame, lens, settled) : null
-    lensPass.update(lens, lensStyle(s), zoom, { width: canvas.width, height: canvas.height }, canvas.clientWidth)
+    const zoom = lens ? zoomFor(frame, lens.zoom * input.view.scale, settled) : null
+    lensPass.update(lens, lensStyle(s), zoom, { width: canvas.width, height: canvas.height }, canvas.clientWidth, input.view)
     if (!lens) lensInfo = null
     else {
       const settledAt = settled ? (lensInfo?.settledAt ?? now) : null
@@ -240,14 +260,22 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
     hoverPass.update(hoverDrawn ? field : null, s["hover.aberration"])
   }
 
+  // The picture under its overlays. MD5: while the frame on screen waits for its zoom tier, the preload of the other
+  // frames stands aside for it.
+  const paint = (frame: Frame, settled: boolean, now: number) => {
+    zoomWaiting = false
+    drawOverlays(frame, settled, now)
+    base.draw(plane(frame, settled, now))
+    media.standAside(zoomWaiting)
+  }
+
   const present = (frame: Frame, requested: Ms, now: number, settled: boolean) => {
     const width = mainLayer(frame.pass).width
     if (frame.source !== "thumb" && width !== sourceWidth) {
       sourceWidth = width
       resize()
     }
-    drawOverlays(frame, settled, now)
-    base.draw(frame.pass)
+    paint(frame, settled, now)
     if (!shown) canvas.style.visibility = ""
     shown = frame
     presented.push({ requested, shown: frame.shown, source: frame.source, layers: frame.layers, ts: now })
@@ -328,11 +356,8 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
       const fading = !done(fade, now)
       // A fade that has just run out still draws once more, as the still it ends on.
       if (snap === drawn && !dirty && fade.tag === "still" && !(thumbed && !standIn)) {
-        // Only the overlays moved: draw the same picture under them, without counting a new frame.
-        if (shown && (overlaysDirty || field.energy() > 0)) {
-          drawOverlays(shown, settled, now)
-          base.draw(shown.pass)
-        }
+        // Only the overlays or the touch zoom moved: draw the same picture under them, without counting a new frame.
+        if (shown && (overlaysDirty || field.energy() > 0)) paint(shown, settled, now)
         return
       }
       drawn = snap
@@ -370,7 +395,7 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
         backing: { width: canvas.width, height: canvas.height },
       },
     capture: (rows) => (shown && !lost ? base.capture(shown.pass, rows) : null),
-    overlays: () => ({ lens: lensInfo, hover: { on: hoverOn(), energy: field.energy(), drawn: hoverDrawn } }),
+    overlays: () => ({ lens: lensInfo, hover: { on: hoverOn(), energy: field.energy(), drawn: hoverDrawn }, view: planeInfo }),
     reset() {
       presented = []
       Object.assign(counts, { underruns: 0, blank: 0, droppedFrom: meter.dropped() })

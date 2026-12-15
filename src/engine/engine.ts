@@ -1,3 +1,4 @@
+import { FIT } from "@/model/geometry"
 import { isRunning, player, positionOf, retime, type PlayerContext, type PlayerEvent, type PlayerState } from "@/model/player"
 import { skim, type Skim, type SkimEvent } from "@/model/skim"
 import { buildTimeline } from "@/model/timeline"
@@ -55,7 +56,7 @@ export function createPlayer(
   const transports = new Set<(e: TransportEvent) => void>()
   let cancelFrame: (() => void) | null = null
   let stage: MountedStage | null = null
-  let overlay: StageInput = { lens: null, pointer: null }
+  let overlay: StageInput = { lens: null, pointer: null, view: FIT, touching: false }
 
   const moving = () => state.tag === "playing" || state.tag === "settling" || state.tag === "shuttling"
   const schedule = () => {
@@ -193,8 +194,8 @@ export function createPlayer(
   return api
 }
 
-// What the app draws over the stage: the loupe's lens and the pointer for the hover cue. A player from elsewhere, like
-// a test's, draws nothing and ignores it.
+// What the app draws over the stage: the loupe's lens, the pointer for the hover cue and the touch zoom. A player from
+// elsewhere, like a test's, draws nothing and ignores it.
 export function stageInput(p: Player, patch: Partial<StageInput>): void {
   inputOf.get(p)?.(patch)
 }

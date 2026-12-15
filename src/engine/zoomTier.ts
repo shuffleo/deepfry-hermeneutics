@@ -2,12 +2,12 @@ import { mediaUrl } from "@/model/media"
 import type { Round, ViewManifest } from "@/model/types"
 import type { Bitmap } from "./media"
 
-type Options<B extends Bitmap> = {
+type Options<B extends Bitmap, F> = {
   manifest: ViewManifest
   // MD8: one zoom frame stays decoded on phones and tablets, two on desktops.
   keep: number
-  fetch(url: string, signal: AbortSignal): Promise<Blob>
-  decode(blob: Blob): Promise<B>
+  fetch(url: string, signal: AbortSignal): Promise<F>
+  decode(file: F): Promise<B>
   onChange?(): void
 }
 
@@ -24,7 +24,7 @@ export function needsZoom(o: { backingWidth: number; zoom: number; stageWidth: n
   return o.nativeWidth > o.stageWidth && o.backingWidth * o.zoom > o.stageWidth
 }
 
-export function createZoomTier<B extends Bitmap>(o: Options<B>): ZoomTier<B> {
+export function createZoomTier<B extends Bitmap, F = Blob>(o: Options<B, F>): ZoomTier<B> {
   const abort = new AbortController()
   const decoded = new Map<Round, B>()
   const loading = new Set<Round>()
@@ -47,7 +47,7 @@ export function createZoomTier<B extends Bitmap>(o: Options<B>): ZoomTier<B> {
     if (!src) return
     loading.add(r)
     o.fetch(mediaUrl(src), abort.signal)
-      .then((blob) => o.decode(blob))
+      .then((file) => o.decode(file))
       .then(
         (bitmap) => {
           loading.delete(r)

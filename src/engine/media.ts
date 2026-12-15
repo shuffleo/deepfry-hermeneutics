@@ -25,6 +25,9 @@ export type MediaStore<B extends Bitmap = Bitmap> = {
   still(round: Round): Picture<B> | null
   // Its thumb alone, which stands in while a scrub crosses frames faster than stills can follow (TL15).
   thumb(round: Round): Picture<B> | null
+  // MD5: while the zoom tier loads for the frame on screen, the preload stands aside for it: the stage stills in
+  // flight are called off and wait at the front of the queue, and nothing new starts until it ends.
+  standAside(on: boolean): void
   decodedBytes(): number
   dispose(): void
 }
@@ -36,14 +39,14 @@ const FAILURE_REPORT_MS = 1000
 export function createMediaStore<B extends Bitmap>(o: Options<B>): MediaStore<B> {
   const { manifest } = o
   const queue = createPrefetchQueue(prefetchPlan(manifest, { tier: o.tier }))
-  const abort = new AbortController()
+  const flights = new Map<Need, AbortController>()
   const stageBlobs = new Map<Round, Blob>()
   const thumbs = new Map<Round, B>()
   const stage = new Map<Round, B>()
   const decoding = new Set<Round>()
   let window = new Set<Round>()
-  let active = 0
   let started = false
+  let aside = false
   let disposed = false
 
   const changed = () => o.onChange?.()
@@ -92,19 +95,22 @@ export function createMediaStore<B extends Bitmap>(o: Options<B>): MediaStore<B>
   }
 
   const pump = () => {
-    while (started && !disposed && active < (o.concurrency ?? 4)) {
+    while (started && !disposed && !aside && flights.size < (o.concurrency ?? 4)) {
       const need = queue.next()
       if (!need) return
-      active++
-      o.fetch(need.url, abort.signal)
+      const flight = new AbortController()
+      flights.set(need, flight)
+      o.fetch(need.url, flight.signal)
         .then(
           (blob) => {
             if (!disposed) take(need, blob)
           },
-          (e: unknown) => report(`media: ${need.url} did not load`, e),
+          (e: unknown) => {
+            if (!flight.signal.aborted) report(`media: ${need.url} did not load`, e)
+          },
         )
         .finally(() => {
-          active--
+          if (flights.get(need) === flight) flights.delete(need)
           pump()
         })
     }
@@ -139,6 +145,17 @@ export function createMediaStore<B extends Bitmap>(o: Options<B>): MediaStore<B>
       return thumbOf(round)
     },
     thumb: thumbOf,
+    standAside(on) {
+      if (on === aside) return
+      aside = on
+      if (!on) return pump()
+      const off = [...flights].filter(([need]) => need.kind === "stage")
+      for (const [need, flight] of off) {
+        flights.delete(need)
+        flight.abort()
+      }
+      queue.retry(off.map(([need]) => need))
+    },
     decodedBytes() {
       let bytes = 0
       for (const b of thumbs.values()) bytes += b.width * b.height * 4
@@ -147,7 +164,7 @@ export function createMediaStore<B extends Bitmap>(o: Options<B>): MediaStore<B>
     },
     dispose() {
       disposed = true
-      abort.abort()
+      for (const flight of flights.values()) flight.abort()
       for (const b of thumbs.values()) b.close()
       for (const b of stage.values()) b.close()
       thumbs.clear()

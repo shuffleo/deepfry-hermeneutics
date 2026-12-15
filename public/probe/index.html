@@ -42,7 +42,8 @@
       button:disabled {
         opacity: 0.4;
       }
-      #copy {
+      #copy,
+      .quiet {
         background: transparent;
         color: inherit;
       }
@@ -82,21 +83,83 @@
       #progress:empty {
         display: none;
       }
+      #zoom-area,
+      #zoom-box {
+        position: fixed;
+        z-index: 2;
+        pointer-events: none;
+        box-sizing: border-box;
+      }
+      #zoom-area {
+        outline: 2px dashed rgb(255 214 10 / 0.9);
+        outline-offset: -2px;
+      }
+      #zoom-box {
+        border: 3px solid #ffd60a;
+        border-radius: 14px;
+        box-shadow: 0 0 0 2px rgb(0 0 0 / 0.6), inset 0 0 0 2px rgb(0 0 0 / 0.6);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      #zoom-hint {
+        position: fixed;
+        z-index: 2;
+        left: 50%;
+        bottom: max(12px, env(safe-area-inset-bottom));
+        transform: translateX(-50%);
+        max-width: calc(100% - 32px);
+        padding: 6px 14px;
+        border-radius: 999px;
+        background: rgb(0 0 0 / 0.8);
+        color: #fff;
+        font-size: 13px;
+        text-align: center;
+        pointer-events: none;
+      }
+      #zoom-hint.top {
+        top: max(12px, env(safe-area-inset-top));
+        bottom: auto;
+      }
+      #zoom-hint:empty {
+        display: none;
+      }
     </style>
   </head>
   <body>
-    <h1>Playback probe</h1>
-    <p>
-      Tap Run and keep this page in front with the screen on until the JSON appears, about three minutes. Turn the device to
-      the other orientation once, before or after the run, so both viewports are recorded. Then tap Copy JSON and send it.
-    </p>
-    <div class="row">
-      <button id="run" type="button">Run</button>
-      <button id="copy" type="button" disabled>Copy JSON</button>
-      <span id="status" role="status"></span>
-    </div>
-    <pre id="out"></pre>
+    <section id="playback">
+      <h1>Playback probe</h1>
+      <p>
+        Tap Run and keep this page in front with the screen on until the JSON appears, about three minutes. Turn the device
+        to the other orientation once, before or after the run, so both viewports are recorded. Then tap Copy JSON and send
+        it.
+      </p>
+      <div class="row">
+        <button id="run" type="button">Run</button>
+        <button id="copy" type="button" disabled>Copy JSON</button>
+        <span id="status" role="status"></span>
+      </div>
+      <pre id="out"></pre>
+    </section>
+    <section id="zoom" hidden>
+      <h1>Zoom probe</h1>
+      <p>
+        Tap Start. The editor opens with a box over one part of it at a time. Pinch inside the box, then double tap inside
+        it, and the box moves on by itself. If the page zooms, pinch it back out to go on. When the JSON appears, tap Copy
+        JSON and send it. On the iPad, run it once upright and once sideways.
+      </p>
+      <div class="row">
+        <button id="zoom-start" type="button">Start</button>
+        <button id="zoom-copy" class="quiet" type="button" disabled>Copy JSON</button>
+        <span id="zoom-status" role="status"></span>
+      </div>
+      <pre id="zoom-out"></pre>
+    </section>
+    <div id="zoom-area" hidden></div>
+    <div id="zoom-box" hidden></div>
+    <div id="zoom-hint" aria-live="polite"></div>
     <div id="progress" aria-live="off"></div>
     <script type="module" src="./probe.js"></script>
+    <script type="module" src="./zoom.js"></script>
   </body>
 </html>

@@ -51,7 +51,7 @@ const result = {
 }
 sessionStorage.removeItem(RUNNING)
 
-function osVersion(ua) {
+export function osVersion(ua) {
   const ios = /(?:iPhone|CPU) OS (\d+)_(\d+)(?:_(\d+))?/.exec(ua)
   if (ios) return `iOS ${ios.slice(1).filter(Boolean).join(".")}`
   const safari = /Version\/([\d.]+)/.exec(ua)?.[1]

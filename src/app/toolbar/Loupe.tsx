@@ -1,15 +1,13 @@
 import { Toggle } from "@ui-sdk/react/toggle"
 import { Tooltip, TooltipContent, TooltipShortcut, TooltipTrigger } from "@ui-sdk/react/tooltip"
-import { useEditor } from "../context"
 import { useLoupeController, useLoupeState } from "../loupe"
 import type { ToolbarPart } from "./parts"
 
-// LP1: fine pointers only. Pressed while the loupe shows, the user's or a finding's; L is bound in keys/loupe.ts.
+// LP1, ZM10: on desktops it shows the loupe that clicks and drags move; on phones and tablets, the fixed touch loupe
+// (stage/TouchLoupe.tsx). Pressed while the loupe shows, the user's or a finding's; L is bound in keys/loupe.ts.
 function LoupeKey() {
-  const { arrangement } = useEditor()
   const controller = useLoupeController()
   const shown = useLoupeState(controller, (s) => s.tag === "shown")
-  if (arrangement.pointer !== "fine") return null
   return (
     <Tooltip shortcut="l">
       <TooltipTrigger

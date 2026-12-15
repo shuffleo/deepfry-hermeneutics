@@ -106,6 +106,43 @@ describe("the media store", () => {
     expect(store.decodedBytes()).toBe(0)
   })
 
+  // MD5: the zoom tier for the frame on screen goes before the preload of every other frame.
+  it("stands aside for the zoom tier: calls off the stills in flight, starts nothing new, then fetches those first", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {})
+    const started: string[] = []
+    const signals = new Map<string, AbortSignal>()
+    const finish = new Map<string, () => void>()
+    const fetch = (url: string, signal: AbortSignal) =>
+      new Promise<Blob>((resolve, reject) => {
+        started.push(url)
+        signals.set(url, signal)
+        signal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")))
+        finish.set(url, () => resolve(new Blob([url])))
+      })
+    const decode = async (): Promise<Bitmap> => ({ width: 1, height: 1, close() {} })
+    const store = createMediaStore({ manifest: hkManifest, tier: "mid", fetch, decode, concurrency: 2 })
+    const mid = (r: number) => `/media/${hkManifest.frames[r - 1]!.F_Src.mid}`
+    const thumb = (r: number) => `/media/${hkManifest.frames[r - 1]!.F_Src.thumb}`
+    store.start()
+    for (let r = 1; r <= 50; r++) {
+      finish.get(thumb(r))!()
+      await settle()
+    }
+    expect(started.slice(-2)).toEqual([mid(1), mid(2)])
+
+    store.standAside(true)
+    expect(signals.get(mid(1))!.aborted && signals.get(mid(2))!.aborted).toBe(true)
+    await settle()
+    expect(started.length, "nothing new while it stands aside").toBe(52)
+
+    store.standAside(false)
+    await settle()
+    expect(started.slice(52)).toEqual([mid(1), mid(2)])
+    expect(error, "a still called off is not a failure").not.toHaveBeenCalled()
+    store.dispose()
+    vi.restoreAllMocks()
+  })
+
   describe("a fetch that fails", () => {
     const failing = () => {
       const error = vi.spyOn(console, "error").mockImplementation(() => {})

@@ -112,7 +112,7 @@ function Magnifier({ controller, draggable }: { controller: LoupeController; dra
   useLayoutEffect(() => {
     const place = () => {
       const p = controller.presented()
-      if (p && spot.current && ring.current) placeLoupe(spot.current, ring.current, p, r)
+      if (p && spot.current && ring.current) placeLoupe(spot.current, ring.current, p, r, controller.view())
     }
     place()
     return controller.onFrame(place)

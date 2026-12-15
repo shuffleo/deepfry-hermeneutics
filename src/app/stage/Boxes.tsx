@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react"
 import { pickBox, type BoxTarget } from "@/model/boxPick"
-import { FIT, frameToStage, type Point, type Rect } from "@/model/geometry"
+import { frameToStage, type Point, type Rect, type View2D } from "@/model/geometry"
 import { bboxesOn, bboxStatus } from "@/model/stats"
 import { round, type Box } from "@/model/types"
 import { useSetting } from "@/settings/store"
@@ -8,7 +8,8 @@ import { useEditor } from "../context"
 import { LabelName } from "../LabelName"
 import { useBoxedRound } from "../analyzer/playhead"
 import { useBbox } from "../bbox"
-import { useLoupeController } from "../loupe"
+import { lensAt, useLoupeController } from "../loupe"
+import { stageViewOf, useStageView } from "../StageGestures"
 import type { Overlay } from "./overlays"
 import "./boxes.css"
 
@@ -40,7 +41,11 @@ function useFrameRect(layer: RefObject<HTMLDivElement | null>) {
     const measure = () => {
       const s = el.getBoundingClientRect()
       const c = canvas.getBoundingClientRect()
-      setFrame({ x: c.left - s.left, y: c.top - s.top, w: c.width, h: c.height })
+      // The stage takes its new size at once and glides there on a transform (L9), which scales the layer and the
+      // canvas alike while the resize is observed; dividing it out keeps the frame in the layer's own pixels.
+      const laid = parseFloat(getComputedStyle(el).width)
+      const k = s.width > 0 && laid > 0 ? s.width / laid : 1
+      setFrame({ x: (c.left - s.left) / k, y: (c.top - s.top) / k, w: c.width / k, h: c.height / k })
     }
     measure()
     const ro = new ResizeObserver(measure)
@@ -51,9 +56,9 @@ function useFrameRect(layer: RefObject<HTMLDivElement | null>) {
   return frame
 }
 
-const toStage = (b: Box, frame: Rect) => {
-  const a = frameToStage({ x: b.x, y: b.y }, frame, FIT)
-  const z = frameToStage({ x: b.x + b.w, y: b.y + b.h }, frame, FIT)
+const toStage = (b: Box, frame: Rect, view: View2D) => {
+  const a = frameToStage({ x: b.x, y: b.y }, frame, view)
+  const z = frameToStage({ x: b.x + b.w, y: b.y + b.h }, frame, view)
   return { x: a.x, y: a.y, w: z.x - a.x, h: z.y - a.y }
 }
 
@@ -161,9 +166,10 @@ function useChipsApart(layer: RefObject<HTMLDivElement | null>, rects: readonly 
 }
 
 // The lens is drawn on the stage's canvas, under this layer, so the layer leaves a hole where the lens and its rim
-// stand, every frame the loupe moves, and the loupe reads as lying over the boxes and their chips.
+// stand, every frame the loupe or the touch zoom moves, and the loupe reads as lying over the boxes and their chips.
 // It returns whether a point in the layer's pixels falls in that hole, where no box can be pointed at.
 function useLensHole(layer: RefObject<HTMLDivElement | null>) {
+  const { player } = useEditor()
   const controller = useLoupeController()
   const rimPx = useSetting("loupe.rimPx")
   const lens = useCallback(() => {
@@ -171,7 +177,8 @@ function useLensHole(layer: RefObject<HTMLDivElement | null>) {
     const p = controller.presented()
     if (!el || !p || p.scale <= 0 || p.opacity <= 0) return null
     const { clientWidth: w, clientHeight: h } = el
-    return { x: p.x * w, y: p.y * h, r: (p.r * w + rimPx) * p.scale + 1 }
+    const at = lensAt(p, controller.view())
+    return { x: at.x * w, y: at.y * h, r: (p.r * w + rimPx) * p.scale + 1 }
   }, [layer, controller, rimPx])
   useLayoutEffect(() => {
     const el = layer.current
@@ -185,8 +192,11 @@ function useLensHole(layer: RefObject<HTMLDivElement | null>) {
       }
     }
     cut()
-    return controller.onFrame(cut)
-  }, [layer, controller, lens])
+    const offs = [controller.onFrame(cut), stageViewOf(player).subscribe(cut)]
+    return () => {
+      for (const off of offs) off()
+    }
+  }, [layer, controller, lens, player])
   return useCallback(
     (at: Point) => {
       const c = lens()
@@ -212,12 +222,14 @@ function Boxes() {
   const onFrame = useBoxedRound()
   const layer = useRef<HTMLDivElement>(null)
   const frame = useFrameRect(layer)
+  // ZM1: the boxes stay on their spots while the media zooms.
+  const view = useStageView()
   const inLens = useLensHole(layer)
 
   const listed = on && onFrame > 0 ? bboxesOn(manifest.statLabels, manifest.stats, round(onFrame), show, minConf, manifest.run.D_BoxThr) : []
   const status = on && onFrame > 0 ? bboxStatus(listed, round(onFrame)) : ""
   const drawn = listed.toSorted((a, b) => b.box.w * b.box.h - a.box.w * a.box.h)
-  const rects = drawn.map(({ box }) => toStage(box, frame))
+  const rects = drawn.map(({ box }) => toStage(box, frame, view))
   const targets = useRef(rects)
   targets.current = rects
   const hot = useHotBox(layer, `${on}|${onFrame}|${show}|${minConf}|${chips}`, targets, inLens)
@@ -254,6 +266,8 @@ function Boxes() {
             order.map((i) => {
               const { label } = drawn[i]!
               const b = rects[i]!
+              // A box the zoom has panned off the stage takes its chip with it.
+              if (b.x + b.w < frame.x || b.x > frame.x + frame.w || b.y + b.h < frame.y || b.y > frame.y + frame.h) return null
               return (
                 <span
                   key={i}

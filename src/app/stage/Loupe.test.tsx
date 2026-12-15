@@ -239,6 +239,20 @@ describe("the loupe and the inspected note", () => {
     expect(loupe.state()).toMatchObject({ tag: "hidden" })
   })
 
+  it("on a touch screen a tap on the note's loupe ends the inspection too, though the stage holds the finger (ZM10)", () => {
+    pointer(false)
+    const { inspector, loupe } = parked()
+    act(() => inspector.tapNote(n003))
+    expect(magnifier()).toHaveAccessibleName("Magnifier at 50% across, 35% down, 2.5 times")
+    const finger = { pointerId: 1, button: 0, isPrimary: true, pointerType: "touch", clientX: 100, clientY: 100 }
+    fireEvent.pointerDown(magnifier()!, finger)
+    fireEvent.pointerUp(document.querySelector('[data-region="stage"]')!, finger)
+    motion()
+    expect(magnifier()).toBeNull()
+    expect(inspector.state()).toEqual({ tag: "none" })
+    expect(loupe.state()).toMatchObject({ tag: "hidden" })
+  })
+
   it("with loupe.persist off, play takes the user's loupe even while a note has it on loan", () => {
     settingsStore().set("loupe.persist", false)
     const { inspector, play } = parked()
@@ -251,17 +265,55 @@ describe("the loupe and the inspected note", () => {
   })
 })
 
+// ZM10: the LOUPE toggle on phones and tablets shows a fixed loupe at the centre of the image.
 describe("the loupe on a touch screen", () => {
   beforeEach(() => pointer(false))
-  afterEach(() => vi.restoreAllMocks())
+  afterEach(() => {
+    motion()
+    vi.restoreAllMocks()
+  })
 
-  it("has no key, but still shows a note's loupe, and a tap on it dismisses it", () => {
+  const stage = () => document.querySelector('[data-region="stage"]')!
+  const touch = (type: "pointerDown" | "pointerUp", pointerId: number, clientX: number) =>
+    fireEvent[type](stage(), { pointerId, pointerType: "touch", clientX, clientY: 0, isPrimary: pointerId === 1 })
+
+  it("toggles from the loupe key at the image's centre, and does not drag", () => {
+    setup()
+    fireEvent.click(key())
+    expect(key()).toHaveAttribute("aria-pressed", "true")
+    expect(magnifier()).toHaveAccessibleName("Magnifier at 50% across, 50% down, 2.5 times")
+    expect(magnifier()).not.toHaveAttribute("data-draggable")
+    fireEvent.click(key())
+    expect(magnifier()).toBeNull()
+  })
+
+  it("goes when a pinch starts on the stage, and the key turns off", () => {
+    setup()
+    fireEvent.click(key())
+    touch("pointerDown", 1, 10)
+    touch("pointerDown", 2, 30)
+    expect(key()).toHaveAttribute("aria-pressed", "false")
+    touch("pointerUp", 1, 10)
+    touch("pointerUp", 2, 30)
+  })
+
+  it("still shows a note's loupe, which a pinch dismisses too", () => {
     const { loupe } = setup()
-    expect(screen.queryByRole("button", { name: "Loupe" })).toBeNull()
     act(() => loupe.note("n003", { x: 0.5, y: 0.35, r: 0.16, zoom: 2.5 }))
     expect(magnifier()).toHaveAccessibleName("Magnifier at 50% across, 35% down, 2.5 times")
+    touch("pointerDown", 1, 10)
+    touch("pointerDown", 2, 30)
+    expect(loupe.state().tag).toBe("hidden")
+    touch("pointerUp", 1, 10)
+    touch("pointerUp", 2, 30)
+  })
+
+  it("goes at a tap on it, and the key turns off (LP14)", () => {
+    setup()
+    fireEvent.click(key())
     press(magnifier()!, 0, "touch")
     motion()
-    expect(magnifier(), "a tap on it dismisses it (LP14)").toBeNull()
+    expect(magnifier()).toBeNull()
+    expect(key()).toHaveAttribute("aria-pressed", "false")
   })
 })

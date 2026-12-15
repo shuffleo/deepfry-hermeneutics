@@ -12,7 +12,11 @@ import {
   ShaderMaterial,
   Texture,
 } from "three"
+import { frameToStage, type View2D } from "@/model/geometry"
 import { BASE_COLOR, PLANE_VERTEX, type BasePass } from "./base"
+
+// The stage as a unit square, for the lens's centre in the plane's own coordinates.
+const UNIT = { x: 0, y: 0, w: 1, h: 1 }
 
 // What the app asks the stage to draw: where the lens stands in frame units, how far its scale-in has run, and its
 // look from the Loupe group.
@@ -29,8 +33,16 @@ export type LensView = {
 export type LensStyle = { rimPx: number; rimColor: string; shadow: number; highlight: number; crosshair: boolean }
 
 export type LensPass = {
-  // Draws the lens over the stage, sampling `zoom` inside it when given and the stage's own picture otherwise.
-  update(view: LensView | null, style: LensStyle, zoom: ImageBitmap | null, backing: { width: number; height: number }, cssWidth: number): void
+  // Draws the lens over the stage, sampling `zoom` inside it when given and the stage's own picture otherwise. The lens
+  // stands on its frame point wherever the touch zoom `stage` has moved it, at its own size on the stage.
+  update(
+    view: LensView | null,
+    style: LensStyle,
+    zoom: ImageBitmap | null,
+    backing: { width: number; height: number },
+    cssWidth: number,
+    stage: View2D,
+  ): void
   dispose(): void
 }
 
@@ -54,7 +66,9 @@ uniform float uOpacity;
 varying vec2 vUv;
 
 vec3 glass(vec2 uv) {
-  return uZoomOn > 0.5 ? texture2D(uZoom, uv).rgb : baseColor(uv).rgb;
+  if (uZoomOn < 0.5) return baseColor(uv).rgb;
+  vec2 f = frameUv(uv);
+  return inFrame(f) ? texture2D(uZoom, f).rgb : vec3(0.0);
 }
 
 void main() {
@@ -144,13 +158,14 @@ export function createLensPass(base: BasePass, canvas: HTMLCanvasElement): LensP
   canvas.addEventListener("webglcontextlost", forget)
 
   return {
-    update(view, style, zoom, backing, cssWidth) {
+    update(view, style, zoom, backing, cssWidth, stage) {
       mesh.visible = !!view && view.scale > 0 && view.opacity > 0
       if (!view || !mesh.visible) return
       const px = backing.width / Math.max(1, cssWidth)
+      const centre = frameToStage(view, UNIT, stage)
       u.uZoom.value = zoom ? textureOf(zoom) : null
       u.uZoomOn.value = zoom ? 1 : 0
-      u.uCenter.value = [view.x, view.y]
+      u.uCenter.value = [centre.x, centre.y]
       u.uRes.value = [backing.width, backing.height]
       u.uRadius.value = view.r * backing.width * view.scale
       u.uMag.value = view.zoom
