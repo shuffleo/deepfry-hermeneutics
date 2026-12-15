@@ -1,11 +1,13 @@
 # Analysis
 
-Two offline scripts write the analyzer's data, and the site reads only what they commit.
+Two offline scripts write the analyzer's data, and the site reads only what is committed. The boxes reach it only
+after a review.
 
 | Script | Writes | Environment |
 |---|---|---|
 | `measure.py` | `content/<view>/measures.json`: twelve per-frame metrics | `analysis/.venv` |
-| `ground/run.py` | `content/<view>/tags.json` and the `gdino` events of `stats.json`: RAM++ tags and Grounding DINO boxes ([ground/README.md](ground/README.md)) | `analysis/ground/.venv` |
+| `ground/run.py` | `content/<view>/proposals/tags.json` and `proposals/stats.json`: RAM++ tags and Grounding DINO's proposed boxes ([ground/README.md](ground/README.md)) | `analysis/ground/.venv` |
+| `ground/review.py` | `content/<view>/review.json` from two review passes, then the site's `tags.json` and `stats.json`: the tags and the boxes the review kept ("Reviewing the boxes" in [ground/README.md](ground/README.md)) | `analysis/ground/.venv` |
 
 `content/metrics.json`, written by hand, gives every metric its readout label, tab, order, unit, decimals, chart color
 and hover-card text from Leo's Figma annotations, plus the narrative's name in `G_Alias`.
@@ -13,16 +15,18 @@ and hover-card text from Leo's Figma annotations, plus the narrative's name in `
 ```sh
 pnpm analysis:setup                                        # needs uv; builds both git-ignored venvs on Python 3.12
 pnpm analysis:measure                                      # measure.py on hk.nano-banana-pro
-pnpm analysis:ground                                       # ground/run.py on hk.nano-banana-pro
+pnpm analysis:ground                                       # ground/run.py on hk.nano-banana-pro: proposals only
 pnpm analysis                                              # both, then pnpm media:stills and pnpm media:verify
+analysis/ground/.venv/bin/python analysis/ground/review.py check   # the site's boxes are what review.json says
 analysis/.venv/bin/python analysis/measure.py --check-narrative
 analysis/.venv/bin/python -m pytest analysis/tests         # the metrics; the ground tests skip here
 analysis/ground/.venv/bin/python -m pytest analysis/tests  # the models; the metric tests skip here
 ```
 
-The manifest build checks what the scripts committed: every `E_Hash` in `tags.json` must be the sha256 of the master
-the build reads, so a still that changes after the analysis ran fails the build until `pnpm analysis` reruns, and the
-run block's model pins must equal `ground/models.lock.json`. `/dev/analysis/` shows one frame at a time with its
+The manifest build checks what is committed: every `E_Hash` in `tags.json` must be the sha256 of the master the build
+reads, so a still that changes after the analysis ran fails the build until `pnpm analysis` reruns and its proposals
+are reviewed, and the run block's model pins must equal `ground/models.lock.json`. A rerun's proposals void the
+committed review, so Vitest fails until the review is done again. `/dev/analysis/` shows one frame at a time with its
 boxes, every metric's raw value and curve, its tags and the run.
 
 RAM++ pins transformers 4.55.4 and numpy 1, and the metrics use numpy 2, so the two scripts run in separate
