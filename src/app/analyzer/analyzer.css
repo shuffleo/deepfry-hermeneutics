@@ -182,6 +182,12 @@
   height: calc(44px + 8px + var(--chart-h, 72px));
 }
 
+/* The tabs switch at once. The kit keeps a closing panel shown until every transition inside it ends, such as LOGS'
+   scrollbar fading after it follows the playhead, and both panels would stack in the screen meanwhile. */
+[data-part="screen-panel"][data-ending-style] {
+  display: none;
+}
+
 /* PN4, LK6: three readouts: a 7 px label over a 17 px Light value. */
 [data-part="readouts"] {
   display: grid;

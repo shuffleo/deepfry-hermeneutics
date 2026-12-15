@@ -1,10 +1,11 @@
 import type { Locator, Page } from "@playwright/test"
 import { findingOrder } from "../src/model/notes"
+import { round } from "../src/model/types"
 import { DEFAULTS } from "../src/settings/file"
 import { expect, test, VIEW } from "./fixtures"
 import { engine, manifestOf, timelineFor } from "./probes/engine"
 import { deviceOf, isPhone, key, openCard, panel, sheetSettled, showPanel, shownHeight, tabTo, watchCards } from "./probes/panel"
-import { settledOn } from "./probes/timeline"
+import { SETTLE_MS, settledOn } from "./probes/timeline"
 
 const PHONE = { width: 393, height: 852 }
 const UP = DEFAULTS["delight.vaulUp"] / 100
@@ -122,6 +123,39 @@ test.describe("@interrupt", () => {
     await expect(p.tab("Decay")).toHaveAttribute("aria-selected", "true")
     const want = await p.tab("Decay").evaluate((node) => node.getBoundingClientRect().left)
     await expect.poll(async () => Math.abs((await clipLeft(page.locator('[data-part="tab-highlight"]'))) - want)).toBeLessThanOrEqual(1)
+  })
+
+  // PN2: a tab takes the screen from the last at once. LOGS still scrolling after the playhead must not hold its panel
+  // up beside the next one, which would stack the two and grow the screen.
+  test("a tab chosen while LOGS follows the playhead has the screen to itself", async ({ page, open }) => {
+    const manifest = await manifestOf(page, VIEW)
+    const last = manifest.frames.at(-1)!.F_Round
+    await open()
+    await engine(page).ready()
+    await engine(page).send({ type: "TAP", to: round(last) })
+    await settledOn(page, timelineFor(manifest), last, SETTLE_MS.default)
+    await showPanel(page)
+    const p = panel(page)
+    const most = page.evaluate(
+      () =>
+        new Promise<number>((done) => {
+          let most = 0
+          const t0 = performance.now()
+          const tick = () => {
+            for (const screen of document.querySelectorAll('[data-part="screen"]')) {
+              const shown = [...screen.querySelectorAll('[data-part="screen-panel"]')].filter((el) => getComputedStyle(el).display !== "none")
+              most = Math.max(most, shown.length)
+            }
+            if (performance.now() - t0 < 1500) requestAnimationFrame(tick)
+            else done(most)
+          }
+          requestAnimationFrame(tick)
+        }),
+    )
+    await p.tab("Logs").click()
+    await p.tab("Counts").click()
+    expect(await most, "panels on the screen at once").toBe(1)
+    await expect(p.tab("Counts")).toHaveAttribute("aria-selected", "true")
   })
 
   test.describe("hover cards", () => {
