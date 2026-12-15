@@ -191,7 +191,7 @@ Face cache. Frame numbers are the true order.
 | RAM++ | 662 tags over the 50 frames from 46 distinct tags: 21 to 29 a frame through R12, 6 to 13 from R13, where `collage`, `art` and `image` appear |
 | Boxes on tags | 1033 at 0.25 or more, 356 at 0.35 or more; 942 of them on `person` |
 | Boxes on Leo's labels | 1281 at 0.25 or more, 458 at 0.35 or more, on every frame; each label below |
-| Output | `tags.json` 18.7 KB gzip (budget 200 KB), `stats.json` 16.1 KB gzip |
+| Output | `tags.json` 19.6 KB gzip (budget 200 KB), `stats.json` 17.2 KB gzip, measured as `pnpm size` measures |
 
 The first run (03:12 HKT) had the first four labels. Leo then renamed the stills for rounds 24 to 50 to their true
 order, and the output moved with them by each still's sha256 (`E_Hash`); a full rerun on the renamed stills (12:10
