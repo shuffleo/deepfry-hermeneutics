@@ -1,18 +1,17 @@
-import { buildTimeline, frameNumber, startOf, VIDEO_FRAME_MS } from "../src/model/timeline"
-import { expect, test, VIEWS } from "./fixtures"
+import { buildTimeline, FRAME_TOLERANCE_MS, frameNumber, startOf } from "../src/model/timeline"
+import { expect, expectNoSoundControls, soundsStarted, test, VIEW } from "./fixtures"
 import { engine, manifestOf } from "./probes/engine"
 import { PERF_PROJECTS, runProbe } from "./probes/perf"
 
 test.describe("@play", () => {
-  // Image mode runs on page.clock, so the 6 s are exact; video mode runs in real time, since the clock can't drive a
-  // decoder.
-  test("Space or Play plays for 6 s with the LCD on the playhead, and a second press stops it", async ({ page, open, media }, info) => {
+  // On page.clock, so the 6 s are exact.
+  test("Space or Play plays for 6 s with the LCD on the playhead and no sound of its own, and a second press stops it", async ({ page, open }, info) => {
     const touch = !!info.project.use.hasTouch
     const e = engine(page)
-    if (media === "image") await page.clock.install()
+    await page.clock.install()
     await open()
     await e.ready()
-    const tl = buildTimeline((await manifestOf(page, VIEWS[media])).transitions)
+    const tl = buildTimeline((await manifestOf(page, VIEW)).transitions)
     const play = page.getByRole("button", { name: "Play" })
     const press = () => (touch ? play.tap() : page.keyboard.press("Space"))
     const read = () =>
@@ -25,21 +24,18 @@ test.describe("@play", () => {
         return { at, tag, drawn, elapsed: now - started.ts, lcd: document.querySelector('[data-part="lcd"] [data-kit="lcd-lit"]')!.textContent }
       })
 
-    if (media === "image") await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
     await press()
     await expect(play).toHaveAttribute("aria-pressed", "true")
-    if (media === "image") await page.clock.runFor(6000)
-    else {
-      await page.waitForTimeout(6000)
-      // On a loaded machine the clock's last tick can trail the wall clock, so the 6 s count to a tick of its own.
-      await expect.poll(async () => (await read()).elapsed, { intervals: [16] }).toBeGreaterThanOrEqual(6000)
-    }
+    const pressed = (await soundsStarted(page)).length
+    await page.clock.runFor(6000)
+    expect(await soundsStarted(page), "sounds while it played").toHaveLength(pressed)
 
     const playing = await read()
     expect(playing.tag).toBe("playing")
-    expect(Math.abs(playing.at - playing.elapsed), "playhead against elapsed time").toBeLessThanOrEqual(VIDEO_FRAME_MS)
-    expect(Math.abs(playing.drawn - playing.at), "the stage keeps up with the playhead").toBeLessThanOrEqual(VIDEO_FRAME_MS)
-    expect(playing.at).toBeGreaterThanOrEqual(startOf(tl, 3) - VIDEO_FRAME_MS)
+    expect(Math.abs(playing.at - playing.elapsed), "playhead against elapsed time").toBeLessThanOrEqual(FRAME_TOLERANCE_MS)
+    expect(Math.abs(playing.drawn - playing.at), "the stage keeps up with the playhead").toBeLessThanOrEqual(FRAME_TOLERANCE_MS)
+    expect(playing.at).toBeGreaterThanOrEqual(startOf(tl, 3) - FRAME_TOLERANCE_MS)
     expect(playing.lcd).toBe(frameNumber(tl, playing.at))
 
     await press()
@@ -48,14 +44,43 @@ test.describe("@play", () => {
     expect(stopped.tag).toBe("paused")
     const pause = (await e.transport()).findLast((t) => t.type === "pause")!
     const play0 = (await e.transport()).findLast((t) => t.type === "play")!
-    expect(Math.abs(stopped.at - (pause.ts - play0.ts)), "stopped within one frame of the press").toBeLessThanOrEqual(VIDEO_FRAME_MS)
-    expect(stopped.at).toBeGreaterThanOrEqual(startOf(tl, 3) - VIDEO_FRAME_MS)
+    expect(Math.abs(stopped.at - (pause.ts - play0.ts)), "stopped within one frame of the press").toBeLessThanOrEqual(FRAME_TOLERANCE_MS)
+    expect(stopped.at).toBeGreaterThanOrEqual(startOf(tl, 3) - FRAME_TOLERANCE_MS)
 
-    if (media === "image") await page.clock.runFor(1000)
-    else await page.waitForTimeout(1000)
+    await page.clock.runFor(1000)
     const later = await read()
     expect(later.at, "the clock stays stopped").toBe(stopped.at)
     expect(later.lcd).toBe(frameNumber(tl, later.at))
+    await expectNoSoundControls(page)
+  })
+
+  // The kit's drum ticks as each page passes its center. Playback turns it a page a frame, from outside, and only a
+  // turn the visitor makes ticks.
+  test("playback turns the page wheel without a sound, and a turn the visitor makes ticks", async ({ page, open }, info) => {
+    const touch = !!info.project.use.hasTouch
+    await page.clock.install()
+    await open({ devmode: "true", timeline: "pagewheel" })
+    await engine(page).ready()
+    const wheel = page.getByRole("slider", { name: "Frames" })
+    await expect(wheel).toHaveAttribute("aria-valuenow", "1")
+    const play = page.getByRole("button", { name: "Play" })
+    const press = () => (touch ? play.tap() : page.keyboard.press("Space"))
+
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+    await press()
+    await expect(play).toHaveAttribute("aria-pressed", "true")
+    const pressed = (await soundsStarted(page)).length
+    await page.clock.runFor(6000)
+    await expect(wheel, "playback turned the drum").not.toHaveAttribute("aria-valuenow", "1")
+    expect(await soundsStarted(page), "sounds while playback turned the drum").toHaveLength(pressed)
+
+    await press()
+    await expect(play).toHaveAttribute("aria-pressed", "false")
+    const stopped = (await soundsStarted(page)).length
+    await wheel.focus()
+    await page.keyboard.press("ArrowRight")
+    await page.clock.runFor(1000)
+    expect((await soundsStarted(page)).length, "a turn the visitor makes ticks").toBeGreaterThan(stopped)
   })
 
   test("the Play key's tooltip names its Space shortcut, and data-pressed follows playback", async ({ page, open }, info) => {
@@ -74,16 +99,16 @@ test.describe("@play", () => {
 
 // The baseline for pr-05 onward: one full play through the probe page, which Leo also runs on his devices.
 test.describe("@perf", () => {
-  test("one full play: stall, seam and memory", async ({ page, media }, info) => {
-    test.skip(!PERF_PROJECTS.some((p) => info.project.name.startsWith(`${p}:`)), "perf runs on the perf projects")
+  test("one full play: stall, seam and memory", async ({ page }, info) => {
+    test.skip(!PERF_PROJECTS.includes(info.project.name), "perf runs on the perf projects")
     test.setTimeout(330_000)
-    const run = await runProbe(page, `play-${media}`, { throttle: info.project.name.startsWith("touch-throttled:") })
-    const total = buildTimeline((await manifestOf(page, VIEWS[media])).transitions).total
-    await info.attach(`perf-${info.project.name.replace(":", "-")}.json`, { body: JSON.stringify(run, null, 2), contentType: "application/json" })
+    const run = await runProbe(page, "play", { throttle: info.project.name === "touch-throttled" })
+    const total = buildTimeline((await manifestOf(page, VIEW)).transitions).total
+    await info.attach(`perf-${info.project.name}.json`, { body: JSON.stringify(run, null, 2), contentType: "application/json" })
     const { play, heapMb } = run
     expect.soft(play.refused, "play() refused").toBe(false)
     expect.soft(play.endedAt, "played to the end").toBeGreaterThanOrEqual(total)
-    expect.soft(play.stall, "stall: waiting, stalled and underruns").toMatchObject({ waiting: 0, stalled: 0, underruns: 0 })
+    expect.soft(play.stall.underruns, "stall: underruns").toBe(0)
     expect.soft(play.seam.gapsOver62ms, "seam: gaps over 1.5 frames").toBe(0)
     expect.soft(play.seam.blank, "seam: blank frames").toBe(0)
     if (run.touch) {

@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, type ReactNode } from "react"
 import { inSlot } from "../parts"
 import { TRANSPORT, TRANSPORT_SLOTS, type TransportSlot } from "./parts"
 
-// TR1: the LCD and meter at the start, previous, play and next on one rocker cap in the centre, the toggles at the end.
+// TR1: the LCD at the start, previous, play and next on one rocker cap in the centre, the toggles at the end.
 export function Transport() {
   return (
     <div data-part="transport" data-region="transport" role="group" aria-label="Transport">

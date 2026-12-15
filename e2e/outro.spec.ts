@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test"
 import type { Settings } from "../src/settings/registry"
-import { expect, test, VIEWS } from "./fixtures"
+import { expect, test, VIEW } from "./fixtures"
 import { engine, manifestOf } from "./probes/engine"
 import { advance, ENDS, expectEditorOnFrame01, intro, introProjects, motionEngines, press } from "./probes/intro"
 import { crop, difference, expected, grayOf, inView, outro, spread, targetsOf, type Gray, type Target } from "./probes/outro"
@@ -31,9 +31,9 @@ test.describe("@outro", () => {
     ["strip", { "timeline.mode": "strip" }],
     ["reel", { "timeline.mode": "reel" }],
   ] as const satisfies readonly (readonly [string, Partial<Settings>])[]) {
-    test(`stack-grid deals frame 01 onto the stage and 01 to 50 onto the ${mode}, with no empty frame at any landing`, async ({ page, settings, media }, info) => {
+    test(`stack-grid deals frame 01 onto the stage and 01 to 50 onto the ${mode}, with no empty frame at any landing`, async ({ page, settings }, info) => {
       test.setTimeout(240_000)
-      const m = await manifestOf(page, VIEWS[media])
+      const m = await manifestOf(page, VIEW)
       await pausedClock(page)
       await settings(values, { intro: true, tools: false, query: { intro: "outro" } })
       const ui = intro(page)
@@ -76,13 +76,13 @@ test.describe("@outro", () => {
       expect(probe.memory).toEqual({ geometries: 0, textures: 0 })
       await page.clock.resume()
       await expect(ui.root).toHaveCount(0, ENDS)
-      await expectEditorOnFrame01(page, media)
+      await expectEditorOnFrame01(page)
     })
   }
 
-  test("with the page wheel in the filmstrip's place, every plane lands stacked behind frame 01 on the stage", async ({ page, settings, media }, info) => {
+  test("with the page wheel in the filmstrip's place, every plane lands stacked behind frame 01 on the stage", async ({ page, settings }, info) => {
     test.setTimeout(120_000)
-    const m = await manifestOf(page, VIEWS[media])
+    const m = await manifestOf(page, VIEW)
     await pausedClock(page)
     await settings({ "timeline.kind": "pagewheel" }, { intro: true, tools: false, query: { intro: "outro" } })
     const layer = outro(page)
@@ -96,12 +96,12 @@ test.describe("@outro", () => {
     expect((await layer.probe())!.disposed).toBe(true)
   })
 
-  test("reduced motion crossfades to the editor with no layer and no tap", async ({ page, settings, media }) => {
+  test("reduced motion crossfades to the editor with no layer and no tap", async ({ page, settings }) => {
     await page.emulateMedia({ reducedMotion: "reduce" })
     await settings({}, { intro: true, tools: false, query: { intro: "outro" } })
     await expect(intro(page).root).toHaveCount(0, ENDS)
     expect(await outro(page).probe()).toBeNull()
-    await expectEditorOnFrame01(page, media)
+    await expectEditorOnFrame01(page)
   })
 })
 
@@ -109,9 +109,9 @@ test.describe("@outro", () => {
 test.describe("@outro landing", () => {
   test.beforeEach(introProjects)
 
-  test("the outro lands in the editor on frame 01 with the tiles in order and its canvas removed", async ({ page, settings, media }, info) => {
+  test("the outro lands in the editor on frame 01 with the tiles in order and its canvas removed", async ({ page, settings }, info) => {
     test.setTimeout(180_000)
-    const m = await manifestOf(page, VIEWS[media])
+    const m = await manifestOf(page, VIEW)
     await settings({}, { intro: true, tools: false, query: { intro: "outro" } })
     const ui = intro(page)
     const layer = outro(page)
@@ -120,7 +120,7 @@ test.describe("@outro landing", () => {
     await expect(layer.canvas).toHaveCount(0, { timeout: 60_000 })
     expect((await layer.probe())!.disposed).toBe(true)
     await expect(ui.root).toHaveCount(0, ENDS)
-    await expectEditorOnFrame01(page, media)
+    await expectEditorOnFrame01(page)
     await engine(page).ready()
     const view = page.viewportSize()!
     const targets = (await targetsOf(page)).filter((t) => inView(t.rect, view))

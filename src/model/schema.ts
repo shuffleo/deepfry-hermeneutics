@@ -3,7 +3,6 @@ import { formatAnchor, isAnchorText, parseAnchor } from "./anchor.ts"
 import type {
   Anchor,
   Area,
-  AudioCue,
   Box,
   Measure,
   ModelId,
@@ -51,34 +50,25 @@ const ViewKeyS = v.pipe(
   v.regex(/^[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9-]*$/, "a view key like hk.nano-banana-pro"),
   v.transform((s) => s as ViewKey),
 )
-const Mode = v.picklist(["image", "video"])
+// A field of the video and audio media the site no longer has. A file that still carries one fails, naming it.
+const Removed = (field: string) => v.optional(v.never(`${field} was for video and audio, which the site no longer has`))
 
 const BoxS = v.object({ x: Num, y: Num, w: Num, h: Num })
 const AreaS = v.object({ x: Num, y: Num, r: Num, zoom: Num })
 
 const PlaceS = v.object({ P_Id: PlaceIdS, P_Label: Text, P_Order: Num })
 const ModelS = v.object({ M_Id: ModelIdS, M_Label: Text, M_Vendor: Text, M_Order: Num })
-const RegistryViewS = v.object({ V_Key: ViewKeyS, V_Label: Text, V_Mode: Mode, V_Manifest: Text })
+const RegistryViewS = v.object({ V_Key: ViewKeyS, V_Label: Text, V_Mode: Removed("V_Mode"), V_Manifest: Text })
 
 const ViewS = v.object({
   V_Key: ViewKeyS,
   V_Place: PlaceIdS,
   V_Model: ModelIdS,
   V_Label: Text,
-  V_Mode: Mode,
+  V_Mode: Removed("V_Mode"),
   V_Rounds: v.pipe(Count, v.minValue(2)),
   V_AspectW: v.pipe(Num, v.gtValue(0)),
   V_AspectH: v.pipe(Num, v.gtValue(0)),
-})
-
-export const ClipS = v.object({
-  C_W: Count,
-  C_H: Count,
-  C_Fps: v.pipe(Num, v.gtValue(0)),
-  C_Frames: Count,
-  C_Src: v.record(v.string(), Text),
-  C_Hash: Text,
-  C_Prompt: v.optional(v.string()),
 })
 
 const FrameS = v.object({
@@ -91,7 +81,7 @@ const FrameS = v.object({
   F_Src: v.object({ thumb: Text, mid: Text, full: Text, zoom: Text }),
 })
 
-const TransitionS = v.object({ T_From: RoundNum, T_Ms: MsNum, T_Clip: v.optional(ClipS) })
+const TransitionS = v.object({ T_From: RoundNum, T_Ms: MsNum, T_Clip: Removed("T_Clip") })
 const NoteKindS = v.object({ K_Id: Id, K_Label: Text, K_Color: Color })
 const NoteS = v.object({ N_Id: Text, N_At: AnchorText, N_Kind: Text, N_Body: Text, N_Area: v.optional(AreaS) })
 const StatLabelS = v.object({
@@ -110,16 +100,6 @@ const MeasureS = v.object({
   G_Color: Color,
   G_Values: v.array(v.number()),
 })
-const AudioCueS = v.object({
-  A_Id: Text,
-  A_Src: Text,
-  A_From: AnchorText,
-  A_To: v.optional(AnchorText),
-  A_Gain: Num,
-  A_Loop: v.optional(v.object({ start: Num, end: Num })),
-  A_OnScrub: v.picklist(["mute", "follow", "duck"]),
-})
-
 const RegistryS = v.object({ places: v.array(PlaceS), models: v.array(ModelS), views: v.array(RegistryViewS) })
 // Test places and models, and the views on them, go into the registry only on dev, CI and preview builds.
 const ContentRegistryS = v.object({
@@ -136,7 +116,7 @@ const ManifestS = v.object({
   statLabels: v.array(StatLabelS),
   stats: v.array(StatEventS),
   measures: v.array(MeasureS),
-  audio: v.array(AudioCueS),
+  audio: Removed("audio"),
 })
 
 const PositiveMs = v.pipe(MsNum, v.gtValue(0 as Ms))
@@ -220,19 +200,11 @@ export function parseManifest(json: unknown, opts: Options = {}): ViewManifest {
     const path = `transitions.${i}`
     if (t.T_From !== i + 1) issues.push(`${path}.T_From: expected ${i + 1}, found ${t.T_From}`)
     if (!(t.T_Ms > 0)) issues.push(`${path}.T_Ms: ${t.T_Ms} is not a positive length`)
-    if (m.view.V_Mode === "video" && !t.T_Clip) issues.push(`${path}: video mode needs a clip`)
-    if (t.T_Clip) {
-      const clipMs = (t.T_Clip.C_Frames / t.T_Clip.C_Fps) * 1000
-      if (Math.abs(t.T_Ms - clipMs) > 1000 / t.T_Clip.C_Fps) {
-        issues.push(`${path}.T_Ms: ${t.T_Ms} ms disagrees with its clip's ${round2(clipMs)} ms`)
-      }
-    }
   })
 
   checkNotes(issues, "", rounds, m.noteKinds, m.notes, opts)
   checkStats(issues, "", rounds, m.statLabels, m.stats)
   checkMeasures(issues, "", rounds, m.measures)
-  checkAudio(issues, rounds, m.audio)
   return done(issues, m)
 }
 
@@ -367,17 +339,4 @@ function checkMeasures(issues: string[], prefix: string, rounds: number, measure
     if (g.G_Values.length !== rounds) issues.push(`${path}: ${g.G_Values.length} values for ${rounds} rounds`)
     if (!g.G_Values.every(Number.isFinite)) issues.push(`${path}: every value must be a finite number`)
   })
-}
-
-function checkAudio(issues: string[], rounds: number, cues: AudioCue[]) {
-  checkUnique(issues, "audio", cues, (a) => a.A_Id)
-  cues.forEach((a, i) => {
-    checkAnchor(issues, `audio.${i}.A_From`, a.A_From, rounds)
-    if (a.A_To) checkAnchor(issues, `audio.${i}.A_To`, a.A_To, rounds)
-    if (!(a.A_Gain >= 0 && a.A_Gain <= 1)) issues.push(`audio.${i}.A_Gain: ${a.A_Gain} is outside 0..1`)
-  })
-}
-
-function round2(n: number) {
-  return Math.round(n * 100) / 100
 }

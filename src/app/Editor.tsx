@@ -69,13 +69,12 @@ export function EditorView({ manifest, player, covered = false }: { manifest: Vi
   const arrangement = useLayoutClass(root)
   const timeline = useMemo(() => buildTimeline(manifest.transitions), [manifest])
   const context = useMemo(() => ({ manifest, timeline, player, arrangement }), [manifest, timeline, player, arrangement])
-  const { V_Key, V_Mode, V_AspectW, V_AspectH } = manifest.view
+  const { V_Key, V_AspectW, V_AspectH } = manifest.view
   return (
     <Shell
       root={root}
       covered={covered}
       data-view={V_Key}
-      data-mode={V_Mode}
       data-layout={arrangement.layout}
       data-pointer={arrangement.pointer}
       data-timeline={arrangement.timeline}

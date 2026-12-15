@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test"
 import { anchorAt, startOf, type Timeline } from "../src/model/timeline"
 import { DEFAULTS } from "../src/settings/file"
 import { TOUCH_THROTTLED } from "./devices"
-import { expect, test, VIEWS } from "./fixtures"
+import { expect, test, VIEW } from "./fixtures"
 import { engine } from "./probes/engine"
 import { SETTLE_MS, timeline, timelineOf, touch } from "./probes/timeline"
 
@@ -29,13 +29,13 @@ test.describe("@reel", () => {
     test.slow(browserName === "webkit", "software WebKit draws about a frame a second")
   })
 
-  test("a flick moves the reel under the playhead and snaps to a frame", async ({ page, open, media, browserName }, info) => {
+  test("a flick moves the reel under the playhead and snaps to a frame", async ({ page, open, browserName }, info) => {
     test.skip(!info.project.use.hasTouch, "the reel is the touch profiles' timeline")
     const e = engine(page)
     const t = timeline(page)
     await open()
     await e.ready()
-    const { tl } = await timelineOf(page, media)
+    const { tl } = await timelineOf(page)
     const box = (await t.scroller.boundingBox())!
     const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
 
@@ -58,13 +58,13 @@ test.describe("@reel", () => {
     expect(await e.last()).toMatchObject({ source: "still", shown: startOf(tl, r) })
   })
 
-  test("a touch during playback takes over, and playback resumes after the settle", async ({ page, open, media }, info) => {
+  test("a touch during playback takes over, and playback resumes after the settle", async ({ page, open }, info) => {
     test.skip(!info.project.use.hasTouch, "the reel is the touch profiles' timeline")
     const e = engine(page)
     const t = timeline(page)
     await open()
     await e.ready()
-    const { tl } = await timelineOf(page, media)
+    const { tl } = await timelineOf(page)
     await page.getByRole("button", { name: "Play" }).tap()
     await expect.poll(async () => (await e.position()).tag).toBe("playing")
     const box = (await t.scroller.boundingBox())!
@@ -98,16 +98,16 @@ test.describe("@reel", () => {
     await expect(page.getByRole("button", { name: "Play" })).toHaveAttribute("aria-pressed", "true")
   })
 
-  test("a real touch flick through CDP coasts on the platform's momentum and snaps to a frame", async ({ browser, media, browserName }, info) => {
-    test.skip(info.project.name !== `desktop-chromium:${media}`, "CDP touch runs in Chromium, at the iPhone's viewport")
+  test("a real touch flick through CDP coasts on the platform's momentum and snaps to a frame", async ({ browser, browserName }, info) => {
+    test.skip(info.project.name !== "desktop-chromium", "CDP touch runs in Chromium, at the iPhone's viewport")
     const context = await browser.newContext({ ...TOUCH_THROTTLED, baseURL: info.project.use.baseURL })
     const page = await context.newPage()
     try {
       const e = engine(page)
       const t = timeline(page)
-      await page.goto(`/?${new URLSearchParams({ v: VIEWS[media], intro: "skip" })}`)
+      await page.goto(`/?${new URLSearchParams({ v: VIEW, intro: "skip" })}`)
       await e.ready()
-      const { tl } = await timelineOf(page, media)
+      const { tl } = await timelineOf(page)
       const box = (await t.scroller.boundingBox())!
       const cdp = await context.newCDPSession(page)
       const tile = (await t.reelTile(1).boundingBox())!.width
@@ -134,13 +134,13 @@ test.describe("@reel", () => {
     }
   })
 
-  test("a wheel burst over the strip scrubs live and settles on a frame once the wheel stops", async ({ page, open, media, browserName }, info) => {
+  test("a wheel burst over the strip scrubs live and settles on a frame once the wheel stops", async ({ page, open, browserName }, info) => {
     test.skip(!!info.project.use.hasTouch, "desktops scrub the strip with the wheel and trackpad")
     const e = engine(page)
     const t = timeline(page)
     await open()
     await e.ready()
-    const { tl } = await timelineOf(page, media)
+    const { tl } = await timelineOf(page)
     const box = await t.stripBox()
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
     // Ten notches of 100 px at 50 px a frame: twenty frames on, and the skim follows the pointer meanwhile.

@@ -43,10 +43,8 @@ export function validateValue(key: SettingKey, value: unknown): string | null {
         value[2] <= 1
       return ok ? null : `${key}: expected four numbers with x1 and x2 in 0..1`
     }
-    case "readonly": {
-      const fixed = (defaultsJson.values as Record<string, unknown>)[key]
-      return value === fixed ? null : `${key}: read-only, stays ${show(fixed)}`
-    }
+    case "readonly":
+      return value === e.default ? null : `${key}: read-only, stays ${show(e.default)}`
     default:
       return unhandled(e)
   }
@@ -67,7 +65,7 @@ export function parseSettingsFile(json: unknown): Parsed {
     }
     const problem = validateValue(key, value)
     if (problem) errors.push(problem)
-    else values[key] = Array.isArray(value) ? [...value] : value
+    else values[key] = copy(value)
   }
   return errors.length ? { ok: false, errors } : { ok: true, values: values as Partial<Settings> }
 }
@@ -82,12 +80,20 @@ export function parseSettingsText(text: string): Parsed {
   return parseSettingsFile(json)
 }
 
+// Each row's default from its file under rows/.
+export const ROW_DEFAULTS: Readonly<Settings> = Object.freeze(
+  Object.fromEntries(SETTING_KEYS.map((k) => [k, copy(registry[k].default)])) as Settings,
+)
+
+// defaults.json holds only the values Leo saved; each one overrides its row's default.
+export function overRowDefaults(saved: Partial<Settings>): Settings {
+  return ordered({ ...ROW_DEFAULTS, ...saved })
+}
+
 function readDefaults(): Settings {
   const parsed = parseSettingsFile(defaultsJson)
   if (!parsed.ok) throw new Error(`src/settings/defaults.json is invalid:\n${parsed.errors.join("\n")}`)
-  const missing = SETTING_KEYS.filter((k) => !(k in parsed.values))
-  if (missing.length) throw new Error(`src/settings/defaults.json lacks ${missing.join(", ")}`)
-  return parsed.values as Settings
+  return overRowDefaults(parsed.values)
 }
 
 export const DEFAULTS: Readonly<Settings> = Object.freeze(readDefaults())
@@ -120,14 +126,17 @@ export function formatChange(c: Change): string {
   return `${c.decision} ${c.label} (${c.key}): ${show(c.from)} → ${show(c.to)}`
 }
 
+// Writes only the values that differ from their row's default.
 export function defaultsFileText(values: Readonly<Settings>): string {
-  const lines = SETTING_KEYS.map((k) => `    ${JSON.stringify(k)}: ${inline(values[k])}`)
-  return `{\n  "schema": ${SCHEMA},\n  "values": {\n${lines.join(",\n")}\n  }\n}\n`
+  const lines = changedKeys(values as Settings, ROW_DEFAULTS).map((k) => `    ${JSON.stringify(k)}: ${inline(values[k])}`)
+  const body = lines.length ? `{\n${lines.join(",\n")}\n  }` : "{}"
+  return `{\n  "schema": ${SCHEMA},\n  "values": ${body}\n}\n`
 }
 
 export type Applied = { ok: true; values: Settings; changes: Change[]; text: string } | { ok: false; errors: string[] }
 
-// Shared by `pnpm settings:import` and the dev server's "Save as defaults".
+// Shared by `pnpm settings:import` and the dev server's "Save as defaults". base is the defaults in force: the row
+// defaults with defaults.json over them.
 export function applySettingsFile(base: Readonly<Settings>, json: unknown): Applied {
   const parsed = parseSettingsFile(json)
   if (!parsed.ok) return parsed
@@ -139,6 +148,10 @@ function ordered(values: Readonly<Settings>): Settings {
   const out = {} as Record<SettingKey, unknown>
   for (const k of SETTING_KEYS) out[k] = values[k]
   return out as Settings
+}
+
+function copy(v: unknown) {
+  return Array.isArray(v) ? [...v] : v
 }
 
 function inline(v: unknown) {

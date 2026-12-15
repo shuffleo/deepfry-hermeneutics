@@ -230,7 +230,7 @@
   font-size: 12px;
 }
 
-/* ST4: the meter is the transport's bar graph on its dark glass, lit in the label's color. The lit part is clipped to
+/* ST4: the meter is the kit's bar graph on dark glass, lit in the label's color. The lit part is clipped to
    --v rather than sized by it, so the tween repaints without layout. */
 [data-part="stat-meter"] {
   grid-area: meter;

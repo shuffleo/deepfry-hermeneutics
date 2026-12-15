@@ -2,7 +2,7 @@ import path from "node:path"
 import { anchorAt } from "../src/model/timeline"
 import { round } from "../src/model/types"
 import { DEFAULTS } from "../src/settings/file"
-import { expect, test, VIEWS } from "./fixtures"
+import { expect, test, VIEW } from "./fixtures"
 import { engine, manifestOf } from "./probes/engine"
 import { PERF_PROJECTS, runProbe, type TransportResult } from "./probes/perf"
 import { longPress } from "./probes/press"
@@ -16,15 +16,15 @@ const HOLD_MS = 2000
 const FROM = 20
 
 test.describe("@shuttle", () => {
-  test("a 2 s hold each way shuttles in that direction and lands on a frame's still", async ({ page, open, media, browserName }, info) => {
+  test("a 2 s hold each way shuttles in that direction and lands on a frame's still", async ({ page, open, browserName }, info) => {
     const touch = !!info.project.use.hasTouch
     const settle = browserName === "webkit" ? SETTLE_MS.webkit : SETTLE_MS.default
     test.setTimeout(browserName === "webkit" ? 300_000 : 90_000)
     const e = engine(page)
     await open()
     await e.ready()
-    const { tl } = await timelineOf(page, media)
-    const manifest = await manifestOf(page, VIEWS[media])
+    const { tl } = await timelineOf(page)
+    const manifest = await manifestOf(page, VIEW)
     const canvas = page.locator('[data-region="stage"] canvas')
     await e.send({ type: "TAP", to: round(FROM) })
     await settledOn(page, tl, FROM, settle)
@@ -64,11 +64,11 @@ test.describe("@shuttle", () => {
 })
 
 test.describe("@perf", () => {
-  test("step and shuttle, both directions", async ({ page, media }, info) => {
-    test.skip(!PERF_PROJECTS.some((p) => info.project.name.startsWith(`${p}:`)), "perf runs on the perf projects")
+  test("step and shuttle, both directions", async ({ page }, info) => {
+    test.skip(!PERF_PROJECTS.includes(info.project.name), "perf runs on the perf projects")
     test.setTimeout(330_000)
-    const run = await runProbe<TransportResult>(page, `transport-${media}`, { throttle: info.project.name.startsWith("touch-throttled:") })
-    await info.attach(`perf-transport-${info.project.name.replace(":", "-")}.json`, { body: JSON.stringify(run, null, 2), contentType: "application/json" })
+    const run = await runProbe<TransportResult>(page, "transport", { throttle: info.project.name === "touch-throttled" })
+    await info.attach(`perf-transport-${info.project.name}.json`, { body: JSON.stringify(run, null, 2), contentType: "application/json" })
     const { step, shuttle } = run.play
     expect.soft(step.p95Ms, "step: input to the frame presented, p95 over 50").toBeLessThanOrEqual(run.touch ? 80 : 50)
     for (const [way, r] of Object.entries({ forward: shuttle.forward, back: shuttle.back })) {

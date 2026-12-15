@@ -12,7 +12,6 @@ export const landscapeView = {
   V_Place: "fixture",
   V_Model: "landscape",
   V_Label: "Fixture · Landscape",
-  V_Mode: "image",
   V_Rounds: 5,
   V_AspectW: 16,
   V_AspectH: 9,
@@ -39,7 +38,6 @@ export const hkManifest: ViewManifest = {
     V_Place: "fixture",
     V_Model: "hk",
     V_Label: "Fixture · HK",
-    V_Mode: "image",
     V_Rounds: 50,
     V_AspectW: 56,
     V_AspectH: 75,
@@ -51,7 +49,6 @@ export const hkManifest: ViewManifest = {
   statLabels: [],
   stats: [],
   measures: [],
-  audio: [],
 }
 
 export const landscapeTransitions: Transition[] = [

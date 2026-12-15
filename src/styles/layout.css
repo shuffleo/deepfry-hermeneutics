@@ -205,16 +205,6 @@ html {
   white-space: nowrap;
 }
 
-[data-part="meter"] {
-  padding: 6px 7px;
-  border-radius: calc(6px * var(--corner-scale, 1));
-  background: var(--screen-glass, var(--well));
-
-  & [data-kit="bar-graph"] {
-    width: 36px;
-  }
-}
-
 /* LK5: icon keys are square at the minimum target. */
 [data-skin="hardware"] :is([data-kit="button"][data-size="icon"], [data-part="transport"] [data-kit="toggle"]) {
   display: grid;

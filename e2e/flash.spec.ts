@@ -58,7 +58,7 @@ async function captureIntro(page: Page, info: TestInfo, name: string) {
 // Chromium runs it: WebKit draws the intro's blurred layers about once a second here, too slowly for 1,000 captures.
 test.describe("@flash", () => {
   test.beforeEach(({ browserName }, info) => {
-    info.skip(browserName !== "chromium" || !info.project.name.startsWith("desktop-chromium:image"), "Chromium captures 30 frames a second of the page's time")
+    info.skip(browserName !== "chromium" || info.project.name !== "desktop-chromium", "Chromium captures 30 frames a second of the page's time")
   })
 
   for (const [where, use] of [

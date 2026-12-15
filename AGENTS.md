@@ -6,7 +6,7 @@ The plan is `planning/hk-maxxing-plan-2026-12.md`. Each PR builds one box of its
 
 - `pnpm check` runs everything CI runs: `tsc -b`, Vitest, the build, `pnpm size` and Playwright. It must be green before a push.
 - `pnpm dev` serves the editor with "Save as defaults" in the pane. `pnpm build && pnpm preview` serves what Pages serves, on port 4173.
-- `pnpm e2e --project "desktop-chromium:image"` runs one Playwright project. `PW_TAGS=@perf` opts into `@perf` (and `@flash`) specs; `PW_SHARD=1/3` shards.
+- `pnpm e2e --project desktop-chromium` runs one Playwright project. `PW_TAGS=@perf` opts into `@perf` (and `@flash`) specs; `PW_SHARD=1/3` shards.
 - `pnpm vendor`, `pnpm icons` and `pnpm fonts` regenerate vendored files from their pinned sources. `pnpm settings:import <file>` lands a settings file exported from the pane.
 
 ## Libraries
@@ -25,7 +25,8 @@ Parallel PRs add files instead of editing shared lists. Each collector validates
 - `src/app/keys/*.{ts,tsx}` export `part: { order, Component }`, where the component registers shortcuts and renders nothing.
 - Parts read the view, the timeline, the player and the arrangement (layout class, pointer, timeline mode) through `useEditor()` in `src/app/context.ts`, and the playhead through `usePlayhead()`.
 - `src/dev/actions/*.ts` export `action: { group, title, run }`, a button at the top of that group's folder in the pane.
-- `src/settings/wired/*.ts` export `wired: SettingKey[]`. Every decision row is registered in `src/settings/registry.ts` with its default in `defaults.json`; a PR makes a row live in the pane by listing it here, never by editing the registry side by side.
+- `src/settings/rows/<area>.ts` hold each area's decision rows with their defaults; `src/settings/registry.ts` lists the area files and fails at startup if a key is in two. `defaults.json` holds only Leo's saved values, which override the row defaults; "Save as defaults" and `pnpm settings:import` write it.
+- `src/settings/wired/*.ts` export `wired: SettingKey[]`. A PR makes a row live in the pane by listing it here, never by editing another PR's rows side by side.
 
 ## Rules
 

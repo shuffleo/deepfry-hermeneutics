@@ -1,8 +1,5 @@
 import { defineConfig, type Project } from "@playwright/test"
 import { DEVICES, TOUCH_THROTTLED } from "./e2e/devices"
-import type { MediaMode } from "./src/model/types"
-
-const MEDIA: MediaMode[] = ["image", "video"]
 
 // @perf and @flash run only when named, as in PW_TAGS=@perf.
 const opted = new Set(process.env.PW_TAGS?.split(",") ?? [])
@@ -11,14 +8,12 @@ const grepInvert = skipped.length ? new RegExp(skipped.join("|")) : undefined
 
 const shard = /^(\d+)\/(\d+)$/.exec(process.env.PW_SHARD ?? "")
 
-const projects: Project<{ media: MediaMode }>[] = [
-  ...Object.entries(DEVICES).flatMap(([device, use]) =>
-    MEDIA.map((media) => ({ name: `${device}:${media}`, use: { ...use, media }, grepInvert })),
-  ),
-  ...MEDIA.map((media) => ({ name: `touch-throttled:${media}`, use: { ...TOUCH_THROTTLED, media }, grep: /@perf|@pinch/, grepInvert })),
+const projects: Project[] = [
+  ...Object.entries(DEVICES).map(([device, use]) => ({ name: device, use, grepInvert })),
+  { name: "touch-throttled", use: TOUCH_THROTTLED, grep: /@perf|@pinch/, grepInvert },
 ]
 
-export default defineConfig<{ media: MediaMode }>({
+export default defineConfig({
   testDir: "e2e",
   testMatch: "**/*.spec.ts",
   fullyParallel: true,

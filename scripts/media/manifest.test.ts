@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest"
 import { parseManifest, type ContentView, type ViewContent } from "../../src/model/schema"
 import { ms, type Frame } from "../../src/model/types"
-import { buildManifest, buildRegistry, type ClipsRecord } from "./manifest"
+import { buildManifest, buildRegistry } from "./manifest"
 
 const view = (over: Partial<ContentView> = {}): ContentView =>
   ({
@@ -10,7 +10,6 @@ const view = (over: Partial<ContentView> = {}): ContentView =>
     V_Place: "fixture",
     V_Model: "portrait",
     V_Label: "Fixture",
-    V_Mode: "image",
     V_Rounds: 4,
     V_AspectW: 56,
     V_AspectH: 75,
@@ -38,42 +37,27 @@ const frames: Frame[] = [1, 2, 3, 4].map((r) => ({
   F_Src: { thumb: `t${r}`, mid: `m${r}`, full: `f${r}`, zoom: `z${r}` },
 }))
 
-const clips = (frameCounts: number[]): ClipsRecord => ({
-  layout: "clips",
-  gop: 12,
-  reverse: false,
-  clips: frameCounts.map((n, i) => ({
-    T_From: i + 1,
-    C_W: 1080,
-    C_H: 1446,
-    C_Fps: 24,
-    C_Frames: n,
-    C_Hash: `c${i}`,
-    C_Src: { fwd: `fixture.portrait/clips/0${i + 1}-0${i + 2}.abcdef12.mp4` },
-  })),
-})
-
 describe("buildManifest", () => {
-  it("times an image view from V_TMs, re-timed per transition by V_TMsAt", () => {
-    const m = buildManifest(content(view({ V_TMsAt: { R02: ms(2000) } })), frames, null)
+  it("times a view from V_TMs, re-timed per transition by V_TMsAt", () => {
+    const m = buildManifest(content(view({ V_TMsAt: { R02: ms(2000) } })), frames)
     expect(m.transitions.map((t) => t.T_Ms)).toEqual([3000, 2000, 3000])
-    expect(m.transitions.every((t) => !t.T_Clip)).toBe(true)
+  })
+
+  it("writes no media mode, clip or audio field", () => {
+    const m = buildManifest(content(view()), frames)
+    expect(m.view).not.toHaveProperty("V_Mode")
+    expect(m.transitions.every((t) => Object.keys(t).sort().join() === "T_From,T_Ms")).toBe(true)
+    expect(m).not.toHaveProperty("audio")
   })
 
   it("carries the derived frames, merged with each round's prompt", () => {
-    const m = buildManifest(content(view()), frames, null)
+    const m = buildManifest(content(view()), frames)
     expect(m.frames.map((f) => [f.F_Round, f.F_Prompt, f.F_Src.full])).toEqual([
       [1, "p1", "f1"],
       [2, "p2", "f2"],
       [3, "p3", "f3"],
       [4, "p4", "f4"],
     ])
-  })
-
-  it("times a video view from its clips", () => {
-    const m = buildManifest(content(view({ V_Mode: "video" })), frames, clips([72, 48, 120]))
-    expect(m.transitions.map((t) => t.T_Ms)).toEqual([3000, 2000, 5000])
-    expect(m.transitions[2]!.T_Clip).toMatchObject({ C_Frames: 120, C_Src: { fwd: "fixture.portrait/clips/03-04.abcdef12.mp4" } })
   })
 
   it("writes note and stat anchors as text, the form the app parses", () => {
@@ -84,15 +68,10 @@ describe("buildManifest", () => {
       statLabels: [{ L_Id: "taxi", L_Name: "Taxi", L_Kind: "count" as const, L_Src: "hand" as const, L_Color: "#ff0000" }],
       stats: [{ S_Label: "taxi", S_At: { round: 3 as never, pos: 0 } }],
     }
-    const m = buildManifest(c, frames, null)
+    const m = buildManifest(c, frames)
     expect(m.notes[0]!.N_At).toBe("R02+0.50")
     expect(m.stats[0]!.S_At).toBe("R03")
     expect(parseManifest(JSON.parse(JSON.stringify(m))).notes[0]!.N_At).toEqual({ round: 2, pos: 0.5 })
-  })
-
-  it("refuses a video view with no clips or a missing one", () => {
-    expect(() => buildManifest(content(view({ V_Mode: "video" })), frames, null)).toThrow(/needs clips/)
-    expect(() => buildManifest(content(view({ V_Mode: "video" })), frames, clips([72, 48]))).toThrow(/transitions\.2: video mode needs a clip/)
   })
 })
 
@@ -103,16 +82,16 @@ describe("buildRegistry", () => {
   ]
   const models = [
     { M_Id: "portrait", M_Label: "Portrait", M_Vendor: "x", M_Order: 1 },
-    { M_Id: "synthetic", M_Label: "Synthetic", M_Vendor: "ffmpeg", M_Order: 99, M_Test: true },
+    { M_Id: "landscape", M_Label: "Landscape", M_Vendor: "x", M_Order: 99, M_Test: true },
   ]
   const views = [
-    { V_Key: "test.synthetic", V_Label: "Test", V_Mode: "video", V_Manifest: "test.synthetic/manifest.1.json" },
-    { V_Key: "fixture.portrait", V_Label: "Fixture", V_Mode: "image", V_Manifest: "fixture.portrait/manifest.2.json" },
+    { V_Key: "test.landscape", V_Label: "Test", V_Manifest: "test.landscape/manifest.1.json" },
+    { V_Key: "fixture.portrait", V_Label: "Fixture", V_Manifest: "fixture.portrait/manifest.2.json" },
   ] as const
 
   it("lists production views first, so the default view is never a test view", () => {
     const reg = buildRegistry({ places, models }, [...views], { production: false })
-    expect(reg.views.map((v) => v.V_Key)).toEqual(["fixture.portrait", "test.synthetic"])
+    expect(reg.views.map((v) => v.V_Key)).toEqual(["fixture.portrait", "test.landscape"])
     expect(reg.places.map((p) => p.P_Id)).toEqual(["fixture", "test"])
   })
 

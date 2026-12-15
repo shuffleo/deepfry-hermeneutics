@@ -1,0 +1,26 @@
+import { bool, defineRows, ease, ms, num, opt, px } from "../spec.ts"
+
+export const rows = defineRows({
+  "timeline.mode": opt("TL1", "Filmstrip mode", ["auto", "strip", "reel"], "auto"),
+  "strip.h": num("TL3", "Strip height", px(48, 120), 72),
+  "reel.tileH.phone": num("TL4", "Reel tile, phone", px(48, 120), 72),
+  "reel.tileH.tablet": num("TL4", "Reel tile, tablet", px(64, 160), 104),
+  "reel.tileH.short": num("TL4", "Reel tile, short", px(40, 96), 56),
+  "reel.snap": bool("TL5", "Reel snap", true),
+  "scrub.settleMs": num("TL6", "Settle", ms(600), 150),
+  "scrub.idleMs": num("TL6", "Scroll idle", ms(400, 10, 40), 120),
+  "scrub.tapBaseMs": num("TL7", "Fast scrub base", ms(1000), 200),
+  "scrub.tapPerFrameMs": num("TL7", "Fast scrub per frame", ms(50, 1), 10),
+  "scrub.tapMaxMs": num("TL7", "Fast scrub cap", ms(2000, 10, 200), 700),
+  "scrub.tapEase": ease("TL7", "Fast scrub ease", [0.45, 0, 0.55, 1]),
+  "scrub.wheelPxPerFrame": num("TL8", "Wheel per frame", px(10, 200), 50),
+  "scrub.resume": bool("TL9", "Resume after scrub", true),
+  "skim.enabled": bool("TL10", "Hover skim", true),
+  "skim.enterMs": num("TL11", "Skim entry", ms(300), 0),
+  "skim.leave": opt("TL12", "Skim leave", ["fade", "scrub", "cut"], "fade"),
+  "skim.leaveMs": num("TL12", "Skim leave time", ms(600), 120),
+  "skim.whilePlaying": opt("TL14", "Skim while playing", ["preview", "off"], "preview"),
+  "scrub.thumbAboveFps": num("TL15", "Thumbs above", { min: 1, max: 60, step: 1, unit: "fps" }, 12),
+  "timeline.kind": opt("TL17", "Timeline kind", ["filmstrip", "pagewheel"], "filmstrip"),
+  "pagewheel.repeatMs": num("TL18", "Page wheel repeat", ms(300, 5, 30), 80),
+})

@@ -3,9 +3,9 @@ import type { Ms } from "@/model/types"
 import type { PlayerInput, TransportEvent } from "./player"
 import type { StageTier } from "./tier"
 
-// still: a frame's own picture. blend: two stills mixed by the image shader. video: a clip frame. thumb: the scrub
-// fallback, drawn while the stage tier is not decoded.
-export type FrameSource = "still" | "blend" | "video" | "thumb"
+// still: a frame's own picture. blend: two stills mixed by the image shader. thumb: the scrub fallback, drawn while
+// the stage tier is not decoded.
+export type FrameSource = "still" | "blend" | "thumb"
 
 // One frame the stage presented: the timeline time asked for, the time of what is on screen, and when.
 export type PresentedFrame = { requested: Ms; shown: Ms; source: FrameSource; ts: number }
@@ -14,15 +14,10 @@ export type EngineMetrics = {
   decodedBytes: number
   // Display frames the clock skipped while running (DROP).
   dropped: number
-  // Frames drawn from a lesser source than wanted: a thumb for a still, or stills for a clip frame.
+  // Frames drawn from a lesser source than wanted: a thumb for a still.
   underruns: number
   // Frames with nothing to draw.
   blank: number
-  // `waiting` and `stalled` events from the video elements.
-  waiting: number
-  stalled: number
-  // Clips a video element would not load from their Blob's URL, loaded from their address instead.
-  refusedBlobs: number
   contextLosses: number
 }
 

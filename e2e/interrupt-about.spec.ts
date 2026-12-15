@@ -43,7 +43,7 @@ function expectContinuous({ frames }: Recording) {
   }
 }
 
-const mute = (page: Page) => page.locator('[data-region="transport"]').getByRole("button", { name: "Mute" })
+const playKey = (page: Page) => page.locator('[data-region="transport"]').getByRole("button", { name: "Play" })
 
 // The focused element, if it sits in the surface GSAP moves, where its ring travels with the morph.
 const focusInSurface = (page: Page) =>
@@ -125,7 +125,7 @@ for (const morph of [true, false]) {
       await press(aboutKey(page), info)
       await waitSettledOpen(page)
       await page.keyboard.press("Escape")
-      const key = mute(page)
+      const key = playKey(page)
       expect(await motionOf(page), "the press lands mid-close").toBe("closing")
       await press(key, info, { force: true })
       await expect(key).toHaveAttribute("aria-pressed", "true")

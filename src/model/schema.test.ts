@@ -17,7 +17,8 @@ const frame = (r: number, w = 1600, h = 900) => ({
   F_Hash: `hash${r}`,
   F_Src: { thumb: `t${r}`, mid: `m${r}`, full: `f${r}`, zoom: `z${r}` },
 })
-const clip = (frames: number) => ({ C_W: 1280, C_H: 720, C_Fps: 24, C_Frames: frames, C_Src: { av1: "a.mp4" }, C_Hash: "c" })
+const clip = { C_W: 1280, C_H: 720, C_Fps: 24, C_Frames: 48, C_Src: { av1: "a.mp4" }, C_Hash: "c" }
+const cue = { A_Id: "rain", A_Src: "rain.m4a", A_From: "R01", A_Gain: 0.5, A_OnScrub: "mute" }
 
 function manifest() {
   return {
@@ -26,7 +27,6 @@ function manifest() {
       V_Place: "fixture",
       V_Model: "landscape",
       V_Label: "Fixture · Landscape",
-      V_Mode: "image",
       V_Rounds: 5,
       V_AspectW: 16,
       V_AspectH: 9,
@@ -40,15 +40,7 @@ function manifest() {
     statLabels: [{ L_Id: "neon", L_Name: "Neon", L_Kind: "count", L_Src: "hand", L_Color: "#ff00aa" }],
     stats: [{ S_Label: "neon", S_At: "R03", S_Box: { x: 0.1, y: 0.1, w: 0.5, h: 0.5 } }],
     measures: [{ G_Id: "noise", G_Name: "Noise", G_Method: "m", G_Src: "script", G_Color: "#888888", G_Values: [1, 2, 3, 4, 5] }],
-    audio: [],
   }
-}
-
-function videoManifest() {
-  const m = manifest()
-  m.view.V_Mode = "video"
-  m.transitions = [48, 120, 24, 96].map((n, i) => ({ T_From: i + 1, T_Ms: (n / 24) * 1000, T_Clip: clip(n) }))
-  return m
 }
 
 function rejects(json: unknown, needle: string) {
@@ -56,30 +48,23 @@ function rejects(json: unknown, needle: string) {
   expect(() => parseManifest(json)).toThrow(needle)
 }
 
+const GONE = "was for video and audio, which the site no longer has"
+
 describe("parseManifest", () => {
-  it("accepts a 5-frame landscape view in both modes", () => {
+  it("accepts a 5-frame landscape view, with no media mode", () => {
     const m = parseManifest(manifest())
     expect(m.notes[0]!.N_At).toEqual({ round: 2, pos: 0.5 })
     expect(m.stats[0]!.S_At).toEqual({ round: 3, pos: 0 })
-    expect(parseManifest(videoManifest()).transitions[1]!.T_Clip?.C_Frames).toBe(120)
+    expect(Object.keys(m.view).sort()).toEqual(["V_AspectH", "V_AspectW", "V_Key", "V_Label", "V_Model", "V_Place", "V_Rounds"])
   })
 
-  it("rejects a video-mode view with a missing clip", () => {
-    const m = videoManifest()
-    delete m.transitions[2]!.T_Clip
-    rejects(m, "transitions.2: video mode needs a clip")
-  })
-
-  it("rejects a T_Ms that disagrees with its clip", () => {
-    const m = videoManifest()
-    m.transitions[1]!.T_Ms = 4000
-    rejects(m, "transitions.1.T_Ms: 4000 ms disagrees with its clip's 5000 ms")
-  })
-
-  it("accepts a T_Ms within one clip frame", () => {
-    const m = videoManifest()
-    m.transitions[1]!.T_Ms = 5040
-    expect(() => parseManifest(m)).not.toThrow()
+  it("rejects a media mode, a clip or an audio cue, naming the field", () => {
+    rejects({ ...manifest(), view: { ...manifest().view, V_Mode: "image" } }, `view.V_Mode: V_Mode ${GONE}`)
+    const clipped = manifest()
+    clipped.transitions[1] = { ...clipped.transitions[1], T_Clip: clip }
+    rejects(clipped, `transitions.1.T_Clip: T_Clip ${GONE}`)
+    rejects({ ...manifest(), audio: [cue] }, `audio: audio ${GONE}`)
+    rejects({ ...manifest(), audio: [] }, `audio: audio ${GONE}`)
   })
 
   it("rejects a stat anchored between frames", () => {
@@ -150,11 +135,12 @@ describe("parseRegistry", () => {
   it("checks each view key against the places and models", () => {
     const places = [{ P_Id: "hk", P_Label: "Hong Kong", P_Order: 1 }]
     const models = [{ M_Id: "nano-banana-pro", M_Label: "Nano Banana Pro", M_Vendor: "Google", M_Order: 1 }]
-    const view = { V_Key: "hk.nano-banana-pro", V_Label: "HK", V_Mode: "image", V_Manifest: "hk.nano-banana-pro/manifest.1.json" }
+    const view = { V_Key: "hk.nano-banana-pro", V_Label: "HK", V_Manifest: "hk.nano-banana-pro/manifest.1.json" }
     expect(parseRegistry({ places, models, views: [view] }).views).toHaveLength(1)
     expect(() => parseRegistry({ places, models, views: [{ ...view, V_Key: "tokyo.nano-banana-pro" }] })).toThrow(
       'views.0.V_Key: place "tokyo" is not in places',
     )
+    expect(() => parseRegistry({ places, models, views: [{ ...view, V_Mode: "video" }] })).toThrow(`views.0.V_Mode: V_Mode ${GONE}`)
   })
 })
 
@@ -183,13 +169,17 @@ describe("parseContent view.json", () => {
     expect(parseContent(files({ V_From: "hk.nano-banana-pro" })).view.V_From).toBe("hk.nano-banana-pro")
     expect(() => parseContent(files({ V_From: "hk" }))).toThrow(ContentError)
   })
+
+  it("rejects a media mode, naming the field", () => {
+    expect(() => parseContent(files({ V_Mode: "image" }))).toThrow(`view.json V_Mode: V_Mode ${GONE}`)
+  })
 })
 
 describe("parseContentRegistry", () => {
   it("keeps the test flags on places and models", () => {
     const reg = parseContentRegistry({
       places: [{ P_Id: "test", P_Label: "Test", P_Order: 99, P_Test: true }],
-      models: [{ M_Id: "synthetic", M_Label: "Synthetic", M_Vendor: "ffmpeg", M_Order: 99, M_Test: true }],
+      models: [{ M_Id: "fixture", M_Label: "Fixture", M_Vendor: "hand", M_Order: 99, M_Test: true }],
     })
     expect(reg.places[0]!.P_Test).toBe(true)
     expect(reg.models[0]!.M_Test).toBe(true)
@@ -213,7 +203,7 @@ describe("content/hk.nano-banana-pro", () => {
   })
 
   it("is a 50-round 56:75 image view on a 3 s default", () => {
-    expect(content.view).toMatchObject({ V_Rounds: 50, V_AspectW: 56, V_AspectH: 75, V_Mode: "image", V_TMs: 3000 })
+    expect(content.view).toMatchObject({ V_Rounds: 50, V_AspectW: 56, V_AspectH: 75, V_TMs: 3000 })
   })
 
   it("types the seed prompt in round 1 and the follow-up in every later round", () => {

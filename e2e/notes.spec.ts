@@ -1,6 +1,6 @@
 import { buildTimeline, msOf, type Timeline } from "../src/model/timeline"
 import { round, type Anchor } from "../src/model/types"
-import { expect, test, VIEWS } from "./fixtures"
+import { expect, test, VIEW } from "./fixtures"
 import { engine, manifestOf } from "./probes/engine"
 import { deviceOf, inspector, isPhone, WEBKIT_DUPLICATE } from "./probes/panel"
 import { PERF_PROJECTS, throttle } from "./probes/perf"
@@ -8,8 +8,8 @@ import { SETTLE_MS, settledOn } from "./probes/timeline"
 
 const waitFor = (browserName: string) => SETTLE_MS[browserName === "webkit" ? "webkit" : "default"]
 
-async function setup(page: Parameters<typeof manifestOf>[0], media: keyof typeof VIEWS) {
-  const manifest = await manifestOf(page, VIEWS[media])
+async function setup(page: Parameters<typeof manifestOf>[0]) {
+  const manifest = await manifestOf(page, VIEW)
   const tl: Timeline = buildTimeline(manifest.transitions)
   const note = (id: string) => manifest.notes.find((n) => n.N_Id === id)!
   return { manifest, tl, note }
@@ -17,9 +17,8 @@ async function setup(page: Parameters<typeof manifestOf>[0], media: keyof typeof
 
 test.describe("@notes", () => {
   // PN3: the row's tap is the strip's tap, a fast scrub to the note's anchor (TL7).
-  test("tapping n003 fast-scrubs to its frame", async ({ page, open, media, browserName }, info) => {
-    test.skip(media === "video" && browserName === "webkit", "@scrub taps in video mode on WebKit, and a row sends the same TAP")
-    const { tl, note } = await setup(page, media)
+  test("tapping n003 fast-scrubs to its frame", async ({ page, open, browserName }, info) => {
+    const { tl, note } = await setup(page)
     const n003 = note("n003")
     const p = inspector(page)
     await open()
@@ -32,10 +31,9 @@ test.describe("@notes", () => {
   })
 
   // PN2: the active note changes exactly at each anchor, the list keeps it in view, and the phone card shows it.
-  test("during play the active note changes at its anchor", async ({ page, open, media, browserName }, info) => {
-    test.skip(media === "video", "notes and anchors are the same in both modes; the tap above runs in video mode")
+  test("during play the active note changes at its anchor", async ({ page, open, browserName }, info) => {
     test.skip(deviceOf(info) === "desktop-webkit", WEBKIT_DUPLICATE)
-    const { tl, note } = await setup(page, media)
+    const { tl, note } = await setup(page)
     const [before, next] = [note("n009"), note("n010")]
     const p = inspector(page)
     const timeout = waitFor(browserName)
@@ -84,13 +82,13 @@ test.describe("@notes", () => {
 
 // tap-scrub through the note rows: the probe page's arithmetic, on taps the rows send.
 test.describe("@perf", () => {
-  test("a note tap meets tap-scrub", async ({ page, open, media, browserName }, info) => {
-    const project = info.project.name.split(":")[0]!
+  test("a note tap meets tap-scrub", async ({ page, open, browserName }, info) => {
+    const project = info.project.name
     test.skip(!PERF_PROJECTS.includes(project), "perf runs on the perf projects")
     test.skip(browserName === "webkit", "software WebKit draws about one frame a second, too few to count the frames between")
     test.setTimeout(180_000)
     const touch = project === "touch-throttled"
-    const { manifest, tl } = await setup(page, media)
+    const { manifest, tl } = await setup(page)
     if (touch) await throttle(await page.context().newCDPSession(page))
     await open()
     await engine(page).ready()

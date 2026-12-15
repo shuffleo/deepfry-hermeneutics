@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test"
 import { typingSchedule } from "../src/motion/typing"
 import { DEFAULTS } from "../src/settings/file"
 import { readChunkReport } from "../vite-plugins/chunk-report"
-import { expect, test, VIEWS } from "./fixtures"
+import { expect, test, VIEW } from "./fixtures"
 import { manifestOf } from "./probes/engine"
 import {
   advance,
@@ -67,8 +67,8 @@ async function typeOut(page: Page) {
 test.describe("@intro", () => {
   test.beforeEach(introProjects)
 
-  test("types the seed prompt on IN2's schedule, the composer's height held, and never sends on its own", async ({ page, openIntro, media }) => {
-    const prompt = (await manifestOf(page, VIEWS[media])).frames[0]!.F_Prompt
+  test("types the seed prompt on IN2's schedule, the composer's height held, and never sends on its own", async ({ page, openIntro }) => {
+    const prompt = (await manifestOf(page, VIEW)).frames[0]!.F_Prompt
     await pausedClock(page)
     await openIntro()
     const ui = intro(page)
@@ -113,8 +113,8 @@ test.describe("@intro", () => {
     await expect(ui.reply(1)).toHaveCount(0)
   })
 
-  test("two sends show images 01 and 02, each after its prompt types out, without waiting on Theatre", async ({ page, openIntro, media }, info) => {
-    const m = await manifestOf(page, VIEWS[media])
+  test("two sends show images 01 and 02, each after its prompt types out, without waiting on Theatre", async ({ page, openIntro }, info) => {
+    const m = await manifestOf(page, VIEW)
     const theatre = readChunkReport(ROOT).find((c) => c.modules.some((id) => id.includes("@theatre/core")))
     expect(theatre, "a chunk holds @theatre/core").toBeDefined()
     let theatreAsked = false
@@ -168,8 +168,8 @@ test.describe("@intro", () => {
     await expect(ui.skip).toBeFocused()
   })
 
-  test("under reduced motion the prompt shows whole and the develop is a fade", async ({ page, openIntro, media }, info) => {
-    const frame = (await manifestOf(page, VIEWS[media])).frames[0]!
+  test("under reduced motion the prompt shows whole and the develop is a fade", async ({ page, openIntro }, info) => {
+    const frame = (await manifestOf(page, VIEW)).frames[0]!
     await page.emulateMedia({ reducedMotion: "reduce" })
     await pausedClock(page)
     await openIntro()
@@ -262,7 +262,6 @@ test.describe("@intro motion", () => {
   })
 })
 
-// The landing depends on the media tier, so these run on both.
 test.describe("@intro skip", () => {
   test.beforeEach(({ browserName }, info) => {
     info.slow(browserName === "webkit", "WebKit draws the intro's blurred layers in software here, many times their length")
@@ -274,7 +273,7 @@ test.describe("@intro skip", () => {
     ["Skip intro", "a develop"],
     ["Esc", "a develop"],
   ] as const) {
-    test(`${how} during ${when} lands on frame 01 in the editor`, async ({ page, openIntro, media }, info) => {
+    test(`${how} during ${when} lands on frame 01 in the editor`, async ({ page, openIntro }, info) => {
       await pausedClock(page)
       await openIntro()
       const ui = intro(page)
@@ -291,11 +290,11 @@ test.describe("@intro skip", () => {
       else await press(ui.skip, info)
       await page.clock.resume()
       await expect(ui.root).toHaveCount(0, ENDS)
-      await expectEditorOnFrame01(page, media)
+      await expectEditorOnFrame01(page)
     })
   }
 
-  test("Skip intro works from the first paint, before the prompt arrives", async ({ page, openIntro, media }, info) => {
+  test("Skip intro works from the first paint, before the prompt arrives", async ({ page, openIntro }, info) => {
     let release = () => {}
     const held = new Promise<void>((resolve) => (release = resolve))
     await page.route("**/media/registry.json", async (route) => {
@@ -309,19 +308,18 @@ test.describe("@intro skip", () => {
     await press(ui.skip, info)
     release()
     await expect(ui.root).toHaveCount(0, ENDS)
-    await expectEditorOnFrame01(page, media)
+    await expectEditorOnFrame01(page)
   })
 })
 
 test.describe("@perf", () => {
   test.beforeEach(({ browserName }, info) => {
-    const device = info.project.name.split(":")[0]!
+    const device = info.project.name
     info.skip(!PERF_PROJECTS.includes(device) || browserName !== "chromium", "throttles and long tasks come from Chromium's CDP")
-    info.skip(info.project.name.endsWith(":video"), "the intro shows the stills and prompts both media tiers share")
   })
 
   test("the first character shows within 1.5 s of the first paint at 20 Mbps on desktop, 2.5 s on touch-throttled", async ({ page, openIntro }, info) => {
-    const throttled = info.project.name.startsWith("touch-throttled")
+    const throttled = info.project.name === "touch-throttled"
     const cdp = await page.context().newCDPSession(page)
     if (throttled) {
       await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 })
@@ -339,7 +337,7 @@ test.describe("@perf", () => {
   })
 
   test("no long task over 50 ms during a develop on desktop", async ({ page, openIntro }, info) => {
-    test.skip(info.project.name.startsWith("touch-throttled"), "the budget is for desktop")
+    test.skip(info.project.name === "touch-throttled", "the budget is for desktop")
     await page.addInitScript(() => {
       const w = window as unknown as { __longTasks: { start: number; end: number }[] }
       w.__longTasks = []

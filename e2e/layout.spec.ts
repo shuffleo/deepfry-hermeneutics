@@ -4,7 +4,7 @@ import { parseManifest, parseRegistry } from "../src/model/schema"
 import type { ViewManifest } from "../src/model/types"
 import { DEFAULTS } from "../src/settings/file"
 import { DEVICES, IPAD_VIEWPORT, type DeviceName } from "./devices"
-import { expect, test, VIEWS } from "./fixtures"
+import { expect, test, VIEW } from "./fixtures"
 
 type Size = { width: number; height: number }
 type Layout = "phone" | "tablet" | "desktop" | "short"
@@ -19,7 +19,7 @@ const SIZES: Record<string, (device: DeviceName) => Size | null> = {
 }
 
 function deviceOf(info: TestInfo): DeviceName {
-  return info.project.name.split(":")[0] as DeviceName
+  return info.project.name as DeviceName
 }
 
 // L1, from the registry's breakpoints and the profile's pointer.
@@ -159,12 +159,12 @@ function checkArrangement(m: Measured, layout: Layout) {
 
 test.describe("@layout", () => {
   for (const [label, sizeOf] of Object.entries(SIZES)) {
-    test(`arranges the editor at the ${label} size`, async ({ page, open, media }, info) => {
+    test(`arranges the editor at the ${label} size`, async ({ page, open }, info) => {
       const device = deviceOf(info)
       const size = sizeOf(device)
       test.skip(!size, `${device} has no ${label} size`)
       await page.setViewportSize(size!)
-      const manifest = await manifestOf(page, VIEWS[media])
+      const manifest = await manifestOf(page, VIEW)
       await open()
       await expect(page.locator("[data-layout]")).toBeVisible()
       await expect.poll(() => page.locator('[data-region="stage"] canvas').evaluate((c) => (c as HTMLCanvasElement).width)).toBeGreaterThan(0)
@@ -213,12 +213,12 @@ test.describe("@layout", () => {
       }
 
       checkArrangement(m, layout)
-      await info.attach(`${device} ${size!.width}x${size!.height} ${media}`, { body: await page.screenshot(), contentType: "image/png" })
+      await info.attach(`${device} ${size!.width}x${size!.height}`, { body: await page.screenshot(), contentType: "image/png" })
     })
   }
 
-  test("the editor's accessibility tree", async ({ page, open, media }) => {
-    const manifest = await manifestOf(page, VIEWS[media])
+  test("the editor's accessibility tree", async ({ page, open }) => {
+    const manifest = await manifestOf(page, VIEW)
     await open()
     await expect(page.locator('[data-part="editor"]')).toMatchAriaSnapshot(`
       - banner:
@@ -226,12 +226,10 @@ test.describe("@layout", () => {
       - main:
         - figure /Round 1 of ${manifest.view.V_Rounds}\\./
         - group "Transport":
-          - img "Ambient audio level"
           - group "Playback":
             - button "Previous frame"
             - button "Play" [pressed=false]
             - button "Next frame"
-          - button "Mute"
         - group:
           - slider "Timeline"
         - region "Inspector":
@@ -254,7 +252,7 @@ test.describe("@layout", () => {
 test.describe("@perf", () => {
   // Chromium reports layout shifts; the rotation is the phone's own, so it runs on the touch-throttled profile.
   test("nothing shifts during load or across a rotation", async ({ page, open, browserName }, info) => {
-    test.skip(browserName !== "chromium" || !info.project.name.startsWith("touch-throttled"), "layout-shift entries are Chromium's")
+    test.skip(browserName !== "chromium" || info.project.name !== "touch-throttled", "layout-shift entries are Chromium's")
     const cdp = await page.context().newCDPSession(page)
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 })
     await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 100, downloadThroughput: (10e6 / 8) | 0, uploadThroughput: (10e6 / 8) | 0 })

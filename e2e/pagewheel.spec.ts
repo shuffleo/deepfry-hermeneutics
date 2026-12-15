@@ -25,8 +25,7 @@ function measure(page: Page) {
 }
 
 test.describe("@pagewheel", () => {
-  test("?timeline=pagewheel with ?devmode=true puts the wheel in the filmstrip's place, and the deck takes the height it frees", async ({ page, open, media, browserName }, info) => {
-    test.skip(media !== "image", "the wheel takes the same place in both modes")
+  test("?timeline=pagewheel with ?devmode=true puts the wheel in the filmstrip's place, and the deck takes the height it frees", async ({ page, open, browserName }, info) => {
     test.setTimeout(browserName === "webkit" ? 180_000 : 60_000)
     await open({ timeline: "pagewheel" })
     await expect(page.locator('[data-region="stage"]')).toBeVisible()
@@ -35,7 +34,7 @@ test.describe("@pagewheel", () => {
 
     // WebKit fails the thumbs still decoding as the page leaves, and the media store reports each one at once, so the
     // image view's thumb and still for every frame arrive first.
-    const { rounds } = await timelineOf(page, media)
+    const { rounds } = await timelineOf(page)
     const frames = () => page.evaluate(() => new Set(performance.getEntriesByType("resource").map((r) => r.name).filter((n) => n.includes("/frames/"))).size)
     await expect.poll(frames, { timeout: 60_000 }).toBeGreaterThanOrEqual(2 * rounds)
     await open(PAGEWHEEL)
@@ -58,8 +57,7 @@ test.describe("@pagewheel", () => {
     await info.attach(`${info.project.name} page wheel`, { body: await page.screenshot(), contentType: "image/png" })
   })
 
-  test("chooses pages by pointer and keyboard, and its keys step a frame and keep paging while held", async ({ page, open, media, browserName }, info) => {
-    test.skip(media !== "image", "the wheel drives the player the same way in both modes")
+  test("chooses pages by pointer and keyboard, and its keys step a frame and keep paging while held", async ({ page, open, browserName }, info) => {
     const touch = !!info.project.use.hasTouch
     const webkit = browserName === "webkit"
     const settle = webkit ? SETTLE_MS.webkit : SETTLE_MS.default
@@ -67,7 +65,7 @@ test.describe("@pagewheel", () => {
     const e = engine(page)
     await open(PAGEWHEEL)
     await e.ready()
-    const { tl } = await timelineOf(page, media)
+    const { tl } = await timelineOf(page)
     const wheel = page.getByRole("slider", { name: "Frames" })
 
     // The number one page right of the center is 46 px along the drum.

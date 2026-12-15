@@ -1,5 +1,7 @@
 @layer theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
+/* The plan's prose names PRs pr-23 and so on, which Tailwind would read as padding utilities. */
+@source not "../../planning";
 
 @custom-variant dark (&:where([data-scheme="dark"], [data-scheme="dark"] *));

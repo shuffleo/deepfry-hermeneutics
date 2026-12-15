@@ -40,18 +40,20 @@ describe("the editor", () => {
     const components = agent.snapshot().filter((e) => !e.offPage && e.component !== "more" && e.component !== "closed")
     for (const entry of components) expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy()
     const labels = components.map((e) => e.label)
-    for (const label of ["Timeline", "Previous frame", "Play", "Next frame", "Mute", "About", "Inspector"]) {
+    for (const label of ["Timeline", "Previous frame", "Play", "Next frame", "About", "Inspector"]) {
       expect(labels, `${label} is missing from the snapshot`).toContain(label)
     }
 
-    const result = await agent.act({
-      steps: [
-        { ref: "Inspector", action: "setValue", args: ["Stats"] },
-        { ref: "Mute", action: "setPressed", args: [true] },
-      ],
-    })
+    const result = await agent.act({ steps: [{ ref: "Inspector", action: "setValue", args: ["Stats"] }] })
     expect(result.ok, result.error?.message).toBe(true)
     expect(screen.getByRole("tab", { name: "Stats" })).toHaveAttribute("aria-selected", "true")
-    expect(screen.getByRole("button", { name: "Mute" })).toHaveAttribute("aria-pressed", "true")
+  })
+
+  it("has no mute key and no level meter", () => {
+    const { container } = render(<EditorView manifest={hkManifest} player={still} />)
+    expect(screen.queryByRole("button", { name: /mute|sound|audio/i })).toBeNull()
+    expect(screen.queryByRole("img", { name: /audio|level/i })).toBeNull()
+    expect(container.querySelector('[data-part="transport"] [data-kit="bar-graph"]')).toBeNull()
+    expect(container.querySelector("video, audio")).toBeNull()
   })
 })

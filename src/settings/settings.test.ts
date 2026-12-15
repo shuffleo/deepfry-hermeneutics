@@ -7,28 +7,38 @@ import {
   DEFAULTS,
   exportSettings,
   formatChange,
+  isSettingKey,
   parseSettingsFile,
   parseSettingsText,
+  ROW_DEFAULTS,
   validateValue,
 } from "./file"
 import { registry, SETTING_KEYS, type SettingKey, type Settings } from "./registry"
-import { GROUPS, paneLabel, type Entry } from "./spec"
+import { bool, collectRows, GROUPS, paneLabel, type Entry } from "./spec"
 
 const entries = Object.entries(registry) as [SettingKey, Entry][]
+const areaFiles = import.meta.glob<{ rows: Record<string, Entry> }>("./rows/*.ts", { eager: true })
 
 describe("registry", () => {
-  it("gives every key an in-range default and holds no unknown default", () => {
-    const values = defaultsJson.values as Record<string, unknown>
-    expect(defaultsJson.schema).toBe(1)
-    for (const key of SETTING_KEYS) {
-      expect(values, key).toHaveProperty([key])
-      expect(validateValue(key, values[key]), key).toBeNull()
-    }
-    expect(Object.keys(values).filter((k) => !(k in registry))).toEqual([])
+  it("gives every row an in-range default", () => {
+    for (const [key, e] of entries) expect(validateValue(key, e.default), key).toBeNull()
   })
 
-  it("keeps defaults.json in registry order", () => {
-    expect(Object.keys(defaultsJson.values)).toEqual(SETTING_KEYS)
+  it("collects every area file under rows/, with each key in one file only", () => {
+    const keys = Object.values(areaFiles).flatMap((m) => Object.keys(m.rows))
+    expect(Object.keys(areaFiles).length).toBe(16)
+    expect(keys.filter((k, i) => keys.indexOf(k) !== i), "keys in two files").toEqual([])
+    expect([...keys].sort(), "keys of the files under rows/ against the registry").toEqual([...SETTING_KEYS].sort())
+  })
+
+  it("names both files when a key is in two of them", () => {
+    const row = { "look.haptics": bool("LK7", "Haptics", true) }
+    expect(() => collectRows({ look: row, delight: row })).toThrow("look.haptics is in both rows/look.ts and rows/delight.ts")
+  })
+
+  it("has no audio, seam or video rows, and no Audio folder", () => {
+    expect(SETTING_KEYS.filter((k) => /^(audio|seam|video)\./.test(k))).toEqual([])
+    expect(GROUPS.map((g) => g.title)).not.toContain("Audio")
   })
 
   it("files each row under the group its decision id names, in register order", () => {
@@ -62,6 +72,23 @@ describe("registry", () => {
   })
 })
 
+describe("defaults.json", () => {
+  it("holds only known keys with in-range values, in registry order", () => {
+    const values = defaultsJson.values as Record<string, unknown>
+    expect(defaultsJson.schema).toBe(1)
+    const keys: string[] = Object.keys(values)
+    expect(keys.filter((k) => !isSettingKey(k)), "unknown keys").toEqual([])
+    const known = keys.filter((k): k is SettingKey => isSettingKey(k))
+    for (const key of known) expect(validateValue(key, values[key]), key).toBeNull()
+    expect(known).toEqual(SETTING_KEYS.filter((k) => keys.includes(k)))
+  })
+
+  it("overrides the row defaults with each value it holds", () => {
+    const values = defaultsJson.values as Partial<Settings>
+    for (const key of SETTING_KEYS) expect(DEFAULTS[key], key).toEqual(key in values ? values[key] : registry[key].default)
+  })
+})
+
 describe("settings file", () => {
   it("round-trips export then import", () => {
     const changed: Settings = { ...DEFAULTS, "scrub.tapMaxMs": 900, "timeline.mode": "reel", "image.ease": [0.1, 0.2, 0.3, 0.4] }
@@ -89,6 +116,11 @@ describe("settings file", () => {
     ])
   })
 
+  it("rejects a key from the removed audio and seam rows", () => {
+    const r = parseSettingsFile({ schema: 1, values: { "audio.gain": 0.7, "seam.fadeMs": 80 } })
+    expect(!r.ok && r.errors).toEqual(["audio.gain: not a setting", "seam.fadeMs: not a setting"])
+  })
+
   it("rejects every other kind of bad value", () => {
     const bad: [SettingKey, unknown, string][] = [
       ["hold.ms", 100, "hold.ms: 100 is below the minimum 200"],
@@ -113,14 +145,19 @@ describe("settings file", () => {
 })
 
 describe("applySettingsFile", () => {
-  it("returns the new defaults and lists each change as id, label, old and new", () => {
-    const r = applySettingsFile(DEFAULTS, { schema: 1, values: { "scrub.tapMaxMs": 900, "hold.ms": 500 } })
+  it("returns the new defaults, lists each change as id, label, old and new, and writes only the overrides", () => {
+    const r = applySettingsFile(ROW_DEFAULTS, { schema: 1, values: { "scrub.tapMaxMs": 900, "hold.ms": registry["hold.ms"].default } })
     expect(r.ok).toBe(true)
     if (!r.ok) return
     expect(r.values["scrub.tapMaxMs"]).toBe(900)
     expect(r.changes).toEqual([{ key: "scrub.tapMaxMs", decision: "TL7", label: "Fast scrub cap", from: 700, to: 900 }])
     expect(formatChange(r.changes[0]!)).toBe("TL7 Fast scrub cap (scrub.tapMaxMs): 700 → 900")
-    expect(JSON.parse(r.text)).toEqual({ schema: 1, values: r.values })
+    expect(JSON.parse(r.text)).toEqual({ schema: 1, values: { "scrub.tapMaxMs": 900 } })
+  })
+
+  it("drops a value set back to its row default from the file", () => {
+    const r = applySettingsFile({ ...ROW_DEFAULTS, "hold.ms": 600 }, { schema: 1, values: { "hold.ms": registry["hold.ms"].default } })
+    expect(r.ok && JSON.parse(r.text)).toEqual({ schema: 1, values: {} })
   })
 
   it("writes defaults.json byte for byte as committed", () => {

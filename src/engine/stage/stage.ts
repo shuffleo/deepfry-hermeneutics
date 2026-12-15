@@ -2,9 +2,8 @@ import type { LayoutClass } from "@/app/useLayoutClass"
 import { axisOf } from "@/model/anchor"
 import { cubicBezier } from "@/model/ease"
 import type { Point } from "@/model/geometry"
-import { mediaUrl } from "@/model/media"
 import { anchorAt, rounds, startOf, type Timeline } from "@/model/timeline"
-import { ms, round, type Ms, type Round, type ViewManifest } from "@/model/types"
+import { round, type Ms, type Round, type ViewManifest } from "@/model/types"
 import type { Settings } from "@/settings/registry"
 import type { SettingsStore } from "@/settings/store"
 import { decodeWindow } from "../decode"
@@ -13,10 +12,7 @@ import { createFrameMeter } from "../meter"
 import type { PlayerSnapshot } from "../player"
 import type { Capture, EngineMetrics, FrameSource, OverlayInfo, PresentedFrame, StageInfo } from "../probe"
 import { createSpeed, shownAt } from "../scrub"
-import { seamAt, seamMix } from "../seam"
 import { backingSize, stageTier, type StageTier } from "../tier"
-import type { VideoFrameRef, VideoSource } from "../video/source"
-import { createS1 } from "../video/s1"
 import { createZoomTier, needsZoom } from "../zoomTier"
 import { createBasePass, type Layer, type Pass } from "./base"
 import { createFade } from "./fade"
@@ -28,8 +24,6 @@ export type StageDeps = {
   tl: Timeline
   settings: SettingsStore
   snapshot(): PlayerSnapshot
-  // play() was refused.
-  pause(): void
   // Something changed that the next frame should draw.
   invalidate(): void
 }
@@ -40,10 +34,8 @@ export type StageInput = { lens: LensView | null; pointer: Point | null }
 export type MountedStage = {
   input(next: StageInput): void
   draw(now: number): void
-  // Still has work for the next frame: a seek in flight or a seam fading.
+  // Still has work for the next frame: a crossfade, the hover trail, or a frame that thumbs stood in for.
   busy(): boolean
-  // Runs in the same task as each player change, so play() keeps the user's gesture.
-  sync(): void
   tapped(r: Round): void
   // The next draw crossfades from the frame on screen, as a reduced-motion tap's cut does.
   crossfade(ms: number): void
@@ -58,8 +50,6 @@ export type MountedStage = {
 
 type Frame = { pass: Pass; source: FrameSource; shown: Ms }
 
-// Clips kept fetched ahead of the playhead on phones and tablets; desktops keep every clip.
-const TOUCH_CLIPS_AHEAD = 10
 // Presented frames kept for the probe: more than one full play at 60 Hz.
 const PRESENTED_MAX = 20_000
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)"
@@ -72,7 +62,6 @@ const fetchBlob = async (url: string, signal: AbortSignal) => {
 
 export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedStage {
   const { manifest, tl, settings } = deps
-  const mode = manifest.view.V_Mode
   const last = rounds(tl)
   // An opaque context reads black until its first draw, so the stage's poster shows until then.
   canvas.style.visibility = "hidden"
@@ -80,14 +69,12 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
   const fade = createFade(canvas)
   const speed = createSpeed()
   const meter = createFrameMeter()
-  const counts = { underruns: 0, blank: 0, waiting: 0, stalled: 0, refusedBlobs: 0, contextLosses: 0, droppedFrom: 0 }
+  const counts = { underruns: 0, blank: 0, contextLosses: 0, droppedFrom: 0 }
   let presented: PresentedFrame[] = []
   let shown: Frame | null = null
   let drawn: PlayerSnapshot | null = null
   let lost = false
   let dirty = true
-  let pending = false
-  let fading = false
   // The last frame stood in with thumbs, so the stage draws once more when the scrub slows, even if it stopped.
   let thumbed = false
   let disposed = false
@@ -132,40 +119,10 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
   let lensInfo: OverlayInfo["lens"] = null
   let hoverDrawn = false
 
-  const videos = document.createElement("div")
-  videos.setAttribute("aria-hidden", "true")
-  // Two pixels behind the page, still rendered: WebKit never loads a video under opacity 0, and under a clip-path
-  // Firefox settles a paused seek a few frames past its target.
-  Object.assign(videos.style, { position: "fixed", left: "0", top: "0", width: "2px", height: "2px", overflow: "hidden", zIndex: "-1", pointerEvents: "none" })
-  const s1: VideoSource<HTMLVideoElement> | null =
-    mode === "video"
-      ? createS1({
-          timeline: tl,
-          transitions: manifest.transitions,
-          blob: (i) => media.clip(i),
-          url: (i) => mediaUrl(manifest.transitions[i]!.T_Clip!.C_Src.fwd!),
-          video: () => {
-            const el = document.createElement("video")
-            el.addEventListener("waiting", () => counts.waiting++)
-            el.addEventListener("stalled", () => counts.stalled++)
-            el.addEventListener("seeked", changed)
-            el.addEventListener("loadeddata", changed)
-            videos.append(el)
-            return el
-          },
-          onRefused: deps.pause,
-          onBlobRefused: () => counts.refusedBlobs++,
-          holdMs: () => settings.get()["seam.fadeMs"],
-        })
-      : null
-  if (s1) document.body.append(videos)
-  let videoPlaying = false
-  let lastVideo: { ref: VideoFrameRef<HTMLVideoElement>; layer: Layer } | null = null
-
   const style = (s: Readonly<Settings>) => ({ style: s["image.style"], push: s["image.pushScale"] / 100, displace: s["image.displaceAmt"] })
   const layerOf = (p: Picture<ImageBitmap>): Layer => ({ source: p.bitmap, width: p.bitmap.width, height: p.bitmap.height })
 
-  // Image mode, and video mode on a settled frame or while its clip is not ready: a still, or two stills mixed.
+  // A still, or two stills mixed.
   const stillFrame = (at: Ms, s: Readonly<Settings>, standIn: boolean): Frame | null => {
     const { round: r, pos } = anchorAt(tl, at)
     const pick = (r: Round) => (standIn && media.thumb(r)) || media.still(r)
@@ -179,29 +136,6 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
     const mix = cubicBezier(s["image.ease"])(pos)
     const sharp = a.tier === "stage" && b.tier === "stage"
     return { pass: { a: layerOf(a), b: layerOf(b), mix, ...style(s) }, source: sharp ? "blend" : "thumb", shown: at }
-  }
-
-  const videoFrame = (at: Ms, s: Readonly<Settings>, playing: boolean): Frame | null => {
-    const ref = s1!.frameAt(at)
-    if (!ref) return null
-    const clip = manifest.transitions[ref.transition]!.T_Clip!
-    const layer: Layer = { source: ref.el, width: clip.C_W, height: clip.C_H, frame: ref.transition * 1e6 + ref.time }
-    const start = tl.starts[ref.transition]!
-    const prev = lastVideo
-    lastVideo = { ref, layer }
-    const frame: Frame = { pass: { a: layer, b: null, mix: 0, style: "crossfade", push: 0, displace: 0 }, source: "video", shown: ms(start + ref.time * 1000) }
-    fading = false
-    if (playing && prev && prev.ref.transition === ref.transition - 1 && prev.ref.el !== ref.el) {
-      // MD4 at the boundary into this clip: the outgoing clip holds its last frame while this one fades in.
-      const seam = seamAt(undefined, s)
-      const mix = seamMix(seam, at - start)
-      if (mix < 1) {
-        fading = true
-        lastVideo = prev
-        frame.pass = { ...frame.pass, a: prev.layer, b: layer, mix }
-      }
-    }
-    return frame
   }
 
   const resize = () => {
@@ -228,7 +162,6 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
     if (key === windowKey) return
     windowKey = key
     media.setWindow(decodeWindow({ at: r, layout: l, recent, rounds: last }, settings.get()))
-    media.setClipRange(r, l === "desktop" ? Infinity : TOUCH_CLIPS_AHEAD)
   }
 
   const lensShows = (lens: LensView | null): lens is LensView => !!lens && lens.scale > 0 && lens.opacity > 0
@@ -349,8 +282,7 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
       const s = settings.get()
       const at = shownAt(snap, { leave: s["skim.leave"], leaveMs: s["skim.leaveMs"], ease: s["scrub.tapEase"] }, now)
       const anchor = anchorAt(tl, at)
-      // A skim over playback draws stills, since the clip's elements stay with the playhead. Thumbs and stills also
-      // stand in while the shown position crosses frames faster than seeks can follow (TL15).
+      // Thumbs stand in while the shown position crosses frames faster than stills can follow (TL15).
       const skimming = at !== snap.at
       const fast = speed(now, axisOf(anchor)) > s["scrub.thumbAboveFps"]
       const settled = anchor.pos === 0 && (!playing || skimming)
@@ -360,7 +292,7 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
       crossfades(snap, s, now)
       fade.step(now)
       const leavingByScrub = snap.skim?.tag === "leaving" && s["skim.leave"] === "scrub"
-      if (snap === drawn && !dirty && !pending && !fading && !leavingByScrub && !(thumbed && !standIn)) {
+      if (snap === drawn && !dirty && !leavingByScrub && !(thumbed && !standIn)) {
         // Only the overlays moved: draw the same picture under them, without counting a new frame.
         if (shown && (overlaysDirty || field.energy() > 0)) {
           drawOverlays(shown, settled, now)
@@ -372,13 +304,7 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
       dirty = false
       // A settle wants its frame's still next, as a tap does, whatever brought it there.
       if (settled && !playing && media.still(anchor.round)?.tier !== "stage") media.jump(anchor.round)
-      // Settled on a still, the clip leaving it loads, so Play starts on video.
-      if (s1 && settled && !playing && anchor.round < last) s1.prepare(anchor.round - 1)
-      const fromVideo = !!s1 && !settled && !(playing && skimming) && !fast
-      let frame = fromVideo ? videoFrame(at, s, playing) : null
-      pending = fromVideo && !frame
-      if (fromVideo && !frame && playing) counts.underruns++
-      frame ??= stillFrame(at, s, standIn)
+      const frame = stillFrame(at, s, standIn)
       if (!frame) {
         counts.blank++
         return
@@ -387,15 +313,7 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
       thumbed = standIn
       present(frame, at, now, settled)
     },
-    busy: () => dirty || pending || fading || thumbed || fade.active() || field.energy() > 0,
-    sync() {
-      if (!s1) return
-      const { state, at } = deps.snapshot()
-      const playing = state.tag === "playing"
-      if (playing === videoPlaying) return
-      videoPlaying = playing
-      s1.setPlaying(playing, at)
-    },
+    busy: () => dirty || thumbed || fade.active() || field.energy() > 0,
     tapped(r) {
       recent.push(r)
       if (recent.length > 12) recent.shift()
@@ -407,13 +325,10 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
     },
     presented: () => presented,
     metrics: () => ({
-      decodedBytes: media.decodedBytes() + (s1?.decodedBytes() ?? 0) + zoomTier.decodedBytes(),
+      decodedBytes: media.decodedBytes() + zoomTier.decodedBytes(),
       dropped: meter.dropped() - counts.droppedFrom,
       underruns: counts.underruns,
       blank: counts.blank,
-      waiting: counts.waiting,
-      stalled: counts.stalled,
-      refusedBlobs: counts.refusedBlobs,
       contextLosses: counts.contextLosses,
     }),
     stage: () =>
@@ -426,7 +341,7 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
     overlays: () => ({ lens: lensInfo, hover: { on: hoverOn(), energy: field.energy(), drawn: hoverDrawn } }),
     reset() {
       presented = []
-      Object.assign(counts, { underruns: 0, blank: 0, waiting: 0, stalled: 0, droppedFrom: meter.dropped() })
+      Object.assign(counts, { underruns: 0, blank: 0, droppedFrom: meter.dropped() })
     },
     dispose() {
       disposed = true
@@ -434,8 +349,6 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
       unsubscribe()
       canvas.removeEventListener("webglcontextlost", onLost)
       canvas.removeEventListener("webglcontextrestored", onRestored)
-      s1?.release()
-      videos.remove()
       media.dispose()
       zoomTier.dispose()
       lensPass.dispose()

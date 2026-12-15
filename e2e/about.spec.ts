@@ -1,6 +1,6 @@
 import path from "node:path"
 import AxeBuilder from "@axe-core/playwright"
-import { devices, type Page } from "@playwright/test"
+import { devices } from "@playwright/test"
 import { readChunkReport, staticClosure } from "../vite-plugins/chunk-report"
 import { aboutDialog, aboutKey, aboutProjects, DEFAULTS, ENDS, gsapTime, isSettledOpen, largestGsapStep, press, recordFrames, touches, untransformed, waitSettledOpen, warmAbout } from "./about-motion"
 import { expect, test } from "./fixtures"
@@ -65,7 +65,7 @@ test.describe("@about", () => {
   })
 
   test("on phones it fills the width inside the safe areas", async ({ page, open }, info) => {
-    test.skip(!info.project.name.startsWith("iphone-16"), "the phone profile")
+    test.skip(info.project.name !== "iphone-16", "the phone profile")
     await open()
     await press(aboutKey(page), info)
     await waitSettledOpen(page)
@@ -76,7 +76,7 @@ test.describe("@about", () => {
   })
 
   test("on the iPhone its copy scrolls inside it and the page behind does not move", async ({ page, open }, info) => {
-    test.skip(!info.project.name.startsWith("iphone-16"), "the phone profile")
+    test.skip(info.project.name !== "iphone-16", "the phone profile")
     // Landscape is the iPhone's shortest view, where any About copy overflows.
     await page.setViewportSize(devices["iPhone 16 landscape"].viewport)
     await open()
@@ -97,7 +97,7 @@ test.describe("@about", () => {
   })
 
   test("in the short layout the key ends the transport row and opens it", async ({ page, open }, info) => {
-    test.skip(!info.project.name.startsWith("iphone-16"), "the short layout is the phone in landscape")
+    test.skip(info.project.name !== "iphone-16", "the short layout is the phone in landscape")
     await page.setViewportSize(devices["iPhone 16 landscape"].viewport)
     await open()
     await expect(page.locator('[data-layout="short"]')).toBeVisible()
@@ -137,7 +137,7 @@ test.describe("@about", () => {
   })
 
   test("GSAP Flip loads in the About chunk, outside the editor's", async ({}, info) => {
-    test.skip(info.project.name !== "desktop-chromium:image", "reads the build once")
+    test.skip(info.project.name !== "desktop-chromium", "reads the build once")
     const chunks = readChunkReport(ROOT)
     const flip = chunks.filter((c) => c.modules.some((m) => /^node_modules\/gsap\/(dist\/)?Flip\.js$/.test(m)))
     expect(flip.map((c) => c.modules.includes("src/app/About.tsx"))).toEqual([true])
@@ -146,16 +146,12 @@ test.describe("@about", () => {
   })
 })
 
-// The kit makes its AudioContext on the page's first gesture, about 25 ms on this VM. A Shift takes that cost first,
-// so the press times About alone.
-const primeSound = (page: Page) => page.keyboard.press("Shift")
-
 test.describe("@perf", () => {
   test("About settles within about.openMs of the press, with the content fade counted in", async ({ page, open, browserName }, info) => {
     // desktop-chromium and touch-throttled. WebKit draws the open dialog at 2 to 4 frames a second in this VM's
     // software renderer, so its time says nothing of Safari's, and Firefox is not a perf project.
     test.skip(browserName !== "chromium", "Chromium's desktop and touch-throttled projects")
-    const throttled = info.project.name.startsWith("touch-throttled")
+    const throttled = info.project.name === "touch-throttled"
     if (throttled) {
       const cdp = await page.context().newCDPSession(page)
       await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 })
@@ -164,7 +160,6 @@ test.describe("@perf", () => {
     await open()
     await page.waitForLoadState("networkidle")
     await warmAbout(page)
-    await primeSound(page)
     const stop = await recordFrames(page)
     await press(aboutKey(page), info)
     await waitSettledOpen(page)
@@ -178,13 +173,12 @@ test.describe("@perf", () => {
   })
 
   test("the scramble drops at most 2% of frames on touch-throttled", async ({ page, open }, info) => {
-    test.skip(!info.project.name.startsWith("touch-throttled"), "touch-throttled")
+    test.skip(info.project.name !== "touch-throttled", "touch-throttled")
     const cdp = await page.context().newCDPSession(page)
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 })
     await open()
     await page.waitForLoadState("networkidle")
     await warmAbout(page)
-    await primeSound(page)
     const stop = await recordFrames(page)
     await press(aboutKey(page), info)
     await page.waitForFunction(() => {

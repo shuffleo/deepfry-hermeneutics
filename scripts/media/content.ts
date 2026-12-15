@@ -2,7 +2,6 @@ import { readdir, readFile } from "node:fs/promises"
 import path from "node:path"
 import { parseContent, parseContentRegistry, type ContentRegistry, type ViewContent } from "../../src/model/schema"
 import { exists } from "./derive"
-import { parseClipsRecord, type ClipsRecord } from "./manifest"
 import { CONTENT_DIR, STILLS_DIR } from "./paths"
 
 // Where each source view's JPEG masters live. Views with V_From borrow their source's masters.
@@ -53,13 +52,4 @@ export function isTestView(content: ViewContent, registry: ContentRegistry): boo
   const place = registry.places.find((p) => p.P_Id === content.view.V_Place)
   const model = registry.models.find((m) => m.M_Id === content.view.V_Model)
   return !!place?.P_Test || !!model?.M_Test
-}
-
-export function clipsPath(key: string): string {
-  return path.join(CONTENT_DIR, key, "clips.json")
-}
-
-export async function loadClips(key: string): Promise<ClipsRecord | null> {
-  const file = clipsPath(key)
-  return (await exists(file)) ? parseClipsRecord(await readJson(file)) : null
 }
