@@ -3,7 +3,7 @@ import { DEFAULTS } from "../src/settings/file"
 import { expect, pressSpace, test, VIEW } from "./fixtures"
 import { engine, manifestOf } from "./probes/engine"
 import { advance, ENDS, expectEditorOnFrame01, intro, introProjects, motionEngines, press } from "./probes/intro"
-import { crop, difference, expected, grayOf, inView, outro, scenesOf, targetsOf, type Rect, type Scenes } from "./probes/outro"
+import { crop, difference, expected, grayOf, inView, outro, scenesOf, targetsOf, type Gray, type Rect, type Scenes } from "./probes/outro"
 import { PERF_PROJECTS, throttle } from "./probes/perf"
 
 const T0 = new Date("2026-12-14T00:00:00Z")
@@ -24,6 +24,18 @@ const HANDOVER_PX = 0.5
 async function resting(page: Page) {
   const ui = intro(page)
   await advance(page, async () => (await ui.root.getAttribute("data-step")) === "resting", { stepMs: FRAME_MS, maxMs: 20_000 })
+}
+
+// The page's clock is paused, so the frame is fixed, but a busy Firefox can show a screenshot the canvas's previous
+// frame. Capture until two in a row agree.
+async function presented(page: Page, rect: Rect, want: Gray) {
+  let last = NaN
+  for (let i = 0; i < 6; i++) {
+    const diff = difference(crop(await grayOf(await page.screenshot({ scale: "css", animations: "allow" })), rect), want)
+    if (Math.abs(diff - last) < 1e-3) return diff
+    last = diff
+  }
+  return last
 }
 
 function near(a: Rect, b: Rect, px: number) {
@@ -84,10 +96,7 @@ test.describe("@outro", () => {
       await page.clock.runFor(FRAME_MS)
       const s = await scenesOf(page)
       if (s.canvas) pan.push(s)
-      if (s.canvas === 0 || s.editor <= HANDOVER_PX) {
-        const shot = await grayOf(await page.screenshot({ scale: "css", animations: "allow" }))
-        handover.push({ editor: s.editor, canvas: s.canvas, diff: difference(crop(shot, stage), want) })
-      }
+      if (s.canvas === 0 || s.editor <= HANDOVER_PX) handover.push({ editor: s.editor, canvas: s.canvas, diff: await presented(page, stage, want) })
       if (s.canvas === 0) after++
     }
 
