@@ -167,6 +167,9 @@
 
 /* A panel with nothing focusable inside, such as COUNTS, is a tab stop itself, so its focus shows like a tab's. */
 [data-part="screen-panel"] {
+  --panel-content-h: calc(44px + 8px + var(--chart-h));
+  box-sizing: content-box;
+  min-height: var(--panel-content-h);
   padding-top: 10px;
   border-radius: 4px;
 
@@ -176,10 +179,14 @@
   }
 }
 
-/* PN8: LOGS keeps the screen's height, as tall as readouts over a chart, wherever it is. COUNTS, which can hold
-   two dozen labels, does too. */
+/* Lists scroll at the common height; on lined tabs, put the spare room below the numbers. */
 [data-part="screen-panel"]:is([data-tab="logs"], [data-tab="counts"]) {
-  height: calc(44px + 8px + var(--chart-h, 72px));
+  height: var(--panel-content-h);
+}
+
+[data-part="screen-panel"]:is([data-tab="color"], [data-tab="decay"], [data-tab="contrast"]):not([hidden], [data-ending-style]) {
+  display: grid;
+  align-content: space-between;
 }
 
 /* The tabs switch at once. The kit keeps a closing panel shown until every transition inside it ends, such as LOGS'
@@ -213,13 +220,6 @@
     color: var(--screen-dim);
   }
 
-  /* Leo: a label's Traditional name takes its own line over the English, at a size Han stays legible at. */
-  & dt [data-part="label-hant"] {
-    display: block;
-    font-size: calc(10 * var(--type));
-    letter-spacing: 0.04em;
-  }
-
   & dd {
     align-self: end;
     margin: 0;
@@ -227,6 +227,24 @@
     font-size: calc(17 * var(--type));
     line-height: 1;
     color: var(--screen-ink);
+  }
+}
+
+[data-part="readouts"][data-count] {
+  & [data-part="label-hant"],
+  & [data-part="label-name"] {
+    display: block;
+  }
+
+  & [data-part="label-hant"] {
+    margin-bottom: 2px;
+    color: var(--screen-ink);
+    font-size: calc(12 * var(--type));
+    letter-spacing: 0.04em;
+  }
+
+  & dd {
+    padding-block-end: 8px;
   }
 }
 
@@ -274,7 +292,6 @@
   }
 
   & [data-part="card-equation"] {
-    grid-column: 2;
     min-height: 16px;
     margin-block: 2px !important;
     overflow-x: auto;
@@ -303,10 +320,14 @@
     white-space: nowrap;
   }
 
-  /* WebKit holds the print's last step, 13 of 14, so a full line kept losing its last 7%. Once printed, a line has no
-     clip at all. */
-  & [data-kit="hover-lcd"] > *:not(#_) {
-    animation-fill-mode: backwards;
+  & [data-metric-card] {
+    grid-template-columns: minmax(0, 1fr);
+
+    & > *:not(#_) {
+      grid-column: 1;
+      /* WebKit holds the print's last step, 13 of 14. Once printed, a line has no clip at all. */
+      animation-fill-mode: backwards;
+    }
   }
 
   & [data-part="card-side"] b {
