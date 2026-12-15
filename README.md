@@ -41,3 +41,52 @@ The full research, with every source and the measurements behind the figures abo
 The 50 Gemini stills from Drive (folder `hk-maxxing damnatio_memori`, 8 Dec 2026) are in [stills/](stills/) as `01.jpeg`–`50.jpeg`, oldest Google Drive `createdTime` first. Original Gemini hashes are not round IDs. Web copies (WebP q95, native resolution; the JPEGs stay the masters) are in [stills/webp/](stills/webp/), built by [scripts/stills-to-webp.sh](scripts/stills-to-webp.sh).
 
 The plan is [planning/hk-maxxing-plan-2026-12.md](planning/hk-maxxing-plan-2026-12.md), and [AGENTS.md](AGENTS.md) lists the commands. This repo is the analyzer for HK-Maxxing; it is not the Réel Yau Ma Tei explorer.
+
+## Credits
+
+The artistic and research sources are credited [above](#sources). The implementation credits below cover this branch and, where marked, the separate [analysis stack](https://github.com/shuffleo/hk-maxxing/tree/b91897d6be7ba4ff2c84bf42131a70cbbb07509d); that stack's features are not yet part of this branch.
+
+### UI, type and icons
+
+- [spec-01](https://github.com/shuding/spec-01) by Shu Ding provides the vendored hardware skin and controls; its [MIT notice](src/kit/LICENSE) and [vendor record](src/kit/VENDOR.md) accompany the copy.
+- [Vercel UI SDK](https://github.com/vercel-labs/ui) supplies the accessible behavior underneath the hardware controls.
+- [prompt-kit](https://github.com/ibelick/prompt-kit) by Julien Thibeaut supplies the adapted intro composer and message parts; its [MIT notice](src/vendor/prompt-kit/LICENSE) accompanies the copy.
+- [Magic UI](https://github.com/magicuidesign/magicui) supplies the vendored progressive list blur; its [MIT notice](src/vendor/magicui/LICENSE) accompanies the copy.
+- [Material Symbols](https://github.com/google/material-design-icons) supplies the self-hosted Outlined SVG icons.
+- [Spec Mono](https://github.com/shuding/spec-01), a subset of IBM Plex Mono, supplies the hardware type; its [OFL notice](public/fonts/OFL-SpecMono.txt) accompanies the font.
+- [Google Sans Flex](https://github.com/google/fonts/tree/main/ofl/googlesansflex) supplies the intro type; its [OFL notice](public/fonts/OFL-GoogleSansFlex.txt) accompanies the font.
+
+### Libraries and tools
+
+- [React](https://react.dev/) renders the interface; [Vite](https://vite.dev/) builds and serves it, with [TypeScript](https://www.typescriptlang.org/) and [Tailwind CSS](https://tailwindcss.com/) for typed code and utilities.
+- [three.js](https://threejs.org/) draws the image stage, loupe and outro; [GSAP](https://gsap.com/), including SplitText and Flip, drives interface animation.
+- [Theatre.js](https://www.theatrejs.com/) supplies the authored intro timing and speed ramp; its Studio loads in development.
+- [Vaul](https://vaul.emilkowal.ski/) provides the optional touch sheet, while [Valibot](https://valibot.dev/) validates data and settings.
+- [Tweakpane](https://tweakpane.github.io/docs/) with its essentials plugin, and [stats.js](https://github.com/mrdoob/stats.js/), provide the developer settings pane and performance display; [clsx](https://github.com/lukeed/clsx) joins conditional class names.
+- [Sharp](https://sharp.pixelplumbing.com/) and [FFmpeg](https://ffmpeg.org/) prepare image derivatives and synthetic test media; [Vitest](https://vitest.dev/) and [Playwright](https://playwright.dev/) exercise the implementation.
+- [NumPy](https://numpy.org/), [Pillow](https://python-pillow.org/) and [scikit-image](https://scikit-image.org/) compute the offline image measures. The analysis stack additionally uses [PyTorch](https://pytorch.org/), [LPIPS](https://github.com/richzhang/PerceptualSimilarity) and [PIQ](https://github.com/photosynthesis-team/piq) for learned metrics.
+
+### Interaction references
+
+These are design or adapted-source references, not additional runtime packages.
+
+- [iMovie](https://www.apple.com/imovie/) informs the editor arrangement, timeline and skimming.
+- [magnify-3d](https://github.com/amitdiamant/magnify-3d) by Amit Diamant (MIT) informs the loupe's glass profile and controls.
+- [motion-primitives](https://github.com/ibelick/motion-primitives) by ibelick (MIT) informs the Send glow, tab highlight and About morph, rebuilt with GSAP.
+- [Fancy Components](https://www.fancycomponents.dev/) informs the About text's scramble-in effect, rebuilt with GSAP.
+- [Frame.io](https://frame.io/) informs playhead-stamped annotations in the separate annotation branch.
+
+### Image generation and offline models
+
+- [Gemini's Nano Banana Pro](https://deepmind.google/models/gemini-image/pro/) generated the fifty source stills from Leo's prompts; the site replays those images rather than generating them live.
+- [RAM++](https://github.com/xinyu1205/recognize-anything) tagged the stills offline in the analysis stack, using its Swin-L checkpoint and [BERT tokenizer](https://huggingface.co/google-bert/bert-base-uncased).
+- [Grounding DINO](https://github.com/IDEA-Research/GroundingDINO) generated offline boxes for tags and count-label prompts in that stack; its outputs are drafts, not verified counts.
+- [AlexNet](https://pytorch.org/vision/stable/models/generated/torchvision.models.alexnet.html) and [OpenAI CLIP RN50](https://github.com/openai/CLIP) are the respective backbones for the analysis stack's LPIPS and CLIP-IQA scores. Only the computed data, not model inference, is used by the site.
+
+### Image metrics
+
+- [Wavelet noise estimation](https://scikit-image.org/docs/stable/api/skimage.restoration.html#skimage.restoration.estimate_sigma), [Canny edges](https://scikit-image.org/docs/stable/api/skimage.feature.html#skimage.feature.canny) and [Shannon entropy](https://scikit-image.org/docs/stable/api/skimage.measure.html#skimage.measure.shannon_entropy) measure luma noise, edge density and tonal entropy in this branch.
+- [Hasler–Süsstrunk colorfulness](https://doi.org/10.1117/12.477378) and [Cohen-Or et al.'s color harmony](https://igl.ethz.ch/projects/color-harmonization/harmonization.pdf), using Matsuda's hue templates, measure color in the analysis stack; its RGB histogram entropy measures color diversity.
+- [SSIM](https://ece.uwaterloo.ca/~z70wang/publications/ssim.pdf) compares structure to the first and previous frames; [LPIPS](https://arxiv.org/abs/1801.03924) measures learned perceptual distance from the first frame in the analysis stack.
+- [CLIP-IQA](https://arxiv.org/abs/2207.12396) compares “Good photo” and “Bad photo” prompts for the stack's no-reference quality score, which can rate visibly degraded images higher.
+- [CIELAB](https://cie.co.at/eilvterm/17-23-076), near-black pixel share and [RMS contrast](https://doi.org/10.1364/JOSAA.7.002032) quantify chroma, red cast, dark area and luma variation in the analysis stack.
