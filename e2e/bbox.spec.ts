@@ -262,10 +262,10 @@ test.describe("@bbox", () => {
     await expect(panel(page).boxes).toHaveCount(0)
   })
 
-  // ST2, PN3: BBOX draws and COUNTS counts a reviewed relabel at the run's own threshold, and both drop it together
-  // just over, even where its proposal scored higher than that floor.
+  // ST2: BBOX draws a reviewed relabel at the run's own threshold and drops it just over, even where its proposal
+  // scored higher than that floor. The corresponding Counts agreement is covered in counts.spec.ts.
   for (const over of [false, true]) {
-    test(`BBOX and COUNTS agree on a frame with reviewed relabels, with the floor ${over ? "just over" : "at"} the run's threshold`, async ({ page, settings, browserName }, info) => {
+    test(`BBOX filters reviewed relabels with the floor ${over ? "just over" : "at"} the run's threshold`, async ({ page, settings, browserName }, info) => {
       const manifest = await manifestOf(page, VIEW)
       const thr = manifest.run.D_BoxThr
       const raised = Math.round((thr + 0.01) * 100) / 100
@@ -282,14 +282,6 @@ test.describe("@bbox", () => {
       await expect(page.locator('[data-part="box-layer"] [role="status"]')).toHaveText(statusFor(manifest, r, floor))
       const boxes = panel(page).boxes.locator('[data-part="box"]')
       await expect(boxes).toHaveCount(shown.length)
-      const drawn = await boxes.evaluateAll((els) => els.map((el) => el.getAttribute("data-label")))
-
-      await showPanel(page)
-      const p = panel(page)
-      await press(p.tab("Counts"), info)
-      const counts = manifest.statLabels.filter((l) => publicLabel(l) && l.L_Src !== "ram")
-      await expect(p.tabPanel.locator('[data-part="readout-value"]')).toHaveText(counts.map((l) => String(shown.filter((s) => s.label.L_Id === l.L_Id).length)))
-      expect(counts.map((l) => drawn.filter((id) => id === l.L_Id).length), "COUNTS counts what BBOX draws").toEqual(counts.map((l) => shown.filter((s) => s.label.L_Id === l.L_Id).length))
     })
   }
 
@@ -485,8 +477,8 @@ test.describe("@bbox", () => {
     await expect(boxes.locator('[data-label="chinese-chars"]')).toHaveCount(0)
   })
 
-  // The same names appear once on the chips and in COUNTS, and the active chip shows whole on any screen.
-  test("labels show their Traditional Chinese then their English once, whole on the chip meant and in COUNTS", async ({ page, open, browserName }, info) => {
+  // The active chip shows its whole name on any screen.
+  test("labels show their Traditional Chinese then their English once, whole on the active chip", async ({ page, open, browserName }, info) => {
     const manifest = await manifestOf(page, VIEW)
     const hands = manifest.statLabels.filter((l) => publicLabel(l) && l.L_Src !== "ram")
     expect(hands.filter((l) => l.L_NameHant).length, "Leo's labels analysis names in Traditional Chinese").toBeGreaterThan(0)
@@ -542,22 +534,5 @@ test.describe("@bbox", () => {
     expect(meant.x + meant.width, "inside the image").toBeLessThanOrEqual(canvas.x + canvas.width + 0.5)
     expect(meant.y, "where it rests").toBe(rider!.y)
     expect(await hot.locator('[lang="zh-Hant-HK"]').evaluate((el) => parseFloat(getComputedStyle(el).fontSize)), "its Han no smaller than its English").toBeGreaterThanOrEqual(11)
-
-    await showPanel(page)
-    const p = panel(page)
-    const screen = page.locator('[data-part="screen"]').filter({ has: page.getByRole("tabpanel") }).first()
-    await press(p.tab("Logs"), info)
-    const tall = (await screen.boundingBox())!.height
-    await press(p.tab("Counts"), info)
-    const names = p.tabPanel.locator("dt")
-    await expect(names).toHaveText(hands.map(named))
-    expect((await screen.boundingBox())!.height, "COUNTS keeps LOGS' height").toBeCloseTo(tall, 0)
-    const fit = await names.evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent))
-    expect(fit, "every name fits its column").toEqual([])
-    expect(await names.locator('[lang="zh-Hant-HK"]').first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize)), "Han at a legible size").toBeGreaterThanOrEqual(10)
-    const viewport = p.tabPanel.locator('[data-kit="scroll-area-viewport"]')
-    await viewport.evaluate((el) => el.scrollTo({ top: el.scrollHeight }))
-    const [last, view] = [(await names.last().boundingBox())!, (await viewport.boundingBox())!]
-    expect(last.y + last.height, "the last label scrolls into the screen").toBeLessThanOrEqual(view.y + view.height + 0.5)
   })
 })

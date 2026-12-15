@@ -6,6 +6,8 @@ import { engine, manifestOf, timelineFor } from "./probes/engine"
 import { deviceOf, key, panel, press, showPanel, WEBKIT_DUPLICATE } from "./probes/panel"
 import { SETTLE_MS, settledOn } from "./probes/timeline"
 
+const countLabel = (label: ViewManifest["statLabels"][number]) => label.L_Src !== "ram" && label.L_Id !== "chinese-chars"
+
 function expectedCounts(manifest: ViewManifest, frame: number, floor: number) {
   const detections = manifest.stats.filter(
     (s) =>
@@ -13,7 +15,7 @@ function expectedCounts(manifest: ViewManifest, frame: number, floor: number) {
       (s.S_Src === "hand" || (s.S_Src === "review" && floor <= manifest.run.D_BoxThr) || (s.S_Src === "gdino" && s.S_Conf! >= floor)),
   )
   return manifest.statLabels
-    .filter((l) => l.L_Src !== "ram")
+    .filter(countLabel)
     .map((l) => [l.L_Id, detections.filter((s) => s.S_Label === l.L_Id).length] as const)
     .toSorted((a, b) => b[1] - a[1])
 }
@@ -57,16 +59,23 @@ test.describe("@counts", () => {
     await showPanel(page)
     const p = panel(page)
     await press(p.tab("Counts"), info)
-    const label = p.tabPanel.locator('[data-label="delivery-worker"]')
-    const han = label.locator('[lang="zh-Hant-HK"]')
-    const english = label.locator('[data-part="label-name"]')
-    await expect(han).toHaveText("外賣員")
-    await expect(english).toHaveText("Delivery rider")
-    await expect(han).toHaveCSS("font-size", "12px")
-    await expect(english).toHaveCSS("font-size", "7px")
-    const [top, bottom] = [(await han.boundingBox())!, (await english.boundingBox())!]
-    expect(bottom.y).toBeGreaterThanOrEqual(top.y + top.height)
-    await expect(label.locator("dd")).toHaveCSS("padding-bottom", "8px")
+    for (const [id, chinese, name] of [
+      ["neon-sign", "霓虹燈招牌", "neon sign"],
+      ["delivery-worker", "外賣員", "Delivery rider"],
+      ["lion-dance", "舞獅", "Lion dance"],
+    ]) {
+      const label = p.tabPanel.locator(`[data-label="${id}"]`)
+      const han = label.locator('[data-part="label-hant"][lang="zh-Hant-HK"]')
+      const english = label.locator('[data-part="label-name"][lang="en"]')
+      await expect(han).toHaveText(chinese)
+      await expect(english).toHaveText(name)
+      await expect(han).toHaveCSS("font-size", "12px")
+      await expect(english).toHaveCSS("font-size", "7px")
+      const [top, bottom] = [(await han.boundingBox())!, (await english.boundingBox())!]
+      expect(bottom.y).toBeGreaterThanOrEqual(top.y + top.height)
+      await expect(label.locator("dd")).toHaveCSS("padding-bottom", "8px")
+    }
+    await expect(p.tabPanel.locator('[data-label="chinese-chars"]')).toHaveCount(0)
     const names = p.tabPanel.locator("dt")
     expect(await names.evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent))).toEqual([])
     const viewport = p.tabPanel.locator('[data-kit="scroll-area-viewport"]')
@@ -81,7 +90,8 @@ test.describe("@counts", () => {
       const threshold = manifest.run.D_BoxThr
       const raised = Math.round((threshold + 0.01) * 100) / 100
       const floor = over ? raised : threshold
-      const reviewed = manifest.stats.find((s) => s.S_Src === "review" && s.S_FromConf! > raised && s.S_Box)
+      const labels = new Set(manifest.statLabels.filter(countLabel).map((l) => l.L_Id))
+      const reviewed = manifest.stats.find((s) => labels.has(s.S_Label) && s.S_Src === "review" && s.S_FromConf! > raised && s.S_Box)
       expect(reviewed, "a reviewed box whose original score would pass the raised floor").toBeDefined()
       const frame = reviewed!.S_At.round
       await settings({ "bbox.minConf": floor, "bbox.show": "labels" }, { tools: false })
