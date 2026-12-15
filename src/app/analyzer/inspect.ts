@@ -3,6 +3,7 @@ import type { Player } from "@/engine/player"
 import { inspect, type Inspect } from "@/model/inspect"
 import { msOf } from "@/model/timeline"
 import type { Area, Note, ViewManifest } from "@/model/types"
+import { annotationsOf } from "../annotate"
 import { useEditor } from "../context"
 
 export type Inspector = {
@@ -18,7 +19,8 @@ export type Inspector = {
 const NONE: Inspect = { tag: "none" }
 
 export function createInspector(player: Player, manifest: ViewManifest): Inspector {
-  const notes = new Map(manifest.notes.map((n) => [n.N_Id, n]))
+  // Developer mode edits findings while the inspector runs, so each lookup reads the list on screen.
+  const noteById = (id: string) => annotationsOf(manifest).get().notes.find((n) => n.N_Id === id)
   let state: Inspect = NONE
   // The inspected note's seek has landed on its anchor; from then on, leaving the anchor clears it.
   let landed = false
@@ -34,7 +36,7 @@ export function createInspector(player: Player, manifest: ViewManifest): Inspect
   // A note's inspection waits for its seek to land paused on the anchor; landing anywhere else, or into playback, ends it.
   const follow = () => {
     if (state.tag !== "note") return
-    const note = notes.get(state.id)
+    const note = noteById(state.id)
     if (!note) return commit(NONE)
     const { state: ps, at } = player.snapshot()
     const onAnchor = Math.abs(at - msOf(player.timeline(), note.N_At)) < 0.5
@@ -66,7 +68,7 @@ export function createInspector(player: Player, manifest: ViewManifest): Inspect
     },
     shownNote() {
       if (state.tag !== "note" || !landed) return null
-      const area = notes.get(state.id)?.N_Area
+      const area = noteById(state.id)?.N_Area
       return area ? { id: state.id, area } : null
     },
   }

@@ -5,6 +5,7 @@ import { boxedRound } from "@/model/stats"
 import { anchorAt } from "@/model/timeline"
 import type { Ms } from "@/model/types"
 import { useSettings } from "@/settings/store"
+import { useNotes } from "../annotate"
 import { useEditor } from "../context"
 import { REDUCED_MOTION } from "../loupe"
 import { useMedia } from "../useMedia"
@@ -19,16 +20,18 @@ function usePlayheadValue<T extends string | number | null>(read: (at: Ms) => T)
 
 // PN2: the id of the note at the playhead.
 export function useActiveNote(): string | null {
-  const { manifest, timeline } = useEditor()
-  return usePlayheadValue((at) => activeNote(manifest.notes, timeline, at)?.N_Id ?? null)
+  const { timeline } = useEditor()
+  const notes = useNotes()
+  return usePlayheadValue((at) => activeNote(notes, timeline, at)?.N_Id ?? null)
 }
 
 // PN2: the ids of every finding on the anchor the playhead has reached, space-separated so the value compares equal
 // while it holds.
 export function useActiveFindings(): string {
-  const { manifest, timeline } = useEditor()
+  const { timeline } = useEditor()
+  const notes = useNotes()
   return usePlayheadValue((at) =>
-    findingsAt(manifest.notes, timeline, at)
+    findingsAt(notes, timeline, at)
       .map((n) => n.N_Id)
       .join(" "),
   )

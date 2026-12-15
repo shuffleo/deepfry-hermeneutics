@@ -1,6 +1,7 @@
 import { rows as a11y } from "./rows/a11y.ts"
 import { rows as about } from "./rows/about.ts"
 import { rows as analysis } from "./rows/analysis.ts"
+import { rows as annotate } from "./rows/annotate.ts"
 import { rows as boxes } from "./rows/boxes.ts"
 import { rows as delight } from "./rows/delight.ts"
 import { rows as devmode } from "./rows/devmode.ts"
@@ -35,6 +36,7 @@ export const registry = collectRows({
   analysis,
   boxes,
   devmode,
+  annotate,
   about,
   delight,
   a11y,

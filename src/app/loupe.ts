@@ -99,7 +99,8 @@ export function createLoupe(
         Object.assign(pres, spot)
       }
       // LP2: in with the overshoot; under reduced motion it fades in at full size. Either way from where it is now.
-      if (heading !== "in" && !(pres.scale === 1 && pres.opacity === 1)) {
+      // A scale-out started this frame has not moved the scale yet, so heading, not the scale, says it is leaving.
+      if (heading === "out" || (heading !== "in" && !(pres.scale === 1 && pres.opacity === 1))) {
         // Killed now rather than at the next tick, where a scale-out ending first would leave a shown loupe invisible.
         gsap.killTweensOf(pres, "scale,opacity")
         heading = "in"

@@ -12,6 +12,7 @@ import { GROUPS, paneLabel, type Entry } from "@/settings/spec"
 import { settingsStore, type SettingsStore } from "@/settings/store"
 import { WIRED } from "@/settings/wired"
 import { ACTIONS } from "./actions"
+import { Annotations } from "./Annotations"
 import { DEV_ROUTES } from "./routes"
 import "./pane.css"
 
@@ -135,6 +136,7 @@ function PaneBody() {
 
   return (
     <div data-pane-body>
+      <Annotations />
       <p data-pane-hint>Greyed rows are registered; the PR that builds each one makes it live.</p>
       <div data-pane-actions>
         {actions.map((a) => (

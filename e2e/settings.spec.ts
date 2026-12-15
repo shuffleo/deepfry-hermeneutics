@@ -23,7 +23,7 @@ test.describe("@settings", () => {
     await expect(pane).toBeVisible()
     await expect.poll(() => themeL(page)).toBe(SAVED)
 
-    const [download] = await Promise.all([page.waitForEvent("download"), pane.getByRole("button", { name: "Download" }).click()])
+    const [download] = await Promise.all([page.waitForEvent("download"), pane.getByRole("button", { name: "Download", exact: true }).click()])
     expect(download.suggestedFilename()).toMatch(/^hk-maxxing-settings-\d{4}-\d{2}-\d{2}\.json$/)
     const text = await readFile(await download.path(), "utf8")
     expect(JSON.parse(text)).toMatchObject({ schema: 1, values: { [KEY]: SAVED }, changed: [KEY] })
@@ -35,7 +35,8 @@ test.describe("@settings", () => {
     await pane.getByLabel("Settings file").fill(text)
     await pane.getByRole("button", { name: "Apply" }).click()
     await expect.poll(() => themeL(page)).toBe(SAVED)
-    await expect(pane.getByRole("status")).toContainText(paneLabel(registry[KEY]))
+    // The settings' status, not the findings' one above it.
+    await expect(pane.locator("[data-pane-body] > [role=status]")).toContainText(paneLabel(registry[KEY]))
 
     await page.reload()
     await expect.poll(() => themeL(page)).toBe(SAVED)
@@ -70,7 +71,7 @@ test.describe("@settings", () => {
     test.skip(browserName !== "chromium", "only Chromium lets Playwright read the clipboard")
     await context.grantPermissions(["clipboard-read", "clipboard-write"])
     await settings({ [KEY]: SAVED })
-    await page.locator('[data-dev="pane"]').getByRole("button", { name: "Copy" }).click()
+    await page.locator('[data-dev="pane"]').getByRole("button", { name: "Copy", exact: true }).click()
     const copied = await page.evaluate(() => navigator.clipboard.readText())
     expect(parseSettingsText(copied)).toEqual({ ok: true, values: expect.objectContaining({ [KEY]: SAVED }) })
   })
