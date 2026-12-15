@@ -4,12 +4,6 @@
       "P_Id": "hk",
       "P_Label": "Hong Kong",
       "P_Order": 1
-    },
-    {
-      "P_Id": "test",
-      "P_Label": "Test",
-      "P_Order": 99,
-      "P_Test": true
     }
   ],
   "models": [
@@ -17,14 +11,8 @@
       "M_Id": "nano-banana-pro",
       "M_Label": "Nano Banana Pro",
       "M_Vendor": "Google",
-      "M_Order": 1
-    },
-    {
-      "M_Id": "synthetic",
-      "M_Label": "Synthetic",
-      "M_Vendor": "ffmpeg",
-      "M_Order": 99,
-      "M_Test": true
+      "M_Order": 1,
+      "M_Tag": "NANO-BANANA"
     }
   ]
 }

@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test"
 import { DEFAULTS } from "../src/settings/file"
-import { expect, test } from "./fixtures"
+import { expect, pressSpace, test } from "./fixtures"
 import { engine } from "./probes/engine"
 import { imageBox, loupeKey, magnifier, motionEngines, onImage, onePixel, waitHidden, waitShown } from "./probes/loupe"
 
@@ -9,6 +9,8 @@ const OUT_MS = DEFAULTS["loupe.outMs"]
 const FADE_MS = 600
 // The longest scale-out the setting allows.
 const SLOW_OUT_MS = 600
+// The longest scale-in the setting allows.
+const SLOW_IN_MS = 1000
 
 // The lens's scale or opacity on every frame from now until stop(). Each trace has its own id, so a stopped loop
 // whose next frame is already queued cannot write into the next trace.
@@ -60,6 +62,31 @@ test.describe("@interrupt", () => {
     const scales = (await stop()).filter((s): s is number => s !== null)
     const peak = scales.indexOf(Math.max(...scales))
     expect(scales[peak], "it never reached full size").toBeLessThan(1.2)
+    const falling = scales.slice(peak)
+    for (let i = 1; i < falling.length; i++) expect(falling[i], "it scales out from where it stood, without a jump back").toBeLessThanOrEqual(falling[i - 1]! + 1e-9)
+  })
+
+  // LP14: a click on the loupe dismisses it, from wherever its scale-in has got to. The scale-in eases back.out(s),
+  // which peaks at 1 + 4s³ / 27(s + 1)² 61% of the way in at the default s; at its longest the click lands well before.
+  test("a click on the loupe early in the scale-in scales it back out from where it was", async ({ page, settings }) => {
+    await settings({ "loupe.inMs": SLOW_IN_MS }, { tools: false })
+    await engine(page).ready()
+    const s = DEFAULTS["loupe.overshoot"]
+    const overshoot = 1 + (4 * s ** 3) / (27 * (s + 1) ** 2)
+    // The first show decodes the zoom tier, which can stall the main thread past the peak.
+    await loupeKey(page).click()
+    await waitShown(page)
+    await loupeKey(page).click()
+    await waitHidden(page)
+    const stop = await trace(page)
+    await loupeKey(page).click()
+    const box = (await magnifier(page).boundingBox())!
+    await page.waitForTimeout(SLOW_IN_MS / 4)
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    await rests(page, false, null)
+    const scales = (await stop()).filter((s): s is number => s !== null)
+    const peak = scales.indexOf(Math.max(...scales))
+    expect(scales[peak], "it turned before the ease's peak").toBeLessThan(overshoot - 0.01)
     const falling = scales.slice(peak)
     for (let i = 1; i < falling.length; i++) expect(falling[i], "it scales out from where it stood, without a jump back").toBeLessThanOrEqual(falling[i - 1]! + 1e-9)
   })
@@ -148,18 +175,16 @@ test.describe("@interrupt", () => {
     await rests(page, true, null)
   })
 
-  test("Play during the scale-in leaves it scaling in to full size while playback starts", async ({ page, open }) => {
+  test("Space during the scale-in leaves it scaling in to full size while playback starts", async ({ page, open }) => {
     await open()
     const e = engine(page)
     await e.ready()
     await loupeKey(page).click()
     await page.waitForTimeout(IN_MS / 4)
-    const play = page.getByRole("button", { name: "Play" })
-    await play.click({ force: true })
+    await pressSpace(page)
     await rests(page, true, null)
-    await expect(play).toHaveAttribute("aria-pressed", "true")
     await expect.poll(async () => (await e.position()).tag).toBe("playing")
-    await play.click()
+    await pressSpace(page)
   })
 
   test("the pointer in and out while the + label eases leaves it where the last move put it", async ({ page, settings }) => {

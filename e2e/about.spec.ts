@@ -1,9 +1,10 @@
 import path from "node:path"
 import AxeBuilder from "@axe-core/playwright"
-import { devices, type Page } from "@playwright/test"
+import { devices } from "@playwright/test"
 import { readChunkReport, staticClosure } from "../vite-plugins/chunk-report"
 import { aboutDialog, aboutKey, aboutProjects, DEFAULTS, ENDS, gsapTime, isSettledOpen, largestGsapStep, press, recordFrames, touches, untransformed, waitSettledOpen, warmAbout } from "./about-motion"
 import { expect, test } from "./fixtures"
+import { panel } from "./probes/panel"
 
 const ROOT = path.resolve(import.meta.dirname, "..")
 
@@ -53,12 +54,19 @@ test.describe("@about", () => {
     const before = await stage.boundingBox()
     await press(aboutKey(page), info)
     await waitSettledOpen(page)
-    expect(await page.locator('[data-part="app"]').evaluate((el) => el.closest("[inert]") !== null)).toBe(true)
+    // The dialog keeps live regions usable, so it marks the page's parts inert rather than one ancestor of them.
+    const behind = await page.evaluate(() => {
+      const dialog = document.querySelector('[data-part="about"]')!
+      const controls = [...document.querySelectorAll<HTMLElement>("a[href], button, input, select, textarea, summary, [tabindex], [contenteditable]")].filter((el) => !dialog.contains(el))
+      return { controls: controls.length, live: controls.filter((el) => !el.closest("[inert]")).map((el) => el.getAttribute("aria-label") ?? (el.textContent?.trim() || el.tagName)) }
+    })
+    expect(behind.controls, "controls behind the dialog").toBeGreaterThan(0)
+    expect(behind.live, "controls behind the dialog outside an inert ancestor").toEqual([])
     expect(await stage.boundingBox()).toEqual(before)
   })
 
   test("on phones it fills the width inside the safe areas", async ({ page, open }, info) => {
-    test.skip(!info.project.name.startsWith("iphone-16"), "the phone profile")
+    test.skip(info.project.name !== "iphone-16", "the phone profile")
     await open()
     await press(aboutKey(page), info)
     await waitSettledOpen(page)
@@ -68,8 +76,32 @@ test.describe("@about", () => {
     expect(Math.abs(box.x - (width - box.x - box.width)), "centred").toBeLessThan(1)
   })
 
+  // Leo's iPhone cut off its foot under the browser's toolbar.
+  test("on phones it hangs from the top and ends inside the smallest viewport, upright, sideways or short", async ({ page, open }, info) => {
+    test.skip(info.project.name !== "iphone-16", "the phone profile")
+    for (const viewport of [devices["iPhone 16"].viewport, devices["iPhone 16 landscape"].viewport, { width: 375, height: 480 }]) {
+      await page.setViewportSize(viewport)
+      await open()
+      await press(aboutKey(page), info)
+      await waitSettledOpen(page)
+      const box = (await aboutDialog(page).boundingBox())!
+      const small = await page.evaluate(() => {
+        const probe = document.body.appendChild(Object.assign(document.createElement("div"), { style: "position: fixed; height: 100svh" }))
+        const height = probe.getBoundingClientRect().height
+        probe.remove()
+        return height
+      })
+      const at = `${viewport.width}×${viewport.height}`
+      expect(Math.abs(box.y - 16), `hangs 16 px from the top at ${at}`).toBeLessThan(0.5)
+      expect(box.y + box.height, `ends 16 px inside the smallest viewport at ${at}`).toBeLessThanOrEqual(small - 16 + 0.5)
+      await expect(aboutDialog(page).getByRole("button", { name: "Close" })).toBeInViewport({ ratio: 1 })
+      await page.keyboard.press("Escape")
+      await expect(aboutDialog(page)).toBeHidden(ENDS)
+    }
+  })
+
   test("on the iPhone its copy scrolls inside it and the page behind does not move", async ({ page, open }, info) => {
-    test.skip(!info.project.name.startsWith("iphone-16"), "the phone profile")
+    test.skip(info.project.name !== "iphone-16", "the phone profile")
     // Landscape is the iPhone's shortest view, where any About copy overflows.
     await page.setViewportSize(devices["iPhone 16 landscape"].viewport)
     await open()
@@ -89,12 +121,13 @@ test.describe("@about", () => {
     await expect(aboutDialog(page).getByRole("button", { name: "Close" })).toBeInViewport()
   })
 
-  test("in the short layout the key ends the transport row and opens it", async ({ page, open }, info) => {
-    test.skip(!info.project.name.startsWith("iphone-16"), "the short layout is the phone in landscape")
+  // L1: a landscape phone is wide enough for the split arrangement, so ABOUT sits in the panel card's toolbar.
+  test("in landscape the phone splits, and the ABOUT key in the panel's toolbar opens it", async ({ page, open }, info) => {
+    test.skip(info.project.name !== "iphone-16", "the phone in landscape")
     await page.setViewportSize(devices["iPhone 16 landscape"].viewport)
     await open()
-    await expect(page.locator('[data-layout="short"]')).toBeVisible()
-    const key = page.locator('[data-region="transport"]').getByRole("button", { name: "About" })
+    await expect(page.locator('[data-layout="split"][data-device="phone"]')).toBeVisible()
+    const key = panel(page).card.getByRole("button", { name: "About" })
     await press(key, info)
     await expect(aboutDialog(page)).toBeVisible()
     await page.keyboard.press("Escape")
@@ -130,7 +163,7 @@ test.describe("@about", () => {
   })
 
   test("GSAP Flip loads in the About chunk, outside the editor's", async ({}, info) => {
-    test.skip(info.project.name !== "desktop-chromium:image", "reads the build once")
+    test.skip(info.project.name !== "desktop-chromium", "reads the build once")
     const chunks = readChunkReport(ROOT)
     const flip = chunks.filter((c) => c.modules.some((m) => /^node_modules\/gsap\/(dist\/)?Flip\.js$/.test(m)))
     expect(flip.map((c) => c.modules.includes("src/app/About.tsx"))).toEqual([true])
@@ -139,16 +172,12 @@ test.describe("@about", () => {
   })
 })
 
-// The kit makes its AudioContext on the page's first gesture, about 25 ms on this VM. A Shift takes that cost first,
-// so the press times About alone.
-const primeSound = (page: Page) => page.keyboard.press("Shift")
-
 test.describe("@perf", () => {
   test("About settles within about.openMs of the press, with the content fade counted in", async ({ page, open, browserName }, info) => {
     // desktop-chromium and touch-throttled. WebKit draws the open dialog at 2 to 4 frames a second in this VM's
     // software renderer, so its time says nothing of Safari's, and Firefox is not a perf project.
     test.skip(browserName !== "chromium", "Chromium's desktop and touch-throttled projects")
-    const throttled = info.project.name.startsWith("touch-throttled")
+    const throttled = info.project.name === "touch-throttled"
     if (throttled) {
       const cdp = await page.context().newCDPSession(page)
       await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 })
@@ -157,7 +186,6 @@ test.describe("@perf", () => {
     await open()
     await page.waitForLoadState("networkidle")
     await warmAbout(page)
-    await primeSound(page)
     const stop = await recordFrames(page)
     await press(aboutKey(page), info)
     await waitSettledOpen(page)
@@ -171,13 +199,12 @@ test.describe("@perf", () => {
   })
 
   test("the scramble drops at most 2% of frames on touch-throttled", async ({ page, open }, info) => {
-    test.skip(!info.project.name.startsWith("touch-throttled"), "touch-throttled")
+    test.skip(info.project.name !== "touch-throttled", "touch-throttled")
     const cdp = await page.context().newCDPSession(page)
     await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 })
     await open()
     await page.waitForLoadState("networkidle")
     await warmAbout(page)
-    await primeSound(page)
     const stop = await recordFrames(page)
     await press(aboutKey(page), info)
     await page.waitForFunction(() => {

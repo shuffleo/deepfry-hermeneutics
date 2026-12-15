@@ -14,13 +14,13 @@ export function TabHighlight({ within, index }: { within: HTMLElement | null; in
   const el = useRef<HTMLSpanElement>(null)
   const placed = useRef(false)
 
-  useLayoutEffect(() => setList(within?.querySelector<HTMLElement>('[data-kit="tabs-list"]') ?? null), [within])
+  useLayoutEffect(() => setList(within?.querySelector<HTMLElement>('[role="tablist"]') ?? null), [within])
 
   useLayoutEffect(() => {
     const hl = el.current
     if (!hl || !list) return
     const clipTo = () => {
-      const tab = list.querySelectorAll<HTMLElement>('[data-kit="tab"]')[index]
+      const tab = list.querySelectorAll<HTMLElement>('[role="tab"]')[index]
       if (!tab) return null
       const h = hl.getBoundingClientRect()
       const t = tab.getBoundingClientRect()

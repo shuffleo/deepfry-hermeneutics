@@ -3,12 +3,14 @@ import { useSyncExternalStore } from "react"
 import { stageInput } from "@/engine/engine"
 import type { Player } from "@/engine/player"
 import { cubicBezier } from "@/model/ease"
+import { frameToStage, type Point, type View2D } from "@/model/geometry"
 import { EASE_SETTLE, GLIDE_MS, loupe, type Loupe, type LoupeConfig, type LoupeEvent } from "@/model/loupe"
 import type { Area, ViewManifest } from "@/model/types"
 import { registry, type Settings } from "@/settings/registry"
 import { settingsStore, type SettingsStore } from "@/settings/store"
 import { useEditor } from "./context"
-import type { Inspector } from "./inspector/inspect"
+import type { Inspector } from "./analyzer/inspect"
+import { stageViewOf } from "./StageGestures"
 
 // What the stage draws and the DOM follows this frame: the loupe's spot in frame units, its scale-in and its fade.
 export type Presented = { x: number; y: number; r: number; zoom: number; exp: number; scale: number; opacity: number }
@@ -19,7 +21,10 @@ export type LoupeController = {
   subscribe(fn: () => void): () => void
   // null once it has scaled or faded all the way out.
   presented(): Presented | null
+  // Each frame the lens or the touch zoom under it moved.
   onFrame(fn: () => void): () => void
+  // The touch zoom the lens is drawn through (ZM1).
+  view(): View2D
   // The loupe key and the loupe itself, for focus to move between them (LP9).
   refs: { key: HTMLElement | null; loupe: HTMLElement | null }
   // L asks for focus on the loupe; the loupe takes it once it has rendered.
@@ -32,6 +37,7 @@ export type LoupeController = {
 
 export const REDUCED_MOTION = "(prefers-reduced-motion: reduce)"
 const settle = cubicBezier(EASE_SETTLE)
+const UNIT = { x: 0, y: 0, w: 1, h: 1 }
 
 const configOf = (s: Readonly<Settings>, manifest: ViewManifest): LoupeConfig => ({
   radius: s["loupe.radius"],
@@ -61,11 +67,15 @@ export function createLoupe(
   const listeners = new Set<() => void>()
   const frames = new Set<() => void>()
   const refs: LoupeController["refs"] = { key: null, loupe: null }
+  const stage = stageViewOf(player)
 
   const frame = () => {
     stageInput(player, { lens: visible ? { ...pres } : null })
     for (const fn of frames) fn()
   }
+  stage.subscribe(() => {
+    if (visible) for (const fn of frames) fn()
+  })
 
   // Where the scale and fade are heading, so a key or a drag mid scale-in does not start it over.
   let heading: "in" | "out" | null = null
@@ -89,7 +99,8 @@ export function createLoupe(
         Object.assign(pres, spot)
       }
       // LP2: in with the overshoot; under reduced motion it fades in at full size. Either way from where it is now.
-      if (heading !== "in" && !(pres.scale === 1 && pres.opacity === 1)) {
+      // A scale-out started this frame has not moved the scale yet, so heading, not the scale, says it is leaving.
+      if (heading === "out" || (heading !== "in" && !(pres.scale === 1 && pres.opacity === 1))) {
         // Killed now rather than at the next tick, where a scale-out ending first would leave a shown loupe invisible.
         gsap.killTweensOf(pres, "scale,opacity")
         heading = "in"
@@ -143,6 +154,7 @@ export function createLoupe(
       frames.add(fn)
       return () => frames.delete(fn)
     },
+    view: stage.view,
     refs,
     takeFocus() {
       const take = wantFocus
@@ -222,11 +234,15 @@ export function useLoupeVisible(controller: LoupeController): boolean {
   return useSyncExternalStore(controller.onFrame, read, read)
 }
 
+// Where the lens's centre stands on the image, as shares of its size, through the touch zoom `view`.
+export const lensAt = (p: Point, view: View2D): Point => frameToStage(p, UNIT, view)
+
 // The DOM that follows the lens: `spot` spans the image and moves its top left corner to the lens's centre by a share
 // of its own size, and `ring` sits centred there at the rim's full size for `r`, scaled with the lens. Both only
 // translate and scale, so following the lens never lays out.
-export function placeLoupe(spot: HTMLElement, ring: HTMLElement, p: Presented, r: number) {
-  spot.style.translate = `${p.x * 100}% ${p.y * 100}%`
+export function placeLoupe(spot: HTMLElement, ring: HTMLElement, p: Presented, r: number, view: View2D) {
+  const at = lensAt(p, view)
+  spot.style.translate = `${at.x * 100}% ${at.y * 100}%`
   ring.style.scale = String(p.scale * (r > 0 ? p.r / r : 1))
   ring.style.opacity = String(p.opacity)
 }

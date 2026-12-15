@@ -15,23 +15,23 @@ export type PlayResult = {
   playedMs: number
   frames: number
   sources: Record<string, number>
-  stall: { waiting: number; stalled: number; underruns: number; pass: boolean }
+  stall: { underruns: number; pass: boolean }
   seam: { maxGapMs: number; p95GapMs: number; gapsOver62ms: number; blank: number; maxStaleMs: number; pass: boolean }
   memory: { decodedMb: number; heapMb: number | null; contextLosses: number; pass: boolean }
   dropped: number
 }
 
-// One live scrub in the scrub scenario: a drag at one speed or a hover sweep.
-export type DragRun = { inputs: number; p95DelayMs: number; fps: number; thumbShare: number; blank: number }
-
-// What the probe page prints for one scrub scenario: tap-scrub, drag-scrub and settle.
-export type TapRun = { to: number; firstMs: number; fps: number; holdMs: number; lateMs: number; on: boolean }
-
-export type ScrubResult = {
-  tap: { taps: number; firstFrameP95Ms: number; minFps: number; maxHoldMs: number; late: number; offTarget: number; runs: TapRun[]; pass: boolean }
-  drag: { slow: DragRun; fast: DragRun; skim: DragRun; pass: boolean }
-  // From pointer up and from the last wheel event to the still; the limit applies past idleMs.
-  settle: { idleMs: number; dragMs: number; wheelMs: number; pass: boolean }
+// What the probe page prints for the fade scenario: the crossfades during playback, timed, then read for luminance.
+export type FadeResult = {
+  rounds: number
+  fadeFrames: number
+  maxGapMs: number
+  p95GapMs: number
+  gapsOver25ms: number
+  blank: number
+  lumaFrames: number
+  lumaOff: number
+  pass: boolean
 }
 
 // One 2 s shuttle in the transport scenario, from SHUTTLE_START to the release.
@@ -51,9 +51,36 @@ export type ShuttleRun = {
 
 // What the probe page prints for one transport scenario: step and shuttle.
 export type TransportResult = {
-  // unloaded: steps whose frame had neither its still nor its thumb in memory.
-  step: { steps: number; p95Ms: number; maxMs: number; thumbs: number; unloaded: number; pass: boolean }
+  // unloaded: steps whose frame had neither its still nor its thumb in memory. lateStill: steps whose still was not
+  // alone on screen by image.fadeMs plus 50 ms.
+  step: { steps: number; p95Ms: number; maxMs: number; thumbs: number; unloaded: number; maxStillMs: number; lateStill: number; pass: boolean }
   shuttle: { forward: ShuttleRun; back: ShuttleRun; pass: boolean }
+}
+
+// Times every animation frame from now until the returned stop(), which counts the 60 Hz frames that never drew and
+// their share of the time measured.
+export async function recordDroppedFrames(page: Page) {
+  await page.evaluate(() => {
+    const w = window as unknown as { __gaps: number[]; __last: number; __raf: number }
+    w.__gaps = []
+    w.__last = performance.now()
+    const tick = (t: number) => {
+      w.__gaps.push(t - w.__last)
+      w.__last = t
+      w.__raf = requestAnimationFrame(tick)
+    }
+    w.__raf = requestAnimationFrame(tick)
+  })
+  return async () => {
+    const gaps = await page.evaluate(() => {
+      const w = window as unknown as { __gaps: number[]; __raf: number }
+      cancelAnimationFrame(w.__raf)
+      return w.__gaps.slice(1)
+    })
+    const frame = 1000 / 60
+    const dropped = gaps.reduce((n, g) => n + Math.max(0, Math.round(g / frame) - 1), 0)
+    return { frames: gaps.length, dropped, share: dropped / (gaps.reduce((a, b) => a + b, 0) / frame) }
+  }
 }
 
 // The 4x CPU throttle and the 10 Mbps, 100 ms network of the touch-throttled project.

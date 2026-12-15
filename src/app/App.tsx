@@ -2,9 +2,9 @@ import { lazy, memo, Suspense, useCallback, useEffect, useReducer, useState } fr
 import { devPage } from "@/dev/flag"
 import { unreachable } from "@/model/unreachable"
 import { loadTheatre } from "@/motion/theatre"
-import { settingsStore, useSetting } from "@/settings/store"
+import { settingsStore } from "@/settings/store"
 import { Intro } from "./intro/Intro"
-import { home, homeStart, markSeen, onReplay, outroVariant, readSeen, type Home as HomeState, type HomeEvent } from "./intro/machine"
+import { home, homeStart, markSeen, onReplay, readSeen, type Home as HomeState, type HomeEvent } from "./intro/machine"
 import { useView, viewOnce } from "./view"
 
 // The kit's Spec Mono faces that the editor's first paint draws with.
@@ -25,8 +25,9 @@ function loadEditor() {
 
 // Memoized: the intro's phase lives here and changes several times a round, and the covered editor's props do not.
 const Editor = memo(lazy(loadEditor))
-const ContactSheet = lazy(() => import("@/dev/ContactSheet"))
-const Clips = lazy(() => import("@/dev/Clips"))
+// Null in the production build, so neither page's chunk is emitted.
+const ContactSheet = __HK_DEVMODE__ ? lazy(() => import("@/dev/ContactSheet")) : null
+const AnalysisPage = __HK_DEVMODE__ ? lazy(() => import("@/dev/AnalysisPage")) : null
 
 function afterFirstPaint(fn: () => void): () => void {
   let timer = 0
@@ -45,13 +46,12 @@ function Home() {
   const search = location.search
   const view = useView(search)
   const loaded = view.status === "ready" ? view.view : null
-  const variant = outroVariant(search, useSetting("outro.variant"))
   const [s, dispatch] = useReducer(
-    (state: HomeState, e: HomeEvent) => home(state, e, { rounds: loaded?.manifest.view.V_Rounds ?? Infinity, variant }),
+    (state: HomeState, e: HomeEvent) => home(state, e, { rounds: loaded?.manifest.view.V_Rounds ?? Infinity }),
     search,
     (q) => {
       void viewOnce(q).catch(() => {})
-      return homeStart(q, { everyVisit: settingsStore().get()["intro.everyVisit"], seen: readSeen(), variant })
+      return homeStart(q, { everyVisit: settingsStore().get()["intro.everyVisit"], seen: readSeen() })
     },
   )
   const [editorReady, setEditorReady] = useState(false)
@@ -89,9 +89,9 @@ function Page() {
     case null:
       return <Home />
     case "contact-sheet":
-      return <ContactSheet />
-    case "clips":
-      return <Clips />
+      return ContactSheet && <ContactSheet />
+    case "analysis":
+      return AnalysisPage && <AnalysisPage />
     default:
       return unreachable(page)
   }

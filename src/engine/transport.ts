@@ -8,7 +8,7 @@ const scrubs = (s: PlayerState) => s.tag === "scrubbing" || s.tag === "settling"
 // A shuttle's signed rate; every other scrub reports 0.
 const rateOf = (s: PlayerState) => (s.tag === "shuttling" ? s.dir * s.rate : 0)
 
-// The playhead jumped with no scrub between, as a step or a reduced-motion tap does. The reducer returns the same
+// The playhead jumped with no scrub between, as a step or a page tap does. The reducer returns the same
 // state object when nothing changed, so a new playing state is a restart from somewhere else.
 function cut(prev: PlayerState, next: PlayerState) {
   if (prev.tag === "paused" && next.tag === "paused") return prev.at !== next.at

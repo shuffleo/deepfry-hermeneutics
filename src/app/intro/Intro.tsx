@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type RefObject } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type Dispatch, type RefObject } from "react"
 import { useMedia } from "@/app/useMedia"
 import type { LoadedView } from "@/app/view"
 import { INTRO_START, type Phase } from "@/model/phase"
@@ -23,7 +23,8 @@ type Props = {
   phase: Phase
   dispatch: Dispatch<HomeEvent>
   view: LoadedView | null
-  // Skipped or finished: the intro takes no input and fades out once the editor under it is ready.
+  // Skipped or landed: the intro takes no input and leaves once the editor under it is ready, by the short pan or, under
+  // reduced motion, a fade.
   leaving: boolean
   editorReady: boolean
 }
@@ -96,23 +97,10 @@ function usePreloadFrames(frames: readonly Frame[], upTo: number, onDecoded: (ro
   }, [frames, upTo])
 }
 
-// AX1's fade over the editor, then GONE.
-function useLeave(root: RefObject<HTMLElement | null>, go: boolean, fadeMs: number, dispatch: Dispatch<HomeEvent>) {
-  useEffect(() => {
-    const el = root.current
-    if (!go || !el) return
-    const fade = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: fadeMs, fill: "forwards" })
-    fade.finished.then(
-      () => dispatch({ type: "GONE" }),
-      () => {},
-    )
-    return () => fade.cancel()
-  }, [root, go, fadeMs, dispatch])
-}
-
 // IN1: Gemini's chat, recreated, in which the first two prompts type out and send, and Gemini's replies develop into
 // the reel's first images. From round 3 the rounds send themselves on Theatre's ramp (IN7, IN8, IN12), then the
-// outro carries the images into the editor. Over it all sits "Skip intro" (IN10), and Esc does the same.
+// outro gathers the images into a stack and pans down to the editor. Over it all sits "Skip intro" (IN10), and Esc
+// does the same.
 export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
   const s = useSettings()
   const motion = useMotion()
@@ -122,7 +110,9 @@ export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
   const root = useRef<HTMLDivElement>(null)
   const surface = useRef<HTMLDivElement>(null)
   const sentFrom = useRef<DOMRect | null>(null)
+  const composer = useRef<HTMLDivElement>(null)
   const [said, setSaid] = useState("")
+  const [imageShown, setImageShown] = useState(false)
   // The last intro step stays on screen through the outro and while the intro fades out.
   const [shown, setShown] = useState<IntroPhase>(INTRO_START as IntroPhase)
   if (phase.tag === "intro" && phase !== shown) setShown(phase)
@@ -168,7 +158,7 @@ export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
   const cadenceNow = (): Cadence | null => {
     if (cadence.current || !autoOn || leaving || !last) return cadence.current
     const c = new Cadence(
-      { first: p.round, last, minIntervalMs: s["intro.minIntervalMs"], still },
+      { first: p.round, last, minIntervalMs: s["intro.minIntervalMs"], still, thinkMs: s["intro.thinkAutoMs"] },
       {
         now: () => performance.now(),
         later: (ms, fn) => {
@@ -193,7 +183,6 @@ export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
     decoded.current.add(r)
     cadence.current?.decoded(r)
   })
-  useLeave(root, leaving && editorReady, s["a11y.reducedFadeMs"], dispatch)
   useEffect(() => {
     if (leaving) return
     const onKey = (e: KeyboardEvent) => {
@@ -245,13 +234,25 @@ export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
       data-auto={p.auto ? "" : undefined}
       inert={leaving}
       className="text-foreground font-gemini fixed inset-0 z-[100] grid grid-cols-[minmax(6.5rem,1fr)_minmax(0,760px)_minmax(6.5rem,1fr)] grid-rows-[auto_minmax(0,1fr)_auto_auto] antialiased"
-      style={{ padding: "env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)" }}
+      style={
+        {
+          padding: "env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)",
+          "--intro-radius": `${s["intro.radius"]}px`,
+        } as CSSProperties
+      }
     >
       <div ref={surface} data-part="surface" className="bg-page absolute inset-0 -z-10" />
       <SkipIntro onSkip={() => dispatch({ type: "SKIP" })} />
       <header className="col-span-full row-start-1 flex h-14 items-center justify-between px-5">
         <span className="text-xl">Gemini</span>
-        <Counter round={outroSeen ? last : p.round} total={last || 50} motion={motion} still={still} />
+        <Counter
+          round={outroSeen ? last : p.round}
+          shown={imageShown || outroSeen}
+          motion={motion}
+          still={still}
+          ticker={{ on: s["delight.ticker"], spring: { damping: s["intro.tickerDamping"], stiffness: s["intro.tickerStiffness"] } }}
+          fade={{ ms: s["intro.tickerInMs"], risePx: s["intro.tickerRisePx"] }}
+        />
       </header>
       <Thread
         turns={turns}
@@ -259,13 +260,30 @@ export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
         motion={motion}
         still={still}
         reel={p.auto}
+        running={autoOn && !leaving}
         reveal={{ ms: s["intro.revealMs"], blurPx: s["intro.revealBlurPx"], fadeMs: s["a11y.reducedFadeMs"] }}
+        loaderMs={s["intro.loaderMs"]}
+        thinkMs={s["intro.thinkMs"]}
+        shimmer={s["delight.thinking"]}
+        send={{ ms: s["intro.flipMs"], rows: s["delight.rows"], rowScale: s["intro.rowScale"], rowMs: s["intro.rowMs"] }}
+        speed={{
+          on: s["delight.speedBlur"],
+          from: s["intro.speedFrom"],
+          topPace: 1000 / s["intro.minIntervalMs"],
+          stretchMax: s["intro.stretchMax"],
+          leanMax: s["intro.leanMax"],
+        }}
+        composer={composer}
         sentFrom={sentFrom}
         onSent={(r) => {
           if (!auto.has(r)) return dispatch({ type: "SENT" })
           setTurn(r, { state: "sent" })
           cadence.current?.sent(r)
           if (r === last) dispatch({ type: "SENT" })
+        }}
+        onShown={(r) => {
+          setImageShown(true)
+          if (auto.has(r)) cadence.current?.shown(r)
         }}
         onDeveloped={(r) => {
           if (!auto.has(r)) return dispatch({ type: "DEVELOPED" })
@@ -291,6 +309,7 @@ export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
           still,
         }}
         press={{ armed: typedAuto, count: presses, ms: rampNow(p.round).pressMs }}
+        rootRef={composer}
         onTyped={() => {
           dispatch({ type: "TYPED" })
           if (p.auto) cadenceNow()?.ready(p.round)
@@ -311,6 +330,7 @@ export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
         root={root}
         motion={motion}
         editorReady={editorReady}
+        leaving={leaving}
         still={still}
         load={p.auto || outroSeen}
         prepare={p.round >= PREPARE_FROM || outroSeen}

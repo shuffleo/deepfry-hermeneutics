@@ -1,52 +1,47 @@
-import type { LayoutClass } from "@/app/useLayoutClass"
+import type { Device } from "@/app/arrangement"
 import { axisOf } from "@/model/anchor"
-import { cubicBezier } from "@/model/ease"
-import type { Point } from "@/model/geometry"
-import { mediaUrl } from "@/model/media"
-import { anchorAt, rounds, startOf, type Timeline } from "@/model/timeline"
-import { ms, round, type Ms, type Round, type ViewManifest } from "@/model/types"
+import { cubicBezier, type Ease } from "@/model/ease"
+import { FIT, type Point, type View2D } from "@/model/geometry"
+import { anchorAt, startOf, type Timeline } from "@/model/timeline"
+import { round, type Ms, type Round, type ViewManifest } from "@/model/types"
 import type { Settings } from "@/settings/registry"
 import type { SettingsStore } from "@/settings/store"
+import { fadeMs } from "../config"
+import { done, fadeTo, sharesAt, still, targetOf, type Crossfade, type Share } from "../crossfade"
 import { decodeWindow } from "../decode"
 import { createMediaStore, type MediaStore, type Picture } from "../media"
 import { createFrameMeter } from "../meter"
-import type { PlayerSnapshot } from "../player"
+import type { PlayerSnapshot, ScrubMotion } from "../player"
 import type { Capture, EngineMetrics, FrameSource, OverlayInfo, PresentedFrame, StageInfo } from "../probe"
-import { createSpeed, shownAt } from "../scrub"
-import { seamAt, seamMix } from "../seam"
-import { backingSize, stageTier, type StageTier } from "../tier"
-import type { VideoFrameRef, VideoSource } from "../video/source"
-import { createS1 } from "../video/s1"
+import { createSpeed, shownAt } from "../speed"
+import { backingSize, stageTier, tierAfterResize, type StageTier } from "../tier"
 import { createZoomTier, needsZoom } from "../zoomTier"
-import { createBasePass, type Layer, type Pass } from "./base"
-import { createFade } from "./fade"
+import { createBasePass, mainLayer, type Layer, type Pass } from "./base"
+import { decodeOffThread, fetchChunks } from "./decodeOffThread"
 import { createHoverField, createHoverPass, type HoverConfig } from "./hover"
 import { createLensPass, type LensStyle, type LensView } from "./loupe"
 
 export type StageDeps = {
   manifest: ViewManifest
-  tl: Timeline
+  timeline(): Timeline
   settings: SettingsStore
+  motion(): Readonly<ScrubMotion>
+  reducedMotion(): boolean
   snapshot(): PlayerSnapshot
-  // play() was refused.
-  pause(): void
   // Something changed that the next frame should draw.
   invalidate(): void
 }
 
-// What the app draws over the picture: the loupe's lens, and the fine pointer for the hover cue, both in frame units.
-export type StageInput = { lens: LensView | null; pointer: Point | null }
+// What the app draws over the picture: the loupe's lens, and the fine pointer for the hover cue, both in frame units;
+// and the touch zoom the picture and both of them are drawn through, with whether fingers hold it.
+export type StageInput = { lens: LensView | null; pointer: Point | null; view: View2D; touching: boolean }
 
 export type MountedStage = {
   input(next: StageInput): void
   draw(now: number): void
-  // Still has work for the next frame: a seek in flight or a seam fading.
+  // Still has work for the next frame: a crossfade, the hover trail, or a frame that thumbs stood in for.
   busy(): boolean
-  // Runs in the same task as each player change, so play() keeps the user's gesture.
-  sync(): void
   tapped(r: Round): void
-  // The next draw crossfades from the frame on screen, as a reduced-motion tap's cut does.
-  crossfade(ms: number): void
   presented(): readonly PresentedFrame[]
   metrics(): EngineMetrics
   stage(): StageInfo | null
@@ -56,10 +51,8 @@ export type MountedStage = {
   dispose(): void
 }
 
-type Frame = { pass: Pass; source: FrameSource; shown: Ms }
+type Frame = { pass: Pass; source: FrameSource; shown: Ms; layers: Share[] }
 
-// Clips kept fetched ahead of the playhead on phones and tablets; desktops keep every clip.
-const TOUCH_CLIPS_AHEAD = 10
 // Presented frames kept for the probe: more than one full play at 60 Hz.
 const PRESENTED_MAX = 20_000
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)"
@@ -70,35 +63,44 @@ const fetchBlob = async (url: string, signal: AbortSignal) => {
   return res.blob()
 }
 
+const LINEAR: Ease = [0, 0, 1, 1]
+
+// One easing function per curve, as the pane hands over a new array only when the curve changes.
+function easing() {
+  let made: { ease: Ease; fn: (t: number) => number } | null = null
+  return (ease: Ease) => {
+    if (made?.ease !== ease) made = { ease, fn: cubicBezier(ease) }
+    return made.fn
+  }
+}
+
 export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedStage {
-  const { manifest, tl, settings } = deps
-  const mode = manifest.view.V_Mode
-  const last = rounds(tl)
+  const { manifest, settings } = deps
+  const last = manifest.view.V_Rounds
   // An opaque context reads black until its first draw, so the stage's poster shows until then.
   canvas.style.visibility = "hidden"
   const base = createBasePass(canvas)
-  const fade = createFade(canvas)
+  const ease = easing()
+  let fade: Crossfade | null = null
   const speed = createSpeed()
   const meter = createFrameMeter()
-  const counts = { underruns: 0, blank: 0, waiting: 0, stalled: 0, refusedBlobs: 0, contextLosses: 0, droppedFrom: 0 }
+  const counts = { underruns: 0, blank: 0, contextLosses: 0, droppedFrom: 0 }
   let presented: PresentedFrame[] = []
   let shown: Frame | null = null
   let drawn: PlayerSnapshot | null = null
   let lost = false
   let dirty = true
-  let pending = false
-  let fading = false
   // The last frame stood in with thumbs, so the stage draws once more when the scrub slows, even if it stopped.
   let thumbed = false
   let disposed = false
   const recent: Round[] = []
   let windowKey = ""
   let lastSkim: "off" | "on" | "leaving" = "off"
-  let fadeNext = 0
+  let lastDraw = 0
   // The widest stage-tier picture drawn so far, which caps the backing store.
   let sourceWidth = Infinity
 
-  const layout = () => (canvas.closest("[data-layout]")?.getAttribute("data-layout") ?? "desktop") as LayoutClass
+  const device = () => (canvas.closest("[data-device]")?.getAttribute("data-device") ?? "desktop") as Device
   const changed = () => {
     dirty = true
     deps.invalidate()
@@ -117,98 +119,64 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
   // MD8: one zoom frame decoded on phones and tablets, two on desktops.
   const zoomTier = createZoomTier({
     manifest,
-    keep: layout() === "desktop" ? 2 : 1,
-    fetch: fetchBlob,
-    decode: (blob) => createImageBitmap(blob),
+    keep: device() === "desktop" ? 2 : 1,
+    fetch: fetchChunks,
+    decode: decodeOffThread,
     onChange: changed,
   })
   const lensPass = createLensPass(base, canvas)
   const hoverPass = createHoverPass(base)
   const field = createHoverField()
   const reduced = matchMedia(REDUCED_MOTION)
-  let input: StageInput = { lens: null, pointer: null }
+  let input: StageInput = { lens: null, pointer: null, view: FIT, touching: false }
   let overlaysDirty = false
   let hoverAt = 0
   let lensInfo: OverlayInfo["lens"] = null
   let hoverDrawn = false
+  let planeInfo: OverlayInfo["view"] = { ...FIT, source: "stage", zoomAt: null }
+  let planeZoom: ImageBitmap | null = null
+  let zoomWaiting = false
 
-  const videos = document.createElement("div")
-  videos.setAttribute("aria-hidden", "true")
-  // Two pixels behind the page, still rendered: WebKit never loads a video under opacity 0, and under a clip-path
-  // Firefox settles a paused seek a few frames past its target.
-  Object.assign(videos.style, { position: "fixed", left: "0", top: "0", width: "2px", height: "2px", overflow: "hidden", zIndex: "-1", pointerEvents: "none" })
-  const s1: VideoSource<HTMLVideoElement> | null =
-    mode === "video"
-      ? createS1({
-          timeline: tl,
-          transitions: manifest.transitions,
-          blob: (i) => media.clip(i),
-          url: (i) => mediaUrl(manifest.transitions[i]!.T_Clip!.C_Src.fwd!),
-          video: () => {
-            const el = document.createElement("video")
-            el.addEventListener("waiting", () => counts.waiting++)
-            el.addEventListener("stalled", () => counts.stalled++)
-            el.addEventListener("seeked", changed)
-            el.addEventListener("loadeddata", changed)
-            videos.append(el)
-            return el
-          },
-          onRefused: deps.pause,
-          onBlobRefused: () => counts.refusedBlobs++,
-          holdMs: () => settings.get()["seam.fadeMs"],
-        })
-      : null
-  if (s1) document.body.append(videos)
-  let videoPlaying = false
-  let lastVideo: { ref: VideoFrameRef<HTMLVideoElement>; layer: Layer } | null = null
-
-  const style = (s: Readonly<Settings>) => ({ style: s["image.style"], push: s["image.pushScale"] / 100, displace: s["image.displaceAmt"] })
   const layerOf = (p: Picture<ImageBitmap>): Layer => ({ source: p.bitmap, width: p.bitmap.width, height: p.bitmap.height })
+  const pick = (r: Round, standIn: boolean) => (standIn && media.thumb(r)) || media.still(r)
 
-  // Image mode, and video mode on a settled frame or while its clip is not ready: a still, or two stills mixed.
-  const stillFrame = (at: Ms, s: Readonly<Settings>, standIn: boolean): Frame | null => {
-    const { round: r, pos } = anchorAt(tl, at)
-    const pick = (r: Round) => (standIn && media.thumb(r)) || media.still(r)
-    const a = pick(r)
-    if (pos === 0 || r >= last) {
-      if (!a) return null
-      return { pass: { a: layerOf(a), b: null, mix: 0, ...style(s) }, source: a.tier === "stage" ? "still" : "thumb", shown: startOf(tl, r) }
+  // The crossfade's stills at `now`. A share whose picture has not arrived drops out and the rest make up its weight.
+  const mixFrame = (c: Crossfade, tl: Timeline, s: Readonly<Settings>, standIn: boolean, now: number): Frame | null => {
+    const shares = sharesAt(c, now, ease(s["image.ease"]))
+    const drawn = shares.flatMap((share) => {
+      const p = pick(share.round, standIn)
+      return p && share.weight > 0 ? [{ share, p }] : []
+    })
+    const target = drawn.find((d) => d.share.round === targetOf(c))
+    if (!target && shares.at(-1)!.weight > 0) return null
+    if (!drawn.length) return null
+    const sum = drawn.reduce((total, d) => total + d.share.weight, 0)
+    const layers = drawn.map((d) => ({ round: d.share.round, weight: d.share.weight / sum }))
+    // The target's picture names the frame: a stage still, mixed with others or alone, or a thumb standing in. A fade's
+    // first frame gives the target no weight yet, and the picture it leaves names it.
+    const named = target ?? drawn.at(-1)!
+    const source: FrameSource = named.p.tier !== "stage" ? "thumb" : drawn.length > 1 || !target ? "blend" : "still"
+    return {
+      pass: { layers: drawn.map((d, i) => ({ layer: layerOf(d.p), weight: layers[i]!.weight })) },
+      source,
+      shown: startOf(tl, targetOf(c)),
+      layers,
     }
-    const b = pick(round(r + 1))
-    if (!a || !b) return null
-    const mix = cubicBezier(s["image.ease"])(pos)
-    const sharp = a.tier === "stage" && b.tier === "stage"
-    return { pass: { a: layerOf(a), b: layerOf(b), mix, ...style(s) }, source: sharp ? "blend" : "thumb", shown: at }
   }
 
-  const videoFrame = (at: Ms, s: Readonly<Settings>, playing: boolean): Frame | null => {
-    const ref = s1!.frameAt(at)
-    if (!ref) return null
-    const clip = manifest.transitions[ref.transition]!.T_Clip!
-    const layer: Layer = { source: ref.el, width: clip.C_W, height: clip.C_H, frame: ref.transition * 1e6 + ref.time }
-    const start = tl.starts[ref.transition]!
-    const prev = lastVideo
-    lastVideo = { ref, layer }
-    const frame: Frame = { pass: { a: layer, b: null, mix: 0, style: "crossfade", push: 0, displace: 0 }, source: "video", shown: ms(start + ref.time * 1000) }
-    fading = false
-    if (playing && prev && prev.ref.transition === ref.transition - 1 && prev.ref.el !== ref.el) {
-      // MD4 at the boundary into this clip: the outgoing clip holds its last frame while this one fades in.
-      const seam = seamAt(undefined, s)
-      const mix = seamMix(seam, at - start)
-      if (mix < 1) {
-        fading = true
-        lastVideo = prev
-        frame.pass = { ...frame.pass, a: prev.layer, b: layer, mix }
-      }
-    }
-    return frame
+  // MD1: how long the stage takes to reach a new frame. A skim's moves cut, its entry takes skim.enterMs and its fade
+  // back skim.leaveMs; everything else crossfades over image.fadeMs.
+  const fadeFor = (skimTag: "off" | "on" | "leaving", s: Readonly<Settings>, motion: Readonly<ScrubMotion>) => {
+    if (skimTag === "on") return lastSkim === "on" ? 0 : motion.skimEnterMs
+    if (skimTag === "leaving") return motion.skim.leave === "fade" ? motion.skim.leaveMs : 0
+    return fadeMs(s, deps.reducedMotion())
   }
 
   const resize = () => {
     const w = canvas.clientWidth
     const h = canvas.clientHeight
     if (!w || !h) return
-    const next = stageTier(w, devicePixelRatio)
+    const next = tierAfterResize(tier, w, devicePixelRatio)
     if (next !== tier) {
       tier = next
       media.dispose()
@@ -221,14 +189,14 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
     if (canvas.width !== size.width || canvas.height !== size.height) base.setSize(size.width, size.height)
   }
 
-  const follow = (at: Ms) => {
-    const r = anchorAt(tl, at).round
-    const l = layout()
-    const key = `${r}|${l}|${recent.join(",")}`
+  // The window around the frame the stage is heading to, with the stills it is still fading out.
+  const follow = (r: Round, mixing: readonly Round[]) => {
+    const d = device()
+    const key = `${r}|${d}|${recent.join(",")}|${mixing.join(",")}`
     if (key === windowKey) return
     windowKey = key
-    media.setWindow(decodeWindow({ at: r, layout: l, recent, rounds: last }, settings.get()))
-    media.setClipRange(r, l === "desktop" ? Infinity : TOUCH_CLIPS_AHEAD)
+    const window = new Set([...decodeWindow({ at: r, device: d, recent, rounds: last }, settings.get()), ...mixing])
+    media.setWindow([...window].sort((a, b) => a - b).map(round))
   }
 
   const lensShows = (lens: LensView | null): lens is LensView => !!lens && lens.scale > 0 && lens.opacity > 0
@@ -243,24 +211,39 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
     crosshair: s["loupe.crosshair"],
   })
 
-  // LP8: on a settled frame the lens samples the zoom tier once it is worth loading (MD8) and has arrived; until then,
-  // and while the picture moves, the stage's own picture. The round is the one on screen, which a skim moves off the
-  // playhead.
-  const zoomFor = (frame: Frame, lens: LensView, settled: boolean): ImageBitmap | null => {
+  // LP8, MD5: on a settled frame the lens and the touch zoom sample the zoom tier once `magnified` needs it (MD8) and
+  // it has arrived; until then, and while the picture moves, the stage's own picture. The round is the one on screen,
+  // which a skim moves off the playhead.
+  const zoomFor = (frame: Frame, magnified: number, settled: boolean): ImageBitmap | null => {
     if (!settled || frame.source !== "still") return null
-    const r = anchorAt(tl, frame.shown).round
+    const r = frame.layers.at(-1)!.round
     const nativeWidth = manifest.frames[r - 1]?.F_NatW ?? 0
-    if (!needsZoom({ backingWidth: canvas.width, zoom: lens.zoom, stageWidth: frame.pass.a.width, nativeWidth })) return null
+    if (!needsZoom({ backingWidth: canvas.width, zoom: magnified, stageWidth: mainLayer(frame.pass).width, nativeWidth })) return null
     zoomTier.want(r)
-    return zoomTier.picture(r)
+    const picture = zoomTier.picture(r)
+    if (!picture) zoomWaiting = true
+    return picture
+  }
+
+  // ZM1: the plane is drawn through the touch zoom, from the zoom tier once its scale needs one. Its first draw uploads
+  // the whole native-size picture, which can take a slow phone several frames, so it comes on screen only while no
+  // finger is down and then stays through the gestures after.
+  const plane = (frame: Frame, settled: boolean, now: number): Pass => {
+    const view = input.view
+    const wanted = view.scale > 1 ? zoomFor(frame, view.scale, settled) : null
+    const zoom = wanted && (!input.touching || wanted === planeZoom) ? wanted : null
+    planeZoom = zoom
+    planeInfo = { ...view, source: zoom ? "zoom" : "stage", zoomAt: zoom ? (planeInfo.zoomAt ?? now) : null }
+    base.setView(view)
+    return zoom ? { layers: [{ layer: { source: zoom, width: zoom.width, height: zoom.height }, weight: 1 }] } : frame.pass
   }
 
   const drawOverlays = (frame: Frame, settled: boolean, now: number) => {
     overlaysDirty = false
     const s = settings.get()
     const lens = lensShows(input.lens) ? input.lens : null
-    const zoom = lens ? zoomFor(frame, lens, settled) : null
-    lensPass.update(lens, lensStyle(s), zoom, { width: canvas.width, height: canvas.height }, canvas.clientWidth)
+    const zoom = lens ? zoomFor(frame, lens.zoom * input.view.scale, settled) : null
+    lensPass.update(lens, lensStyle(s), zoom, { width: canvas.width, height: canvas.height }, canvas.clientWidth, input.view)
     if (!lens) lensInfo = null
     else {
       const settledAt = settled ? (lensInfo?.settledAt ?? now) : null
@@ -277,36 +260,26 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
     hoverPass.update(hoverDrawn ? field : null, s["hover.aberration"])
   }
 
-  const present = (frame: Frame, requested: Ms, now: number, settled: boolean) => {
-    if (frame.source !== "thumb" && frame.pass.a.width !== sourceWidth) {
-      sourceWidth = frame.pass.a.width
-      resize()
-    }
+  // The picture under its overlays. MD5: while the frame on screen waits for its zoom tier, the preload of the other
+  // frames stands aside for it.
+  const paint = (frame: Frame, settled: boolean, now: number) => {
+    zoomWaiting = false
     drawOverlays(frame, settled, now)
-    base.draw(frame.pass)
-    if (!shown) canvas.style.visibility = ""
-    shown = frame
-    presented.push({ requested, shown: frame.shown, source: frame.source, ts: now })
-    if (presented.length > PRESENTED_MAX) presented = presented.slice(-PRESENTED_MAX / 2)
+    base.draw(plane(frame, settled, now))
+    media.standAside(zoomWaiting)
   }
 
-  // A skim's entry (skim.enterMs) and its fade back to the playhead (skim.leaveMs) start from the frame on screen, as
-  // does a crossfade the player asked for. A skim that comes back mid-fade drops the fade at once.
-  const crossfades = (snap: PlayerSnapshot, s: Readonly<Settings>, now: number) => {
-    const tag = snap.skim?.tag ?? "off"
-    const was = lastSkim
-    lastSkim = tag
-    let ms = fadeNext
-    fadeNext = 0
-    if (tag === "on" && was !== "on") {
-      fade.clear()
-      ms ||= s["skim.enterMs"]
+  const present = (frame: Frame, requested: Ms, now: number, settled: boolean) => {
+    const width = mainLayer(frame.pass).width
+    if (frame.source !== "thumb" && width !== sourceWidth) {
+      sourceWidth = width
+      resize()
     }
-    if (tag === "leaving" && was === "on" && s["skim.leave"] === "fade") ms ||= s["skim.leaveMs"]
-    if (ms <= 0 || !shown) return
-    base.draw(shown.pass)
-    fade.start(now, ms)
-    dirty = true
+    paint(frame, settled, now)
+    if (!shown) canvas.style.visibility = ""
+    shown = frame
+    presented.push({ requested, shown: frame.shown, source: frame.source, layers: frame.layers, ts: now })
+    if (presented.length > PRESENTED_MAX) presented = presented.slice(-PRESENTED_MAX / 2)
   }
 
   const observer = new ResizeObserver(() => {
@@ -342,43 +315,57 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
     },
     draw(now) {
       if (disposed || lost) return
+      lastDraw = now
       const snap = deps.snapshot()
-      const playing = snap.state.tag === "playing"
+      const tl = deps.timeline()
+      const tag = snap.state.tag
+      const playing = tag === "playing"
       if (playing) meter.frame(now)
       else meter.pause()
       const s = settings.get()
-      const at = shownAt(snap, { leave: s["skim.leave"], leaveMs: s["skim.leaveMs"], ease: s["scrub.tapEase"] }, now)
+      const motion = deps.motion()
+      const at = shownAt(snap, { leave: motion.skim.leave, leaveMs: motion.skim.leaveMs, ease: motion.race?.ease ?? LINEAR }, now)
       const anchor = anchorAt(tl, at)
-      // A skim over playback draws stills, since the clip's elements stay with the playhead. Thumbs and stills also
-      // stand in while the shown position crosses frames faster than seeks can follow (TL15).
-      const skimming = at !== snap.at
+      const skimTag = snap.skim?.tag ?? "off"
+      // TL3: the stage shows the round under the shown position, and moves to another by crossfading to it.
+      const resting = tag === "paused" || tag === "ended" || tag === "loading"
+      // TL5: thumbs stand in while the shown position crosses frames faster than stills can follow; a stage at rest
+      // always draws sharp, though the speed still remembers the motion that brought it there.
       const fast = speed(now, axisOf(anchor)) > s["scrub.thumbAboveFps"]
-      const settled = anchor.pos === 0 && (!playing || skimming)
-      // A settled frame always draws sharp, though the speed still remembers the motion that brought it there.
-      const standIn = fast && !settled
-      if (!standIn) follow(at)
-      crossfades(snap, s, now)
-      fade.step(now)
-      const leavingByScrub = snap.skim?.tag === "leaving" && s["skim.leave"] === "scrub"
-      if (snap === drawn && !dirty && !pending && !fading && !leavingByScrub && !(thumbed && !standIn)) {
-        // Only the overlays moved: draw the same picture under them, without counting a new frame.
-        if (shown && (overlaysDirty || field.energy() > 0)) {
-          drawOverlays(shown, settled, now)
-          base.draw(shown.pass)
+      const standIn = fast && !resting && skimTag === "off"
+      const target = anchor.round
+      if (!fade || targetOf(fade) !== target) {
+        if (pick(target, standIn)) {
+          const length = fade ? fadeFor(skimTag, s, motion) : 0
+          // Playback reaches frame r at its start: a draw that lands later starts the crossfade as late as it is,
+          // so frame r is fully shown image.fadeMs after its start whatever the display's frame rate.
+          const late = playing && skimTag === "off" ? Math.max(0, at - startOf(tl, target)) : 0
+          fade = fadeTo(fade ?? still(target), target, now - Math.min(late, length), length, ease(s["image.ease"]))
+          dirty = true
         }
+      }
+      lastSkim = skimTag
+      if (!fade) {
+        counts.blank++
+        return
+      }
+      const settled = done(fade, now) && (resting || skimTag === "on")
+      // A skim keeps the playhead's still decoded too, so leaving fades back to it sharp.
+      const behind = skimTag === "off" ? [] : [anchorAt(tl, snap.at).round]
+      if (!standIn) follow(target, [...(fade.tag === "fading" ? fade.from.map((f) => f.round) : []), ...behind])
+      const fading = !done(fade, now)
+      // A fade that has just run out still draws once more, as the still it ends on.
+      if (snap === drawn && !dirty && fade.tag === "still" && !(thumbed && !standIn)) {
+        // Only the overlays or the touch zoom moved: draw the same picture under them, without counting a new frame.
+        if (shown && (overlaysDirty || field.energy() > 0)) paint(shown, settled, now)
         return
       }
       drawn = snap
       dirty = false
-      // A settle wants its frame's still next, as a tap does, whatever brought it there.
-      if (settled && !playing && media.still(anchor.round)?.tier !== "stage") media.jump(anchor.round)
-      // Settled on a still, the clip leaving it loads, so Play starts on video.
-      if (s1 && settled && !playing && anchor.round < last) s1.prepare(anchor.round - 1)
-      const fromVideo = !!s1 && !settled && !(playing && skimming) && !fast
-      let frame = fromVideo ? videoFrame(at, s, playing) : null
-      pending = fromVideo && !frame
-      if (fromVideo && !frame && playing) counts.underruns++
-      frame ??= stillFrame(at, s, standIn)
+      if (fade.tag === "fading" && !fading) fade = still(target)
+      // A stage at rest wants its frame's still next, as a tap does, whatever brought it there.
+      if (resting && media.still(target)?.tier !== "stage") media.jump(target)
+      const frame = mixFrame(fade, tl, s, standIn, now)
       if (!frame) {
         counts.blank++
         return
@@ -387,46 +374,31 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
       thumbed = standIn
       present(frame, at, now, settled)
     },
-    busy: () => dirty || pending || fading || thumbed || fade.active() || field.energy() > 0,
-    sync() {
-      if (!s1) return
-      const { state, at } = deps.snapshot()
-      const playing = state.tag === "playing"
-      if (playing === videoPlaying) return
-      videoPlaying = playing
-      s1.setPlaying(playing, at)
-    },
+    busy: () => dirty || thumbed || (!!fade && !done(fade, lastDraw)) || field.energy() > 0,
     tapped(r) {
       recent.push(r)
       if (recent.length > 12) recent.shift()
       media.jump(r)
     },
-    crossfade(ms) {
-      fadeNext = ms
-      changed()
-    },
     presented: () => presented,
     metrics: () => ({
-      decodedBytes: media.decodedBytes() + (s1?.decodedBytes() ?? 0) + zoomTier.decodedBytes(),
+      decodedBytes: media.decodedBytes() + zoomTier.decodedBytes(),
       dropped: meter.dropped() - counts.droppedFrom,
       underruns: counts.underruns,
       blank: counts.blank,
-      waiting: counts.waiting,
-      stalled: counts.stalled,
-      refusedBlobs: counts.refusedBlobs,
       contextLosses: counts.contextLosses,
     }),
     stage: () =>
       shown && {
         tier,
-        source: { width: shown.pass.a.width, height: shown.pass.a.height },
+        source: { width: mainLayer(shown.pass).width, height: mainLayer(shown.pass).height },
         backing: { width: canvas.width, height: canvas.height },
       },
     capture: (rows) => (shown && !lost ? base.capture(shown.pass, rows) : null),
-    overlays: () => ({ lens: lensInfo, hover: { on: hoverOn(), energy: field.energy(), drawn: hoverDrawn } }),
+    overlays: () => ({ lens: lensInfo, hover: { on: hoverOn(), energy: field.energy(), drawn: hoverDrawn }, view: planeInfo }),
     reset() {
       presented = []
-      Object.assign(counts, { underruns: 0, blank: 0, waiting: 0, stalled: 0, droppedFrom: meter.dropped() })
+      Object.assign(counts, { underruns: 0, blank: 0, droppedFrom: meter.dropped() })
     },
     dispose() {
       disposed = true
@@ -434,13 +406,10 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
       unsubscribe()
       canvas.removeEventListener("webglcontextlost", onLost)
       canvas.removeEventListener("webglcontextrestored", onRestored)
-      s1?.release()
-      videos.remove()
       media.dispose()
       zoomTier.dispose()
       lensPass.dispose()
       hoverPass.dispose()
-      fade.clear()
       base.dispose()
       canvas.style.visibility = ""
     },

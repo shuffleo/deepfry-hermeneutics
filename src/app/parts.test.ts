@@ -4,7 +4,7 @@ import { collectWired, WIRED } from "@/settings/wired"
 import { KEYS } from "./keymap"
 import { collectKeyed, collectParts, inSlot } from "./parts"
 import { OVERLAYS } from "./stage/overlays"
-import { TRANSPORT, TRANSPORT_SLOTS } from "./transport/parts"
+import { barParts, TOOLBAR, TOOLBAR_SLOTS } from "./toolbar/parts"
 
 const C = () => null
 const slots = ["start", "center", "end"] as const
@@ -13,7 +13,7 @@ describe("collectParts", () => {
   it("sorts by slot, then order", () => {
     const parts = collectParts(
       {
-        "./Mute.tsx": { part: { slot: "end", order: 10, Component: C } },
+        "./Loupe.tsx": { part: { slot: "end", order: 10, Component: C } },
         "./Lcd.tsx": { part: { slot: "start", order: 10, Component: C } },
         "./DevKey.tsx": { part: { slot: "end", order: 90, Component: C } },
         "./Keys.tsx": { part: { slot: "center", order: 10, Component: C } },
@@ -83,20 +83,28 @@ describe("collectWired", () => {
 
 describe("the seams in this build", () => {
   it("collect without throwing", () => {
-    expect(TRANSPORT_SLOTS).toEqual(slots)
-    expect(TRANSPORT.every((p) => TRANSPORT_SLOTS.includes(p.slot))).toBe(true)
+    expect(TOOLBAR_SLOTS).toEqual(["start", "end"])
+    expect(TOOLBAR.every((p) => TOOLBAR_SLOTS.includes(p.slot))).toBe(true)
     expect(Array.isArray(OVERLAYS)).toBe(true)
     expect(Array.isArray(KEYS)).toBe(true)
     for (const key of WIRED) expect(SETTING_KEYS).toContain(key)
   })
 
-  it("put the developer mode key at the end of the transport and wire its rows", () => {
-    expect(inSlot(TRANSPORT, "end").length).toBeGreaterThan(0)
-    for (const key of ["dev.statsCorner", "dev.paneSide", "dev.paneOpen"] as const) expect(WIRED.has(key)).toBe(true)
+  // Figma: LOUPE, BBOX and ABOUT end the panel's toolbar row; the phone's top bar has BBOX and LOUPE on the left and
+  // ABOUT on the right, beside DEV. PLAY is there only when play.touchKey adds it.
+  it("place the toggles where Figma draws them", () => {
+    const names = (parts: readonly { Component: { name: string } }[]) => parts.map((p) => p.Component.name)
+    expect(names(inSlot(TOOLBAR, "end"))).toEqual(["PlayToggle", "LoupeKey", "BboxKey", "AboutKey"])
+    expect(names(barParts("start"))).toEqual(["BboxKey", "LoupeKey", "PlayToggle"])
+    expect(names(barParts("end"))).toEqual(["AboutKey"])
   })
 
-  it("wire the transport rows and the timeline kind into the pane", () => {
-    const keys = ["hold.ms", "shuttle.minRate", "shuttle.maxRate", "shuttle.rampMs", "shuttle.release", "play.loop", "timeline.kind", "pagewheel.repeatMs"] as const
+  it("wire the developer mode rows", () => {
+    for (const key of ["dev.statsCorner", "dev.paneOpen"] as const) expect(WIRED.has(key)).toBe(true)
+  })
+
+  it("wire the transport, frame hold and crossfade rows into the pane", () => {
+    const keys = ["hold.ms", "shuttle.minRate", "shuttle.maxRate", "shuttle.rampMs", "shuttle.release", "play.loop", "play.touchKey", "play.frameMs", "image.fadeMs", "image.ease"] as const
     for (const key of keys) expect(WIRED.has(key), key).toBe(true)
   })
 })

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type CSSProperties } from "react"
+import { useLayoutEffect, useRef, type CSSProperties, type RefObject } from "react"
 import { send } from "@/app/icons/paths"
 import { SvgIcon } from "@/app/icons/Icon"
 import { Glow, type GlowProps } from "@/app/delight/Glow"
@@ -19,13 +19,15 @@ type Props = {
   glow: Omit<GlowProps, "motion" | "on">
   // The auto rounds that still type show Send active once typed, and each of their sends presses it for `ms`.
   press: { armed: boolean; count: number; ms: number }
+  // The composer as the thread's speed leans and stretches it (IN21).
+  rootRef: RefObject<HTMLDivElement | null>
   onTyped: () => void
   // With where the prompt's text was, for the bubble to move from.
   onSend: (from: DOMRect | null) => void
 }
 
 // prompt-kit's PromptInput, read-only: the prompt types in, and Send turns active and breathes once it has (IN4).
-export function Composer({ round, text, mode, ready, canSend, caret, config, motion, glow, press, onTyped, onSend }: Props) {
+export function Composer({ round, text, mode, ready, canSend, caret, config, motion, glow, press, rootRef, onTyped, onSend }: Props) {
   const textRef = useRef<HTMLSpanElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   const { count, ms } = press
@@ -42,12 +44,13 @@ export function Composer({ round, text, mode, ready, canSend, caret, config, mot
   const active = canSend || (press.armed && ready)
   return (
     <div
+      ref={rootRef}
       data-part="composer"
       data-caret-style={caret.style}
       className="col-span-full row-start-3 mx-auto w-full max-w-[760px] px-4"
       style={{ "--caret-ms": `${caret.ms}ms` } as CSSProperties}
     >
-      <PromptInput>
+      <PromptInput data-part="prompt-input">
         <TypedPrompt key={round} text={text} mode={mode} blink={ready} config={config} motion={motion} onTyped={onTyped} textRef={textRef} />
         <PromptInputActions className="justify-end">
           <PromptInputAction>

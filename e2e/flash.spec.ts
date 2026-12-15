@@ -39,7 +39,7 @@ async function captureIntro(page: Page, info: TestInfo, name: string) {
     })
     if (state.gone) after++
     else if (state.phase === "intro" && state.step === "ready" && state.send) await press(ui.send, info)
-    else if (state.phase === "outro" && state.step === "awaiting-tap") await press(outro(page).tap, info)
+    else if (state.phase === "outro" && state.step === "resting") await press(outro(page).tap, info)
     const step = STEPS[i % STEPS.length]!
     await page.clock.runFor(step)
     t += step
@@ -58,7 +58,7 @@ async function captureIntro(page: Page, info: TestInfo, name: string) {
 // Chromium runs it: WebKit draws the intro's blurred layers about once a second here, too slowly for 1,000 captures.
 test.describe("@flash", () => {
   test.beforeEach(({ browserName }, info) => {
-    info.skip(browserName !== "chromium" || !info.project.name.startsWith("desktop-chromium:image"), "Chromium captures 30 frames a second of the page's time")
+    info.skip(browserName !== "chromium" || info.project.name !== "desktop-chromium", "Chromium captures 30 frames a second of the page's time")
   })
 
   for (const [where, use] of [
@@ -68,10 +68,10 @@ test.describe("@flash", () => {
     test.describe(where, () => {
       test.use(use)
       for (const still of [false, true]) {
-        test(`the intro and stack-grid never flash more than 3 times a second${still ? " under reduced motion" : ""}`, async ({ page }, info) => {
+        test(`the intro, stack, grid and pan never flash more than 3 times a second${still ? " under reduced motion" : ""}`, async ({ page }, info) => {
           test.setTimeout(900_000)
           if (still) await page.emulateMedia({ reducedMotion: "reduce" })
-          const name = `stack-grid-${where.replace(/\W+/g, "-").toLowerCase()}${still ? "-reduced" : ""}`
+          const name = `outro-pan-${where.replace(/\W+/g, "-").toLowerCase()}${still ? "-reduced" : ""}`
           const report = await captureIntro(page, info, name)
           expect(report.worst.flashes, JSON.stringify(report.worst)).toBeLessThanOrEqual(3)
           expect(report.worst.red, JSON.stringify(report.worst)).toBeLessThanOrEqual(3)

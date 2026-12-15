@@ -1,0 +1,17 @@
+/* OT8: the stack-grid demo's one canvas over the whole page, and its key beside PLAY. */
+[data-part="demo-outro"] {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+}
+
+[data-part="editor"][data-outro] [data-tile] {
+  visibility: hidden;
+}
+
+[data-part="demo-outro-keys"] {
+  display: flex;
+  align-items: center;
+  margin-inline-start: 8px;
+}

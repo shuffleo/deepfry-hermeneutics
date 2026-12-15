@@ -52,42 +52,31 @@
   --dev-pane-w: min(380px, 100vw);
 }
 
-[data-skin="hardware"][data-kit="sheet"][data-dev-pane="right"] {
-  padding-right: calc(var(--dev-pane-w) + 20px);
-}
-
-[data-skin="hardware"][data-kit="sheet"][data-dev-pane="left"] {
-  padding-left: calc(var(--dev-pane-w) + 20px);
-}
-
-/* A replayed intro leaves the open pane its side of the page too. */
-:root:has([data-dev-pane="right"]) [data-part="intro"] {
-  right: var(--dev-pane-w);
-}
-
-:root:has([data-dev-pane="left"]) [data-part="intro"] {
-  left: var(--dev-pane-w);
-}
-
+/* DV4: the side pane slides in over the page from the right edge, leading the entrance with --ease-settle. It stays
+   mounted once opened, so a press during the slide reverses it from where it is. */
 [data-skin="hardware"] aside[data-dev="pane"] {
   position: fixed;
   z-index: 9000;
   inset-block: 0;
+  right: 0;
+  display: flex;
   width: var(--dev-pane-w);
   padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+  padding-right: env(safe-area-inset-right);
+  translate: 100% 0;
+  visibility: hidden;
+  transition:
+    translate 420ms var(--ease-settle, ease-out),
+    visibility 0s 420ms;
 
-  &:not([hidden]) {
-    display: flex;
+  &[data-open] {
+    translate: 0 0;
+    visibility: visible;
+    transition: translate 420ms var(--ease-settle, ease-out);
   }
 
-  &[data-side="right"] {
-    right: 0;
-    padding-right: env(safe-area-inset-right);
-  }
-
-  &[data-side="left"] {
-    left: 0;
-    padding-left: env(safe-area-inset-left);
+  @media (prefers-reduced-motion: reduce) {
+    transition: none !important;
   }
 }
 
@@ -100,23 +89,25 @@
   border-radius: 14px 14px 0 0;
 }
 
-[data-skin="hardware"] [data-dev="pane-tab"] {
+/* DV2: a round 40 px key at the viewport's right edge, vertically centred outside the cards. With the pane open it
+   rides the pane's left edge and points right, to close it. */
+[data-skin="hardware"] [data-kit="button"][data-shape="round"][data-dev="key"] {
   position: fixed;
-  z-index: 9000;
+  z-index: 9001;
+  top: calc(50% - 20px);
+  right: max(8px, env(safe-area-inset-right));
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  transition: right 420ms var(--ease-settle, ease-out);
 
-  &[data-side="right"] {
-    top: 50%;
-    right: max(8px, env(safe-area-inset-right));
+  &[aria-pressed="true"] {
+    right: calc(var(--dev-pane-w) + 8px);
   }
 
-  &[data-side="left"] {
-    top: 50%;
-    left: max(8px, env(safe-area-inset-left));
-  }
-
-  &[data-side="bottom"] {
-    bottom: max(12px, env(safe-area-inset-bottom));
-    left: max(12px, env(safe-area-inset-left));
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
   }
 }
 
@@ -189,4 +180,48 @@
 
 [data-pane-tweakpane] {
   margin-inline: -4px;
+}
+
+/* DV8: Record's and the labels' saves, above the settings. */
+[data-pane-annotations] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #d2d2cc;
+  overflow-wrap: anywhere;
+
+  & h3 {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 500;
+  }
+}
+
+[data-pane-status][data-tone="error"] {
+  color: #b42318;
+}
+
+[data-pane-stale] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 6px;
+  background: #fff4d6;
+}
+
+/* DV5: in the split arrangement the cards make room for the side pane, centring in the width it leaves, so the
+   findings and Record stay in reach while Leo records. They move with the pane, together and on its timing; a
+   translate, so the stage keeps its size and nothing lays out during the slide. */
+[data-skin="hardware"][data-layout="split"] [data-part="app"] {
+  transition: translate 420ms var(--ease-settle, ease-out);
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+[data-skin="hardware"][data-layout="split"]:has(> aside[data-dev="pane"][data-open]) [data-part="app"] {
+  translate: calc(var(--dev-pane-w) / -2) 0;
 }

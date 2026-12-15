@@ -21,8 +21,7 @@
   color: #aaa;
 }
 
-[data-dev-page] [data-region],
-[data-dev-page] [data-clips] {
+[data-dev-page] [data-region] {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
@@ -45,8 +44,201 @@
 [data-dev-page] img[data-magnify] {
   image-rendering: pixelated;
 }
+[data-dev-page="analysis"] nav[data-part="stepper"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 16px 0 24px;
+}
 
-[data-dev-page] video {
+[data-dev-page="analysis"] nav[data-part="stepper"] input[type="range"] {
+  flex: 1 1 240px;
+  max-width: 480px;
+}
+
+[data-dev-page="analysis"] button {
+  min-height: 40px;
+  padding: 0 12px;
+  font: inherit;
+}
+
+[data-dev-page="analysis"] [data-part="analysis"] {
+  display: grid;
+  grid-template-columns: minmax(0, 448px) minmax(0, 1fr);
+  gap: 0 32px;
+  align-items: start;
+}
+
+[data-dev-page="analysis"] [data-part="analysis"] > section:first-child {
+  grid-row: span 3;
+}
+
+@media (max-width: 900px) {
+  [data-dev-page="analysis"] [data-part="analysis"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+[data-dev-page="analysis"] h2 {
+  margin-top: 0;
+}
+
+[data-dev-page="analysis"] [data-part="frame"] {
+  position: relative;
+  width: 100%;
+  max-width: 448px;
+}
+
+[data-dev-page="analysis"] [data-part="frame"] img {
+  width: 100%;
+  height: 100%;
+}
+
+[data-dev-page="analysis"] [data-part="frame-boxes"] {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+[data-dev-page="analysis"] [data-part="box"] {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid var(--box);
+}
+
+[data-dev-page="analysis"] [data-part="chip"] {
+  display: none;
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 0 3px;
+  background: var(--box);
+  color: #111;
+  font-size: 10px;
+  line-height: 14px;
+  white-space: nowrap;
+}
+
+[data-dev-page="analysis"] [data-chips] [data-part="chip"] {
   display: block;
-  background: #000;
+}
+
+[data-dev-page="analysis"] fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 12px 0;
+  border: 1px solid #333;
+}
+
+[data-dev-page="analysis"] label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+}
+
+[data-dev-page="analysis"] table {
+  width: 100%;
+  margin-bottom: 24px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-dev-page="analysis"] caption {
+  text-align: left;
+  color: #aaa;
+  padding-bottom: 4px;
+}
+
+[data-dev-page="analysis"] th,
+[data-dev-page="analysis"] td {
+  padding: 3px 8px 3px 0;
+  border-bottom: 1px solid #222;
+  text-align: left;
+  vertical-align: middle;
+  font-weight: normal;
+  overflow-wrap: anywhere;
+}
+
+[data-dev-page="analysis"] thead th {
+  color: #888;
+}
+
+[data-dev-page="analysis"] th[scope="row"] code {
+  display: block;
+  color: #777;
+}
+
+[data-dev-page="analysis"] [data-part="alias"],
+[data-dev-page="analysis"] [data-part="fit"] {
+  color: #888;
+}
+
+[data-dev-page="analysis"] table[data-part="metric-rows"] {
+  table-layout: fixed;
+}
+
+[data-dev-page="analysis"] table[data-part="metric-rows"] th:first-child {
+  width: 45%;
+}
+
+[data-dev-page="analysis"] table[data-part="metric-rows"] th:nth-child(2) {
+  width: 25%;
+}
+
+[data-dev-page="analysis"] table[data-part="label-rows"] {
+  table-layout: fixed;
+}
+
+[data-dev-page="analysis"] table[data-part="label-rows"] th:first-child {
+  width: 32%;
+}
+
+[data-dev-page="analysis"] table[data-part="label-rows"] th:nth-child(2) {
+  width: 32%;
+}
+
+[data-dev-page="analysis"] svg {
+  display: block;
+  width: 100%;
+  max-width: 160px;
+}
+
+[data-dev-page="analysis"] svg path {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+[data-dev-page="analysis"] svg line {
+  stroke: #fff;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+[data-dev-page="analysis"] [data-part="swatch"] {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  vertical-align: baseline;
+}
+
+[data-dev-page="analysis"] dl[data-part="run"] div {
+  display: grid;
+  grid-template-columns: 9em minmax(0, 1fr);
+  gap: 8px;
+  padding: 2px 0;
+}
+
+[data-dev-page="analysis"] dt {
+  color: #888;
+}
+
+[data-dev-page="analysis"] dd {
+  margin: 0;
+  overflow-wrap: anywhere;
 }

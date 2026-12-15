@@ -1,22 +1,23 @@
+import { DEMO_DEFAULTS } from "../src/demo/settings"
 import { anchorOfAxis, axisOf } from "../src/model/anchor"
 import { anchorAt, frameNumber, msOf, nearestFrame, startOf } from "../src/model/timeline"
-import { expect, test } from "./fixtures"
-import { engine } from "./probes/engine"
+import { demoPageFor, expect, test } from "./fixtures"
+import { engine, type PresentedFrame } from "./probes/engine"
 import { SETTLE_MS, settledOn, timeline, timelineOf } from "./probes/timeline"
 
-test.describe("@skim", () => {
+test.describe("@demo @skim", () => {
   test.beforeEach(({ browserName }, info) => {
     test.skip(!!info.project.use.hasTouch, "skim needs a hovering fine pointer")
     test.slow(browserName === "webkit", "software WebKit draws about a frame a second")
   })
 
-  test("hovering shows frames on the stage while the playhead stays put, and leaving returns to the playhead", async ({ page, open, media, browserName }) => {
+  test("hovering shows frames on the stage while the playhead stays put, and leaving returns to the playhead", async ({ page, demo, browserName }, info) => {
     const wait = { timeout: browserName === "webkit" ? SETTLE_MS.webkit : SETTLE_MS.default }
     const e = engine(page)
     const t = timeline(page)
-    await open()
+    await demo(demoPageFor(info))
     await e.ready()
-    const { tl, rounds } = await timelineOf(page, media)
+    const { tl, rounds } = await timelineOf(page)
     const lcd = page.locator('[data-part="lcd"]')
     const skimmer = page.locator('[data-part="skimmer"]')
     const valueText = await t.slider.getAttribute("aria-valuetext")
@@ -42,10 +43,9 @@ test.describe("@skim", () => {
     await expect(skimmer).toBeHidden()
     await expect(lcd).not.toHaveAttribute("data-skim")
     await expect(lcd.locator('[data-kit="lcd-lit"]')).toHaveText(frameNumber(tl, startOf(tl, 1)))
-    await expect(page.locator('[data-part="stage-fade"]'), "the fade back ends").toHaveCount(0, wait)
   })
 
-  test("leaving fades the skim frame out over skim.leaveMs", async ({ page, open, browserName }) => {
+  test("leaving fades the skim frame out over skim.leaveMs", async ({ page, demo, browserName }, info) => {
     test.skip(browserName === "webkit", "software WebKit draws about one frame a second, too few to see a 120 ms fade")
     const e = engine(page)
     const t = timeline(page)
@@ -53,29 +53,35 @@ test.describe("@skim", () => {
     // runner never asks the clock to pause in the past.
     const start = Date.UTC(2026, 0, 1)
     await page.clock.install({ time: start })
-    await open()
+    await demo(demoPageFor(info))
     await e.ready()
     const box = await t.stripBox()
     await page.mouse.move(box.x + box.width * 0.6, box.y + box.height / 2, { steps: 2 })
     await expect.poll(async () => (await e.last())?.requested).toBeGreaterThan(0)
     await page.clock.pauseAt(start + 10 * 60_000)
+    await e.reset()
     await page.mouse.move(box.x + box.width / 2, box.y - 120)
-    const fade = page.locator('[data-part="stage-fade"]')
-    await page.clock.runFor(60)
-    const mid = Number(await fade.evaluate((el) => (el as HTMLElement).style.opacity))
-    expect(mid, "halfway through the fade").toBeGreaterThan(0.2)
-    expect(mid).toBeLessThan(0.8)
-    await page.clock.runFor(100)
-    await expect(fade).toHaveCount(0)
+    await page.clock.runFor(DEMO_DEFAULTS["skim.leaveMs"] + 100)
+    // MD1: the stage crossfades from the skim frame back to the playhead's, R01, its share rising through one half.
+    const frames = await e.presented()
+    const back = (f: PresentedFrame) => f.layers.find((l) => l.round === 1)?.weight ?? 0
+    const fading = frames.filter((f) => f.source === "blend")
+    expect(fading.length, "frames drawn during the fade").toBeGreaterThan(2)
+    expect(back(fading[0]!)).toBeLessThan(0.5)
+    expect(back(fading.at(-1)!)).toBeGreaterThan(0.5)
+    for (let i = 1; i < fading.length; i++) expect(back(fading[i]!)).toBeGreaterThanOrEqual(back(fading[i - 1]!))
+    const still = frames.find((f) => f.source === "still" && back(f) === 1)!
+    expect(still.ts - fading[0]!.ts, "the fade lasts skim.leaveMs, to within a frame").toBeLessThanOrEqual(DEMO_DEFAULTS["skim.leaveMs"] + 17)
+    expect(frames.filter((f) => f.source === "thumb"), "thumbs drawn on the way back").toEqual([])
   })
 
-  test("a click commits the skim position and settles on the nearest frame without jumping back", async ({ page, open, media, browserName }) => {
+  test("a click commits the skim position and settles on the nearest frame without jumping back", async ({ page, demo, browserName }, info) => {
     const wait = { timeout: browserName === "webkit" ? SETTLE_MS.webkit : SETTLE_MS.default }
     const e = engine(page)
     const t = timeline(page)
-    await open()
+    await demo(demoPageFor(info))
     await e.ready()
-    const { tl, rounds } = await timelineOf(page, media)
+    const { tl, rounds } = await timelineOf(page)
     const p = await t.stripPoint(20.4, rounds)
     const { axis } = p
     await page.mouse.move(p.x, p.y, { steps: 4 })
@@ -91,13 +97,13 @@ test.describe("@skim", () => {
     expect(Math.min(...axes), "the stage never jumps back").toBeGreaterThanOrEqual(Math.min(axis, r - 1) - 0.01)
   })
 
-  test("Space while skimming plays from the skimmer", async ({ page, open, media, browserName }) => {
+  test("Space while skimming plays from the skimmer", async ({ page, demo, browserName }, info) => {
     const wait = { timeout: browserName === "webkit" ? SETTLE_MS.webkit : SETTLE_MS.default }
     const e = engine(page)
     const t = timeline(page)
-    await open()
+    await demo(demoPageFor(info))
     await e.ready()
-    const { tl, rounds } = await timelineOf(page, media)
+    const { tl, rounds } = await timelineOf(page)
     const p = await t.stripPoint(29, rounds)
     const skimAt = msOf(tl, anchorOfAxis(p.axis))
     await page.mouse.move(p.x, p.y, { steps: 4 })

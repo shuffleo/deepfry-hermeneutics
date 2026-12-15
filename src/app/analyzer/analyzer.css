@@ -1,0 +1,755 @@
+/* Leo's Figma analyzer in the spec-01 kit: the cards (L3), the panel's header (PN1), its screen (PN2 to PN8), the
+   findings on the LCD (PN9, LK12), the toggle keys (PN12) and the sheet (L8, L9, DL3). Sizes are Figma's, type LK6's. */
+
+[data-part="analyzer"] {
+  --screen-ink: #f2f2ee;
+  --screen-dim: rgb(242 242 238 / 0.45);
+  --screen-faint: rgb(242 242 238 / 0.35);
+  --lcd-ink: rgb(20 20 19 / 0.55);
+  --lcd-head: rgb(20 20 19 / 0.6);
+  --type: calc(1px * var(--look-typeScale, 1));
+
+  /* The sheet rests translated below the bottom edge, which would otherwise scroll the page. */
+  &[data-sheet] {
+    overflow: clip;
+  }
+}
+
+[data-part="analyzer"][data-font="azeret"] {
+  font-family: "Azeret Mono", var(--mono, ui-monospace), monospace;
+}
+
+/* L3: Figma's cards are rounder than the kit's 18 px. */
+[data-skin="hardware"] :is([data-part="player-card"], [data-part="panel-card"])[data-kit="card"]:not(#_):not(#_) {
+  border-radius: 32px;
+}
+
+/* PN1: a dot, AI-50 in ink and HERMENEUTICS dimmed, 8 px Medium uppercase. */
+[data-part="panel-header"] {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 16px;
+
+  /* Leo: spec-01's power LED, in the panel's red: lit and glowing while the stills play, the kit's warm gray at rest.
+     --led-glow is redeclared here because the skin works it out once from its own near-black --led-color. */
+  & [data-part="panel-dot"] {
+    --led-color: var(--look-accent);
+    --led-glow: 0 0 4px 1px color-mix(in oklab, var(--led-color) 50%, transparent);
+    width: var(--led-size, 5px);
+    height: var(--led-size, 5px);
+    border-radius: 50%;
+    corner-shape: round;
+    background: var(--led-off);
+    transition:
+      background 160ms var(--ease-settle),
+      box-shadow 160ms var(--ease-settle);
+
+    &[data-on] {
+      background: var(--led-color);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+
+  & [data-part="panel-title"] {
+    flex: 1;
+    margin: 0;
+    font-weight: 500;
+    font-size: calc(8 * var(--type));
+    line-height: 1.2;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #8f8d87;
+
+    & > :first-child {
+      color: #1d1d1c;
+    }
+  }
+}
+
+/* PN2: the screen is the kit's display with Figma's 22 px corners and 8 px of bezel. */
+[data-part="screen"] {
+  --bezel: 8px;
+  position: relative;
+  flex: none;
+
+  & [data-kit="display"] {
+    width: 100%;
+  }
+}
+
+[data-skin="hardware"] [data-part="screen"] [data-kit="display-bezel"]:not(#_) {
+  padding: var(--bezel);
+  border-radius: 22px;
+}
+
+[data-skin="hardware"] [data-part="screen"] [data-kit="display-screen"]:not(#_) {
+  border-radius: calc(22px - var(--bezel));
+  padding: 10px 12px 12px;
+  color: var(--screen-ink);
+  background: linear-gradient(180deg, #121211, #070706);
+}
+
+[data-part="screen-head"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px dotted rgb(242 242 238 / 0.25);
+  font-weight: 500;
+  font-size: calc(8 * var(--type));
+  line-height: 1;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+[data-part="screen-tabs"] {
+  position: relative;
+  display: flex;
+  flex: 1;
+  gap: 2px;
+}
+
+/* PN2, LK5: the tabs are words; the active one is the accent. Each is a 40 px target over its printed word. */
+[data-part="screen-tab"] {
+  position: relative;
+  z-index: 1;
+  min-height: 16px;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  color: var(--screen-dim);
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+
+  &::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100% + 4px, var(--look-minTarget, 40px));
+    height: max(100% + 24px, var(--look-minTarget, 40px));
+    translate: -50% -50%;
+  }
+
+  &:first-child {
+    padding-left: 0;
+  }
+
+  &[aria-selected="true"] {
+    color: var(--look-accent);
+  }
+
+  &:focus-visible {
+    outline: 1px solid var(--look-accent);
+    outline-offset: 2px;
+  }
+}
+
+/* DL5: the sliding highlight under the active tab. */
+[data-part="screen"] [data-part="tab-highlight"] {
+  position: absolute;
+  inset: -3px -4px;
+  border-radius: 4px;
+  background: rgb(255 45 0 / 0.16);
+  pointer-events: none;
+}
+
+[data-part="screen-tag"] {
+  color: var(--screen-dim);
+}
+
+/* A panel with nothing focusable inside, such as COUNTS, is a tab stop itself, so its focus shows like a tab's. */
+[data-part="screen-panel"] {
+  padding-top: 10px;
+  border-radius: 4px;
+
+  &:focus-visible {
+    outline: 1px solid var(--look-accent);
+    outline-offset: 2px;
+  }
+}
+
+/* PN8: LOGS keeps the screen's height, as tall as readouts over a chart, wherever it is. COUNTS, which can hold
+   two dozen labels, does too. */
+[data-part="screen-panel"]:is([data-tab="logs"], [data-tab="counts"]) {
+  height: calc(44px + 8px + var(--chart-h, 72px));
+}
+
+/* The tabs switch at once. The kit keeps a closing panel shown until every transition inside it ends, such as LOGS'
+   scrollbar fading after it follows the playhead, and both panels would stack in the screen meanwhile. */
+[data-part="screen-panel"][data-ending-style] {
+  display: none;
+}
+
+/* PN4, LK6: three readouts: a 7 px label over a 17 px Light value. */
+[data-part="readouts"] {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+
+  /* Where a narrow screen wraps one label to two lines, the values still share a line. */
+  & [data-part="readout"] {
+    position: relative;
+    display: grid;
+    grid-template-rows: auto auto 1fr;
+    gap: 4px;
+    min-height: 40px;
+  }
+
+  & dt {
+    font-weight: 400;
+    font-size: calc(7 * var(--type));
+    line-height: 1.2;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--screen-dim);
+  }
+
+  /* Leo: a label's Traditional name takes its own line over the English, at a size Han stays legible at. */
+  & dt [data-part="label-hant"] {
+    display: block;
+    font-size: calc(10 * var(--type));
+    letter-spacing: 0.04em;
+  }
+
+  & dd {
+    align-self: end;
+    margin: 0;
+    font-weight: 300;
+    font-size: calc(17 * var(--type));
+    line-height: 1;
+    color: var(--screen-ink);
+  }
+}
+
+/* PN5: the readout's name opens its hover card, and the whole readout is the trigger's target. */
+[data-kit="readout-name"] {
+  color: inherit;
+  text-decoration: none;
+  cursor: help;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+  }
+
+  &:focus-visible {
+    outline: none;
+
+    &::after {
+      outline: 1px solid var(--look-accent);
+      outline-offset: 2px;
+      border-radius: 4px;
+    }
+  }
+}
+
+[data-part="readout"]::before {
+  content: "";
+  display: block;
+  width: 10px;
+  height: 2px;
+  margin-bottom: 2px;
+  border-radius: 1px;
+  background: var(--metric);
+}
+
+/* PN5, Leo: the card's math is native MathML printed like the rest of the LCD: its own mono face at its size, its ink
+   and faint print shadow, upright as on a calculator. A line too wide for the glass scrolls rather than spilling. */
+[data-hover-card] {
+  & math {
+    font-family: inherit;
+    font-size: inherit;
+    font-variant-numeric: tabular-nums;
+    color: inherit;
+  }
+
+  & [data-part="card-equation"] {
+    grid-column: 2;
+    min-height: 16px;
+    margin-block: 2px !important;
+    overflow-x: auto;
+    scrollbar-width: none;
+    color: #141413;
+    font-size: 11px;
+    text-shadow: var(--lcd-print);
+
+    & math {
+      display: block math;
+      margin: 0;
+    }
+  }
+
+  /* A radical is drawn from its element's first font, and Spec Mono has no √, so roots take a system mono that has
+     one and hand the card's face back to what they hold. */
+  & :is(msqrt, mroot) {
+    font-family: ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace;
+
+    & > * {
+      font-family: var(--mono, monospace);
+    }
+  }
+
+  & [data-nobreak] {
+    white-space: nowrap;
+  }
+
+  /* WebKit holds the print's last step, 13 of 14, so a full line kept losing its last 7%. Once printed, a line has no
+     clip at all. */
+  & [data-kit="hover-lcd"] > *:not(#_) {
+    animation-fill-mode: backwards;
+  }
+
+  & [data-part="card-side"] b {
+    font-weight: 700;
+    color: #141413;
+  }
+}
+
+/* PN7: the tab's lines across the frames, the playhead's white line and DECAY's rupture ticks. */
+[data-part="chart"] {
+  position: relative;
+  height: var(--chart-h, 72px);
+  margin-top: 8px;
+
+  & svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  & path {
+    fill: none;
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+  }
+
+  & [data-part="rupture"] {
+    position: absolute;
+    bottom: -6px;
+    width: 1px;
+    height: 4px;
+    background: var(--look-accent);
+    translate: -50% 0;
+  }
+
+  & [data-part="chart-track"] {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  & [data-part="chart-playhead"] {
+    position: absolute;
+    top: -2px;
+    bottom: -2px;
+    left: 0;
+    width: 1px;
+    background: var(--look-playhead);
+    translate: -50% 0;
+  }
+}
+
+/* PN9: the findings on the kit's LCD, filling what the card has left, however little that is (L12). */
+[data-part="findings"] {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+
+  & > [data-kit="lcd-body"] {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    padding: 12px 0 0;
+  }
+}
+
+[data-skin="hardware"] [data-part="findings"][data-kit="lcd"]:not(#_) {
+  border-radius: 20px;
+}
+
+[data-part="findings-head"] {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  padding: 0 16px 6px;
+  color: var(--lcd-head);
+  font-weight: 500;
+  font-size: calc(8 * var(--type));
+  line-height: 1;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+[data-part="finding-scroll"],
+[data-part="logs"],
+[data-part="counts"] {
+  position: relative;
+  display: grid;
+  flex: 1;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+  height: 100%;
+
+  & [data-kit="scroll-area-viewport"] {
+    overscroll-behavior: contain;
+  }
+
+  /* Leo: the scrollbar shows only while the list scrolls, and fades once it stops. */
+  & [data-kit="scroll-area-scrollbar"] {
+    opacity: 0;
+    transition: opacity 240ms var(--ease-settle);
+
+    &[data-visible] {
+      opacity: 1;
+      transition-duration: 120ms;
+    }
+  }
+}
+
+/* Each list keeps its text out of the scrollbar's 16 px, with 4 px to spare. */
+[data-part="logs"] [data-kit="scroll-area-content"],
+[data-part="counts"] [data-kit="scroll-area-content"],
+[data-part="finding-scroll"] [data-part="finding"] {
+  padding-inline-end: 20px;
+}
+
+[data-blur] {
+  container-type: size;
+
+  & [data-kit="scroll-area-content"] {
+    padding-bottom: calc(var(--blur-height) * 1cqh);
+  }
+}
+
+/* DL4 on the screen's glass, after Leo: the list's own text fades out over blurHeight while rows remain below, and
+   the fade slides away as the list reaches its end. */
+[data-blur="fade"] [data-kit="scroll-area-viewport"] {
+  --fade: calc(var(--blur-height) * 1cqh);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--fade)), transparent);
+  mask-size: 100% calc(100% + var(--fade));
+  mask-repeat: no-repeat;
+  mask-position: 0 calc(-1 * var(--fade));
+  transition: mask-position 160ms var(--ease-settle);
+
+  [data-at-y-end] > & {
+    mask-position: 0 0;
+  }
+
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    mask-image: none;
+  }
+}
+
+/* DL4: the blur over the list's end hides once the list reaches it, and for anyone who asks for less transparency or
+   more contrast. */
+[data-part="list-blur"] {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 1;
+  height: calc(var(--blur-height) * 1%);
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  transition:
+    opacity 160ms var(--ease-settle),
+    visibility 0s 160ms;
+
+  [data-at-y-end] > & {
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    display: none;
+  }
+}
+
+[data-part="finding-list"],
+[data-part="log-list"] {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* LK5: each row is a button at least panel.rowH tall; the frame number in its column, the text wrapping beside it. */
+[data-part="finding"],
+[data-part="log-row"] {
+  position: relative;
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  align-items: start;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--panel-rowH, 40px);
+  padding: 7px 16px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: color-mix(in srgb, currentColor 8%, transparent);
+    }
+  }
+
+  &:focus-visible {
+    outline: 1px solid currentColor;
+    outline-offset: -2px;
+  }
+}
+
+[data-part="finding"] {
+  color: var(--lcd-ink);
+  font-size: calc(10 * var(--type));
+  line-height: 1.4;
+  /* In developer mode a double tap opens a finding (DV7), which the browser must not take for a zoom. */
+  touch-action: manipulation;
+
+  & [data-part="paragraph"] {
+    display: block;
+  }
+
+  & [data-part="paragraph"] + [data-part="paragraph"] {
+    margin-top: 0.6em;
+  }
+
+  /* LK12: every finding at the playhead's anchor in the accent, with a 12 × 2 dash at each edge. */
+  &[aria-current="true"] {
+    color: var(--look-activeRow);
+
+    &::before,
+    &::after {
+      content: "";
+      position: absolute;
+      top: 13px;
+      width: 12px;
+      height: 2px;
+      background: currentColor;
+    }
+
+    &::before {
+      left: 0;
+    }
+
+    &::after {
+      right: 0;
+    }
+  }
+}
+
+/* PN8, LK6: the prompts at 9.5 px, numbers at 35% white. */
+[data-part="log-row"] {
+  min-height: var(--panel-rowH, 40px);
+  padding: 4px 0;
+  color: var(--screen-ink);
+  font-size: calc(9.5 * var(--type));
+  line-height: 1.35;
+
+  & [data-part="row-frame"] {
+    color: var(--screen-faint);
+  }
+
+  &[aria-current="true"] [data-part="row-frame"] {
+    color: var(--look-accent);
+  }
+}
+
+/* L7: the toolbar row: Record at the start, the toggle group at the end. */
+[data-part="toolbar"] {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 48px;
+
+  & > [data-group] {
+    display: flex;
+    gap: 8px;
+  }
+}
+
+/* PN12: the LOUPE, BBOX, ABOUT and DEV keys: 62 × 48 with the kit's LED and an 8 px label. */
+[data-skin="hardware"] [data-part="key"]:is([data-kit="toggle"], [data-kit="button"]):not(#_):not(#_):not(#_) {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-start;
+  box-sizing: border-box;
+  width: 62px;
+  height: 48px;
+  padding: 0 0 8px 10px;
+  border-radius: 12px;
+  font-weight: 500;
+  font-size: calc(8 * var(--type));
+  line-height: 1;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* The LED at the top left. ABOUT holds no pressed state, so its LED never lights. */
+[data-skin="hardware"] [data-part="key"]:is([data-kit="toggle"], [data-kit="button"]):not(#_):not(#_):not(#_)::after {
+  content: "";
+  display: block;
+  position: absolute;
+  top: 8px;
+  right: auto;
+  left: 10px;
+  width: var(--led-size, 5px);
+  height: var(--led-size, 5px);
+  border-radius: 50%;
+}
+
+[data-skin="hardware"] [data-part="key"][data-kit="button"]:not(#_):not(#_):not(#_)::after {
+  background: var(--led-off);
+}
+
+[data-skin="hardware"] [data-kit="toolbar"]:has(> [data-part="key"]):not(#_) {
+  gap: 8px;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+
+/* L8 to L10, DL3: the panel's one sheet, vaulUp of the analyzer tall. Down, only its top vaulPeek shows above the
+   bottom edge, the header, which a tap or a swipe up raises; up, all of it shows. It slides between the two on
+   transform alone, over delight.vaulMs with the kit's settle ease, and follows a dragging finger with no transition. */
+[data-part="panel-sheet"] {
+  position: absolute;
+  inset: auto 4px 0;
+  z-index: 30;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  height: calc(var(--sheet-up) * 100%);
+  border-radius: 32px 32px 0 0;
+  background: linear-gradient(180deg, #f5f5f2, #ecece8);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 -10px 30px -12px rgb(83 80 70 / 0.35);
+  color: var(--ink);
+  translate: 0 calc(100% - var(--sheet-peek));
+  transition: translate var(--sheet-ms, 450ms) var(--ease-settle);
+  touch-action: none;
+
+  &[data-snap="peek"] {
+    cursor: pointer;
+  }
+
+  &[data-snap="up"] {
+    translate: 0 0;
+  }
+
+  &[data-dragging] {
+    user-select: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition-duration: 0s;
+  }
+}
+
+/* The screen and the findings, inert while the sheet peeks, lay out as the sheet body's own items. Where the key hangs
+   beside the screen row, the row starts inside the peek, so below the header they fade out as the sheet lowers and in
+   as it rises, and show while a finger drags it. */
+[data-part="sheet-rest"] {
+  display: contents;
+
+  & > * {
+    transition: opacity var(--sheet-ms, 450ms) var(--ease-settle);
+
+    @media (prefers-reduced-motion: reduce) {
+      transition-duration: 0s;
+    }
+  }
+}
+
+[data-part="panel-sheet"][data-snap="peek"]:not([data-dragging]) [data-part="sheet-rest"] > * {
+  opacity: 0;
+}
+
+[data-part="sheet-body"] {
+  container: sheet / inline-size;
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 12px 16px max(12px, env(safe-area-inset-bottom));
+}
+
+/* L9, Figma 3:6668: the kit's round keys at 40 px, 12 px from the sheet's top and right edges, 4 px nearer the edge
+   than the sheet's padding. */
+[data-skin="hardware"] [data-part="sheet-key"][data-kit="button"]:not(#_):not(#_):not(#_) {
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+}
+
+[data-part="panel-header"] > [data-part="sheet-key"] {
+  margin-inline-end: -4px;
+}
+
+/* L11, Figma 20:94: in the sheet the chart is a mini chart in a 99 px display of its own, 12 px right of the screen
+   and as tall as it. The readouts keep their longest word, so a narrow phone narrows the mini chart, not them. */
+[data-part="screen"][data-mini] {
+  display: flex;
+  gap: 12px;
+
+  & > [data-kit="display"]:not([data-part="mini-chart"]) {
+    flex: 1 1 0;
+    min-width: min-content;
+  }
+
+  & [data-part="readouts"] {
+    grid-template-columns: repeat(3, minmax(min-content, 1fr));
+  }
+}
+
+[data-part="mini-chart"][data-kit="display"] {
+  flex: 0 1 99px;
+  min-width: 56px;
+
+  & > [data-kit="display-bezel"],
+  & [data-kit="display-screen"] {
+    display: grid;
+  }
+
+  & [data-part="chart"] {
+    height: auto;
+    margin: 0;
+  }
+}
+
+/* Figma 20:125: where the screen's readouts (242 px), the mini chart (99 px), the gap and the Close key's 48 px column
+   fit side by side, the key hangs beside the screen row, which ends 12 px before it. Narrower, or with no mini chart,
+   the screen runs the full width under the key. */
+@container sheet (width >= 401px) {
+  [data-part="sheet-body"]:has([data-part="screen"][data-mini]) > [data-part="panel-header"] > [data-part="sheet-key"] {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    margin: 0;
+  }
+
+  [data-part="sheet-body"] [data-part="screen"][data-mini] {
+    margin-inline-end: 48px;
+  }
+}

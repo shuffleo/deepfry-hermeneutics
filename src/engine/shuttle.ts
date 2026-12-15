@@ -5,8 +5,8 @@ import type { Player } from "./player"
 
 export type Via = "key" | "pointer"
 
-// One press of a step key, an arrow or a page wheel key, through HoldGesture: shorter than hold.ms it steps on
-// release, longer it shuttles (or repeats) until release. A second press while one is held is ignored.
+// One press of an arrow or a page wheel key, through HoldGesture: shorter than hold.ms it steps on release, longer it
+// shuttles until release. A second press while one is held is ignored.
 export type Hold = {
   press(dir: Dir, via: Via): void
   release(): void
@@ -79,7 +79,8 @@ export function holdPointer(h: Hold, dir: Dir, e: PointerEvent): () => void {
   return off
 }
 
-// The transport's keys and arrows: a step is an instant cut, a hold shuttles per TR3 and lands per TR4.
+// The arrows and the page wheel's keys (TL4): a step lands on the next frame, a hold shuttles per TR3 and lands per
+// TR4, and the stage crossfades to wherever it lands.
 export function transportHold(player: Player, settings: SettingsStore, now = performanceNow): Hold {
   return createHold(
     (e) => {
@@ -90,30 +91,6 @@ export function transportHold(player: Player, settings: SettingsStore, now = per
           return player.send({ type: "SHUTTLE_START", dir: e.dir })
         case "SHUTTLE_END":
           return player.send({ type: "SHUTTLE_END" })
-        default:
-          return unreachable(e)
-      }
-    },
-    () => settings.get()["hold.ms"],
-    now,
-  )
-}
-
-// TL18: the page wheel's keys page once for a press; held for hold.ms they page, then repeat every
-// pagewheel.repeatMs until release.
-export function pagerHold(step: (dir: Dir) => void, settings: SettingsStore, now = performanceNow): Hold {
-  let repeat: ReturnType<typeof setInterval> | undefined
-  return createHold(
-    (e) => {
-      switch (e.type) {
-        case "STEP":
-          return step(e.dir)
-        case "SHUTTLE_START":
-          step(e.dir)
-          repeat = setInterval(() => step(e.dir), settings.get()["pagewheel.repeatMs"])
-          return
-        case "SHUTTLE_END":
-          return clearInterval(repeat)
         default:
           return unreachable(e)
       }

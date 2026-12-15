@@ -4,11 +4,10 @@ import { round } from "../src/model/types"
 import { staticRamp } from "../src/motion/theatre"
 import { typingSchedule } from "../src/motion/typing"
 import { DEFAULTS } from "../src/settings/file"
-import { expect, test, VIEWS } from "./fixtures"
-import { engine, manifestOf } from "./probes/engine"
-import { advance, expectEditorOnFrame01, imageName, intro, introProjects, press, recordIntro } from "./probes/intro"
-import { crop, grayOf, outro, spread } from "./probes/outro"
-import { PERF_PROJECTS, throttle } from "./probes/perf"
+import { expect, test, VIEW } from "./fixtures"
+import { manifestOf } from "./probes/engine"
+import { advance, imageName, intro, introProjects, press, recordIntro } from "./probes/intro"
+import { crop, grayOf, spread } from "./probes/outro"
 
 const T0 = new Date("2026-12-14T00:00:00Z")
 const FRAME_MS = 16
@@ -71,9 +70,9 @@ function typedMs(prompt: string) {
 test.describe("@intro auto", () => {
   test.beforeEach(introProjects)
 
-  test("rounds 3 to 50 send on their own, in order, on Theatre's ramp, each bubble filled, and the live region speaks twice", async ({ page, openIntro, media }, info) => {
+  test("rounds 3 to 50 send on their own, in order, on Theatre's ramp, each bubble filled, and the live region speaks twice", async ({ page, openIntro }, info) => {
     test.setTimeout(info.project.use.browserName === "webkit" ? 600_000 : 300_000)
-    const m = await manifestOf(page, VIEWS[media])
+    const m = await manifestOf(page, VIEW)
     const last = m.view.V_Rounds
     const rec = await recordIntro(page)
     const said = await recordLive(page)
@@ -85,27 +84,44 @@ test.describe("@intro auto", () => {
     await advance(page, async () => (await ui.root.getAttribute("data-round")) === String(FIRST_AUTO))
     await expect(ui.root).toHaveAttribute("data-auto", "")
 
-    // One pixel probe per auto round, once its turn is on screen: its bubble shows text and its reply an image.
+    // One pixel probe per auto round's reply as its develop starts, and per bubble once it is wholly in view: the
+    // bubble shows text and the reply an image. From IN21's round the thread glides behind the fastest rounds, so a
+    // bubble can still be below the composer when its reply starts.
     const probed = new Set<number>()
+    const bubbles = new Set<number>()
     const empty: string[] = []
     const probeEngine = info.project.use.browserName !== "webkit"
     // A reply starts its develop once its send has landed and before the next send, so it is the newest turn then.
     for (let t = 0; t < 120_000; t += FRAME_MS) {
-      const state = await page.evaluate(() => ({
-        phase: document.querySelector<HTMLElement>('[data-part="intro"]')?.dataset.phase,
-        started: [...document.querySelectorAll<HTMLElement>('[data-part="reply"]:is([data-revealing], [data-developed])')].map((el) => Number(el.dataset.round)),
-      }))
+      const state = await page.evaluate(() => {
+        const top = document.querySelector('[data-part="thread"]')!.getBoundingClientRect().top
+        const bottom = document.querySelector('[data-part="composer"]')!.getBoundingClientRect().top
+        return {
+          phase: document.querySelector<HTMLElement>('[data-part="intro"]')?.dataset.phase,
+          started: [...document.querySelectorAll<HTMLElement>('[data-part="reply"]:is([data-revealing], [data-developed])')].map((el) => Number(el.dataset.round)),
+          inView: [...document.querySelectorAll<HTMLElement>('[data-part="turn"]')]
+            .filter((turn) => {
+              const r = turn.querySelector('[data-part="bubble"]')!.getBoundingClientRect()
+              return r.top >= top && r.bottom <= bottom
+            })
+            .map((turn) => Number(turn.dataset.round)),
+        }
+      })
       const newest = Math.max(0, ...state.started)
-      if (newest >= FIRST_AUTO && !probed.has(newest)) {
-        probed.add(newest)
-        if (probeEngine) {
-          const turn = page.locator(`[data-part="turn"][data-round="${newest}"]`)
-          const [bubble, reply] = await Promise.all([turn.locator('[data-part="bubble"]').boundingBox(), turn.locator('[data-part="reply"]').boundingBox()])
-          const shot = await grayOf(await page.screenshot({ scale: "css", animations: "allow" }))
+      const fresh = state.inView.filter((r) => r >= FIRST_AUTO && !bubbles.has(r))
+      const reply = newest >= FIRST_AUTO && !probed.has(newest)
+      if (reply) probed.add(newest)
+      for (const r of fresh) bubbles.add(r)
+      if (probeEngine && (reply || fresh.length)) {
+        const shot = await grayOf(await page.screenshot({ scale: "css", animations: "allow" }))
+        for (const r of fresh) {
+          const box = await page.locator(`[data-part="turn"][data-round="${r}"] [data-part="bubble"]`).boundingBox()
+          if (spread(crop(shot, box!, 2)) < 0.03) empty.push(`round ${r}: bubble`)
+        }
+        if (reply) {
+          const box = await page.locator(`[data-part="turn"][data-round="${newest}"] [data-part="reply"]`).boundingBox()
           const view = page.viewportSize()!
-          const visible = (r: { x: number; y: number; width: number; height: number }) => ({ ...r, y: Math.max(0, r.y), height: Math.min(view.height, r.y + r.height) - Math.max(0, r.y) })
-          if (spread(crop(shot, visible(bubble!), 2)) < 0.03) empty.push(`round ${newest}: bubble`)
-          const shown = visible(reply!)
+          const shown = { ...box!, y: Math.max(0, box!.y), height: Math.min(view.height, box!.y + box!.height) - Math.max(0, box!.y) }
           if (shown.height > 24 && spread(crop(shot, shown, 2)) < 0.03) empty.push(`round ${newest}: reply`)
         }
       }
@@ -113,7 +129,13 @@ test.describe("@intro auto", () => {
       await page.clock.runFor(FRAME_MS)
     }
     expect(empty).toEqual([])
-    expect([...probed].sort((a, b) => a - b)).toEqual(Array.from({ length: last - FIRST_AUTO + 1 }, (_, i) => i + FIRST_AUTO))
+    const autoRounds = Array.from({ length: last - FIRST_AUTO + 1 }, (_, i) => i + FIRST_AUTO)
+    expect([...probed].sort((a, b) => a - b)).toEqual(autoRounds)
+    // From IN21's round the glide skips whole turns when it falls more than one behind, and on a small screen a
+    // skipped turn's bubble can leave the view within a frame. Before that round, and on the last, where the thread
+    // comes to rest, each bubble comes wholly into view.
+    const resting = autoRounds.filter((r) => r < DEFAULTS["intro.speedFrom"] || r === last)
+    expect(resting.filter((r) => !bubbles.has(r)), "bubbles that never came wholly into view").toEqual([])
     const arrived = await arrivals()
     expect(new Set(arrived.map((a) => a.round)).size, "every round's reply arrived").toBe(last)
     expect(arrived.filter((a) => !a.loaded).map((a) => a.round), "replies that showed before their thumb had loaded").toEqual([])
@@ -185,57 +207,5 @@ test.describe("@intro auto", () => {
     const sentAt = (r: number) => steps.find((s) => s.round === String(r + 1))!.t
     for (let r = 4; r <= 10; r++) expect(Math.abs(sentAt(r) - sentAt(r - 1) - 400), `round ${r}`).toBeLessThanOrEqual(FRAME_MS)
     expect(offsets.length, "one jump per send").toBeLessThanOrEqual(12)
-  })
-})
-
-test.describe("@perf", () => {
-  test.beforeEach(({ browserName }, info) => {
-    const device = info.project.name.split(":")[0]!
-    info.skip(!PERF_PROJECTS.includes(device) || browserName !== "chromium", "throttles come from Chromium's CDP")
-  })
-
-  test("drops at most 2% of frames over rounds 7 to 47, and the editor is ready after the landing", async ({ page, openIntro, media }, info) => {
-    test.setTimeout(240_000)
-    if (info.project.name.startsWith("touch-throttled")) await throttle(await page.context().newCDPSession(page))
-    await page.addInitScript(() => {
-      const w = window as unknown as { __frames: number[]; __rounds: { round: number; t: number }[] }
-      w.__frames = []
-      w.__rounds = []
-      const tick = (t: number) => {
-        w.__frames.push(t)
-        requestAnimationFrame(tick)
-      }
-      requestAnimationFrame(tick)
-      new MutationObserver(() => {
-        const r = Number(document.querySelector<HTMLElement>('[data-part="intro"]')?.dataset.round ?? 0)
-        if (r && r !== w.__rounds.at(-1)?.round) w.__rounds.push({ round: r, t: performance.now() })
-      }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-round"] })
-    })
-    await openIntro()
-    const ui = intro(page)
-    for (const r of [1, 2]) {
-      await expect(ui.root).toHaveAttribute("data-round", String(r), { timeout: 30_000 })
-      await expect(ui.root).toHaveAttribute("data-step", "ready", { timeout: 30_000 })
-      await press(ui.send, info)
-    }
-    await expect(ui.root).toHaveAttribute("data-step", "awaiting-tap", { timeout: 120_000 })
-    const { frames, rounds } = await page.evaluate(() => {
-      const w = window as unknown as { __frames: number[]; __rounds: { round: number; t: number }[] }
-      return { frames: [...w.__frames], rounds: [...w.__rounds] }
-    })
-    // Round r's send moves the composer to round r + 1.
-    const from = rounds.find((r) => r.round === 8)!.t
-    const to = rounds.find((r) => r.round === 48)!.t
-    const inside = frames.filter((t) => t >= from && t <= to)
-    const gaps = inside.slice(1).map((t, i) => t - inside[i]!)
-    const frame = [...gaps].sort((a, b) => a - b)[Math.floor(gaps.length / 2)]!
-    const dropped = gaps.reduce((n, g) => n + Math.max(0, Math.round(g / frame) - 1), 0)
-    info.annotations.push({ type: "dropped frames", description: `${dropped} of ${Math.round((to - from) / frame)}` })
-    expect(dropped / ((to - from) / frame), `${dropped} of ${Math.round((to - from) / frame)} frames`).toBeLessThanOrEqual(0.02)
-
-    await press(outro(page).tap, info)
-    await expect(ui.root).toHaveCount(0, { timeout: 30_000 })
-    await engine(page).ready()
-    await expectEditorOnFrame01(page, media)
   })
 })

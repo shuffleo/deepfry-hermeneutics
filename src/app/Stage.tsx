@@ -6,6 +6,7 @@ import { anchorAt, rounds, type Timeline } from "@/model/timeline"
 import { useEditor } from "./context"
 import { inSlot } from "./parts"
 import { OVERLAYS } from "./stage/overlays"
+import { useStageGestures } from "./StageGestures"
 
 // Under the canvas and over the screen's black, inside the screen's isolated stacking context.
 const POSTER: CSSProperties = { position: "absolute", inset: 0, zIndex: -1 }
@@ -27,10 +28,12 @@ export function Stage() {
   const { manifest, timeline, player } = useEditor()
   const round = useSettledRound(player, timeline)
   const canvas = useRef<HTMLCanvasElement>(null)
+  const region = useRef<HTMLDivElement>(null)
   useEffect(() => player.mount(canvas.current!), [player])
+  useStageGestures(region)
   // The poster fills the screen until the canvas draws, which waits on WebGL and a fetched, decoded still; the canvas
   // stays hidden till then.
-  const [poster] = useState(() => posterOf(manifest, player.snapshot().at))
+  const [poster] = useState(() => posterOf(manifest, timeline, player.snapshot().at))
 
   const { V_AspectW, V_AspectH, V_Rounds } = manifest.view
   const alt = manifest.frames[round - 1]?.F_Alt
@@ -39,7 +42,7 @@ export function Stage() {
   const stageOverlays = inSlot(OVERLAYS, "stage")
 
   return (
-    <div data-region="stage">
+    <div ref={region} data-region="stage">
       <Display aspect={`${V_AspectW} / ${V_AspectH}`} label={caption}>
         {poster && <img data-part="poster" src={poster} alt="" decoding="sync" style={POSTER} />}
         <canvas ref={canvas} />

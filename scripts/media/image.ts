@@ -1,11 +1,4 @@
-import sharp from "sharp"
-import { CODE_ROWS } from "../../src/model/framecode"
-
 export type Gray = { data: Uint8Array; w: number; h: number }
-
-// Seams and frame matches compare at a quarter of the clip's size (270 px wide at 1080): enough to tell
-// pictures apart, small enough that grain and codec noise average out.
-export const ANALYSIS_SCALE = 4
 
 export function toGray(rgb: Uint8Array, w: number, h: number, channels = 3): Gray {
   const data = new Uint8Array(w * h)
@@ -42,65 +35,6 @@ export function resizeGray(src: Gray, w: number, h: number, region: Region = { x
     }
   }
   return { data, w, h }
-}
-
-const analysisSize = (w: number, h: number) => ({ w: Math.round(w / ANALYSIS_SCALE), h: Math.round((h - CODE_ROWS) / ANALYSIS_SCALE) })
-
-// A w × h video frame without its frame-code rows, at the analysis size.
-export function analysisGray(rgb: Uint8Array, w: number, h: number): Gray {
-  const size = analysisSize(w, h)
-  return resizeGray(toGray(rgb, w, h), size.w, size.h, { x: 0, y: 0, w, h: h - CODE_ROWS })
-}
-
-// A still at the analysis size of a w × h clip, area-averaged from its own pixels over the region the clip
-// frames: centre-cropped to the clip's ratio, less the frame-code rows. Nothing is upscaled, so the score does
-// not depend on whose resampler upscaled the 896 × 1200 masters.
-export async function stillGray(file: string, w: number, h: number): Promise<Gray> {
-  const { data, info } = await sharp(file).removeAlpha().raw().toBuffer({ resolveWithObject: true })
-  const scale = Math.max(w / info.width, h / info.height)
-  const region = { x: (info.width - w / scale) / 2, y: (info.height - h / scale) / 2, w: w / scale, h: (h - CODE_ROWS) / scale }
-  const size = analysisSize(w, h)
-  return resizeGray(toGray(data, info.width, info.height), size.w, size.h, region)
-}
-
-// Mean SSIM over 8 × 8 windows at a stride of 4, with the usual constants for 8-bit images.
-export function ssim(a: Gray, b: Gray): number {
-  if (a.w !== b.w || a.h !== b.h) throw new Error(`ssim needs images of one size, not ${a.w} × ${a.h} and ${b.w} × ${b.h}`)
-  const C1 = (0.01 * 255) ** 2
-  const C2 = (0.03 * 255) ** 2
-  const N = 8
-  let total = 0
-  let windows = 0
-  for (let y = 0; y + N <= a.h; y += 4) {
-    for (let x = 0; x + N <= a.w; x += 4) {
-      let sa = 0
-      let sb = 0
-      let saa = 0
-      let sbb = 0
-      let sab = 0
-      for (let dy = 0; dy < N; dy++) {
-        for (let dx = 0; dx < N; dx++) {
-          const i = (y + dy) * a.w + x + dx
-          const va = a.data[i]!
-          const vb = b.data[i]!
-          sa += va
-          sb += vb
-          saa += va * va
-          sbb += vb * vb
-          sab += va * vb
-        }
-      }
-      const n = N * N
-      const ma = sa / n
-      const mb = sb / n
-      const va = saa / n - ma * ma
-      const vb = sbb / n - mb * mb
-      const cov = sab / n - ma * mb
-      total += ((2 * ma * mb + C1) * (2 * cov + C2)) / ((ma * ma + mb * mb + C1) * (va + vb + C2))
-      windows++
-    }
-  }
-  return total / windows
 }
 
 // Difference hash: 64 bits from a 9 × 8 thumbnail, one per horizontal neighbour pair.
