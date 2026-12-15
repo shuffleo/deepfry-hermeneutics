@@ -1,8 +1,8 @@
 import { gsap } from "gsap"
 import { DEFAULTS } from "@/settings/file"
 import { registry } from "@/settings/registry"
-import { BREATH_SCALE, gather, gatherParams, gridArea, gridOf, spreadDelays, stackOf, stackOrder, stackSize, TOP_CARDS, TOP_GAP, type GridBox } from "./gather"
-import type { Plane, Rect } from "./layer"
+import { BREATH_SCALE, clusterOf, gather, gatherParams, gridArea, gridOf, spreadDelays, stackOf, stackOrder, stackSize, TOP_CARDS, TOP_GAP } from "./gather"
+import type { Box, Plane, Rect } from "./layer"
 
 const VIEW = { width: 1440, height: 900 }
 const ASPECT = 3 / 4
@@ -14,7 +14,7 @@ const ids = (n: number) => Array.from({ length: n }, (_, i) => i)
 const gridParams = { columns: DEFAULTS["outro.columns"], scatter: DEFAULTS["outro.scatter"], rotation: DEFAULTS["outro.rotation"], seed: DEFAULTS["outro.seed"] }
 
 // The box an image covers on screen, tilt included, with the grid breathing out about the view's centre.
-function extent(b: GridBox, view: { width: number; height: number }, scale: number) {
+function extent(b: Box, view: { width: number; height: number }, scale: number) {
   const t = (b.rot * Math.PI) / 180
   const hx = ((Math.abs(b.w * Math.cos(t)) + Math.abs(b.h * Math.sin(t))) / 2) * scale
   const hy = ((Math.abs(b.w * Math.sin(t)) + Math.abs(b.h * Math.cos(t))) / 2) * scale
@@ -34,6 +34,7 @@ describe("the outro's stack and grid", () => {
       scatter: DEFAULTS["outro.scatter"],
       rotation: DEFAULTS["outro.rotation"],
       gridMs: DEFAULTS["outro.gridMs"],
+      clusterMs: DEFAULTS["outro.clusterMs"],
     })
   })
 
@@ -130,6 +131,12 @@ describe("the outro's stack and grid", () => {
           expect(Math.max(...boxes.map((b) => b.right)), at).toBeLessThanOrEqual(thread.x + thread.width)
           expect(Math.min(...boxes.map((b) => b.top)), at).toBeGreaterThanOrEqual(thread.y)
           expect(Math.max(...boxes.map((b) => b.bottom)) + LABEL_ROW, at).toBeLessThanOrEqual(thread.y + thread.height)
+          const pile = clusterOf(stackOrder(50, seed), gridArea(thread, view), stackSize(view, aspect), seed, gridParams.rotation)
+          const cardBounds = pile.map((b) => extent(b, view, BREATH_SCALE))
+          expect(Math.min(...cardBounds.map((b) => b.left)), at).toBeGreaterThanOrEqual(thread.x)
+          expect(Math.max(...cardBounds.map((b) => b.right)), at).toBeLessThanOrEqual(thread.x + thread.width)
+          expect(Math.min(...cardBounds.map((b) => b.top)), at).toBeGreaterThanOrEqual(thread.y)
+          expect(Math.max(...cardBounds.map((b) => b.bottom)) + LABEL_ROW, at).toBeLessThanOrEqual(thread.y + thread.height)
         }
       }
     }
@@ -152,32 +159,39 @@ describe("the outro's stack and grid", () => {
     }
   })
 
-  it("gathers every plane into the stack, then spreads the stack into the grid, frame 01 first each time (OT4)", () => {
+  it("gathers every plane into the stack, spreads into the grid, and folds back into the pile (OT4)", () => {
     const planes: Plane[] = ids(50).map((i) => ({ x: 100 + i, y: -400, w: 400, h: 536, rot: 0, z: 0, opacity: 1, blur: 0, radius: 24 }))
     const moments: string[] = []
     const atGrid: Plane[] = []
+    const atCluster: Plane[] = []
     const moment = (m: string) => {
       moments.push(m)
       if (m === "grid") atGrid.push(...planes.map((p) => ({ ...p })))
+      if (m === "cluster") atCluster.push(...planes.map((p) => ({ ...p })))
     }
     const tl = gather({ gsap, settings: DEFAULTS, view: VIEW, area: THREAD, aspect: ASPECT, planes, group: { x: 720, y: 450, scale: 1 }, chrome: [], moment })
     tl.pause()
     const stackS = (DEFAULTS["outro.gatherMs"] + DEFAULTS["outro.spread"]) / 1000
     const gridS = (DEFAULTS["outro.gridMs"] + DEFAULTS["outro.spread"]) / 1000
-    expect(tl.duration()).toBeGreaterThanOrEqual(stackS + gridS)
-    expect(tl.duration(), "the stack holds for a beat, under half a second").toBeLessThan(stackS + gridS + 0.5)
+    const clusterS = (DEFAULTS["outro.clusterMs"] + DEFAULTS["outro.spread"]) / 1000
+    expect(tl.duration(), "the stack and grid each hold for a beat").toBeCloseTo(stackS + gridS + clusterS + 0.55, 6)
     tl.progress(1)
     const order = stackOrder(50, DEFAULTS["outro.seed"])
     const stack = stackOf(order, VIEW, stackSize(VIEW, ASPECT), DEFAULTS["outro.seed"])
     atGrid.forEach((p, i) => {
       for (const k of ["x", "y", "w", "h", "rot"] as const) expect(p[k], `frame ${i + 1} ${k} on the stack`).toBeCloseTo(stack[i]![k], 5)
     })
-    const grid = gridOf(50, gridArea(THREAD, VIEW), ASPECT, gridParams)
+    const area = gridArea(THREAD, VIEW)
+    const grid = gridOf(50, area, ASPECT, gridParams)
+    const pile = clusterOf(order, area, stackSize(VIEW, ASPECT), gridParams.seed, gridParams.rotation)
     planes.forEach((p, i) => {
-      for (const k of ["x", "y", "w", "h", "rot"] as const) expect(p[k], `frame ${i + 1} ${k} in the grid`).toBeCloseTo(grid[i]![k], 5)
+      for (const k of ["x", "y", "w", "h", "rot"] as const) {
+        expect(atCluster[i]![k], `frame ${i + 1} ${k} in the grid`).toBeCloseTo(grid[i]![k], 5)
+        expect(p[k], `frame ${i + 1} ${k} in the resting pile`).toBeCloseTo(pile[i]![k], 5)
+      }
       expect(p.z).toBe(stack[i]!.z)
       expect(p.blur).toBe(0)
     })
-    expect(moments).toEqual(["gather", "grid", "rest"])
+    expect(moments).toEqual(["gather", "grid", "cluster", "rest"])
   })
 })

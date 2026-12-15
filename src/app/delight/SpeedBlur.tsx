@@ -5,7 +5,7 @@
    browser stretches it: nothing animates a filter. */
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react"
 import type { Motion } from "@/motion/gsap"
-import { glideStep, smearOf, speedOf, warpOf, type Glide, type SpeedConfig } from "@/motion/speed"
+import { GLIDE, glideStep, scrollCap, smearOf, speedOf, warpOf, type Glide, type SpeedConfig } from "@/motion/speed"
 import { stepSpring, type SpringConfig, type SpringState } from "@/motion/spring"
 
 export const VELOCITY_SPRING: SpringConfig = { damping: 50, stiffness: 400 }
@@ -49,7 +49,7 @@ export function Smear({ src }: { src: HTMLImageElement }) {
   )
 }
 
-export type SpeedRunConfig = SpeedConfig & { stretchMax: number; leanMax: number }
+export type SpeedRunConfig = SpeedConfig & { stretchMax: number; leanMax: number; scrollSpeed: number; blur: number }
 
 type Args = {
   motion: Motion | null
@@ -77,7 +77,7 @@ const clamp01 = (x: number) => Math.min(1, Math.max(0, x))
 
 // The smears that show: the newest turns'. Their opacity is written on each one, since a custom property on the thread
 // would restyle all of its turns every frame.
-const SHOWN = '[data-part="turn"]:nth-last-child(-n + 3) [data-layer="smear"]'
+const SHOWN = '[data-part="turn"]:nth-last-child(-n + 3)'
 
 function yAt(a: Args, at: number) {
   const r = Math.floor(at)
@@ -101,9 +101,10 @@ export function useSpeedRun(a: Args): SpeedRun {
     const { gsap } = motion
     let smear: SpringState = { x: 0, v: 0 }
     let warp: SpringState = { x: 0, v: 0 }
-    let lastY: number | null = null
     const written = { warp: 0 }
-    const smears = new Map<HTMLElement, string>()
+    const smears = new Map<HTMLElement, { image: HTMLElement | null; value: string }>()
+    let turns = 0
+    let shown: HTMLElement[] = []
     const tick = (_time: number, deltaMs: number) => {
       const x = io.current
       const box = x.content.current
@@ -113,31 +114,33 @@ export function useSpeedRun(a: Args): SpeedRun {
       const gl = glide.current
       if (gl) {
         const before = gl.g.at
-        const step = glideStep(gl.g, gl.target, deltaMs)
+        const step = glideStep(gl.g, gl.target, deltaMs, { ...GLIDE, cap: scrollCap(x.pace(), x.config.scrollSpeed) })
         gl.g = step.glide
-        lastY = -yAt(x, gl.g.at)
-        gsap.set(box, { y: lastY })
+        gsap.set(box, { y: -yAt(x, gl.g.at) })
         v = ((gl.g.at - before - step.skipped) * 1000) / deltaMs
         if (gl.g.at >= gl.target) glide.current = null
-      } else {
-        const y = Number(gsap.getProperty(box, "y"))
-        const turn = x.offsetAt(round) - x.offsetAt(round - 1)
-        v = lastY === null || !(turn > 0) ? 0 : (Math.abs(y - lastY) * 1000) / deltaMs / turn
-        lastY = y
       }
-      smear = stepSpring(smear, gl ? smearOf(v, x.config) : 0, deltaMs, VELOCITY_SPRING)
-      warp = stepSpring(warp, speedOf(round, Math.max(x.pace(), v), x.config), deltaMs, VELOCITY_SPRING)
-      const s = clamp01(smear.x).toFixed(2)
-      const shown = new Set(box.querySelectorAll<HTMLElement>(SHOWN))
-      for (const el of smears.keys()) {
-        if (shown.has(el)) continue
-        el.style.opacity = ""
-        smears.delete(el)
+      smear = stepSpring(smear, smearOf(v, x.config), deltaMs, VELOCITY_SPRING)
+      warp = stepSpring(warp, speedOf(round, v, x.config), deltaMs, VELOCITY_SPRING)
+      const s = (clamp01(smear.x) * x.config.blur).toFixed(2)
+      if (turns !== round) {
+        turns = round
+        shown = [...box.querySelectorAll<HTMLElement>(SHOWN)]
+        for (const [el, { image }] of smears) {
+          if (shown.includes(el)) continue
+          el.style.removeProperty("--intro-text-blur")
+          if (image) image.style.opacity = ""
+          smears.delete(el)
+        }
       }
       for (const el of shown) {
-        if (smears.get(el) === s) continue
-        el.style.opacity = s === "0.00" ? "" : s
-        smears.set(el, s)
+        const previous = smears.get(el)
+        if (previous?.value === s || (!previous && s === "0.00")) continue
+        const image = previous?.image ?? el.querySelector<HTMLElement>('[data-layer="smear"]')
+        if (image) image.style.opacity = s === "0.00" ? "" : s
+        if (s === "0.00") el.style.removeProperty("--intro-text-blur")
+        else el.style.setProperty("--intro-text-blur", `blur(${(Number(s) * 2).toFixed(2)}px)`)
+        smears.set(el, { image, value: s })
       }
       const w = clamp01(warp.x)
       if (Math.abs(w - written.warp) > 0.002 || (w === 0 && written.warp !== 0)) {
@@ -151,7 +154,10 @@ export function useSpeedRun(a: Args): SpeedRun {
       gsap.ticker.remove(tick)
       glide.current = null
       const x = io.current
-      for (const el of smears.keys()) el.style.opacity = ""
+      for (const [el, { image }] of smears) {
+        el.style.removeProperty("--intro-text-blur")
+        if (image) image.style.opacity = ""
+      }
       for (const r of x.warped) if (r.current) gsap.set(r.current, { clearProps: "transform,transformOrigin" })
     }
   }, [motion, on])

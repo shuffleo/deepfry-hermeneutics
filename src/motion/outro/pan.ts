@@ -7,7 +7,7 @@ export type Pan = {
   gsap: typeof gsap
   settings: Settings
   planes: Plane[]
-  // The planes in the order they leave: frame 01's plane leads, and its neighbours in the grid go first after it.
+  // The frames leave top to bottom, with frame 01 leading.
   order: readonly number[]
   group: Group
   camera: Camera
@@ -19,14 +19,11 @@ export type Pan = {
   moment(m: Moment): void
 }
 
-// Each plane left behind shrinks to this share of its size as it sinks away.
-const SINK = 0.82
-
-// OT3: the camera comes down a viewport as one move, carrying the DOM with it. Frame 01's plane flies on the same ease
-// to the stage image, so on screen it travels straight from its place in the grid to the stage while the analyzer rises
-// under it. The rest of the grid stays behind in the Gemini scene and sinks and fades, frame 01's neighbours first.
+// The cards deal into the stage as one trail. The lead stays solid over the display until the editor takes over.
 export function pan(o: Pan): GSAPTimeline {
-  const d = o.settings["outro.panMs"] / 1000
+  const flight = o.settings["outro.panMs"] / 1000
+  const spread = o.order.length > 1 ? o.settings["outro.spread"] / 1000 : 0
+  const d = flight + spread
   const ease = o.settings["outro.panEase"]
   const [lead, ...rest] = o.order.map((i) => o.planes[i]!)
   const tl = o.gsap.timeline({ onStart: () => o.moment("pan") })
@@ -37,9 +34,12 @@ export function pan(o: Pan): GSAPTimeline {
     const t = o.target
     tl.to(lead, { x: t.x, y: t.y, w: t.w, h: t.h, rot: 0, radius: t.radius, blur: 0, duration: d, ease }, 0)
   }
-  const delays = spreadDelays(rest.length, { spread: d * 300, spreadEase: o.settings["outro.spreadEase"] })
+  const delays = spreadDelays(o.order.length, { spread, spreadEase: o.settings["outro.spreadEase"] })
   rest.forEach((plane, k) => {
-    tl.to(plane, { w: plane.w * SINK, h: plane.h * SINK, opacity: 0, duration: d * 0.5, ease: "power2.in" }, delays[k]! / 1000)
+    const at = delays[k + 1]!
+    const t = o.target
+    tl.to(plane, { x: t.x, y: t.y, w: t.w, h: t.h, rot: 0, radius: t.radius, duration: flight, ease: "power3.inOut" }, at)
+    tl.to(plane, { opacity: 0, duration: flight * 0.45, ease: "power1.in" }, at + flight * 0.55)
   })
   return tl
 }

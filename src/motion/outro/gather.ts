@@ -5,7 +5,7 @@ import type { Box, Group, Plane, Rect } from "./layer"
 
 export type View = { width: number; height: number }
 export type Size = { w: number; h: number }
-export type Moment = "gather" | "grid" | "rest" | "pan" | "landed"
+export type Moment = "gather" | "grid" | "cluster" | "rest" | "pan" | "landed"
 export type GridParams = { columns: number; scatter: number; rotation: number; seed: number }
 export type GridBox = Box & { cell: { x: number; y: number; w: number; h: number } }
 
@@ -34,8 +34,8 @@ const STACK_STEP = 1.5
 const STACK_EDGE = 12
 // How long the stack holds before it spreads into the grid, in seconds.
 const HOLD = 0.2
-// Room left under the grid, inside the thread's box, for the "Start Analysis" label.
-export const GRID_LABEL = 48
+// Room for the "Start Analysis" label under the restored pile.
+export const PILE_LABEL = 48
 export const BREATH_SCALE = 1.04
 
 // The cards that show at the top of the stack, and how many frames apart any two of them are.
@@ -87,6 +87,30 @@ export function stackOf(order: readonly number[], view: View, size: Size, seed: 
   return boxes
 }
 
+// The compact, slightly fanned pile from #15's stack-grid. Fit the rotated cards and the label even in short viewports.
+export function clusterOf(order: readonly number[], area: Rect, size: Size, seed: number, rotation: number): Box[] {
+  const { width, height } = area
+  const aspect = size.w / size.h
+  const h = Math.min(size.h * 0.6, height * 0.6, (width * 0.6) / aspect, Math.min(width, height) * 0.7 / Math.hypot(aspect, 1))
+  const w = h * aspect
+  const x = area.x + width / 2
+  const y = area.y + height / 2
+  const random = seeded(seed + 1)
+  const boxes: Box[] = []
+  order.forEach((frame, i) => {
+    const angle = random() * Math.PI * 2
+    const reach = i === 0 ? 0 : Math.sqrt(random()) * 0.22
+    boxes[frame] = {
+      x: x + Math.cos(angle) * reach * w,
+      y: y + Math.sin(angle) * reach * h,
+      w, h,
+      rot: i === 0 ? 0 : (random() * 2 - 1) * rotation * 0.6,
+      z: order.length - i,
+    }
+  })
+  return boxes
+}
+
 // Frame f's cell in a loose grid over `area`, in reading order from frame 01 at the top left, each image nudged off its
 // cell's centre and tilted by the seed. The grid shrinks about the area's centre until every image, tilt included, lies
 // inside the area.
@@ -117,10 +141,9 @@ export function gridOf(n: number, area: Rect, aspect: number, p: GridParams): Gr
   return grid.map((b) => ({ ...b, ...at(b.x, b.y), w: b.w * k, h: b.h * k, cell: { ...at(b.cell.x, b.cell.y), w: b.cell.w * k, h: b.cell.h * k } }))
 }
 
-// The outro's grid: the thread's box less the room for the label under it, drawn in toward the view's centre so the
-// grid still fits when it breathes out.
+// The pile's area leaves room for its label and for breathing about the viewport centre.
 export function gridArea(thread: Rect, view: View): Rect {
-  const room = { ...thread, height: Math.max(thread.height - GRID_LABEL, 0) }
+  const room = { ...thread, height: Math.max(thread.height - PILE_LABEL, 0) }
   const cx = view.width / 2
   const cy = view.height / 2
   const x = cx + (room.x - cx) / BREATH_SCALE
@@ -138,18 +161,21 @@ export function gatherParams(s: Settings) {
     scatter: s["outro.scatter"],
     rotation: s["outro.rotation"],
     gridMs: s["outro.gridMs"],
+    clusterMs: s["outro.clusterMs"],
   }
 }
 
 // OT1, OT4: the planes fly from the chat into one stack, frame 01 first, the frames nearest it in the pile next, and
-// the bottom of the pile last. After a beat the stack spreads into the grid, frame 01 first again and its neighbours
-// in the grid next, and the grid rests there for the tap.
+// the bottom of the pile last. The stack spreads into the grid, then the grid folds back into one pile for the tap.
 export function gather(o: Gather): GSAPTimeline {
   const p = gatherParams(o.settings)
   const n = o.planes.length
   const order = stackOrder(n, p.seed)
-  const stack = stackOf(order, o.view, stackSize(o.view, o.aspect), p.seed)
-  const grid = gridOf(n, gridArea(o.area, o.view), o.aspect, p)
+  const size = stackSize(o.view, o.aspect)
+  const stack = stackOf(order, o.view, size, p.seed)
+  const area = gridArea(o.area, o.view)
+  const grid = gridOf(n, area, o.aspect, p)
+  const cluster = clusterOf(order, area, size, p.seed, p.rotation)
   const delays = spreadDelays(n, p)
   const d = p.gatherMs / 1000
   const tl = o.gsap.timeline({ onStart: () => o.moment("gather") })
@@ -168,11 +194,17 @@ export function gather(o: Gather): GSAPTimeline {
     const b = grid[i]!
     tl.to(plane, { x: b.x, y: b.y, w: b.w, h: b.h, rot: b.rot, radius: 6, duration: p.gridMs / 1000, ease: "power2.inOut" }, grid0 + delays[i]! / 1000)
   })
+  const cluster0 = grid0 + (p.gridMs + p.spread) / 1000 + 0.35
+  tl.call(() => o.moment("cluster"), [], cluster0)
+  o.planes.forEach((plane, i) => {
+    const { z: _z, ...box } = cluster[i]!
+    tl.to(plane, { ...box, radius: 10, duration: p.clusterMs / 1000, ease: "power2.inOut" }, cluster0 + delays[i]! / 1000)
+  })
   tl.call(() => o.moment("rest"))
   return tl
 }
 
-// OT2: the grid breathes like Send while it waits for the tap.
+// OT2: the pile breathes like Send while it waits for the tap.
 export function breathe(o: Pick<Gather, "gsap" | "settings" | "group">): GSAPTween {
   const half = o.settings["outro.breathMs"] / 2000
   return o.gsap.to(o.group, { scale: BREATH_SCALE, duration: half, ease: "sine.inOut", yoyo: true, repeat: -1 })

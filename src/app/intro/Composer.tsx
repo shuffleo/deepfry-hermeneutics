@@ -15,6 +15,7 @@ type Props = {
   canSend: boolean
   caret: { style: string; ms: number }
   config: TypingConfig
+  budgetMs?: number
   motion: Motion | null
   glow: Omit<GlowProps, "motion" | "on">
   // The auto rounds that still type show Send active once typed, and each of their sends presses it for `ms`.
@@ -27,7 +28,7 @@ type Props = {
 }
 
 // prompt-kit's PromptInput, read-only: the prompt types in, and Send turns active and breathes once it has (IN4).
-export function Composer({ round, text, mode, ready, canSend, caret, config, motion, glow, press, rootRef, onTyped, onSend }: Props) {
+export function Composer({ round, text, mode, ready, canSend, caret, config, budgetMs, motion, glow, press, rootRef, onTyped, onSend }: Props) {
   const textRef = useRef<HTMLSpanElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   const { count, ms } = press
@@ -51,7 +52,7 @@ export function Composer({ round, text, mode, ready, canSend, caret, config, mot
       style={{ "--caret-ms": `${caret.ms}ms` } as CSSProperties}
     >
       <PromptInput data-part="prompt-input">
-        <TypedPrompt key={round} text={text} mode={mode} blink={ready} config={config} motion={motion} onTyped={onTyped} textRef={textRef} />
+        <TypedPrompt key={round} text={text} mode={mode} blink={ready} config={config} budgetMs={budgetMs} motion={motion} onTyped={onTyped} textRef={textRef} />
         <PromptInputActions className="justify-end">
           <PromptInputAction>
             <Glow motion={motion} on={canSend} {...glow} />

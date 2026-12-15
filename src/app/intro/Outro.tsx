@@ -102,7 +102,7 @@ type Run = {
   resize: ResizeObserver | null
   gather: GSAPTimeline | null
   breath: GSAPTween | null
-  // The tap target: the grid and the label's row under it, kept over them as the viewport resizes.
+  // The tap target: the pile and the label below it, kept aligned as the viewport resizes.
   bounds: (() => Rect) | null
   // Set with the tap; the pan's timeline follows once its code has loaded.
   panned: boolean
@@ -111,9 +111,9 @@ type Run = {
   landed: boolean
 }
 
-// The outro (OT1–OT7): one canvas takes the chat's images and gathers them into a stack, which spreads into a grid that
-// breathes until a tap. Then the camera pans down a viewport to the analyzer, which waits under the intro with its stage
-// picture hidden, while frame 01's plane flies from the grid onto the stage. On the pan's last frame the stage picture
+// The outro (OT1–OT7): one canvas gathers the chat images into a stack, spreads them into a grid, and folds the grid
+// into a pile that breathes until a tap. Then the camera pans down a viewport as the cards trail into the screen.
+// On the pan's last frame the stage picture
 // shows, the canvas goes and the phase reaches the editor, in one task. "Skip intro" and Esc run the short pan from wherever the intro is. Under reduced
 // motion it is a crossfade.
 export function Outro({ phase, frames, aspect, root, motion, editorReady, leaving, still, load, prepare, dispatch }: Props) {
@@ -164,7 +164,7 @@ export function Outro({ phase, frames, aspect, root, motion, editorReady, leavin
       r.layer = layer
       await layer.warm()
       if (!live || layer.probe.disposed || gone.current) return
-      r.order = planes.map((_, i) => i)
+      r.order = g.stackOrder(planes.length, settings.current["outro.seed"])
       const thread = el.querySelector(CHROME)
       const area = thread ? rectOf(thread, el.getBoundingClientRect()) : { x: 0, y: 0, ...view }
       r.resize = new ResizeObserver(() => {
@@ -182,7 +182,9 @@ export function Outro({ phase, frames, aspect, root, motion, editorReady, leavin
         r.breath = g.breathe({ gsap, settings: settings.current, group: layer.group })
         r.bounds = () => {
           const b = bounds(planes, g.BREATH_SCALE, layer.group, layer.offset)
-          return { ...b, height: b.height + g.GRID_LABEL }
+          const center = layer.group.x + layer.offset.x
+          const half = Math.max(center - b.x, b.x + b.width - center, 75)
+          return { ...b, x: center - half, width: 2 * half, height: b.height + g.PILE_LABEL }
         }
         setTap(r.bounds())
       })
@@ -197,7 +199,7 @@ export function Outro({ phase, frames, aspect, root, motion, editorReady, leavin
     }
   }, [started, still, root, motion, frames, aspect, dispatch])
 
-  // OT3: the pan, from the grid at rest. It runs to its end through a skip, which only hurries it.
+  // OT3: the pan from the pile at rest. It runs to its end through a skip, which only hurries it.
   useEffect(() => {
     const r = run.current
     const el = root.current
@@ -315,7 +317,7 @@ export function Outro({ phase, frames, aspect, root, motion, editorReady, leavin
   )
 
   if (!tap || phase.tag !== "outro" || phase.step !== "resting") return null
-  // The whole grid is the button, with its label under it.
+  // The whole pile is the button, with its label under it.
   return (
     <button
       ref={tapButton}

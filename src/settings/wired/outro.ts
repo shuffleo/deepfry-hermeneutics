@@ -10,6 +10,7 @@ export const wired = [
   "outro.spread",
   "outro.spreadEase",
   "outro.gridMs",
+  "outro.clusterMs",
   "outro.columns",
   "outro.scatter",
   "outro.rotation",

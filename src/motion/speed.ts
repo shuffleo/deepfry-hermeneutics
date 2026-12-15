@@ -48,6 +48,11 @@ export const GLIDE = {
   accel: 16,
 }
 
+// Fill most of each beat with movement. The flash-limited ceiling remains independent of the tuning multiplier.
+export function scrollCap(pace: number, multiplier: number) {
+  return Math.min(GLIDE_TURNS_PER_S, Math.max(0.25, pace * 0.9 * multiplier))
+}
+
 // One frame of the glide: the thread runs toward the newest turn at most `cap` turns a second, and when it is more than
 // a turn behind it skips whole turns at once, `skipped` of them.
 export function glideStep(g: Glide, target: number, dtMs: number, o = GLIDE): { glide: Glide; skipped: number } {

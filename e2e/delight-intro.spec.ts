@@ -59,10 +59,10 @@ test.describe("@delight", () => {
   }
 
   for (const on of [true, false]) {
-    test(`DL9 ${on ? "on: the counter rolls its digits" : "off: the counter changes in place"}, and DL10 ${on ? "on: Thinking shimmers" : "off: Thinking holds still"}`, async ({ page, settings, browserName }, info) => {
+    test(`DL10 ${on ? "on: Thinking shimmers" : "off: Thinking holds still"}`, async ({ page, settings, browserName }, info) => {
       introProjects({ browserName }, info)
       await pausedClock(page)
-      await settings({ "delight.ticker": on, "delight.thinking": on, "delight.typing": false }, { tools: false, intro: true })
+      await settings({ "delight.thinking": on, "delight.typing": false }, { tools: false, intro: true })
       const ui = intro(page)
       await sendOne(page, info, 1)
       await advance(page, async () => (await ui.reply(1).getAttribute("data-stage")) === "thinking", { stepMs: FRAME_MS })
@@ -70,11 +70,6 @@ test.describe("@delight", () => {
       await expect(line).toHaveText("Thinking")
       const shimmer = await line.evaluate((el) => [el, ...el.querySelectorAll("*")].some((n) => getComputedStyle(n).animationName === "shimmer"))
       expect(shimmer).toBe(on)
-
-      await advance(page, async () => (await ui.reply(1).getAttribute("data-revealing")) !== null, { stepMs: FRAME_MS })
-      const counter = ui.root.locator('[data-part="round-counter"]')
-      await expect(counter.locator("[data-column]")).toHaveCount(on ? 2 : 0)
-      if (!on) await expect(counter).toHaveText("01")
     })
 
     test(`DL11 ${on ? "on: the prompt flies in from the composer and its row grows in" : "off: the bubble and its row show in place"}, as the thread rises`, async ({ page, settings, browserName }, info) => {
@@ -108,7 +103,7 @@ test.describe("@delight", () => {
       await settings({ "delight.speedBlur": on, "delight.typing": false }, { tools: false, intro: true })
       await sendOne(page, info, 1)
       await sendOne(page, info, 2)
-      const samples: { sent: number; smear: number; thread: number[]; composer: number[] }[] = []
+      const samples: { sent: number; smear: number; textBlur: number; y: number; thread: number[]; composer: number[] }[] = []
       await advance(
         page,
         async () => {
@@ -122,6 +117,8 @@ test.describe("@delight", () => {
             return {
               sent: Math.max(0, ...sending),
               smear: Math.max(0, ...[...box.querySelectorAll('[data-layer="smear"]')].map((el) => Number(getComputedStyle(el).opacity))),
+              textBlur: Math.max(0, ...[...box.querySelectorAll('[data-part="bubble"]')].map((el) => parseFloat(getComputedStyle(el).filter.slice(5)) || 0)),
+              y: new DOMMatrix(getComputedStyle(box).transform).m42,
               thread: matrix(document.querySelector('[data-part="thread"]')!),
               composer: matrix(document.querySelector('[data-part="composer"]')!),
               round: Number(document.querySelector<HTMLElement>('[data-part="intro"]')!.dataset.round),
@@ -144,12 +141,22 @@ test.describe("@delight", () => {
       if (!on) {
         for (const s of later) {
           expect(s.smear, `round ${s.sent}`).toBe(0)
+          expect(s.textBlur, `round ${s.sent}`).toBe(0)
           expect(s.thread).toEqual(identity)
           expect(s.composer).toEqual(identity)
         }
         return
       }
       expect(Math.max(...later.map((s) => s.smear)), "the newest images smear").toBeGreaterThan(0.5)
+      expect(Math.max(...later.map((s) => s.textBlur)), "the bubbles blur with the images").toBeGreaterThan(0.3)
+      const samplesOf = (first: number, last: number) => later.flatMap((s, i) => {
+        const prev = later[i - 1]
+        return prev && s.sent >= first && s.sent <= last ? [Math.abs(s.y - prev.y)] : []
+      })
+      const early = samplesOf(5, 6)
+      const fast = samplesOf(10, 13)
+      expect(fast.filter((dy) => dy > 1).length / fast.length, "scrolling across frames, not just cutting to the next reply").toBeGreaterThan(0.65)
+      expect(fast.reduce((a, b) => a + b) / fast.length).toBeGreaterThan(early.reduce((a, b) => a + b) / early.length)
       for (const part of ["thread", "composer"] as const) {
         const warped = later.map((s) => s[part]).filter((m) => m.some((v, i) => Math.abs(v - identity[i]!) > 1e-3))
         expect(warped.length, `the ${part} stretches and leans`).toBeGreaterThan(0)

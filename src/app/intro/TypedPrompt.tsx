@@ -9,6 +9,7 @@ type Props = {
   mode: "type" | "whole"
   blink: boolean
   config: TypingConfig
+  budgetMs?: number
   motion: Motion | null
   onTyped: () => void
   // The visible text, which the send moves from.
@@ -21,7 +22,7 @@ export const PLACEHOLDER = "問 Gemini"
 // The composer's read-only prompt. A screen reader gets the whole prompt at once from a hidden read-only field; the
 // shown copy types out under a caret (IN3), each character taking its place in the layout from the start so the
 // composer never changes height as it types.
-export function TypedPrompt({ text, mode, blink, config, motion, onTyped, textRef }: Props) {
+export function TypedPrompt({ text, mode, blink, config, budgetMs, motion, onTyped, textRef }: Props) {
   const box = useRef<HTMLSpanElement>(null)
   const typed = useRef(onTyped)
   useLayoutEffect(() => {
@@ -44,6 +45,31 @@ export function TypedPrompt({ text, mode, blink, config, motion, onTyped, textRe
     const { gsap, SplitText } = motion
     const split = SplitText.create(target, { type: "words,chars", charsClass: "intro-char", aria: "none", tag: "span" })
     gsap.set(split.chars, { visibility: "hidden" })
+    if (budgetMs !== undefined) {
+      const progress = { chars: 0 }
+      let shown = 0
+      let last: Element | undefined
+      const tween = gsap.to(progress, {
+        chars: split.chars.length,
+        duration: budgetMs / 1000,
+        ease: "none",
+        onUpdate: () => {
+          const end = Math.floor(progress.chars)
+          if (end <= shown) return
+          for (; shown < end; shown++) (split.chars[shown] as HTMLElement).style.visibility = "visible"
+          last?.removeAttribute("data-caret")
+          last = split.chars[shown - 1]
+          last?.setAttribute("data-caret", "")
+          delete el.dataset.caret
+        },
+        onComplete: () => typed.current(),
+      })
+      return () => {
+        tween.kill()
+        split.revert()
+        delete el.dataset.caret
+      }
+    }
     const keys = Array.from(text)
     const gaps = typingSchedule(text, { cps, jitter, punctMs, seed })
     const tl = gsap.timeline({ onComplete: () => typed.current() })
@@ -73,7 +99,7 @@ export function TypedPrompt({ text, mode, blink, config, motion, onTyped, textRe
       split.revert()
       delete el.dataset.caret
     }
-  }, [text, mode, motion, cps, jitter, punctMs, seed, textRef])
+  }, [text, mode, motion, cps, jitter, punctMs, seed, budgetMs, textRef])
 
   return (
     <PromptInputTextarea className="px-3 py-2 text-base">

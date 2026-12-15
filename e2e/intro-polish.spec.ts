@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test"
+import type { Page } from "@playwright/test"
 import { DEFAULTS } from "../src/settings/file"
 import { expect, test, VIEW } from "./fixtures"
 import { manifestOf } from "./probes/engine"
@@ -17,72 +17,21 @@ async function ready(page: Page, round: number) {
   await advance(page, async () => (await ui.root.getAttribute("data-round")) === String(round) && (await ui.root.getAttribute("data-step")) === "ready")
 }
 
-// The digits the counter shows: in each column, the one inside its window.
-function shownDigits(counter: Locator) {
-  return counter.evaluate((el) =>
-    [...el.querySelectorAll("[data-column]")]
-      .map((col) => {
-        const window = col.parentElement!.getBoundingClientRect()
-        const digit = [...col.children].find((d) => Math.abs(d.getBoundingClientRect().top - window.top) < 1)
-        return digit?.textContent ?? "?"
-      })
-      .join(""),
-  )
-}
-
 test.describe("@intro polish", () => {
   test.beforeEach(introProjects)
 
-  test("IN15: the counter waits for image 01, fades in rising, rolls to it, and never shows a total", async ({ page, openIntro }, info) => {
+  test("the intro shows the new disclaimer without a round counter", async ({ page, openIntro }, info) => {
     await pausedClock(page)
     await openIntro()
     const ui = intro(page)
-    const counter = ui.root.locator('[data-part="round-counter"]')
+    await expect(ui.root.getByText("AI can make beautiful mistakes")).toBeVisible()
     await ready(page, 1)
-    await expect(counter).not.toHaveAttribute("data-shown")
-    await expect(counter).toHaveCSS("opacity", "0")
     await press(ui.send, info)
-
-    // Through the send, the thinking and the loader it stays hidden.
-    let shownAt = 0
-    await advance(
-      page,
-      async () => {
-        const s = await page.evaluate(() => ({
-          stage: document.querySelector<HTMLElement>('[data-part="reply"][data-round="1"]')?.dataset.stage,
-          opacity: getComputedStyle(document.querySelector('[data-part="round-counter"]')!).opacity,
-          now: performance.now(),
-        }))
-        if (s.stage === "revealing") shownAt = s.now
-        else expect(s.opacity, `while image 01 is ${s.stage ?? "not sent"}`).toBe("0")
-        return s.stage === "revealing"
-      },
-      { stepMs: FRAME_MS },
-    )
-    await expect(counter).toHaveAttribute("data-shown", "")
-
-    // Then it fades in over IN15's fade, rising into place.
-    const rises: number[] = []
-    let fullAt = 0
-    await advance(
-      page,
-      async () => {
-        const s = await counter.evaluate((el) => ({ opacity: Number(getComputedStyle(el).opacity), y: new DOMMatrix(getComputedStyle(el).transform).m42, now: performance.now() }))
-        if (s.opacity > 0 && s.opacity < 1) rises.push(s.y)
-        if (s.opacity === 1) fullAt = s.now
-        return s.opacity === 1
-      },
-      { stepMs: FRAME_MS },
-    )
-    expect(fullAt - shownAt).toBeGreaterThanOrEqual(DEFAULTS["intro.tickerInMs"] - 2 * FRAME_MS)
-    expect(fullAt - shownAt).toBeLessThanOrEqual(DEFAULTS["intro.tickerInMs"] + 40 + 3 * FRAME_MS)
-    expect(Math.max(...rises), "it rises").toBeGreaterThan(0)
-    expect(Math.max(...rises)).toBeLessThanOrEqual(DEFAULTS["intro.tickerRisePx"])
-    expect(await shownDigits(counter)).toBe("01")
-    await expect(counter).not.toContainText("/")
+    await ready(page, 2)
+    await expect(ui.root.locator('[data-part="round-counter"]')).toHaveCount(0)
   })
 
-  test("IN16 and IN22: each sent prompt's reply thinks over a skeleton at the image's ratio, loads blurred, then develops", async ({ page, openIntro }, info) => {
+  test("the manual replies think before the gray placeholder, then blur into the image", async ({ page, openIntro }, info) => {
     const m = await manifestOf(page, VIEW)
     const ratio = m.view.V_AspectW / m.view.V_AspectH
     await pausedClock(page)
@@ -117,13 +66,16 @@ test.describe("@intro polish", () => {
           if (s.stage === "thinking") {
             expect(s.line).toBe("Thinking")
             expect(s.thinking).toBe(true)
-            expect(s.thumb, "the skeleton shows, not the image").toBe(0)
+            expect(s.thumb, "no image during thinking").toBe(0)
+            expect(s.skeleton, "the skeleton has not entered").toBeNull()
+          }
+          if (s.stage === "loading") {
+            expect(s.line).toBe("Show thinking")
             expect(s.skeleton, "a skeleton").not.toBeNull()
             expect(s.skeleton!.width).toBeCloseTo(s.reply.width, 0)
             expect(s.skeleton!.height).toBeCloseTo(s.reply.height, 0)
             expect(Math.abs(s.reply.width / s.reply.height - ratio), "at the image's ratio").toBeLessThanOrEqual(0.01)
           }
-          if (s.stage === "loading") expect(s.line).toBe("Thinking")
           if (s.stage === "revealing") {
             expect(s.line).toBe("Show thinking")
             expect(s.thinking).toBe(false)

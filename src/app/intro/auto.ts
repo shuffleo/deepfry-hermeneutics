@@ -52,8 +52,8 @@ export class Cadence {
   }
 
   // The round's prompt has typed out, or shows whole.
-  ready(round: number) {
-    this.at(round).readyAt ??= this.hooks.now()
+  ready(round: number, overlapMs = 0) {
+    this.at(round).readyAt ??= this.hooks.now() - overlapMs
     this.tick()
   }
 
@@ -137,11 +137,13 @@ export class Cadence {
   }
 }
 
-// IN7: rounds up to `until` type their prompt at double speed; later ones, and every one with typing off, show it whole.
-export function autoTyping(round: number, o: { until: number; typing: TypingConfig; mode: "type" | "whole" }) {
+// Readable accelerated typing first; then a short burst inside the interval rather than a static prompt.
+export function autoTyping(round: number, o: { until: number; intervalMs: number; speed: number; typing: TypingConfig; mode: "type" | "whole" }) {
   const { typing } = o
+  const boost = (2 * Math.sqrt(900 / o.intervalMs)) * o.speed
   return {
-    mode: round <= o.until ? o.mode : ("whole" as const),
-    config: { ...typing, cps: typing.cps * 2, punctMs: typing.punctMs / 2 },
+    mode: o.mode,
+    budgetMs: round > o.until && o.mode === "type" ? Math.min(140, o.intervalMs * 0.48 / o.speed) : undefined,
+    config: { ...typing, cps: typing.cps * boost, punctMs: typing.punctMs / boost },
   }
 }
