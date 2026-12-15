@@ -385,12 +385,14 @@
   display: grid;
   grid-template-columns: 40px 1fr;
   padding: 0 16px 6px;
+  border-bottom: 1px dashed rgb(20 20 19 / 0.22);
   color: var(--lcd-head);
   font-weight: 500;
   font-size: calc(8 * var(--type));
   line-height: 1;
   letter-spacing: 0.14em;
   text-transform: uppercase;
+  text-shadow: none;
 }
 
 [data-part="finding-scroll"],
@@ -501,17 +503,6 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-
-  @media (hover: hover) and (pointer: fine) {
-    &:hover {
-      background: color-mix(in srgb, currentColor 8%, transparent);
-    }
-  }
-
-  &:focus-visible {
-    outline: 1px solid currentColor;
-    outline-offset: -2px;
-  }
 }
 
 [data-part="finding"] {
@@ -528,27 +519,58 @@
   & [data-part="paragraph"] + [data-part="paragraph"] {
     margin-top: 0.6em;
   }
+}
+
+/* Spec-01 item-list print and interaction states, on Notes' wrapping buttons rather than the kit's fixed rows. */
+button[data-part="finding"] {
+  border-radius: 3px;
+  text-shadow: var(--lcd-print);
+  transition: color 120ms;
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      color: var(--gray-ink);
+      background: rgb(20 20 19 / 0.04);
+    }
+  }
+
+  &:focus-visible {
+    color: var(--gray-ink);
+    background: rgb(20 20 19 / 0.04);
+    font-weight: 600;
+    outline: 2px solid var(--key-color);
+    outline-offset: -2px;
+  }
+
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    top: 13px;
+    width: 12px;
+    height: 2px;
+    pointer-events: none;
+    background: transparent;
+    transition: background-color 120ms;
+  }
+
+  &::before {
+    left: 0;
+  }
+
+  &::after {
+    right: 0;
+  }
 
   /* LK12: every finding at the playhead's anchor in the accent, with a 12 × 2 dash at each edge. */
   &[aria-current="true"] {
     color: var(--look-activeRow);
+    font-weight: 600;
+    text-shadow: var(--lcd-print-key);
 
     &::before,
     &::after {
-      content: "";
-      position: absolute;
-      top: 13px;
-      width: 12px;
-      height: 2px;
-      background: currentColor;
-    }
-
-    &::before {
-      left: 0;
-    }
-
-    &::after {
-      right: 0;
+      background-color: var(--look-activeRow);
     }
   }
 }
@@ -560,6 +582,17 @@
   color: var(--screen-ink);
   font-size: calc(9.5 * var(--type));
   line-height: 1.35;
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: color-mix(in srgb, currentColor 8%, transparent);
+    }
+  }
+
+  &:focus-visible {
+    outline: 1px solid currentColor;
+    outline-offset: -2px;
+  }
 
   & [data-part="row-frame"] {
     color: var(--screen-faint);
