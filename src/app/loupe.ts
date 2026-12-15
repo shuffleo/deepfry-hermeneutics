@@ -8,7 +8,7 @@ import type { Area, ViewManifest } from "@/model/types"
 import { registry, type Settings } from "@/settings/registry"
 import { settingsStore, type SettingsStore } from "@/settings/store"
 import { useEditor } from "./context"
-import type { Inspector } from "./inspector/inspect"
+import type { Inspector } from "./analyzer/inspect"
 
 // What the stage draws and the DOM follows this frame: the loupe's spot in frame units, its scale-in and its fade.
 export type Presented = { x: number; y: number; r: number; zoom: number; exp: number; scale: number; opacity: number }

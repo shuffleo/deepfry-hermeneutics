@@ -89,8 +89,9 @@ function PageWheel({
   const page = controlled ?? stored
   const [center, setCenter] = React.useState(page)
   const wheel = React.useRef<HTMLDivElement>(null)
-  // `center` is the page last at the center, for the tick as each one passes.
-  const motion = React.useRef({ pos: page, target: page, frame: 0, last: 0, center: page })
+  // `center` is the page last at the center, for the tick as each one passes,
+  // and `felt` whether the user sent the drum on its way: only their turns tick.
+  const motion = React.useRef({ pos: page, target: page, frame: 0, last: 0, center: page, felt: false })
   const drag = React.useRef<{
     x: number
     target: number
@@ -156,9 +157,9 @@ function PageWheel({
       if (Math.abs(m.target - m.pos) < 0.001) m.pos = m.target
       paint()
       const rounded = Math.round(m.pos)
-      // A tick as each page passes the center, as the drum turns.
+      // A tick as each page passes the center, as the user turns the drum.
       if (rounded !== m.center) {
-        haptic("selection")
+        if (m.felt) haptic("selection")
         m.center = rounded
       }
       setCenter((c) => (c === rounded ? c : rounded))
@@ -171,8 +172,9 @@ function PageWheel({
     m.frame = requestAnimationFrame(tick)
   }
 
-  const aim = (target: number) => {
+  const aim = (target: number, felt = true) => {
     motion.current.target = target
+    motion.current.felt = felt
     run()
   }
 
@@ -196,7 +198,7 @@ function PageWheel({
   React.useLayoutEffect(paint)
 
   React.useEffect(() => {
-    if (!drag.current && motion.current.target !== page) aim(page)
+    if (!drag.current && motion.current.target !== page) aim(page, false)
     // Only an outside change of page moves it.
   }, [page])
 
@@ -210,13 +212,11 @@ function PageWheel({
       if (!delta) return
       event.preventDefault()
       const m = motion.current
-      m.target = give(m.target + delta / spacing / 1.5)
-      run()
+      aim(give(m.target + delta / spacing / 1.5))
       clearTimeout(settle.current)
       settle.current = window.setTimeout(() => {
         const p = clamp(Math.round(motion.current.target))
-        motion.current.target = p
-        run()
+        aim(p)
         latest.current.commit(p)
       }, 120)
     }

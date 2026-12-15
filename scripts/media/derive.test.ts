@@ -8,7 +8,7 @@ import { deriveFrame, type DerivedFrame } from "./derive"
 import { fixtureJpeg } from "./fixtures.test-helper"
 import { verifyStills } from "./verify"
 
-// ffmpeg and sharp share the machine with every other test file.
+// sharp shares the machine with every other test file.
 vi.setConfig({ testTimeout: 60_000 })
 
 const view = { V_AspectW: 56, V_AspectH: 75 }

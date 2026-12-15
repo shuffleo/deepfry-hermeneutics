@@ -1,8 +1,8 @@
 import { expect, type Locator, type Page, type TestInfo } from "@playwright/test"
-import { buildTimeline, frameNumber } from "../../src/model/timeline"
-import { ms, type Frame, type MediaMode } from "../../src/model/types"
-import { VIEWS } from "../fixtures"
-import { engine, manifestOf } from "./engine"
+import { frameNumber } from "../../src/model/timeline"
+import { ms, type Frame } from "../../src/model/types"
+import { VIEW } from "../fixtures"
+import { engine, manifestOf, timelineFor } from "./engine"
 
 type Typed = { i: number; t: number; h: number }
 type StepAt = { step: string; round: string; t: number }
@@ -29,11 +29,9 @@ export function intro(page: Page) {
   }
 }
 
-// As a beforeEach. The intro shows stills and prompts that both media tiers share, so its specs run on the image
-// projects; the ones that land in the editor run on both. WebKit draws the blurred glow and develop in software on
-// CI, about a frame a second (pr-16's evidence), so a spec that waits on them in real time gets triple the time.
+// As a beforeEach. WebKit draws the blurred glow and develop in software on CI, about a frame a second (pr-16's
+// evidence), so a spec that waits on them in real time gets triple the time.
 export function introProjects({ browserName }: { browserName: string }, info: TestInfo) {
-  info.skip(info.project.name.endsWith(":video"), "the intro shows the stills and prompts both media tiers share")
   info.slow(browserName === "webkit", "WebKit draws the intro's blurred layers in software here, many times their length")
 }
 
@@ -153,12 +151,15 @@ export function colorsOf(el: Locator) {
 }
 
 // The editor, with no intro over it, paused on frame 01.
-export async function expectEditorOnFrame01(page: Page, media: MediaMode) {
+export async function expectEditorOnFrame01(page: Page) {
   await expect(page.locator('[data-part="intro"]')).toHaveCount(0)
   await expect(page.locator("[data-layout]")).toBeVisible()
   const e = engine(page)
   await e.ready()
-  const tl = buildTimeline((await manifestOf(page, VIEWS[media])).transitions)
-  await expect(page.locator('[data-part="lcd"] [data-kit="lcd-lit"]')).toHaveText(frameNumber(tl, ms(0)))
+  const tl = timelineFor(await manifestOf(page, VIEW))
+  await expect(page.getByRole("slider", { name: "Frames" })).toHaveAttribute(
+    "aria-valuenow",
+    String(Number(frameNumber(tl, ms(0)))),
+  )
   expect(await e.position()).toMatchObject({ at: 0, tag: "paused" })
 }

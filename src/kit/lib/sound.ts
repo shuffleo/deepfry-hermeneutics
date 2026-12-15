@@ -94,7 +94,12 @@ function audio() {
 // (a touch's end, a click). So every gesture unlocks: it makes the context
 // on the first, and resumes it whenever it's stopped, so sounds that follow
 // outside a gesture, like a drag's ticks, still play.
-function unlock() {
+// When the user last pressed or typed, so a popup sounds only as their
+// own press or key opens it.
+let gestureAt = -Infinity
+
+function unlock(event?: Event) {
+  if (event?.isTrusted) gestureAt = performance.now()
   if (enabled && typeof window !== "undefined") audio()
 }
 
@@ -253,8 +258,10 @@ function watchPopups() {
         }
       }
     }
-    // The press that opened it may have clicked already.
-    if (open && performance.now() - lastPlayed >= 150) play("open")
+    // The press that opened it may have clicked already. One the page opens
+    // by itself, with no press or key just before, stays silent.
+    const now = performance.now()
+    if (open && now - lastPlayed >= 150 && now - gestureAt < 1500) play("open")
   }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-open"] })
 }
 

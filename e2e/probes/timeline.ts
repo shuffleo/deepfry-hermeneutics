@@ -1,8 +1,8 @@
 import { expect, type Page } from "@playwright/test"
-import { buildTimeline, startOf, type Timeline } from "../../src/model/timeline"
+import { startOf, type Timeline } from "../../src/model/timeline"
 import { round, type Round } from "../../src/model/types"
-import { VIEWS } from "../fixtures"
-import { engine, manifestOf } from "./engine"
+import { VIEW } from "../fixtures"
+import { engine, manifestOf, timelineFor } from "./engine"
 
 // A frame settles on its still within the longest fast scrub (TL7's cap) plus a slow frame or two. Software WebKit on
 // CI draws about once a second, so it gets longer.
@@ -20,9 +20,9 @@ export function randomRounds(n: number, rounds: number, seed: number): Round[] {
   return out
 }
 
-export async function timelineOf(page: Page, media: keyof typeof VIEWS): Promise<{ tl: Timeline; rounds: number }> {
-  const manifest = await manifestOf(page, VIEWS[media])
-  return { tl: buildTimeline(manifest.transitions), rounds: manifest.view.V_Rounds }
+export async function timelineOf(page: Page): Promise<{ tl: Timeline; rounds: number }> {
+  const manifest = await manifestOf(page, VIEW)
+  return { tl: timelineFor(manifest), rounds: manifest.view.V_Rounds }
 }
 
 // The strip, the reel and the Slider under them, read from the page.

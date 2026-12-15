@@ -1,17 +1,25 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react"
-import { FIT, frameToStage, type Rect } from "@/model/geometry"
-import { boxesAt } from "@/model/stats"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react"
+import { pickBox, type BoxTarget } from "@/model/boxPick"
+import { FIT, frameToStage, type Point, type Rect } from "@/model/geometry"
+import { bboxesOn, bboxStatus } from "@/model/stats"
 import { round, type Box } from "@/model/types"
 import { useSetting } from "@/settings/store"
 import { useEditor } from "../context"
-import { useInspect } from "../inspector/inspect"
-import { useOnFrame } from "../inspector/playhead"
+import { LabelName } from "../LabelName"
+import { useBoxedRound } from "../analyzer/playhead"
+import { useBbox } from "../bbox"
+import { useLoupeController } from "../loupe"
 import type { Overlay } from "./overlays"
 import "./boxes.css"
 
 const NONE: Rect = { x: 0, y: 0, w: 0, h: 0 }
 // The chip's height in boxes.css, so a chip on a box at the bottom edge stays on the image.
 const CHIP_H = 18
+// How near an outline a pointer counts as on it: a mouse is precise, a finger is not.
+const EDGE_PX = { fine: 6, touch: 12 }
+// A touch that moves or lasts longer than this is a gesture of the stage's, not a tap on a box.
+const TAP_SLOP_PX = 10
+const TAP_MS = 500
 
 // Black or white, whichever reads better on a #rrggbb chip.
 function inkOn(hex: string) {
@@ -49,44 +57,223 @@ const toStage = (b: Box, frame: Rect) => {
   return { x: a.x, y: a.y, w: z.x - a.x, h: z.y - a.y }
 }
 
-// ST7, ST8: the inspected label's boxes on the frame the playhead rests on, in its color; none between frames.
+// Which box the pointer means, for the boxes drawn now. The layer never takes the pointer: it reads the stage's
+// pointer events as they pass, so the loupe's click and drag, the hover cue and touch zoom see every event as before.
+// A mouse or pen points by hovering; a finger by a tap, which another tap away from every box clears.
+function useHotBox(layer: RefObject<HTMLDivElement | null>, scene: string, targets: RefObject<Rect[]>, inLens: (at: Point) => boolean) {
+  const [hot, setHot] = useState<{ scene: string; i: number | null }>({ scene, i: null })
+  const held = hot.scene === scene ? hot.i : null
+  const now = useRef({ scene, held })
+  now.current = { scene, held }
+
+  useEffect(() => {
+    const el = layer.current
+    const region = el?.closest<HTMLElement>('[data-region="stage"]')
+    if (!el || !region) return
+    const point = (e: PointerEvent) => {
+      const s = el.getBoundingClientRect()
+      return { x: e.clientX - s.left, y: e.clientY - s.top }
+    }
+    const show = (i: number | null) => setHot((h) => (h.scene === now.current.scene && h.i === i ? h : { scene: now.current.scene, i }))
+    const pick = (e: PointerEvent, edgePx: number) => {
+      const s = el.getBoundingClientRect()
+      const chips = new Map(
+        [...el.querySelectorAll<HTMLElement>('[data-part="chip"]')].map((c) => {
+          const r = c.getBoundingClientRect()
+          return [Number(c.dataset.i), { x: r.left - s.left, y: r.top - s.top, w: r.width, h: r.height }] as const
+        }),
+      )
+      const list: BoxTarget[] = targets.current.map((box, i) => ({ box, chip: chips.get(i) ?? null }))
+      const at = point(e)
+      show(inLens(at) ? null : pickBox(list, at, edgePx, now.current.held))
+    }
+    let tap: { id: number; x: number; y: number; t: number } | null = null
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType === "touch") {
+        if (tap && tap.id === e.pointerId && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) >= TAP_SLOP_PX) tap = null
+        return
+      }
+      pick(e, EDGE_PX.fine)
+    }
+    const onLeave = (e: PointerEvent) => {
+      if (e.pointerType !== "touch") show(null)
+    }
+    const onDown = (e: PointerEvent) => {
+      tap = e.pointerType === "touch" && e.isPrimary ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp } : null
+    }
+    const onUp = (e: PointerEvent) => {
+      const t = tap
+      tap = null
+      if (!t || t.id !== e.pointerId || e.timeStamp - t.t > TAP_MS || Math.hypot(e.clientX - t.x, e.clientY - t.y) >= TAP_SLOP_PX) return
+      pick(e, EDGE_PX.touch)
+    }
+    const onCancel = () => {
+      tap = null
+    }
+    const options = { passive: true }
+    region.addEventListener("pointermove", onMove, options)
+    region.addEventListener("pointerleave", onLeave, options)
+    region.addEventListener("pointerdown", onDown, options)
+    region.addEventListener("pointerup", onUp, options)
+    region.addEventListener("pointercancel", onCancel, options)
+    return () => {
+      region.removeEventListener("pointermove", onMove)
+      region.removeEventListener("pointerleave", onLeave)
+      region.removeEventListener("pointerdown", onDown)
+      region.removeEventListener("pointerup", onUp)
+      region.removeEventListener("pointercancel", onCancel)
+    }
+  }, [layer, targets, inLens])
+
+  return held
+}
+
+// Where two boxes share a corner, as Leo's label and the RAM++ tag for one rider do, their chips would cover each
+// other. In paint order each chip takes the highest place, at its corner or flush under a chip placed before it, inside
+// its own box and the image, that covers none placed before it, or else the place that hides the least of any one of
+// them, so no chip sits wholly over another where a place would show both. A chip the image's right edge cuts short
+// shows its whole name while its box is the one meant, reaching left from that edge over the place it rests in, so
+// hovering never moves a chip from under the pointer, nor any other chip.
+function useChipsApart(layer: RefObject<HTMLDivElement | null>, rects: readonly Rect[], frame: Rect) {
+  useLayoutEffect(() => {
+    const spans = [...(layer.current?.querySelectorAll<HTMLElement>('[data-part="chip"]') ?? [])].sort((a, b) => Number(a.dataset.i) - Number(b.dataset.i))
+    const placed: Rect[] = []
+    for (const span of spans) {
+      const b = rects[Number(span.dataset.i)]
+      if (!b) continue
+      const [x, top, full] = [span.offsetLeft, span.offsetTop, span.offsetWidth]
+      const room = frame.x + frame.w - x
+      const w = Math.min(full, room)
+      const hidden = (y: number) =>
+        Math.max(0, ...placed.map((p) => (Math.max(0, Math.min(x + w, p.x + p.w) - Math.max(x, p.x)) * Math.max(0, Math.min(y + CHIP_H, p.y + p.h) - Math.max(y, p.y))) / (p.w * p.h || 1)))
+      const lowest = Math.min(b.y + b.h, frame.y + frame.h) - CHIP_H
+      const places = [top, ...placed.map((p) => p.y + p.h).filter((y) => y > top && y <= lowest)].sort((a, b) => a - b)
+      let y = top
+      for (const place of places) {
+        if (hidden(y) === 0) break
+        if (hidden(place) < hidden(y)) y = place
+      }
+      const dx = Math.min(0, room - full)
+      span.style.translate = y === top && dx === 0 ? "" : `${dx}px ${y - top}px`
+      placed.push({ x, y, w, h: CHIP_H })
+    }
+  })
+}
+
+// The lens is drawn on the stage's canvas, under this layer, so the layer leaves a hole where the lens and its rim
+// stand, every frame the loupe moves, and the loupe reads as lying over the boxes and their chips.
+// It returns whether a point in the layer's pixels falls in that hole, where no box can be pointed at.
+function useLensHole(layer: RefObject<HTMLDivElement | null>) {
+  const controller = useLoupeController()
+  const rimPx = useSetting("loupe.rimPx")
+  const lens = useCallback(() => {
+    const el = layer.current
+    const p = controller.presented()
+    if (!el || !p || p.scale <= 0 || p.opacity <= 0) return null
+    const { clientWidth: w, clientHeight: h } = el
+    return { x: p.x * w, y: p.y * h, r: (p.r * w + rimPx) * p.scale + 1 }
+  }, [layer, controller, rimPx])
+  useLayoutEffect(() => {
+    const el = layer.current
+    if (!el) return
+    const cut = () => {
+      const c = lens()
+      const mask = c && `radial-gradient(circle at ${c.x}px ${c.y}px, transparent ${c.r}px, #000 ${c.r + 1}px)`
+      for (const name of ["mask-image", "-webkit-mask-image"]) {
+        if (mask) el.style.setProperty(name, mask)
+        else el.style.removeProperty(name)
+      }
+    }
+    cut()
+    return controller.onFrame(cut)
+  }, [layer, controller, lens])
+  return useCallback(
+    (at: Point) => {
+      const c = lens()
+      return !!c && Math.hypot(at.x - c.x, at.y - c.y) <= c.r
+    },
+    [lens],
+  )
+}
+
+// ST1 to ST4, ST6: with BBOX on, every box of the labels bbox.show picks over the confidence floor, on the frame the
+// playhead rests on, each in its label's color with a chip naming it. Boxes belong to frames, so none show between
+// them. Larger boxes paint first, so a box inside another, and its chip, show over it, and chips keep apart. The box the pointer means
+// paints over all the others with its chip, and the rest dim. All of it stays under the loupe. The layer is decorative;
+// a polite status line says what it shows.
 function Boxes() {
   const { manifest } = useEditor()
-  const inspect = useInspect()
-  const onFrame = useOnFrame()
+  const on = useBbox()
+  const show = useSetting("bbox.show")
+  const minConf = useSetting("bbox.minConf")
   const strokePx = useSetting("overlay.strokePx")
   const fill = useSetting("overlay.fill")
   const chips = useSetting("overlay.chips")
+  const onFrame = useBoxedRound()
   const layer = useRef<HTMLDivElement>(null)
   const frame = useFrameRect(layer)
+  const inLens = useLensHole(layer)
 
-  const label = inspect.tag === "stat" ? manifest.statLabels.find((l) => l.L_Id === inspect.label) : undefined
-  const boxes = label && onFrame > 0 ? boxesAt(manifest.stats, label.L_Id, round(onFrame)).map((b) => toStage(b, frame)) : []
-  const status = label && onFrame > 0 ? `${label.L_Name}: ${boxes.length || "none"} marked on frame ${onFrame}.` : ""
+  const listed = on && onFrame > 0 ? bboxesOn(manifest.statLabels, manifest.stats, round(onFrame), show, minConf, manifest.run.D_BoxThr) : []
+  const status = on && onFrame > 0 ? bboxStatus(listed, round(onFrame)) : ""
+  const drawn = listed.toSorted((a, b) => b.box.w * b.box.h - a.box.w * a.box.h)
+  const rects = drawn.map(({ box }) => toStage(box, frame))
+  const targets = useRef(rects)
+  targets.current = rects
+  const hot = useHotBox(layer, `${on}|${onFrame}|${show}|${minConf}|${chips}`, targets, inLens)
+  useChipsApart(layer, rects, frame)
+  const order = hot === null ? drawn.map((_, i) => i) : [...drawn.keys()].filter((i) => i !== hot).concat(hot)
 
   return (
     <div ref={layer} data-part="box-layer">
-      {label && boxes.length > 0 && (
-        <div data-part="boxes" aria-hidden style={{ "--box": label.L_Color, "--box-ink": inkOn(label.L_Color) } as CSSProperties}>
+      {drawn.length > 0 && (
+        <div data-part="boxes" data-hot={hot === null ? undefined : ""} aria-hidden style={{ "--box-stroke": `${strokePx}px` } as CSSProperties}>
           <svg>
-            {boxes.map((b, i) => (
-              <rect key={i} data-part="box" x={b.x} y={b.y} width={b.w} height={b.h} strokeWidth={strokePx} fillOpacity={fill / 100} />
-            ))}
+            {order.map((i) => {
+              const { label } = drawn[i]!
+              const b = rects[i]!
+              return (
+                <rect
+                  key={i}
+                  data-part="box"
+                  data-label={label.L_Id}
+                  data-i={i}
+                  data-hot={i === hot ? "" : undefined}
+                  x={b.x}
+                  y={b.y}
+                  width={b.w}
+                  height={b.h}
+                  style={{ "--box": label.L_Color } as CSSProperties}
+                  strokeWidth={strokePx}
+                  fillOpacity={fill / 100}
+                />
+              )
+            })}
           </svg>
           {chips &&
-            boxes.map((b, i) => (
-              <span
-                key={i}
-                data-part="chip"
-                style={{
-                  left: Math.min(Math.max(b.x, frame.x), frame.x + frame.w),
-                  top: Math.min(Math.max(b.y, frame.y), frame.y + frame.h - CHIP_H),
-                  maxWidth: Math.max(0, frame.x + frame.w - Math.max(b.x, frame.x)),
-                }}
-              >
-                {label.L_Name}
-              </span>
-            ))}
+            order.map((i) => {
+              const { label } = drawn[i]!
+              const b = rects[i]!
+              return (
+                <span
+                  key={i}
+                  data-part="chip"
+                  data-i={i}
+                  data-hot={i === hot ? "" : undefined}
+                  style={
+                    {
+                      "--box": label.L_Color,
+                      "--box-ink": inkOn(label.L_Color),
+                      left: Math.min(Math.max(b.x, frame.x), frame.x + frame.w),
+                      top: Math.min(Math.max(b.y, frame.y), frame.y + frame.h - CHIP_H),
+                      maxWidth: i === hot ? frame.w : Math.max(0, frame.x + frame.w - Math.max(b.x, frame.x)),
+                    } as CSSProperties
+                  }
+                >
+                  <LabelName label={label} />
+                </span>
+              )
+            })}
         </div>
       )}
       <span role="status" className="sr-only">

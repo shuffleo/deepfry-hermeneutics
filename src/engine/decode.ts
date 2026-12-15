@@ -1,4 +1,4 @@
-import type { LayoutClass } from "@/app/useLayoutClass"
+import type { Device } from "@/app/arrangement"
 import { round, type Round } from "@/model/types"
 import type { Settings } from "@/settings/registry"
 
@@ -7,10 +7,10 @@ type DecodeSettings = Pick<Settings, "decode.radius.touch" | "decode.radius.desk
 // MD5: the stills kept decoded at the stage tier around the playhead, plus the last few tapped. Thumbs are always
 // decoded and are not part of the window.
 export function decodeWindow(
-  { at, layout, recent, rounds }: { at: Round; layout: LayoutClass; recent: readonly Round[]; rounds: number },
+  { at, device, recent, rounds }: { at: Round; device: Device; recent: readonly Round[]; rounds: number },
   s: DecodeSettings,
 ): Round[] {
-  const desktop = layout === "desktop"
+  const desktop = device === "desktop"
   const radius = desktop ? s["decode.radius.desktop"] : s["decode.radius.touch"]
   const keep = desktop ? s["decode.recent.desktop"] : s["decode.recent.touch"]
   const out = new Set<number>()

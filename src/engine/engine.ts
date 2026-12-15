@@ -1,16 +1,17 @@
-import { isRunning, player, positionOf, type PlayerEvent, type PlayerState } from "@/model/player"
+import { isRunning, player, positionOf, retime, type PlayerContext, type PlayerEvent, type PlayerState } from "@/model/player"
 import { skim, type Skim, type SkimEvent } from "@/model/skim"
 import { buildTimeline } from "@/model/timeline"
 import type { ViewManifest } from "@/model/types"
+import type { Settings } from "@/settings/registry"
 import { settingsStore, type SettingsStore } from "@/settings/store"
 import { rafClock, type Clock } from "./clock"
-import { playerConfig, skimConfig } from "./config"
-import type { Player, PlayerInput, PlayerSnapshot, TransportEvent } from "./player"
+import { noScrub, playerConfig, skimConfig } from "./config"
+import type { Player, PlayerInput, PlayerSnapshot, ScrubMotion, ScrubSource, TransportEvent } from "./player"
 import type { EngineMetrics, EngineProbe } from "./probe"
 import { mountStage, type MountedStage, type StageInput } from "./stage/stage"
 import { transportEvents } from "./transport"
 
-export type PlayerOptions = { clock?: Clock; settings?: SettingsStore; reducedMotion?: () => boolean }
+export type PlayerOptions = { clock?: Clock; settings?: SettingsStore; reducedMotion?: () => boolean; scrub?: ScrubSource }
 
 const metricsOf = new WeakMap<Player, () => EngineMetrics | null>()
 const inputOf = new WeakMap<Player, (patch: Partial<StageInput>) => void>()
@@ -21,22 +22,34 @@ const prefersReducedMotion = () => {
   return !!reducedQuery?.matches
 }
 
+type Made = { values: Readonly<Settings>; motion: Readonly<ScrubMotion>; reduced: boolean; ctx: PlayerContext }
+
 export function createPlayer(
   manifest: ViewManifest,
-  { clock = rafClock, settings = settingsStore(), reducedMotion = prefersReducedMotion }: PlayerOptions = {},
+  { clock = rafClock, settings = settingsStore(), reducedMotion = prefersReducedMotion, scrub = noScrub }: PlayerOptions = {},
 ): Player {
-  const tl = buildTimeline(manifest.transitions)
-  let made = { values: settings.get(), reduced: reducedMotion(), ctx: { tl, cfg: playerConfig(settings.get(), reducedMotion()) } }
-  const ctx = () => {
+  const rounds = manifest.view.V_Rounds
+  const make = (values: Readonly<Settings>, motion: Readonly<ScrubMotion>, reduced: boolean, prev?: Made): Made => {
+    const frameMs = values["play.frameMs"]
+    const tl = prev && prev.values["play.frameMs"] === frameMs ? prev.ctx.tl : buildTimeline(rounds, frameMs)
+    return { values, motion, reduced, ctx: { tl, cfg: playerConfig(values, motion, reduced) } }
+  }
+  let made = make(settings.get(), scrub.get(), reducedMotion())
+  let state: PlayerState = player({ tag: "loading" }, { type: "READY" }, made.ctx)
+  // play.frameMs moved under the player: the playhead keeps its frame on the new timeline.
+  const ctx = (now = clock.now()) => {
     const values = settings.get()
+    const motion = scrub.get()
     const reduced = reducedMotion()
-    if (values !== made.values || reduced !== made.reduced) made = { values, reduced, ctx: { tl, cfg: playerConfig(values, reduced) } }
+    if (values === made.values && motion === made.motion && reduced === made.reduced) return made.ctx
+    const prev = made
+    made = make(values, motion, reduced, prev)
+    if (made.ctx.tl !== prev.ctx.tl) state = retime(state, now, prev.ctx, made.ctx.tl)
     return made.ctx
   }
 
-  let state: PlayerState = player({ tag: "loading" }, { type: "READY" }, ctx())
   let skimmed: Skim = { tag: "off" }
-  let snap: PlayerSnapshot = { state, at: positionOf(state, clock.now(), ctx()) }
+  let snap: PlayerSnapshot = { state, at: positionOf(state, clock.now(), made.ctx) }
   let snapNow = clock.now()
   const listeners = new Set<() => void>()
   const transports = new Set<(e: TransportEvent) => void>()
@@ -55,7 +68,8 @@ export function createPlayer(
   const wanted = () => moving() || skimmed.tag === "leaving"
 
   const publish = (now: number) => {
-    const at = positionOf(state, now, ctx())
+    const c = ctx(now)
+    const at = positionOf(state, now, c)
     const shown = skimmed.tag === "off" ? undefined : skimmed
     if (state === snap.state && at === snap.at && shown === snap.skim) return
     snap = shown ? { state, at, skim: shown } : { state, at }
@@ -67,14 +81,13 @@ export function createPlayer(
     const prev = state
     state = next
     publish(now)
-    stage?.sync()
-    for (const e of transportEvents(prev, next, snap.at, tl)) for (const fn of transports) fn(e)
+    for (const e of transportEvents(prev, next, snap.at, made.ctx.tl)) for (const fn of transports) fn(e)
     if (wanted() || stage) schedule()
     else unschedule()
   }
 
   const skimTo = (e: SkimEvent, now: number) => {
-    skimmed = skim(skimmed, e, skimConfig(settings.get(), reducedMotion()), isRunning(state))
+    skimmed = skim(skimmed, e, skimConfig(scrub.get(), reducedMotion()), isRunning(state))
     publish(now)
     if (wanted() || stage) schedule()
   }
@@ -82,7 +95,8 @@ export function createPlayer(
   // One frame: the clock ticks, then the stage draws what the tick reached.
   const onFrame = (now: number) => {
     cancelFrame = null
-    if (moving()) commit(player(state, { type: "TICK", now }, ctx()), now)
+    const c = ctx(now)
+    if (moving()) commit(player(state, { type: "TICK", now }, c), now)
     if (skimmed.tag === "leaving") skimTo({ type: "TICK", now }, now)
     stage?.draw(now)
     if (wanted() || stage?.busy()) schedule()
@@ -97,12 +111,18 @@ export function createPlayer(
     // Space while skimming plays from the skimmer. Every input but a pause takes the stage back from a skim.
     if (event.type === "PLAY" && event.at === undefined && skimmed.tag === "on") event = { ...event, at: skimmed.at }
     if (event.type !== "PAUSE" && skimmed.tag !== "off") skimmed = { tag: "off" }
-    if (event.type === "TAP") {
-      stage?.tapped(event.to)
-      if (reducedMotion()) stage?.crossfade(settings.get()["a11y.reducedFadeMs"])
-    }
-    commit(player(state, event, ctx()), now)
+    if (event.type === "TAP") stage?.tapped(event.to)
+    const c = ctx(now)
+    commit(player(state, event, c), now)
   }
+
+  // A retime while nothing moves still reaches the stage and the readouts. The player lives as long as its page.
+  settings.subscribe(() => {
+    const before = made.ctx.tl
+    const now = clock.now()
+    ctx(now)
+    if (made.ctx.tl !== before) publish(now)
+  })
 
   const onTransport = (fn: (e: TransportEvent) => void) => {
     transports.add(fn)
@@ -113,7 +133,15 @@ export function createPlayer(
     mount(canvas) {
       let mounted: MountedStage
       try {
-        mounted = mountStage(canvas, { manifest, tl, settings, snapshot: () => snap, pause: () => send({ type: "PAUSE" }), invalidate: schedule })
+        mounted = mountStage(canvas, {
+          manifest,
+          timeline: () => made.ctx.tl,
+          settings,
+          motion: () => scrub.get(),
+          reducedMotion,
+          snapshot: () => snap,
+          invalidate: schedule,
+        })
       } catch (e) {
         // No WebGL context (Lockdown Mode, a blocked driver): the stage keeps its poster and the rest of the editor runs.
         console.warn("stage: no WebGL context, the stage keeps its poster", e)
@@ -122,10 +150,11 @@ export function createPlayer(
       stage = mounted
       mounted.input(overlay)
       const log: (TransportEvent & { ts: number })[] = []
-      // The time of the event itself: stage.sync() runs first and can block on play().
+      // The time of the event itself.
       const unlog = onTransport((e) => log.push({ ...e, ts: snapNow }))
       const probe: EngineProbe = {
         position: () => ({ at: snap.at, now: snapNow, tag: state.tag }),
+        timeline: () => made.ctx.tl,
         send,
         presented: mounted.presented,
         transport: () => log,
@@ -139,7 +168,6 @@ export function createPlayer(
         },
       }
       window.__hkEngine = probe
-      mounted.sync()
       schedule()
       return () => {
         unlog()
@@ -150,6 +178,7 @@ export function createPlayer(
     },
     send,
     snapshot: () => snap,
+    timeline: () => made.ctx.tl,
     subscribe(fn) {
       listeners.add(fn)
       return () => listeners.delete(fn)

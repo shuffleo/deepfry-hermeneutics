@@ -2,8 +2,9 @@
 // user agent, the OS version and the viewport in each orientation. It is plain JavaScript served as is, so every
 // preview has it without a build, and the @perf specs drive this same page.
 //
-// ?only=play-image,play-video runs some scenarios, ?rounds=N plays N rounds instead of the whole timeline and steps N
-// frames each way instead of 25, and ?auto=1 runs on load. window.__probe holds { done, result } for Playwright.
+// ?only=play,fade runs some scenarios; scrub, on the demo timelines, runs only when named there. ?rounds=N plays N
+// rounds instead of the whole timeline and steps N frames each way instead of 25, and ?auto=1 runs on load.
+// window.__probe holds { done, result } for Playwright.
 
 const params = new URLSearchParams(location.search)
 const ONLY = params.get("only")?.split(",") ?? null
@@ -18,8 +19,14 @@ const SCRUB_LIMIT = {
 }
 const STEP_MS = { desktop: 50, touch: 80 }
 const SHUTTLE_LIMIT = { fps: 24, ageMs: 100 }
-// `settle` allows its limit on top of scrub.idleMs: this origin's saved value, else the default in src/settings/defaults.json.
-const idleMs = () => JSON.parse(localStorage.getItem("hk-maxxing:settings") ?? "{}").values?.["scrub.idleMs"] ?? 120
+// `fade`: no gap between frames presented during a crossfade over this, and no frame darker or brighter than the stills
+// either side of it by more than this share of full scale.
+const FADE_GAP_MS = 25
+const FADE_LUMA = 0.03
+// `settle` allows its limit on top of scrub.idleMs: this origin's saved demo value, else the default in src/demo/settings.ts.
+const idleMs = () => JSON.parse(localStorage.getItem("hk-maxxing:demo-settings") ?? "{}").values?.["scrub.idleMs"] ?? 120
+// `step` wants the target's still alone on screen by image.fadeMs plus 50 ms: this origin's saved value, else the default.
+const fadeMs = () => JSON.parse(localStorage.getItem("hk-maxxing:settings") ?? "{}").values?.["image.fadeMs"] ?? 150
 
 const $ = (id) => document.getElementById(id)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -93,12 +100,10 @@ async function waitFor(read, timeoutMs, what) {
   }
 }
 
-async function views() {
+async function firstView() {
   const registry = await (await fetch("/media/registry.json", { cache: "no-cache" })).json()
-  const image = registry.views.find((v) => v.V_Mode === "image")
-  const video = registry.views.find((v) => v.V_Key === "test.synthetic") ?? registry.views.find((v) => v.V_Mode === "video")
-  const load = async (entry) => entry && { key: entry.V_Key, manifest: await (await fetch(`/media/${entry.V_Manifest}`)).json() }
-  return { image: await load(image), video: await load(video) }
+  const entry = registry.views[0]
+  return entry && { key: entry.V_Key, manifest: await (await fetch(`/media/${entry.V_Manifest}`)).json() }
 }
 
 function webgl() {
@@ -114,147 +119,14 @@ function webgl() {
   }
 }
 
-const CODE_BLOCKS = 16
-const FRAME_BITS = 10
-// The synthetic clips' frame code: 16 blocks across the bottom rows, 6 bits of clip then 10 bits of frame.
-function readFrameCode(data, width, height) {
-  let value = 0
-  for (let i = 0; i < CODE_BLOCKS; i++) {
-    const x0 = Math.round((i * width) / CODE_BLOCKS)
-    const x1 = Math.round(((i + 1) * width) / CODE_BLOCKS)
-    const inset = Math.floor((x1 - x0) / 4)
-    let sum = 0
-    let n = 0
-    for (let y = height - 6; y < height - 2; y++)
-      for (let x = x0 + inset; x < x1 - inset; x++) {
-        const p = (y * width + x) * 4
-        sum += (data[p] + data[p + 1] + data[p + 2]) / 3
-        n++
-      }
-    value = value * 2 + (sum / n > 127 ? 1 : 0)
-  }
-  return { clip: Math.floor(value / 2 ** FRAME_BITS), frame: value % 2 ** FRAME_BITS }
-}
+// Frame r + 1 starts at starts[r]; the last start is the end of the play.
+const startsOf = (engine) => [...engine.timeline().starts]
 
-// A media event, or an error after a while, so one stuck decoder cannot hold up the run.
-const event = (v, name) =>
-  new Promise((ok, fail) => {
-    const timer = setTimeout(() => fail(new Error(`no ${name} in 15 s`)), 15_000)
-    v.addEventListener(name, () => (clearTimeout(timer), ok()), { once: true })
-    v.addEventListener("error", () => (clearTimeout(timer), fail(new Error(v.error?.message || `media error ${v.error?.code}`))), { once: true })
-  })
-const loaded = (v) => event(v, "loadeddata")
-
-// Whether a <video> loads the clip from a Blob's URL, as the engine's S1 source does before it falls back to HTTP.
-async function loadsFromBlob(host, src) {
-  const v = document.createElement("video")
-  Object.assign(v, { muted: true, playsInline: true, preload: "auto" })
-  host.append(v)
-  let url = null
-  try {
-    url = URL.createObjectURL(await (await fetch(src)).blob())
-    v.src = url
-    await loaded(v)
-    return "ok"
-  } catch (e) {
-    return String(e)
-  } finally {
-    v.removeAttribute("src")
-    v.load()
-    v.remove()
-    if (url) URL.revokeObjectURL(url)
-  }
-}
-
-// Three clips decoded in plain <video> elements: time to the first frame, whether a mid-clip seek shows the frame
-// asked for, and whether the clip also loads from a Blob's URL.
-async function decoders(video) {
-  const types = {
-    h264High: 'video/mp4; codecs="avc1.640028"',
-    h264Main: 'video/mp4; codecs="avc1.4d401f"',
-    hevc: 'video/mp4; codecs="hvc1.1.6.L93.B0"',
-    vp9: 'video/mp4; codecs="vp09.00.10.08"',
-    av1: 'video/mp4; codecs="av01.0.05M.08"',
-  }
-  const el = document.createElement("video")
-  const canPlay = Object.fromEntries(Object.entries(types).map(([k, t]) => [k, el.canPlayType(t)]))
-  const out = { canPlay, clips: [] }
-  if (!video) return { ...out, skipped: "no video view in this build" }
-  const clip = video.manifest.transitions.find((t) => t.T_Clip)?.T_Clip
-  if (clip && navigator.mediaCapabilities)
-    out.decodingInfo = await navigator.mediaCapabilities
-      .decodingInfo({ type: "file", video: { contentType: types.h264High, width: clip.C_W, height: clip.C_H, bitrate: 4e6, framerate: clip.C_Fps } })
-      .then(({ supported, smooth, powerEfficient }) => ({ supported, smooth, powerEfficient }))
-      .catch((e) => ({ error: String(e) }))
-  // Two pixels behind the page, as the engine holds its videos.
-  const host = document.createElement("div")
-  Object.assign(host.style, { position: "fixed", left: "0", top: "0", width: "2px", height: "2px", overflow: "hidden", zIndex: "-1" })
-  document.body.append(host)
-  for (const t of video.manifest.transitions.filter((t) => t.T_Clip).slice(0, 3)) {
-    const c = t.T_Clip
-    const v = document.createElement("video")
-    Object.assign(v, { muted: true, playsInline: true, preload: "auto" })
-    host.append(v)
-    const t0 = performance.now()
-    try {
-      v.src = `/media/${c.C_Src.fwd}`
-      await loaded(v)
-      const firstFrameMs = Math.round(performance.now() - t0)
-      const want = Math.floor(c.C_Frames / 2)
-      v.currentTime = (want + 0.5) / c.C_Fps
-      await event(v, "seeked")
-      const canvas = Object.assign(document.createElement("canvas"), { width: v.videoWidth, height: v.videoHeight })
-      const ctx = canvas.getContext("2d", { willReadFrequently: true })
-      const read = () => {
-        ctx.drawImage(v, 0, 0)
-        const rows = ctx.getImageData(0, v.videoHeight - 8, v.videoWidth, 8)
-        return readFrameCode(rows.data, rows.width, rows.height)
-      }
-      // Some decoders fire `seeked` before the new frame paints; the engine uploads at `seeked`.
-      const atSeeked = read()
-      await sleep(250)
-      const code = read()
-      const blob = await loadsFromBlob(host, `/media/${c.C_Src.fwd}`)
-      out.clips.push({
-        clip: t.T_From,
-        firstFrameMs,
-        size: `${v.videoWidth}x${v.videoHeight}`,
-        seekFrame: want,
-        frameAtSeeked: atSeeked.frame,
-        shownFrame: code.frame,
-        codeClip: code.clip,
-        blob,
-      })
-    } catch (e) {
-      out.clips.push({ clip: t.T_From, error: String(e) })
-    } finally {
-      v.removeAttribute("src")
-      v.load()
-      v.remove()
-    }
-  }
-  host.remove()
-  return out
-}
-
-// Range requests, which Safari needs to play a clip from a URL.
-async function range(video) {
-  const src = video?.manifest.transitions.find((t) => t.T_Clip)?.T_Clip.C_Src.fwd
-  if (!src) return { skipped: "no video view in this build" }
-  const res = await fetch(`/media/${src}`, { headers: { Range: "bytes=0-1023" }, cache: "no-store" })
-  const body = await res.arrayBuffer()
-  return { status: res.status, contentRange: res.headers.get("content-range"), acceptRanges: res.headers.get("accept-ranges"), bytes: body.byteLength, pass: res.status === 206 && body.byteLength === 1024 }
-}
-
-const startsOf = (manifest) => {
-  const starts = [0]
-  for (const t of manifest.transitions) starts.push(starts.at(-1) + t.T_Ms)
-  return starts
-}
-
-// The editor inside a same-origin frame filling the viewport, driven through the engine's probe hook.
-async function inEditor(view, use) {
-  const frame = Object.assign(document.createElement("iframe"), { className: "editor", src: `/?v=${encodeURIComponent(view.key)}&intro=skip`, title: "Editor" })
+// The editor inside a same-origin frame filling the viewport, driven through the engine's probe hook. `page` names
+// another page with the same engine, as the demo timelines do.
+async function inEditor(view, use, page = "/") {
+  const query = page === "/" ? "&intro=skip" : ""
+  const frame = Object.assign(document.createElement("iframe"), { className: "editor", src: `${page}?v=${encodeURIComponent(view.key)}${query}`, title: "Editor" })
   document.body.append(frame)
   try {
     const engine = await waitFor(() => frame.contentWindow?.__hkEngine, 60_000, "the editor")
@@ -266,49 +138,13 @@ async function inEditor(view, use) {
   }
 }
 
-// Mid-transition frames drawn from the engine's own <video> elements, read back from the stage by their frame codes.
-async function frames(view) {
-  if (!view) return { skipped: "no video view in this build" }
-  const starts = startsOf(view.manifest)
-  return inEditor(view, async (engine) => {
-    const clips = []
-    for (const [r, frame] of [
-      [2, 17],
-      [10, 30],
-      [30, 101],
-    ]) {
-      const fps = view.manifest.transitions[r - 1]?.T_Clip?.C_Fps
-      if (!fps) continue
-      progress(`frames: round ${r}`)
-      const at = starts[r - 1] + ((frame + 0.5) * 1000) / fps
-      const t0 = performance.now()
-      engine.send({ type: "SCRUB_START", via: "drag" })
-      engine.send({ type: "SCRUB_MOVE", at })
-      const shown = await waitFor(
-        () => {
-          const p = engine.presented().at(-1)
-          return p?.source === "video" && p.requested === at && Math.abs(p.shown - at) <= 500 / fps
-        },
-        30_000,
-        `round ${r} frame ${frame}`,
-      )
-        .then(() => engine.capture(8))
-        .then((c) => (c ? readFrameCode(c.data, c.width, c.height) : null))
-        .catch((e) => String(e))
-      engine.send({ type: "SCRUB_END" })
-      clips.push({ round: r, frame, ms: Math.round(performance.now() - t0), shown, pass: shown?.clip === r && shown?.frame === frame })
-    }
-    return { clips, pass: clips.every((c) => c.pass) }
-  })
-}
-
 // One play in the editor.
 async function play(view, name) {
   if (!view) return { skipped: "view not in this build" }
-  const starts = startsOf(view.manifest)
-  const total = starts.at(-1)
-  const stopAt = ROUNDS > 0 && ROUNDS < starts.length - 1 ? starts[ROUNDS] : total
   return inEditor(view, async (engine, win) => {
+    const starts = startsOf(engine)
+    const total = starts.at(-1)
+    const stopAt = ROUNDS > 0 && ROUNDS < starts.length - 1 ? starts[ROUNDS] : total
     // A viewer looks at the first frame for a moment before pressing Play; the prefetch queue gets that long.
     await sleep(2000)
     const memory = win.performance.memory
@@ -339,24 +175,23 @@ function analyse(engine, samples, end, stopAt) {
   const from = played?.ts ?? 0
   const to = stopped?.ts ?? Infinity
   const frames = engine.presented().filter((f) => f.ts >= from && f.ts <= to)
-  // Gaps between distinct frames: a held video frame or a missed draw shows as a long gap.
+  // The seams: how long after the playhead reached each frame the stage first drew toward it. A late draw or a still
+  // that was not there shows as a long gap.
   const gaps = []
   let prev = null
-  let staleMs = 0
   const sources = {}
   for (const f of frames) {
     sources[f.source] = (sources[f.source] ?? 0) + 1
-    staleMs = Math.max(staleMs, Math.abs(f.requested - f.shown))
     if (prev && f.shown === prev.shown) continue
-    if (prev) gaps.push(f.ts - prev.ts)
+    if (prev) gaps.push(Math.max(0, f.requested - f.shown))
     prev = f
   }
+  const staleMs = Math.max(0, ...gaps)
   const sorted = [...gaps].sort((a, b) => a - b)
   const m = engine.metrics()
   const decodedMb = mb(Math.max(0, ...samples.map((s) => s.decoded)))
   const heaps = samples.map((s) => s.heap).filter((h) => h !== null)
   const heapMb = heaps.length ? mb(Math.max(...heaps)) : null
-  const stall = m.waiting + m.stalled + m.underruns
   const longGaps = gaps.filter((g) => g > SEAM_GAP_MS).length
   return {
     refused: end.tag === "paused" && end.at < stopAt,
@@ -364,7 +199,7 @@ function analyse(engine, samples, end, stopAt) {
     playedMs: Math.round(to - from),
     frames: frames.length,
     sources,
-    stall: { waiting: m.waiting, stalled: m.stalled, underruns: m.underruns, pass: stall === 0 },
+    stall: { underruns: m.underruns, pass: m.underruns === 0 },
     seam: {
       maxGapMs: Math.round((sorted.at(-1) ?? 0) * 10) / 10,
       p95GapMs: Math.round((sorted[Math.floor(sorted.length * 0.95)] ?? 0) * 10) / 10,
@@ -380,7 +215,6 @@ function analyse(engine, samples, end, stopAt) {
       pass: touch ? decodedMb <= MEMORY_MB.touch && m.contextLosses === 0 : (heapMb ?? 0) <= MEMORY_MB.desktop,
     },
     dropped: m.dropped,
-    refusedBlobs: m.refusedBlobs,
   }
 }
 
@@ -390,20 +224,101 @@ const quantile = (xs, q) => {
 }
 const round1 = (x) => Math.round(x * 10) / 10
 
-// tap-scrub, drag-scrub and settle. Taps and drags go to the engine as the strip sends them; the wheel and the reel's
-// scroll go through the editor's own DOM, so the idle timer and the reel's ownership are in the measurement.
+// The crossfades during playback, over ten rounds or ?rounds=N. The first pass times every frame presented during a
+// crossfade; the second reads each one's mean luminance from the stage, which costs a readback a frame, against the
+// stills either side.
+async function fade(view, name) {
+  if (!view) return { skipped: "view not in this build" }
+  return inEditor(view, async (engine, win) => {
+    const starts = startsOf(engine)
+    const rounds = Math.min(starts.length - 1, ROUNDS > 0 ? ROUNDS : 10)
+    // Through the crossfade into the round after the last.
+    const stopAt = starts[rounds] + 2 * fadeMs()
+    const frame = () => new Promise((r) => win.requestAnimationFrame(r))
+    const luma = () => {
+      const c = engine.capture(4)
+      if (!c) return null
+      let sum = 0
+      for (let i = 0; i < c.data.length; i += 4) sum += 0.2126 * c.data[i] + 0.7152 * c.data[i + 1] + 0.0722 * c.data[i + 2]
+      return sum / (c.data.length / 4) / 255
+    }
+    const playTo = async (pass, each) => {
+      engine.send({ type: "TAP", to: 1 })
+      await waitFor(() => engine.position().tag === "paused" && engine.presented().at(-1)?.source === "still", 30_000, "frame 01")
+      await sleep(1000)
+      engine.reset()
+      engine.send({ type: "PLAY" })
+      const deadline = performance.now() + stopAt + 30_000
+      for (;;) {
+        const { at, tag } = engine.position()
+        progress(`${name}: ${pass}, ${(at / 1000).toFixed(1)} of ${(stopAt / 1000).toFixed(1)} s`)
+        if (tag !== "playing" || at >= stopAt || performance.now() > deadline) break
+        each?.()
+        await frame()
+      }
+      engine.send({ type: "PAUSE" })
+    }
+
+    await sleep(2000)
+    await playTo("timing")
+    const frames = engine.presented()
+    const gaps = []
+    for (let i = 1; i < frames.length; i++) if (frames[i].source === "blend" || frames[i - 1].source === "blend") gaps.push(frames[i].ts - frames[i - 1].ts)
+    const blank = engine.metrics().blank
+
+    // Each frame's luminance, with the share of the frame it heads to, and the stills' own luminance at rest.
+    const reads = []
+    await playTo("luminance", () => {
+      const f = engine.presented().at(-1)
+      const l = f && luma()
+      if (l !== null && f) reads.push({ source: f.source, layers: f.layers, luma: l })
+    })
+    const still = new Map()
+    for (const r of reads) if (r.source === "still") still.set(r.layers[0].round, r.luma)
+    const off = []
+    for (const r of reads) {
+      if (r.source !== "blend") continue
+      const ends = r.layers.map((l) => still.get(l.round))
+      if (ends.some((e) => e === undefined)) continue
+      const low = Math.min(...ends) - FADE_LUMA
+      const high = Math.max(...ends) + FADE_LUMA
+      if (r.luma < low || r.luma > high) off.push({ layers: r.layers, luma: round1(r.luma * 1000) / 1000, low: round1(low * 1000) / 1000, high: round1(high * 1000) / 1000 })
+    }
+    const sorted = [...gaps].sort((a, b) => a - b)
+    const result = {
+      rounds,
+      fadeFrames: gaps.length,
+      maxGapMs: round1(sorted.at(-1) ?? 0),
+      p95GapMs: round1(quantile(gaps, 0.95)),
+      gapsOver25ms: gaps.filter((g) => g > FADE_GAP_MS).length,
+      blank,
+      lumaFrames: reads.filter((r) => r.source === "blend").length,
+      lumaOff: off.length,
+      off: off.slice(0, 10),
+    }
+    result.pass = result.gapsOver25ms === 0 && blank === 0 && off.length === 0
+    return result
+  })
+}
+
+// tap-scrub, drag-scrub and settle, on the demo timelines (TL7): the strip on desktops and the reel on touch. Taps and
+// drags go to the engine as the strip sends them; the wheel and the reel's scroll go through the page's own DOM, so the
+// idle timer and the reel's ownership are in the measurement.
 async function scrub(view, name) {
   if (!view) return { skipped: "view not in this build" }
-  const starts = startsOf(view.manifest)
-  const frames = starts.length
-  const fps = view.manifest.transitions.find((t) => t.T_Clip)?.T_Clip.C_Fps ?? 24
-  const atAxis = (axis) => {
-    const a = Math.min(frames - 1, Math.max(0, axis))
-    const r = Math.min(frames - 2, Math.floor(a))
-    return starts[r] + (a - r) * (starts[r + 1] - starts[r])
-  }
-  const limit = touch ? SCRUB_LIMIT.touch : SCRUB_LIMIT.desktop
+  const page = touch ? "/demo/reel/" : "/demo/"
   return inEditor(view, async (engine, win) => {
+    if (!win.document.querySelector("[data-demo]")) return { skipped: "the demo pages are not in this build" }
+    const starts = startsOf(engine)
+    const frames = starts.length
+    // A frame drawn within 1/24 s of the input's playhead counts as answering it.
+    const toleranceMs = 1000 / 24
+    const atAxis = (axis) => {
+      const a = Math.min(frames - 1, Math.max(0, axis))
+      const r = Math.min(frames - 2, Math.floor(a))
+      return starts[r] + (a - r) * (starts[r + 1] - starts[r])
+    }
+    const limit = touch ? SCRUB_LIMIT.touch : SCRUB_LIMIT.desktop
     const now = () => win.performance.now()
     const frame = () => new Promise((r) => win.requestAnimationFrame(r))
     const landed = () => {
@@ -481,10 +396,9 @@ async function scrub(view, name) {
       await sleep(200)
       const t1 = now()
       const presented = engine.presented()
-      const tolerance = 1000 / fps
       const delays = inputs.map((input, i) => {
         const later = new Set(inputs.slice(i).map((x) => x.at))
-        const f = presented.find((f) => f.ts >= input.ts && later.has(f.requested) && Math.abs(f.shown - f.requested) <= tolerance)
+        const f = presented.find((f) => f.ts >= input.ts && later.has(f.requested) && Math.abs(f.shown - f.requested) <= toleranceMs)
         return f ? f.ts - input.ts : Infinity
       })
       const m = motion(t0, inputs.at(-1).ts)
@@ -514,12 +428,11 @@ async function scrub(view, name) {
       [slow.run, fast.run, skim.run].every((r) => r.p95DelayMs <= limit.delayMs && r.blank === 0) && slow.run.fps >= limit.fps && slow.run.thumbShare <= 0.1
 
     // The wheel over the strip, or the reel's own scroll on touch, then the idle timer and the settle. It starts at
-    // frame 20, so it has room to move forward. In reel mode the Slider stays in the page, hidden, for keys.
+    // frame 20, so it has room to move forward. Beside the reel the Slider stays in the page, hidden, for keys.
     engine.send({ type: "TAP", to: 20 })
     await settle()
     const doc = win.document
-    const reelMode = doc.querySelector('[data-part="timeline"]')?.getAttribute("data-mode") === "reel"
-    const strip = reelMode ? null : doc.querySelector('[data-part="strip"]')
+    const strip = doc.querySelector('[data-part="strip"]')
     const reel = doc.querySelector('[data-part="reel-scroller"]')
     const target = strip ?? reel
     const box = target.getBoundingClientRect()
@@ -538,15 +451,15 @@ async function scrub(view, name) {
     const settleResult = { idleMs: idleMs(), dragMs: round1(dragSettle), wheelMs: round1(wheelEnd.ts - last) }
     settleResult.pass = Math.max(settleResult.dragMs, settleResult.wheelMs) - settleResult.idleMs <= limit.settleMs
     return { tap, drag, settle: settleResult }
-  })
+  }, page)
 }
 
 // step and shuttle. Fifty steps, 25 forward and 25 back, each timed from the input to the first frame presented at its
 // target. Then a 2 s shuttle each way from the middle, which ramps through 4× on its way to shuttle.maxRate.
 async function transport(view, name) {
   if (!view) return { skipped: "view not in this build" }
-  const starts = startsOf(view.manifest)
   return inEditor(view, async (engine, win) => {
+    const starts = startsOf(engine)
     const now = () => win.performance.now()
     const settle = (at) =>
       waitFor(
@@ -571,11 +484,11 @@ async function transport(view, name) {
       engine.reset()
       const t0 = now()
       engine.send({ type: "STEP", dir })
-      await settle(target)
+      const end = await settle(target)
       const first = engine.presented().find((f) => f.shown === target)
       // A frame carries its clock tick's time, which can fall a little before the send that drew it.
       // A blank draw means neither the frame's still nor its thumb was in memory, so the last picture stayed up.
-      steps.push({ ms: Math.max(0, first.ts - t0), source: first.source, waited: engine.metrics().blank > 0 })
+      steps.push({ ms: Math.max(0, first.ts - t0), stillMs: Math.max(0, end.ts - t0), source: first.source, waited: engine.metrics().blank > 0 })
     }
     const stepLimit = touch ? STEP_MS.touch : STEP_MS.desktop
     const step = {
@@ -584,13 +497,17 @@ async function transport(view, name) {
       maxMs: round1(Math.max(...steps.map((s) => s.ms))),
       thumbs: steps.filter((s) => s.source === "thumb").length,
       unloaded: steps.filter((s) => s.waited).length,
+      maxStillMs: round1(Math.max(...steps.map((s) => s.stillMs))),
+      lateStill: steps.filter((s) => s.stillMs > fadeMs() + 50).length,
     }
-    step.pass = step.p95Ms <= stepLimit
+    step.pass = step.p95Ms <= stepLimit && step.lateStill === 0
 
-    // How long ago, in wall time, the playhead was where a presented frame shows.
+    // How long ago, in wall time, the playhead left the frame a presented frame shows; 0 while it is still on it.
     const ageOf = (frames, f, dir) => {
-      const reached = frames.find((p) => (dir > 0 ? p.requested >= f.shown : p.requested <= f.shown))
-      return reached ? Math.max(0, f.ts - reached.ts) : f.ts - frames[0].ts
+      const i = starts.indexOf(f.shown)
+      const end = starts[i + 1] ?? Infinity
+      const left = frames.find((p) => (dir > 0 ? p.requested >= end : p.requested < f.shown))
+      return left && left.ts <= f.ts ? f.ts - left.ts : 0
     }
     const hold = async (dir) => {
       progress(`${name}: shuttle ${dir > 0 ? "forward" : "back"}`)
@@ -607,18 +524,12 @@ async function transport(view, name) {
       const ran = engine.transport()
       const from = ran.find((t) => t.type === "scrub-start").ts
       const frames = engine.presented().filter((f) => f.ts >= from && f.ts <= to)
-      let distinct = 0
-      let prev = null
-      for (const f of frames) {
-        if (prev && f.shown === prev.shown) continue
-        distinct++
-        prev = f
-      }
       const run = {
         ms: Math.round(to - from),
         travelledMs: Math.round(Math.abs(frames.at(-1).requested - frames[0].requested)),
         maxRate: Math.max(...ran.filter((t) => t.type === "scrub-start" || t.type === "rate").map((t) => Math.abs(t.rate))),
-        fps: round1((distinct / (to - from)) * 1000),
+        // Presented frames a second: stills hold, so the stage draws every display frame it is moving.
+        fps: round1((frames.length / (to - from)) * 1000),
         maxAgeMs: round1(Math.max(...frames.map((f) => ageOf(frames, f, dir)))),
         maxStaleMs: Math.round(Math.max(...frames.map((f) => Math.abs(f.requested - f.shown)))),
         thumbShare: Math.round((frames.filter((f) => f.source === "thumb").length / Math.max(1, frames.length)) * 100) / 100,
@@ -636,15 +547,10 @@ async function transport(view, name) {
 
 const SCENARIOS = {
   webgl: async () => webgl(),
-  decoders: async (v) => decoders(v.video),
-  range: async (v) => range(v.video),
-  frames: async (v) => frames(v.video),
-  "play-image": async (v) => play(v.image, "image"),
-  "play-video": async (v) => play(v.video, "video"),
-  "scrub-image": async (v) => scrub(v.image, "scrub image"),
-  "scrub-video": async (v) => scrub(v.video, "scrub video"),
-  "transport-image": async (v) => transport(v.image, "transport image"),
-  "transport-video": async (v) => transport(v.video, "transport video"),
+  play: async (v) => play(v, "play"),
+  fade: async (v) => fade(v, "fade"),
+  scrub: async (v) => scrub(v, "scrub"),
+  transport: async (v) => transport(v, "transport"),
 }
 
 async function run() {
@@ -655,9 +561,9 @@ async function run() {
   result.scenarios = {}
   const lock = await navigator.wakeLock?.request("screen").catch(() => null)
   try {
-    const v = await views()
+    const v = await firstView()
     for (const [name, scenario] of Object.entries(SCENARIOS)) {
-      if (ONLY && !ONLY.includes(name)) continue
+      if (ONLY ? !ONLY.includes(name) : name === "scrub") continue
       status(`Running ${name}…`)
       sessionStorage.setItem(RUNNING, name)
       try {

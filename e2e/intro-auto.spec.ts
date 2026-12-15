@@ -4,7 +4,7 @@ import { round } from "../src/model/types"
 import { staticRamp } from "../src/motion/theatre"
 import { typingSchedule } from "../src/motion/typing"
 import { DEFAULTS } from "../src/settings/file"
-import { expect, test, VIEWS } from "./fixtures"
+import { expect, test, VIEW } from "./fixtures"
 import { engine, manifestOf } from "./probes/engine"
 import { advance, expectEditorOnFrame01, imageName, intro, introProjects, press, recordIntro } from "./probes/intro"
 import { crop, grayOf, outro, spread } from "./probes/outro"
@@ -71,9 +71,9 @@ function typedMs(prompt: string) {
 test.describe("@intro auto", () => {
   test.beforeEach(introProjects)
 
-  test("rounds 3 to 50 send on their own, in order, on Theatre's ramp, each bubble filled, and the live region speaks twice", async ({ page, openIntro, media }, info) => {
+  test("rounds 3 to 50 send on their own, in order, on Theatre's ramp, each bubble filled, and the live region speaks twice", async ({ page, openIntro }, info) => {
     test.setTimeout(info.project.use.browserName === "webkit" ? 600_000 : 300_000)
-    const m = await manifestOf(page, VIEWS[media])
+    const m = await manifestOf(page, VIEW)
     const last = m.view.V_Rounds
     const rec = await recordIntro(page)
     const said = await recordLive(page)
@@ -190,13 +190,13 @@ test.describe("@intro auto", () => {
 
 test.describe("@perf", () => {
   test.beforeEach(({ browserName }, info) => {
-    const device = info.project.name.split(":")[0]!
+    const device = info.project.name
     info.skip(!PERF_PROJECTS.includes(device) || browserName !== "chromium", "throttles come from Chromium's CDP")
   })
 
-  test("drops at most 2% of frames over rounds 7 to 47, and the editor is ready after the landing", async ({ page, openIntro, media }, info) => {
+  test("drops at most 2% of frames over rounds 7 to 47, and the editor is ready after the landing", async ({ page, openIntro }, info) => {
     test.setTimeout(240_000)
-    if (info.project.name.startsWith("touch-throttled")) await throttle(await page.context().newCDPSession(page))
+    if (info.project.name === "touch-throttled") await throttle(await page.context().newCDPSession(page))
     await page.addInitScript(() => {
       const w = window as unknown as { __frames: number[]; __rounds: { round: number; t: number }[] }
       w.__frames = []
@@ -218,7 +218,7 @@ test.describe("@perf", () => {
       await expect(ui.root).toHaveAttribute("data-step", "ready", { timeout: 30_000 })
       await press(ui.send, info)
     }
-    await expect(ui.root).toHaveAttribute("data-step", "awaiting-tap", { timeout: 120_000 })
+    await expect(ui.root).toHaveAttribute("data-step", "resting", { timeout: 120_000 })
     const { frames, rounds } = await page.evaluate(() => {
       const w = window as unknown as { __frames: number[]; __rounds: { round: number; t: number }[] }
       return { frames: [...w.__frames], rounds: [...w.__rounds] }
@@ -236,6 +236,6 @@ test.describe("@perf", () => {
     await press(outro(page).tap, info)
     await expect(ui.root).toHaveCount(0, { timeout: 30_000 })
     await engine(page).ready()
-    await expectEditorOnFrame01(page, media)
+    await expectEditorOnFrame01(page)
   })
 })

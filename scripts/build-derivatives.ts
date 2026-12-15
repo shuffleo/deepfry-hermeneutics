@@ -17,4 +17,4 @@ if (production) {
 }
 const frames = await deriveViews(views)
 const listed = await writeManifests(views, frames, production)
-console.log(`media:stills ${production ? "(production) " : ""}${listed.map((v) => `${v.V_Key} ${v.V_Mode}`).join(", ")} in ${seconds(started)}`)
+console.log(`media:stills ${production ? "(production) " : ""}${listed.map((v) => v.V_Key).join(", ")} in ${seconds(started)}`)

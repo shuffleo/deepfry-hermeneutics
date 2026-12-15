@@ -3,8 +3,7 @@ import type { IncomingMessage, ServerResponse } from "node:http"
 import path from "node:path"
 import type { Plugin } from "vite"
 import { DEV_ROUTES } from "../src/dev/routes.ts"
-import { applySettingsFile, formatChange, parseSettingsFile } from "../src/settings/file.ts"
-import type { Settings } from "../src/settings/registry.ts"
+import { applySettingsFile, formatChange, overRowDefaults, parseSettingsFile } from "../src/settings/file.ts"
 
 const DEFAULTS_FILE = "src/settings/defaults.json"
 const MAX_BODY = 1 << 20
@@ -36,7 +35,7 @@ export async function saveDefaults(body: string, file: string): Promise<Reply> {
   }
   const current = parseSettingsFile(JSON.parse(await readFile(file, "utf8")))
   if (!current.ok) return { status: 500, body: { ok: false, errors: current.errors.map((e) => `${DEFAULTS_FILE}: ${e}`) } }
-  const applied = applySettingsFile(current.values as Settings, json)
+  const applied = applySettingsFile(overRowDefaults(current.values), json)
   if (!applied.ok) return { status: 400, body: applied }
   if (applied.changes.length) await writeFile(file, applied.text)
   return { status: 200, body: { ok: true, changes: applied.changes.map(formatChange) } }

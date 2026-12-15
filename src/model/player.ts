@@ -33,6 +33,9 @@ export type PlayerEvent =
   | { type: "SHUTTLE_END"; now: number }
 
 export type PlayerConfig = {
+  // seek: a tap lands on its frame at once and the stage crossfades to it, as the analyzer's page wheel and findings
+  // ask. race: the demo timelines' fast scrub through the frames between, timed by tapBaseMs to tapMaxMs.
+  tap: "seek" | "race"
   tapBaseMs: number
   tapPerFrameMs: number
   tapMaxMs: number
@@ -44,7 +47,7 @@ export type PlayerConfig = {
   maxRate: number
   rampMs: number
   release: "next" | "nearest"
-  // prefers-reduced-motion: a tap cuts to its frame instead of fast-scrubbing.
+  // prefers-reduced-motion: a racing tap cuts to its frame instead.
   reducedMotion: boolean
 }
 
@@ -131,7 +134,7 @@ export function player(s: PlayerState, e: PlayerEvent, ctx: PlayerContext): Play
     case "TAP": {
       const to = { round: e.to, pos: e.pos ?? 0 }
       const at = msOf(tl, to)
-      if (cfg.reducedMotion) return land(at, resumes(s, cfg) && at < tl.total, e.now)
+      if (cfg.tap === "seek" || cfg.reducedMotion) return land(at, resumes(s, cfg) && at < tl.total, e.now)
       return settle(s, e.now, at, scrubDuration(cfg, axisAt(tl, positionOf(s, e.now, ctx)), axisOf(to)), ctx)
     }
     case "SEEK": {
@@ -160,14 +163,37 @@ export function player(s: PlayerState, e: PlayerEvent, ctx: PlayerContext): Play
         since: e.now,
         last: e.now,
       }
+    // TR4: a shuttle lands on a frame at once, and the stage crossfades to it.
     case "SHUTTLE_END": {
       if (s.tag !== "shuttling") return s
       const at = positionOf(s, e.now, ctx)
-      const to = cfg.release === "nearest" ? nearestFrame(tl, at) : s.dir > 0 ? nextFrame(tl, at) : prevFrame(tl, at)
-      return settle(s, e.now, startOf(tl, to), scrubDuration(cfg, axisAt(tl, at), to - 1), ctx)
+      const to = startOf(tl, cfg.release === "nearest" ? nearestFrame(tl, at) : s.dir > 0 ? nextFrame(tl, at) : prevFrame(tl, at))
+      return land(to, s.resume && to < tl.total, e.now)
     }
     default:
       return unreachable(e)
+  }
+}
+
+// play.frameMs changed under the player: every position moves to the same anchor on the new timeline, so the picture
+// on screen stays put, and playback carries on from there at the new pace.
+export function retime(s: PlayerState, now: number, from: PlayerContext, tl: Timeline): PlayerState {
+  const map = (t: Ms) => msOf(tl, anchorAt(from.tl, t))
+  switch (s.tag) {
+    case "loading":
+    case "ended":
+      return s
+    case "paused":
+    case "scrubbing":
+      return { ...s, at: map(s.at) }
+    case "playing":
+      return { tag: "playing", from: map(positionOf(s, now, from)), startedAt: now }
+    case "settling":
+      return { ...s, from: map(s.from), to: map(s.to) }
+    case "shuttling":
+      return { ...s, at: map(positionOf(s, now, from)), last: now }
+    default:
+      return unreachable(s)
   }
 }
 

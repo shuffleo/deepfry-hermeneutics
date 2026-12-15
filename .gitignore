@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-production/
 coverage/
 test-results/
 playwright-report/
@@ -10,11 +11,9 @@ blob-report/
 *.local
 *.tsbuildinfo
 
-# Media build output (pnpm media:*, run by prebuild). Committed Kling clips arrive in pr-19.
+# Media build output (pnpm media:*, run by prebuild).
 public/media/registry.json
 public/media/*/frames/
 public/media/*/manifest.*.json
-public/media/test.*/
 public/dev-media/
-content/test.*/clips.json
 out/

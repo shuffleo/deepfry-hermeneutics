@@ -13,16 +13,21 @@ export type ChunkReport = {
   modules: string[]
 }
 
-// Kept out of dist so the deploy never publishes module paths.
-export const CHUNK_REPORT = "node_modules/.tmp/chunks.json"
+// Kept out of dist so the deploy never publishes module paths. One report per output directory, so the production
+// build beside dist (vite-plugins/launch.ts) leaves dist's report alone.
+export function chunkReportPath(outDir = "dist"): string {
+  return outDir === "dist" ? "node_modules/.tmp/chunks.json" : `node_modules/.tmp/chunks.${path.basename(outDir)}.json`
+}
 
 export function chunkReport(): Plugin {
   let root = process.cwd()
+  let report = chunkReportPath()
   return {
     name: "hk:chunk-report",
     apply: "build",
     configResolved(config) {
       root = config.root
+      report = chunkReportPath(config.build.outDir)
     },
     generateBundle(_options, bundle) {
       const chunks: ChunkReport[] = []
@@ -41,20 +46,21 @@ export function chunkReport(): Plugin {
         })
       }
       chunks.sort((a, b) => a.file.localeCompare(b.file))
-      const out = path.join(root, CHUNK_REPORT)
+      const out = path.join(root, report)
       mkdirSync(path.dirname(out), { recursive: true })
       writeFileSync(out, JSON.stringify(chunks, null, 2))
     },
   }
 }
 
-export function readChunkReport(root: string): ChunkReport[] {
-  return JSON.parse(readFileSync(path.join(root, CHUNK_REPORT), "utf8")) as ChunkReport[]
+export function readChunkReport(root: string, outDir = "dist"): ChunkReport[] {
+  return JSON.parse(readFileSync(path.join(root, chunkReportPath(outDir)), "utf8")) as ChunkReport[]
 }
 
-// The entry chunk and every chunk it imports statically: what the first paint downloads.
+// The site's entry chunk and every chunk it imports statically: what the first paint downloads. The demo pages are
+// entries of their own.
 export function initialChunks(chunks: ChunkReport[]): ChunkReport[] {
-  return staticClosure(chunks, chunks.filter((c) => c.isEntry))
+  return staticClosure(chunks, chunks.filter((c) => c.isEntry && c.name === "index"))
 }
 
 // The given chunks and every chunk they import statically.

@@ -4,6 +4,8 @@ import { defineConfig } from "vitest/config"
 
 export default defineConfig({
   plugins: [react()],
+  // Units run as `pnpm dev` does, with developer mode compiled in; vite.config.ts sets it false for production.
+  define: { __HK_DEVMODE__: "true" },
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
   },

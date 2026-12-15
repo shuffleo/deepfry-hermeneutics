@@ -34,10 +34,9 @@ export const waitShown = (page: Page, at?: Point, eps = 1e-6) =>
     .toBe(true)
 export const waitHidden = (page: Page) => expect.poll(() => lens(page), ENDS).toBeNull()
 
-// For each loupe spec, as a beforeEach. The loupe is the desktop's, and only the zoom tier depends on the media, so
-// the rest runs on the image projects. WebKit gets triple the time for the motions it draws in software.
+// For each loupe spec, as a beforeEach. The loupe is the desktop's. WebKit gets triple the time for the motions it
+// draws in software.
 export function loupeProjects({ browserName }: { browserName: string }, info: TestInfo) {
-  info.skip(info.project.name.endsWith(":video"), "the loupe does not depend on the media tier")
   info.skip(!!info.project.use.hasTouch, "the loupe is for fine pointers (LP1)")
   info.slow(browserName === "webkit", "WebKit draws the stage in software here, a few frames a second")
 }

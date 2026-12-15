@@ -9,7 +9,7 @@ import { useSettings } from "@/settings/store"
 import "@/styles/about.css"
 import { canMorph, morphIn } from "./delight/AboutMorph"
 import { type Scramble, scrambleIn, ScrambleText } from "./delight/ScrambleIn"
-import { about, useAboutPhase, useOpenAbout } from "./transport/AboutKey"
+import { about, useAboutPhase, useOpenAbout } from "./aboutStore"
 
 const TITLE = "About HK-Maxxing"
 const LEAD = "Rome erased its enemies by chiselling their names off monuments. HK-Maxxing erases a city by adding to it."

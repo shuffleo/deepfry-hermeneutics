@@ -5,8 +5,9 @@ The plan is `planning/hk-maxxing-plan-2026-12.md`. Each PR builds one box of its
 ## Commands
 
 - `pnpm check` runs everything CI runs: `tsc -b`, Vitest, the build, `pnpm size` and Playwright. It must be green before a push.
-- `pnpm dev` serves the editor with "Save as defaults" in the pane. `pnpm build && pnpm preview` serves what Pages serves, on port 4173.
-- `pnpm e2e --project "desktop-chromium:image"` runs one Playwright project. `PW_TAGS=@perf` opts into `@perf` (and `@flash`) specs; `PW_SHARD=1/3` shards.
+- `pnpm dev` serves the editor with "Save as defaults" in the pane. `pnpm build && pnpm preview` serves what a Workers preview serves, on port 4173. `pnpm preview:production` builds and serves what `main` deploys, with developer mode compiled out, on port 4174; `@launch` runs against it.
+- `pnpm e2e --project desktop-chromium` runs one Playwright project. `PW_TAGS=@perf` opts into `@perf` (and `@flash`) specs; `PW_SHARD=1/3` shards.
+- `pnpm analysis:setup` builds the two Python environments in `analysis/`; `pnpm analysis` reruns the metrics, RAM++ and Grounding DINO on the stills and rebuilds the manifests. The build fails when a still changed after the analysis ran.
 - `pnpm vendor`, `pnpm icons` and `pnpm fonts` regenerate vendored files from their pinned sources. `pnpm settings:import <file>` lands a settings file exported from the pane.
 
 ## Libraries
@@ -20,17 +21,20 @@ The plan is `planning/hk-maxxing-plan-2026-12.md`. Each PR builds one box of its
 
 Parallel PRs add files instead of editing shared lists. Each collector validates its files at startup and in `src/app/parts.test.ts`.
 
-- `src/app/transport/*.tsx` export `part: { slot: "start" | "center" | "end", order, Component }`, or `parts: [...]` for a file that holds several. Center parts render a `data-kit="rocker-part"` button inside the key group's cap.
+- `src/app/toolbar/*.tsx` export `part: { slot: "start" | "end", order, Component, bar? }`, or `parts: [...]` for a file that holds several. `start` is the panel card's toolbar row before the toggle group (Record), `end` the group itself, one ui-sdk `Toolbar`. `bar: { side, order }` also puts the part in the sheet arrangement's top bar. Keys render `data-part="key"` on a kit toggle or button.
 - `src/app/stage/*.tsx` export `part: { slot: "image" | "stage", order, Component }`.
 - `src/app/keys/*.{ts,tsx}` export `part: { order, Component }`, where the component registers shortcuts and renders nothing.
-- Parts read the view, the timeline, the player and the arrangement (layout class, pointer, timeline mode) through `useEditor()` in `src/app/context.ts`, and the playhead through `usePlayhead()`.
+- Parts read the view, the timeline, the player and the arrangement (layout class, pointer) through `useEditor()` in `src/app/context.ts`, and the playhead through `usePlayhead()`.
 - `src/dev/actions/*.ts` export `action: { group, title, run }`, a button at the top of that group's folder in the pane.
-- `src/settings/wired/*.ts` export `wired: SettingKey[]`. Every decision row is registered in `src/settings/registry.ts` with its default in `defaults.json`; a PR makes a row live in the pane by listing it here, never by editing the registry side by side.
+- `src/settings/rows/<area>.ts` hold each area's decision rows with their defaults; `src/settings/registry.ts` lists the area files and fails at startup if a key is in two. `defaults.json` holds only Leo's saved values, which override the row defaults; "Save as defaults" and `pnpm settings:import` write it.
+- `src/settings/wired/*.ts` export `wired: SettingKey[]`. A PR makes a row live in the pane by listing it here, never by editing another PR's rows side by side.
 
 ## Rules
 
 - `src/model` and `src/settings` run in Node too (the dev server, scripts, Playwright), so they import each other by relative path with the `.ts` extension, never through `@/`.
+- The film strip, the reel, their motion and the stack-grid outro live in `src/demo/`, served at `/demo/`, `/demo/reel/` and `/demo/outro/` on dev and preview builds with their own rows in `src/demo/settings.ts`. Nothing outside `src/demo/` imports it; `src/demo/boundary.test.ts` fails otherwise.
 - `src/dev/flag.ts` is the only developer mode file in the first chunk. Everything else in `src/dev` loads lazily behind `?devmode=true`; `pnpm size` and `@devmode` fail otherwise.
+- The production build (Workers Builds of `main`, or `HKM_PRODUCTION=1`) compiles developer mode out: `__HK_DEVMODE__` is false there. Every `import()` into `src/dev` sits behind that constant so its chunk is never emitted; `pnpm size` and `@launch` fail otherwise.
 - Data fields use short entity prefixes, as in `V_Rounds`, `F_Prompt`, `N_At` and `S_Conf`.
 - Switches over unions end in `unreachable(x)` from `src/model/unreachable.ts`.
 - Specs come first. Expected values come from the requirements, the registry or the manifest, not from the code under test.

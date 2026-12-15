@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import type { Dir } from "@/model/hold"
 import { createSettingsStore } from "@/settings/store"
 import type { Player, PlayerInput } from "./player"
-import { pagerHold, transportHold } from "./shuttle"
+import { holdPointer, transportHold } from "./shuttle"
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -72,47 +71,36 @@ describe("the transport hold", () => {
   })
 })
 
-describe("the page wheel hold", () => {
-  function pager() {
-    const steps: Dir[] = []
-    const settings = createSettingsStore({ devmode: false })
-    return { steps, settings, hold: pagerHold((dir) => steps.push(dir), settings, now) }
-  }
+// TL4: a press on a page wheel key, held until that pointer lifts.
+describe("a wheel key press", () => {
+  const pointer = (type: string, pointerId = 1) => new PointerEvent(type, { pointerId, bubbles: true })
 
-  it("pages once for a short press", () => {
-    const { steps, hold } = pager()
-    hold.press(-1, "pointer")
-    vi.advanceTimersByTime(100)
-    hold.release()
-    expect(steps).toEqual([-1])
-  })
-
-  it("starts paging after hold.ms, then repeats every pagewheel.repeatMs until release", () => {
-    const { steps, settings, hold } = pager()
-    const { "hold.ms": holdMs, "pagewheel.repeatMs": repeatMs } = settings.get()
-    expect(repeatMs).toBe(80)
-    hold.press(1, "pointer")
+  it("steps for a press 1 ms shorter than hold.ms and shuttles for one 1 ms longer, landing on release", () => {
+    const { sent, settings, hold } = recording()
+    const holdMs = settings.get()["hold.ms"]
+    holdPointer(hold, 1, pointer("pointerdown"))
     vi.advanceTimersByTime(holdMs - 1)
-    expect(steps).toEqual([])
-    vi.advanceTimersByTime(1)
-    expect(steps).toEqual([1])
-    vi.advanceTimersByTime(repeatMs - 1)
-    expect(steps).toEqual([1])
-    vi.advanceTimersByTime(1)
-    expect(steps).toEqual([1, 1])
-    vi.advanceTimersByTime(repeatMs * 3)
-    expect(steps).toEqual([1, 1, 1, 1, 1])
-    hold.release()
-    vi.advanceTimersByTime(repeatMs * 3)
-    expect(steps).toEqual([1, 1, 1, 1, 1])
+    dispatchEvent(pointer("pointerup"))
+    expect(sent).toEqual([{ type: "STEP", dir: 1 }])
+
+    sent.length = 0
+    holdPointer(hold, -1, pointer("pointerdown"))
+    vi.advanceTimersByTime(holdMs + 1)
+    expect(sent).toEqual([{ type: "SHUTTLE_START", dir: -1 }])
+    vi.advanceTimersByTime(2000)
+    dispatchEvent(pointer("pointerup"))
+    expect(sent).toEqual([{ type: "SHUTTLE_START", dir: -1 }, { type: "SHUTTLE_END" }])
   })
 
-  it("stops repeating when disposed mid-hold", () => {
-    const { steps, settings, hold } = pager()
-    hold.press(-1, "pointer")
+  it("follows only its own pointer, and lands when the browser takes the pointer back", () => {
+    const { sent, settings, hold } = recording()
+    holdPointer(hold, 1, pointer("pointerdown", 7))
     vi.advanceTimersByTime(settings.get()["hold.ms"])
-    hold.dispose()
-    vi.advanceTimersByTime(1000)
-    expect(steps).toEqual([-1])
+    dispatchEvent(pointer("pointerup", 8))
+    expect(sent).toEqual([{ type: "SHUTTLE_START", dir: 1 }])
+    dispatchEvent(pointer("pointercancel", 7))
+    expect(sent).toEqual([{ type: "SHUTTLE_START", dir: 1 }, { type: "SHUTTLE_END" }])
+    dispatchEvent(pointer("pointerup", 7))
+    expect(sent).toHaveLength(2)
   })
 })

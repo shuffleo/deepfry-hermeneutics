@@ -1,22 +1,25 @@
 import { formatAnchor } from "./anchor.ts"
-import { ms, round, type Anchor, type Ms, type Round, type Transition } from "./types.ts"
+import { ms, round, type Anchor, type Ms, type Round } from "./types.ts"
 
 export type Timeline = {
-  // starts[i] is when frame i + 1 is fully on screen; the last entry is the end.
+  // starts[i] is when the playhead reaches frame i + 1; the last entry is the end.
   starts: readonly Ms[]
   total: Ms
 }
 
-export const VIDEO_FRAME_MS = 1000 / 24
+// A playhead this close to a frame counts as on it when stepping; the specs time the playhead to it as well.
+export const FRAME_TOLERANCE_MS = 1000 / 24
 
-export function buildTimeline(transitions: readonly Transition[]): Timeline {
-  const starts: Ms[] = [ms(0)]
-  transitions.forEach((t, i) => {
-    if (t.T_From !== i + 1) throw new Error(`transition ${i + 1} starts from R${t.T_From}`)
-    if (!(t.T_Ms > 0)) throw new Error(`transition from R${t.T_From} has length ${t.T_Ms}`)
-    starts.push(ms(starts[i]! + t.T_Ms))
-  })
-  return { starts, total: starts[starts.length - 1]! }
+// TR7: Leo's floor for how long a frame holds during playback.
+export const MIN_FRAME_MS = 500
+
+// The view's frames, each holding for frameMs, never below MIN_FRAME_MS. Frame r sits at (r - 1) × frameMs, so
+// anchors, which count frames, land on the same picture whatever the timing.
+export function buildTimeline(rounds: number, frameMs: number): Timeline {
+  if (!Number.isInteger(rounds) || rounds < 1) throw new Error(`a timeline needs a whole number of frames, got ${rounds}`)
+  const each = Math.max(MIN_FRAME_MS, frameMs)
+  const starts = Array.from({ length: rounds }, (_, i) => ms(i * each))
+  return { starts, total: starts[rounds - 1]! }
 }
 
 export function rounds(tl: Timeline): number {
@@ -41,12 +44,12 @@ export function anchorAt(tl: Timeline, t: Ms): Anchor {
   return { round: round(i + 1), pos: pos <= 0 ? 0 : pos }
 }
 
-export function nextFrame(tl: Timeline, t: Ms, tolMs = VIDEO_FRAME_MS): Round {
+export function nextFrame(tl: Timeline, t: Ms, tolMs = FRAME_TOLERANCE_MS): Round {
   const i = tl.starts.findIndex((s) => s > t + tolMs)
   return round(i === -1 ? rounds(tl) : i + 1)
 }
 
-export function prevFrame(tl: Timeline, t: Ms, tolMs = VIDEO_FRAME_MS): Round {
+export function prevFrame(tl: Timeline, t: Ms, tolMs = FRAME_TOLERANCE_MS): Round {
   for (let i = rounds(tl) - 1; i >= 0; i--) if (tl.starts[i]! < t - tolMs) return round(i + 1)
   return round(1)
 }
@@ -79,6 +82,7 @@ export function frameNumber(tl: Timeline, t: Ms): string {
   return String(anchorAt(tl, t).round).padStart(rounds(tl) > 99 ? 3 : 2, "0")
 }
 
+// The demo timelines' fast scrub to a tapped frame. The analyzer's taps are seeks.
 export type ScrubTiming = { tapBaseMs: number; tapPerFrameMs: number; tapMaxMs: number }
 
 export function scrubDuration(cfg: ScrubTiming, from: number, to: number): Ms {
