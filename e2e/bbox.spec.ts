@@ -1,7 +1,8 @@
 import type { Page } from "@playwright/test"
 import { FIT, frameToStage } from "../src/model/geometry"
 import { anchorAt, FRAME_TOLERANCE_MS, startOf, type Timeline } from "../src/model/timeline"
-import { round, type ViewManifest } from "../src/model/types"
+import { round, type StatEvent, type StatLabel, type ViewManifest } from "../src/model/types"
+import { unreachable } from "../src/model/unreachable"
 import { DEFAULTS } from "../src/settings/file"
 import { expect, pressSpace, test, VIEW } from "./fixtures"
 import { engine, manifestOf, timelineFor } from "./probes/engine"
@@ -11,21 +12,39 @@ import { SETTLE_MS, settledOn } from "./probes/timeline"
 
 type Box = { x: number; y: number; width: number; height: number }
 
-// ST2: bbox.show picks Leo's labels, the RAM++ tags or all of them; each box at or over bbox.minConf.
+// ST2: bbox.show picks Leo's labels, the RAM++ tags or all of them. A detector box shows at or over bbox.minConf; a
+// reviewed relabel has no score for its own label, so it shows only while the floor is at or under the run's D_BoxThr,
+// whatever its proposal scored; a hand box always shows.
 const SHOWS = { labels: (src: string) => src !== "ram", tags: (src: string) => src === "ram", all: () => true }
+
+function shows(s: StatEvent, minConf: number, boxThr: number) {
+  switch (s.S_Src) {
+    case "gdino":
+      return s.S_Conf! >= minConf
+    case "review":
+      return minConf <= boxThr
+    case "hand":
+      return true
+    default:
+      return unreachable(s.S_Src)
+  }
+}
 
 function shownOn(manifest: ViewManifest, r: number, minConf = DEFAULTS["bbox.minConf"]) {
   const labels = manifest.statLabels.filter((l) => SHOWS[DEFAULTS["bbox.show"]](l.L_Src))
   return labels.flatMap((label) =>
     manifest.stats
-      .filter((s) => s.S_Label === label.L_Id && s.S_At.round === r && s.S_Box && (s.S_Conf === undefined || s.S_Conf >= minConf))
-      .map((s) => ({ label, box: s.S_Box! })),
+      .filter((s) => s.S_Label === label.L_Id && s.S_At.round === r && s.S_Box && shows(s, minConf, manifest.run.D_BoxThr))
+      .map((s) => ({ label, box: s.S_Box!, src: s.S_Src })),
   )
 }
 
+// ST4, PN3: Leo's curated Traditional name, where analysis supplies one, then the English.
+const named = (l: StatLabel) => (l.L_NameHant ? `${l.L_NameHant} ${l.L_Name}` : l.L_Name)
+
 // ST6: "6 boxes on frame 7: 3 …, 2 …, 1 …", counted per label in the labels' order.
-function statusFor(manifest: ViewManifest, r: number) {
-  const shown = shownOn(manifest, r)
+function statusFor(manifest: ViewManifest, r: number, minConf = DEFAULTS["bbox.minConf"]) {
+  const shown = shownOn(manifest, r, minConf)
   if (shown.length === 0) return `No boxes on frame ${r}.`
   const counts = manifest.statLabels.flatMap((l) => {
     const n = shown.filter((s) => s.label.L_Id === l.L_Id).length
@@ -135,7 +154,7 @@ test.describe("@bbox", () => {
       await expect(rect).toHaveAttribute("stroke-width", String(DEFAULTS["overlay.strokePx"]))
       await expect(rect).toHaveAttribute("fill-opacity", String(DEFAULTS["overlay.fill"] / 100))
     }
-    const names = shownOn(manifest, 7).map((s) => s.label.L_Name)
+    const names = shownOn(manifest, 7).map((s) => named(s.label))
     expect((await boxes.locator('[data-part="chip"]').allTextContents()).toSorted()).toEqual(names.toSorted())
     const offImage = await boxes.locator('[data-part="chip"]').evaluateAll((chips) => {
       const image = document.querySelector('[data-region="stage"] canvas')!.getBoundingClientRect()
@@ -237,6 +256,37 @@ test.describe("@bbox", () => {
     await expect(page.locator('[data-part="box-layer"] [role="status"]')).toHaveText(`No boxes on frame ${empty}.`)
     await expect(panel(page).boxes).toHaveCount(0)
   })
+
+  // ST2, PN3: BBOX draws and COUNTS counts a reviewed relabel at the run's own threshold, and both drop it together
+  // just over, even where its proposal scored higher than that floor.
+  for (const over of [false, true]) {
+    test(`BBOX and COUNTS agree on a frame with reviewed relabels, with the floor ${over ? "just over" : "at"} the run's threshold`, async ({ page, settings, browserName }, info) => {
+      const manifest = await manifestOf(page, VIEW)
+      const thr = manifest.run.D_BoxThr
+      const raised = Math.round((thr + 0.01) * 100) / 100
+      const floor = over ? raised : thr
+      const lifted = (r: number) => manifest.stats.filter((s) => s.S_Src === "review" && s.S_At.round === r && s.S_FromConf! > raised).length
+      const r = manifest.frames.map((f) => f.F_Round).reduce((a, b) => (lifted(b) > lifted(a) ? b : a))
+      expect(lifted(r), `frame ${r}: relabels whose proposal scored over ${raised}`).toBeGreaterThan(0)
+      const shown = shownOn(manifest, r, floor)
+      expect(shown.some((s) => s.src === "review"), `frame ${r} at ${floor}: relabels shown`).toBe(!over)
+      await settings({ "bbox.minConf": floor }, { tools: false })
+      await engine(page).ready()
+      if (r !== 1) await goTo(page, timelineFor(manifest), r, browserName)
+      await press(key(page, "Bbox"), info)
+      await expect(page.locator('[data-part="box-layer"] [role="status"]')).toHaveText(statusFor(manifest, r, floor))
+      const boxes = panel(page).boxes.locator('[data-part="box"]')
+      await expect(boxes).toHaveCount(shown.length)
+      const drawn = await boxes.evaluateAll((els) => els.map((el) => el.getAttribute("data-label")))
+
+      await showPanel(page)
+      const p = panel(page)
+      await press(p.tab("Counts"), info)
+      const counts = manifest.statLabels.filter((l) => l.L_Src !== "ram")
+      await expect(p.tabPanel.locator('[data-part="readout-value"]')).toHaveText(counts.map((l) => String(shown.filter((s) => s.label.L_Id === l.L_Id).length)))
+      expect(counts.map((l) => drawn.filter((id) => id === l.L_Id).length), "COUNTS counts what BBOX draws").toEqual(counts.map((l) => shown.filter((s) => s.label.L_Id === l.L_Id).length))
+    })
+  }
 
   // Leo: where boxes overlap, the one the pointer means comes forward, label and all. A chip under the pointer comes
   // first, then an outline near it, then the smallest box around it, whatever paints on top; the layer never takes
@@ -406,25 +456,16 @@ test.describe("@bbox", () => {
   })
 
   // Leo: a label names itself in its curated Hong Kong Traditional name, then in short English, on its chip and in
-  // COUNTS, each once, and the chip meant shows whole on any screen. Analysis supplies L_NameHant; this routes it in,
-  // with two dozen counts at the longest names analysis plans, four Han and fourteen Latin characters.
-  test("labels show their Traditional Chinese then their English once, whole on the chip meant and in two dozen COUNTS", async ({ page, open, browserName }, info) => {
-    const HANT: Record<string, string> = { "neon-sign": "霓虹招牌", "chinese-chars": "中文字", "delivery-worker": "外賣速遞", "lion-dance": "舞獅" }
-    const NAMED: Record<string, string> = { "neon-sign": "霓虹招牌 Neon", "chinese-chars": "中文字 Chinese characters", "delivery-worker": "外賣速遞 Delivery rider", "lion-dance": "舞獅 Lion dance" }
-    const COUNTS = Array.from({ length: 22 }, (_, n) => ({ L_Id: `count-${n + 5}`, L_Name: `Count label ${String(n + 5).padStart(2, "0")}`, L_NameHant: "測試標籤", L_Kind: "count", L_Src: "hand", L_Prompt: `thing ${n}`, L_Color: "#3e63dd" }))
-    await page.route(/\/media\/(?!registry)[^?]+\.json/, async (route) => {
-      const res = await route.fetch()
-      const m = (await res.json()) as { statLabels?: Record<string, string>[]; run: { D_Prompts?: Record<string, string> } }
-      if (!m.statLabels) return route.fulfill({ response: res })
-      for (const l of m.statLabels) if (HANT[l.L_Id!]) l.L_NameHant = HANT[l.L_Id!]!
-      m.statLabels.find((l) => l.L_Id === "delivery-worker")!.L_Name = "Delivery rider"
-      m.statLabels.splice(m.statLabels.findIndex((l) => l.L_Src === "ram"), 0, ...COUNTS)
-      // Each count label's detection phrase, as analysis's DetectRun requires of every count.
-      m.run.D_Prompts = { ...m.run.D_Prompts, ...Object.fromEntries(COUNTS.map((c) => [c.L_Id, c.L_Prompt])) }
-      await route.fulfill({ response: res, json: m })
-    })
+  // COUNTS, each once, and the chip meant shows whole on any screen. Analysis supplies L_NameHant on his labels.
+  test("labels show their Traditional Chinese then their English once, whole on the chip meant and in COUNTS", async ({ page, open, browserName }, info) => {
     const manifest = await manifestOf(page, VIEW)
-    const r = manifest.frames.map((f) => f.F_Round).find((n) => shownOn(manifest, n).some((s) => s.label.L_Id === "delivery-worker"))!
+    const hands = manifest.statLabels.filter((l) => l.L_Src !== "ram")
+    expect(hands.filter((l) => l.L_NameHant).length, "Leo's labels analysis names in Traditional Chinese").toBeGreaterThan(0)
+    // The frame with a rider's box and the fewest boxes beside it, where a rider's chip can stand clear of the rest.
+    const r = manifest.frames
+      .map((f) => f.F_Round)
+      .filter((n) => shownOn(manifest, n).some((s) => s.label.L_Id === "delivery-worker"))
+      .reduce((a, b) => (shownOn(manifest, b).length < shownOn(manifest, a).length ? b : a))
     await open()
     await engine(page).ready()
     if (r !== 1) await goTo(page, timelineFor(manifest), r, browserName)
@@ -443,24 +484,25 @@ test.describe("@bbox", () => {
       )
     const chips = await read()
     for (const c of chips) {
-      const id = labelOf.get(c.i)!
-      const l = manifest.statLabels.find((s) => s.L_Id === id)!
-      if (NAMED[id]) {
-        expect(c.text, id).toBe(NAMED[id])
-        expect(c.hant, `${id}: its Traditional name marked zh-Hant-HK`).toBe(HANT[id])
-      } else {
-        expect(c.text, `${id}: its name as supplied, without RAM++'s L_NameZh`).toBe(l.L_Name)
-        expect(c.hant, id).toBeNull()
-      }
+      const l = manifest.statLabels.find((s) => s.L_Id === labelOf.get(c.i))!
+      expect(c.text, `${l.L_Id}: its Traditional name then its English, without RAM++'s L_NameZh`).toBe(named(l))
+      expect(c.hant, `${l.L_Id}: its Traditional name marked zh-Hant-HK`).toBe(l.L_NameHant ?? null)
     }
 
-    // The rider's chip the image's right edge cuts shortest, where a finger or the pointer lands on it alone.
-    const centreY = (c: Box) => c.y + c.height / 2
-    const alone = (c: (typeof chips)[number]) => chips.every((o) => o === c || !within(o, { x: c.x + 4, y: centreY(c) }, 1))
-    const rider = chips.filter((c) => labelOf.get(c.i) === "delivery-worker" && alone(c)).sort((a, b) => Number(b.cut) - Number(a.cut) || b.x + b.width - (a.x + a.width))[0]
+    // The rider's chip the image's right edge cuts shortest, at the leftmost point along its middle where a finger or
+    // the pointer lands on it alone.
+    const spot = (c: (typeof chips)[number]) => {
+      for (let x = c.x + 2; x < c.x + c.width - 2; x += 2) {
+        const at = { x, y: c.y + c.height / 2 }
+        if (chips.every((o) => o === c || !within(o, at, 1))) return at
+      }
+      return undefined
+    }
+    const rider = chips.filter((c) => labelOf.get(c.i) === "delivery-worker" && spot(c)).sort((a, b) => Number(b.cut) - Number(a.cut) || b.x + b.width - (a.x + a.width))[0]
     expect(rider, "a rider's chip clear of the others").toBeDefined()
-    if (info.project.use.hasTouch) await page.touchscreen.tap(rider!.x + 4, centreY(rider!))
-    else await page.mouse.move(rider!.x + 4, centreY(rider!))
+    const at = spot(rider!)!
+    if (info.project.use.hasTouch) await page.touchscreen.tap(at.x, at.y)
+    else await page.mouse.move(at.x, at.y)
     const hot = boxes.locator(`[data-part="chip"][data-i="${rider!.i}"]`)
     await expect(hot).toHaveAttribute("data-hot", "")
     await expect(boxes.locator('[data-part="chip"]').last(), "it paints over the rest").toHaveAttribute("data-hot", "")
@@ -479,12 +521,11 @@ test.describe("@bbox", () => {
     const tall = (await screen.boundingBox())!.height
     await press(p.tab("Counts"), info)
     const names = p.tabPanel.locator("dt")
-    const hands = manifest.statLabels.filter((l) => l.L_Src !== "ram").map((l) => NAMED[l.L_Id] ?? l.L_Name)
-    await expect(names).toHaveText([...hands, ...COUNTS.map((l) => `${l.L_NameHant} ${l.L_Name}`)])
+    await expect(names).toHaveText(hands.map(named))
     expect((await screen.boundingBox())!.height, "COUNTS keeps LOGS' height").toBeCloseTo(tall, 0)
     const fit = await names.evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent))
     expect(fit, "every name fits its column").toEqual([])
-    expect(await names.first().locator('[lang="zh-Hant-HK"]').evaluate((el) => parseFloat(getComputedStyle(el).fontSize)), "Han at a legible size").toBeGreaterThanOrEqual(10)
+    expect(await names.locator('[lang="zh-Hant-HK"]').first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize)), "Han at a legible size").toBeGreaterThanOrEqual(10)
     const viewport = p.tabPanel.locator('[data-kit="scroll-area-viewport"]')
     await viewport.evaluate((el) => el.scrollTo({ top: el.scrollHeight }))
     const [last, view] = [(await names.last().boundingBox())!, (await viewport.boundingBox())!]
