@@ -30,7 +30,7 @@ export default function VaulSheet({ up, onUpChange, returnFocus }: SheetProps) {
               <SheetBody
                 Title={({ children }) => <Drawer.Title data-part="panel-title">{children}</Drawer.Title>}
                 close={
-                  <Drawer.Close data-kit="button" data-size="icon" data-part="sheet-key" aria-label="Close">
+                  <Drawer.Close data-kit="button" data-shape="round" data-part="sheet-key" aria-label="Close">
                     <Icon name="close" />
                   </Drawer.Close>
                 }

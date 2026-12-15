@@ -39,7 +39,7 @@ export function PanelSheet({ up, onUpChange }: { up: boolean; onUpChange: (up: b
       >
         <PanelHeader
           end={
-            <button ref={raise} type="button" data-kit="button" data-size="icon" data-part="sheet-key" aria-label="Show the analysis" aria-expanded={false}>
+            <button ref={raise} type="button" data-kit="button" data-shape="round" data-part="sheet-key" aria-label="Show the analysis" aria-expanded={false}>
               <Icon name="expand_less" />
             </button>
           }
@@ -56,8 +56,8 @@ export function PanelSheet({ up, onUpChange }: { up: boolean; onUpChange: (up: b
   )
 }
 
-// What the raised sheet holds: the header with its Close key, the screen and the findings. The sheet has no chart
-// unless panel.phoneChart adds it, and no toolbar row, since the top bar holds those keys.
+// What the raised sheet holds: the header with its Close key, the screen with panel.phoneChart's mini chart beside it,
+// and the findings. It has no toolbar row, since the top bar holds those keys.
 export function SheetBody({ Title, close }: { Title: (props: { id?: string; children: ReactNode }) => ReactNode; close: ReactNode }) {
   return (
     <div data-part="sheet-body">
@@ -83,7 +83,7 @@ function DrawerSheet({ up, onUpChange, returnFocus }: SheetProps) {
         <SheetBody
           Title={({ children }) => <DrawerTitle data-part="panel-title">{children}</DrawerTitle>}
           close={
-            <DrawerClose data-kit="button" data-size="icon" data-part="sheet-key" aria-label="Close">
+            <DrawerClose data-kit="button" data-shape="round" data-part="sheet-key" aria-label="Close">
               <Icon name="close" />
             </DrawerClose>
           }

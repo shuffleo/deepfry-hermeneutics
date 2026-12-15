@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test"
+import { screenTabs } from "../src/model/metrics"
 import type { Timeline } from "../src/model/timeline"
 import { round, type MetricSpec, type ViewManifest } from "../src/model/types"
 import { DEFAULTS } from "../src/settings/file"
@@ -111,28 +112,38 @@ test.describe("@metrics", () => {
     }
   })
 
-  // PN7: on split, where the chart shows, one line per readout in its color, the playhead line at the frame, and on
-  // DECAY a tick at each frame whose step SSIM falls under chart.ruptureBelow.
+  // PN7, L11: wherever the chart shows, on split or as the sheet's mini chart, one line per readout in its color, the
+  // playhead line at the frame, and on DECAY a tick at each frame whose step SSIM falls under chart.ruptureBelow.
   test("the chart draws one line per readout in its color, the playhead line at the frame's x, and DECAY's rupture ticks", async ({ page, open, browserName }, info) => {
     test.skip(deviceOf(info) === "desktop-webkit", WEBKIT_DUPLICATE)
     const manifest = await manifestOf(page, VIEW)
     const tl = timelineFor(manifest)
     await open()
     await engine(page).ready()
-    test.skip((await page.locator("[data-layout]").getAttribute("data-layout")) !== "split", "the sheet has no chart (L11)")
+    const sheet = (await page.locator("[data-layout]").getAttribute("data-layout")) === "sheet"
+    test.skip(sheet && !DEFAULTS["panel.phoneChart"], "the sheet has no chart while panel.phoneChart is off (L11)")
+    await showPanel(page)
     const p = panel(page)
     const total = manifest.frames.length
+    const expectLines = async (specs: MetricSpec[], message?: string) => {
+      const lines = p.chart.locator("path")
+      await expect(lines, message).toHaveCount(specs.length)
+      expect(await lines.evaluateAll((els) => els.map((el) => [el.getAttribute("data-metric"), el.getAttribute("stroke")])), message).toEqual(specs.map((s) => [s.G_Id, s.G_Color]))
+    }
     for (const [tab, label] of Object.entries(TABS) as [keyof typeof TABS, "Color" | "Decay"][]) {
       await press(p.tab(label), info)
-      const specs = readoutsOn(manifest, tab)
-      const lines = p.chart.locator("path")
-      await expect(lines).toHaveCount(specs.length)
-      expect(await lines.evaluateAll((els) => els.map((el) => [el.getAttribute("data-metric"), el.getAttribute("stroke")]))).toEqual(specs.map((s) => [s.G_Id, s.G_Color]))
+      await expectLines(readoutsOn(manifest, tab))
       const ticks = await p.chart.locator('[data-part="rupture"]').evaluateAll((els) => els.map((el) => Number(el.getAttribute("data-round"))))
       if (tab === "decay") {
         const step = valuesOf(manifest, "stepSsim")
         expect(ticks).toEqual(step.flatMap((v, i) => (v < DEFAULTS["chart.ruptureBelow"] ? [i + 1] : [])))
       } else expect(ticks).toEqual([])
+    }
+    // The mini chart sits beside the screen, so a tab without lines leaves the last tab's lines in it.
+    if (sheet && screenTabs(DEFAULTS["panel.third"]).includes("logs")) {
+      await press(p.tab("Logs"), info)
+      await expectLines(readoutsOn(manifest, "decay"), "LOGS keeps DECAY's lines in the mini chart")
+      await press(p.tab("Decay"), info)
     }
 
     for (const r of [13, 32]) {
