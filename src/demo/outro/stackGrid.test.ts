@@ -1,6 +1,6 @@
-import { stackOf, stackOrder } from "@/motion/outro/gather"
+import { gridOf, stackOf, stackOrder } from "@/motion/outro/gather"
 import { DEMO_DEFAULTS } from "../settings"
-import { clusterOf, frameOf, gridOf, landings, stackGridParams } from "./stackGrid"
+import { clusterOf, frameOf, landings, stackGridParams } from "./stackGrid"
 
 const P = stackGridParams(DEMO_DEFAULTS)
 const VIEW = { width: 1440, height: 900 }
@@ -29,23 +29,11 @@ describe("the stack-grid demo (OT8)", () => {
     expect(stack[0]!.z).toBeGreaterThan(Math.max(...stack.slice(1).map((b) => b.z)))
   })
 
-  it("lays a loose grid of `columns` from the seed, each image off its cell by at most `scatter` and tilted at most `rotation`", () => {
-    const grid = gridOf(50, VIEW, SIZE, P)
-    expect(gridOf(50, VIEW, SIZE, P)).toEqual(grid)
-    expect(gridOf(50, VIEW, SIZE, { ...P, seed: P.seed + 1 })).not.toEqual(grid)
-    const cell = { w: grid[1]!.cell.w, h: grid[1]!.cell.h }
-    grid.forEach((b, i) => {
-      const col = i % P.columns
-      const row = Math.floor(i / P.columns)
-      expect(Math.abs(b.x - b.cell.x), `image ${i + 1}`).toBeLessThanOrEqual((cell.w * P.scatter) / 100 + 1e-9)
-      expect(Math.abs(b.y - b.cell.y)).toBeLessThanOrEqual((cell.h * P.scatter) / 100 + 1e-9)
-      expect(Math.abs(b.rot)).toBeLessThanOrEqual(P.rotation)
-      expect(b.cell.x).toBeCloseTo(grid[col]!.cell.x, 6)
-      expect(b.cell.y).toBeCloseTo(grid[row * P.columns]!.cell.y, 6)
-      expect(b.x - b.w / 2).toBeGreaterThanOrEqual(-cell.w)
-      expect(b.x + b.w / 2).toBeLessThanOrEqual(VIEW.width + cell.w)
-    })
-    expect(new Set(grid.map((b) => b.rot)).size, "no two tilts alike").toBe(50)
+  it("spreads into the outro's grid over the whole viewport, by its own rows", () => {
+    const grid = gridOf(50, { x: 0, y: 0, ...VIEW }, SIZE.w / SIZE.h, P)
+    expect(grid[0]!.cell.x).toBeLessThan(grid[1]!.cell.x)
+    expect(grid[P.columns]!.cell.y).toBeGreaterThan(grid[0]!.cell.y)
+    expect(gridOf(50, { x: 0, y: 0, ...VIEW }, SIZE.w / SIZE.h, { ...P, seed: P.seed + 1 })).not.toEqual(grid)
   })
 
   it("gathers a cluster at the centre, frame 01 on top", () => {

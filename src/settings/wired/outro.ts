@@ -1,6 +1,6 @@
 import type { SettingKey } from "../registry.ts"
 
-// OT1 to OT5: the stack, its breath, the pan and the short pan.
+// OT1 to OT5: the stack, the grid and its breath, the pan and the short pan.
 export const wired = [
   "outro.seed",
   "outro.breathMs",
@@ -9,5 +9,9 @@ export const wired = [
   "outro.gatherMs",
   "outro.spread",
   "outro.spreadEase",
+  "outro.gridMs",
+  "outro.columns",
+  "outro.scatter",
+  "outro.rotation",
   "outro.skipPanMs",
 ] as const satisfies readonly SettingKey[]

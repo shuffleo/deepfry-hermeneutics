@@ -10,7 +10,8 @@ import type * as PanModule from "@/motion/outro/pan"
 import { useSettings } from "@/settings/store"
 import type { HomeEvent } from "./machine"
 
-// The layer, three.js, the stack and the pan, with GSAP, load with the auto rounds rather than in the first chunk.
+// The layer, three.js, the stack, the grid and the pan, with GSAP, load with the auto rounds rather than in the first
+// chunk.
 let layerLoad: Promise<[typeof LayerModule, typeof GatherModule, typeof PanModule]> | undefined
 const loadLayer = () => (layerLoad ??= Promise.all([import("@/motion/outro/layer"), import("@/motion/outro/gather"), import("@/motion/outro/pan")]))
 
@@ -31,7 +32,8 @@ type Props = {
   dispatch: Dispatch<HomeEvent>
 }
 
-// The prompts fade as the images gather; Gemini's header, composer and surface stay for the pan.
+// The prompts fade as the images gather, and the grid lays out in the thread's box; Gemini's header, composer and
+// surface stay for the pan.
 const CHROME = '[data-part="thread"]'
 const EDITOR = '[data-part="editor"]'
 const STAGE = '[data-region="stage"] [data-kit="display-screen"]'
@@ -64,11 +66,14 @@ function bounds(planes: readonly Plane[], scale: number, group: Point, offset: P
   for (const p of planes) {
     const x = offset.x + group.x + (p.x - group.x) * scale
     const y = offset.y + group.y + (p.y - group.y) * scale
-    const half = (Math.max(p.w, p.h) * scale) / 2
-    x0 = Math.min(x0, x - half)
-    y0 = Math.min(y0, y - half)
-    x1 = Math.max(x1, x + half)
-    y1 = Math.max(y1, y + half)
+    const t = (p.rot * Math.PI) / 180
+    const [cos, sin] = [Math.abs(Math.cos(t)), Math.abs(Math.sin(t))]
+    const hx = ((p.w * cos + p.h * sin) * scale) / 2
+    const hy = ((p.w * sin + p.h * cos) * scale) / 2
+    x0 = Math.min(x0, x - hx)
+    y0 = Math.min(y0, y - hy)
+    x1 = Math.max(x1, x + hx)
+    y1 = Math.max(y1, y + hy)
   }
   return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }
 }
@@ -97,6 +102,8 @@ type Run = {
   resize: ResizeObserver | null
   gather: GSAPTimeline | null
   breath: GSAPTween | null
+  // The grid's tap target, kept over it as the viewport resizes.
+  bounds: (() => Rect) | null
   // Set with the tap; the pan's timeline follows once its code has loaded.
   panned: boolean
   pan: GSAPTimeline | null
@@ -104,15 +111,15 @@ type Run = {
   landed: boolean
 }
 
-// The outro (OT1–OT7): one canvas takes the chat's images and gathers them into a stack that breathes until a tap, then
-// the camera pans down a viewport to the analyzer, which waits under the intro with its stage picture hidden, while
-// frame 01's plane flies onto the stage. On the pan's last frame the stage picture shows, the canvas goes and the phase
-// reaches the editor, in one task. "Skip intro" and Esc run the short pan from wherever the intro is. Under reduced
+// The outro (OT1–OT7): one canvas takes the chat's images and gathers them into a stack, which spreads into a grid that
+// breathes until a tap. Then the camera pans down a viewport to the analyzer, which waits under the intro with its stage
+// picture hidden, while frame 01's plane flies from the grid onto the stage. On the pan's last frame the stage picture
+// shows, the canvas goes and the phase reaches the editor, in one task. "Skip intro" and Esc run the short pan from wherever the intro is. Under reduced
 // motion it is a crossfade.
 export function Outro({ phase, frames, aspect, root, motion, editorReady, leaving, still, load, prepare, dispatch }: Props) {
   const s = useSettings()
   const [tap, setTap] = useState<Rect | null>(null)
-  const run = useRef<Run>({ gsap: null, layer: null, order: [], resize: null, gather: null, breath: null, panned: false, pan: null, exit: null, landed: false })
+  const run = useRef<Run>({ gsap: null, layer: null, order: [], resize: null, gather: null, breath: null, bounds: null, panned: false, pan: null, exit: null, landed: false })
   const tapButton = useRef<HTMLButtonElement>(null)
   const settings = useRef(s)
   const gone = useRef(leaving)
@@ -157,18 +164,24 @@ export function Outro({ phase, frames, aspect, root, motion, editorReady, leavin
       r.layer = layer
       await layer.warm()
       if (!live || layer.probe.disposed || gone.current) return
-      r.order = g.stackOrder(planes.length, settings.current["outro.seed"])
-      r.resize = new ResizeObserver(() => layer.resize({ width: el.clientWidth, height: el.clientHeight }))
+      r.order = planes.map((_, i) => i)
+      const thread = el.querySelector(CHROME)
+      const area = thread ? rectOf(thread, el.getBoundingClientRect()) : { x: 0, y: 0, ...view }
+      r.resize = new ResizeObserver(() => {
+        layer.resize({ width: el.clientWidth, height: el.clientHeight })
+        if (r.bounds) setTap(r.bounds())
+      })
       r.resize.observe(el)
       el.dataset.outro = ""
       layer.render()
       gsap.ticker.add(layer.render)
       const moment = (mo: GatherModule.Moment) => (layer.probe.moment = mo)
-      r.gather = g.gather({ gsap, settings: settings.current, view, aspect, planes, group: layer.group, chrome: [...el.querySelectorAll(CHROME)], moment })
+      r.gather = g.gather({ gsap, settings: settings.current, view, area, aspect, planes, group: layer.group, chrome: [...el.querySelectorAll(CHROME)], moment })
       r.gather.eventCallback("onComplete", () => {
         dispatch({ type: "OUTRO_DONE" })
         r.breath = g.breathe({ gsap, settings: settings.current, group: layer.group })
-        setTap(bounds(planes, g.BREATH_SCALE, layer.group, layer.offset))
+        r.bounds = () => bounds(planes, g.BREATH_SCALE, layer.group, layer.offset)
+        setTap(r.bounds())
       })
     })()
     return () => {
@@ -181,7 +194,7 @@ export function Outro({ phase, frames, aspect, root, motion, editorReady, leavin
     }
   }, [started, still, root, motion, frames, aspect, dispatch])
 
-  // OT3: the pan, from the stack at rest. It runs to its end through a skip, which only hurries it.
+  // OT3: the pan, from the grid at rest. It runs to its end through a skip, which only hurries it.
   useEffect(() => {
     const r = run.current
     const el = root.current
@@ -192,6 +205,7 @@ export function Outro({ phase, frames, aspect, root, motion, editorReady, leavin
     r.panned = true
     r.breath?.kill()
     r.breath = null
+    r.bounds = null
     setTap(null)
     const height = el.clientHeight
     const at = el.getBoundingClientRect()
@@ -252,6 +266,7 @@ export function Outro({ phase, frames, aspect, root, motion, editorReady, leavin
     r.gather?.kill()
     r.breath?.kill()
     r.breath = null
+    r.bounds = null
     setTap(null)
     delete editor.dataset.outro
     uncover(editor)

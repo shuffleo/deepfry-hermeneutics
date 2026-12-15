@@ -1,11 +1,10 @@
 import type { gsap } from "gsap"
 import { seeded } from "@/motion/typing"
-import { spreadDelays, stackOf, stackOrder, stackSize, type Size, type View } from "@/motion/outro/gather"
+import { gridOf, spreadDelays, stackOf, stackOrder, stackSize, type Size, type View } from "@/motion/outro/gather"
 import type { Box, Group, Plane, Rect } from "@/motion/outro/layer"
 import type { DemoSettings } from "../settings"
 
 export type StackGridParams = ReturnType<typeof stackGridParams>
-export type GridBox = Box & { cell: { x: number; y: number; w: number; h: number } }
 export type Landing = { round: number; key: number | "stage"; rect: Rect; behind: boolean }
 export type Moment = "gather" | "grid" | "cluster" | "rest" | "deal" | "landed"
 
@@ -52,23 +51,6 @@ export function landings(frames: number, stage: Rect, tiles: ReadonlyMap<number,
 // The index into the frames that plane i shows: frame 01 twice, for the stage and for its tile, then one plane each.
 export const frameOf = (plane: number) => Math.max(plane - 1, 0)
 
-export function gridOf(n: number, view: View, size: Size, p: StackGridParams): GridBox[] {
-  const aspect = size.w / size.h
-  const margin = Math.min(view.width, view.height) * 0.06
-  const rows = Math.ceil(n / p.columns)
-  const cw = (view.width - 2 * margin) / p.columns
-  const ch = (view.height - 2 * margin) / rows
-  const h = Math.min(ch * 0.86, (cw * 0.86) / aspect)
-  const random = seeded(p.seed)
-  const jitter = () => random() * 2 - 1
-  return Array.from({ length: n }, (_, i) => {
-    const cell = { x: margin + cw * ((i % p.columns) + 0.5), y: margin + ch * (Math.floor(i / p.columns) + 0.5), w: cw, h: ch }
-    const dx = (jitter() * cw * p.scatter) / 100
-    const dy = (jitter() * ch * p.scatter) / 100
-    return { x: cell.x + dx, y: cell.y + dy, w: h * aspect, h, rot: jitter() * p.rotation, z: n - i, cell }
-  })
-}
-
 export function clusterOf(n: number, view: View, size: Size, p: StackGridParams): Box[] {
   const w = size.w * 0.6
   const h = size.h * 0.6
@@ -97,7 +79,7 @@ function boxes(o: StackGrid) {
   return {
     p,
     stack: stackOf(stackOrder(frames, p.seed), o.view, size, p.seed),
-    grid: gridOf(frames, o.view, size, p),
+    grid: gridOf(frames, { x: 0, y: 0, ...o.view }, o.aspect, p),
     cluster: clusterOf(frames, o.view, size, p),
   }
 }

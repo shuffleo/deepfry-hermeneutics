@@ -7,7 +7,7 @@ export type Pan = {
   gsap: typeof gsap
   settings: Settings
   planes: Plane[]
-  // The stack's planes, top first: frame 01's plane leads.
+  // The planes in the order they leave: frame 01's plane leads, and its neighbours in the grid go first after it.
   order: readonly number[]
   group: Group
   camera: Camera
@@ -19,12 +19,12 @@ export type Pan = {
   moment(m: Moment): void
 }
 
-// Under the stack's top, each plane shrinks to this share of its size as it sinks away.
+// Each plane left behind shrinks to this share of its size as it sinks away.
 const SINK = 0.82
 
 // OT3: the camera comes down a viewport as one move, carrying the DOM with it. Frame 01's plane flies on the same ease
-// to the stage image, so on screen it travels straight from the stack to the stage while the analyzer rises under it.
-// The rest of the stack stays behind in the Gemini scene and sinks and fades, the planes nearest the top first.
+// to the stage image, so on screen it travels straight from its place in the grid to the stage while the analyzer rises
+// under it. The rest of the grid stays behind in the Gemini scene and sinks and fades, frame 01's neighbours first.
 export function pan(o: Pan): GSAPTimeline {
   const d = o.settings["outro.panMs"] / 1000
   const ease = o.settings["outro.panEase"]

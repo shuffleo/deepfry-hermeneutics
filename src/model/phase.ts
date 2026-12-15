@@ -3,8 +3,8 @@ import { ms, round, type Round } from "./types.ts"
 import { unreachable } from "./unreachable.ts"
 
 export type IntroStep = "typing" | "ready" | "sending" | "developing"
-// The images gather into one stack (OT1, OT4), rest under "Start Analysis" until a tap (OT2), then the camera pans
-// down to the analyzer (OT3).
+// The images gather into one stack and spread from it into a grid (OT1, OT4), which rests over "Start Analysis" until
+// a tap (OT2); then the camera pans down to the analyzer, carrying frame 01 from the grid onto the stage (OT3).
 export type OutroStep = "gathering" | "resting" | "panning"
 
 export type Phase =

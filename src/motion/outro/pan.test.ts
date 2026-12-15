@@ -1,7 +1,7 @@
 import { gsap } from "gsap"
 import { DEFAULTS } from "@/settings/file"
 import { hurry, landingOf, scenes, shortPan } from "./camera"
-import { stackOrder } from "./gather"
+import { gridArea, gridOf } from "./gather"
 import { screenOf, type Plane, type Rect } from "./layer"
 import { pan } from "./pan"
 
@@ -32,9 +32,10 @@ describe("the outro's pan", () => {
     }
   })
 
-  it("ends with the camera a viewport down, frame 01 on the stage at rest and the rest of the stack faded out", () => {
-    const planes = Array.from({ length: 50 }, (_, i) => plane(720, 450 + Math.min(i, 12) * 1.5))
-    const order = stackOrder(50, 1)
+  it("ends with the camera a viewport down, frame 01 on the stage at rest and the rest of the grid faded out", () => {
+    const grid = gridOf(50, gridArea({ x: 0, y: 56, width: 1440, height: 690 }, { width: 1440, height: H }), 3 / 4, { columns: 8, scatter: 20, rotation: 10, seed: 1 })
+    const planes = grid.map((b) => ({ ...plane(b.x, b.y), w: b.w, h: b.h, rot: b.rot, z: b.z }))
+    const order = planes.map((_, i) => i)
     const group = { x: 720, y: 450, scale: 1.04 }
     const camera = { y: 0 }
     const moved: number[] = []

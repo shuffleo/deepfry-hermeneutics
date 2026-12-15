@@ -1,4 +1,4 @@
-import { defineRows, ms, num, opt } from "../spec.ts"
+import { defineRows, ms, num, opt, pct } from "../spec.ts"
 
 export const GSAP_EASES = [
   "none",
@@ -33,5 +33,9 @@ export const rows = defineRows({
   "outro.gatherMs": num("OT4", "Gather", ms(4000, 50, 100), 900),
   "outro.spread": num("OT4", "Spread", ms(3000, 50), 600),
   "outro.spreadEase": opt("OT4", "Spread ease", GSAP_EASES, "power2.out"),
+  "outro.gridMs": num("OT4", "Grid", ms(4000, 50, 100), 900),
+  "outro.columns": num("OT4", "Grid columns", { min: 2, max: 16, step: 1 }, 8),
+  "outro.scatter": num("OT4", "Grid scatter", pct(0, 60), 20),
+  "outro.rotation": num("OT4", "Grid tilt", { min: 0, max: 45, step: 1, unit: "°" }, 10),
   "outro.skipPanMs": num("OT5", "Short pan", ms(2000, 10, 100), 400),
 })
