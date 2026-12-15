@@ -174,6 +174,19 @@ def test_distractors_belong_to_count_labels():
     assert set(CONFIG["distractors"]) <= counts
 
 
+def test_the_committed_run_boxed_every_count_label_with_its_phrase():
+    run = json.loads((VIEW / "tags.json").read_text())["run"]
+    labels = json.loads((VIEW / "stats.json").read_text())["statLabels"]
+    assert run["D_Prompts"] == {label["L_Id"]: label["L_Prompt"] for label in labels if label["L_Kind"] == "count"}
+
+
+def test_no_count_phrase_is_a_tag_phrase():
+    # run.py grounds a phrase that is both only in the count pass, which would take boxes out of the tag pass.
+    counts = {label["L_Prompt"] for label in json.loads((VIEW / "stats.json").read_text())["statLabels"]}
+    tags = {label["L_Prompt"] for label in json.loads((VIEW / "tags.json").read_text())["statLabels"]}
+    assert not counts & tags
+
+
 def test_committed_frame_tags_ran_on_the_committed_stills():
     rounds = json.loads((VIEW / "view.json").read_text())["V_Rounds"]
     tags = json.loads((VIEW / "tags.json").read_text())

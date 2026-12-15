@@ -51,58 +51,206 @@ RAM++'s code was written against them. That is why this environment stands apart
 
 The plan put the tags and Leo's labels in one prompt. On these stills that prompt gave Leo's labels almost nothing:
 with 6 to 29 tags beside them (`person`, `crowd`, `sign`, `neon light`), the tags took the boxes. Measured on frames
-01, 13, 37, 41 and 48, boxes at the BBOX default floor of 0.35:
+01, 13, 37, 41 and 48 with the first four labels, boxes at 0.35 or more:
 
 | Prompt | neon sign | chinese characters | food delivery worker | lion dance |
 |---|---|---|---|---|
 | tags and labels together, frame 37 | 1 | 0 | 1 | 0 |
 | each label alone, frame 37 | 7 | 1 | 9 | 1 |
 
-Alone, a phrase finds more, including things that are not there: "food delivery worker" boxed ordinary pedestrians
-(2 at 0.35 or more on frame 01, which has no riders). The `person` distractor absorbs them: frame 01 drops to 0, and
-frame 37 keeps 6 of its riders. "chinese characters" alone returned one box over the whole frame on frames 13, 37 and
-41; `maxBoxArea` 0.5 drops it, and every box like it on tags such as `city` or `collage`. Each label pass costs about
-4 s a frame on the CPU.
+Alone, a phrase finds more, including things that are not there. "chinese characters" alone returned one box over the
+whole frame on frames 13, 37 and 41; `maxBoxArea` 0.5 drops it, and every box like it on tags such as `city` or
+`collage`. Each label pass costs about 4 s a frame on the CPU.
+
+## Leo's labels
+
+`stats.json` holds 26 count labels: the four from before, then Leo's 23 in his order, with his 外賣員 kept as
+`delivery-worker`. Each label has three names:
+
+- `L_Name`, short English for chips and rows;
+- `L_NameHant`, Leo's Traditional Chinese exactly as he wrote it, only on his labels. Hello Kitty keeps its own name
+  and has none. The parser refuses it on a RAM++ tag, whose Chinese is RAM++'s own Simplified `L_NameZh`. The older
+  bilingual names "Neon 招牌" and "舞獅 Lion dance" stay as they were, in `L_Name`;
+- `L_Prompt`, the phrase only the detector reads.
+
+The run records the phrase it boxed for each label in `D_Prompts`, and the build refuses a count label that is missing
+from it or whose `L_Prompt` has changed since. So a label with no boxes is known to have run and found nothing.
+
+| Label | `L_NameHant` | `L_Name` | `L_Prompt` | Distractors |
+|---|---|---|---|---|
+| `neon-sign` | | Neon 招牌 | neon sign | |
+| `chinese-chars` | | Chinese characters | chinese characters | |
+| `delivery-worker` | 外賣員 | Delivery rider | delivery rider with delivery box | person |
+| `lion-dance` | | 舞獅 Lion dance | lion dance | |
+| `minibus` | 小巴 | Minibus | minibus | taxi |
+| `taxi` | 的士 | Taxi | taxi | minibus |
+| `tram` | 電車 | Tram | double-decker tram | minibus, bus |
+| `hawker-stall` | 小販攤檔 | Stall | hawker stall | neon sign |
+| `air-conditioner` | 冷氣機 | Air con | air conditioner | |
+| `old-building` | 舊樓 | Old building | old tenement building | |
+| `bruce-lee` | 李小龍 | Bruce Lee | bruce lee | neon sign, lion dance |
+| `hello-kitty` | | Hello Kitty | hello kitty | |
+| `laundry` | 晾衣服 | Laundry | clothes hanging to dry | |
+| `qipao` | 旗袍 | Qipao | qipao dress | person, car |
+| `plastic-toys` | 塑膠玩具 | Plastic toys | plastic toys | |
+| `lantern` | 燈籠 | Lantern | lantern | |
+| `joss-paper` | 冥紙 | Joss paper | joss paper | sign |
+| `fish-tank` | 魚缸 | Fish tank | fish tank | car, bus |
+| `porter` | 擔挑力夫 | Porter | porter carrying a shoulder pole | person |
+| `rickshaw` | 人力車 | Rickshaw | rickshaw | motorcycle, minibus |
+| `siu-mei` | 燒味 | Siu mei | roast meat | lion dance |
+| `bamboo-scaffolding` | 竹棚 | Scaffolding | bamboo scaffolding | neon sign, clothes |
+| `calendar` | 日曆 | Calendar | calendar | sign |
+| `altar` | 祭壇 | Altar | altar | car, bus, lion dance |
+| `vintage-poster` | 舊海報 | Old poster | vintage poster | neon sign |
+| `older-person` | 老人家 | Older person | elderly person | young person |
+
+No phrase is a RAM++ tag phrase, so the tag pass is unchanged by them (a test checks).
+
+### How the phrases were chosen
+
+Every candidate phrase ran on frames 01, 12, 22, 37 and 48, filtered as `run.py` filters, and every box was looked at.
+A second round on frames 10, 34, 37 and 39 covered what those lack: riders, porters, fish tanks, laundry and
+scaffolding. The rule: a distractor stays only where it removed a pattern of wrong boxes without losing a box the pilot
+had shown to be right. A more concrete phrase stays only where it named the same thing.
+
+- **Delivery rider.** "food delivery worker", the phrase the label had before, mostly boxed other pedestrians and men
+  carrying shoulder poles. Eight phrasings ran on frames 01, 10, 22, 34, 37, 39 and 48, which hold riders and porters.
+  The 76 distinct boxes they made were each judged once, blind to phrase and score: 13 riders with a delivery box or
+  bag, 10 porters, 50 other people, 3 not people. At 0.25 or more:
+
+  | Phrase, distractors | Riders of 13 | Porters | Other people | Not people | Riders' share |
+  |---|---|---|---|---|---|
+  | food delivery worker, person (before) | 8 | 10 | 46 | 1 | 8 of 65 |
+  | food delivery rider, person | 4 | 6 | 14 | 0 | 4 of 24 |
+  | food delivery rider | 6 | 8 | 26 | 1 | 6 of 41 |
+  | delivery rider with insulated delivery bag, person | 5 | 4 | 6 | 0 | 5 of 15 |
+  | delivery rider with delivery box, person | 8 | 1 | 3 | 1 | 8 of 13 |
+  | the same three, plus porter carrying a shoulder pole | 0, 2 and 8 | 4, 4 and 1 | 8, 5 and 3 | 0 | |
+
+  "delivery rider with delivery box" finds as many riders as before with a fifth of the boxes; it boxes 1 porter where
+  the old phrase boxed 10. Its riders score 0.26 to 0.43, 2 of the 8 at 0.35 or more. It still misses most: about 6
+  riders are visible on each of R37 and R39, and it finds 2 on each (the old phrase found 4 and 3 there, among 11 and
+  10 wrong boxes), though it finds 2 on R48, where the old phrase found none.
+- **Minibus, taxi.** "minibus" alone boxed R01's red taxi at 0.55, above R01's green minibus at 0.31; "bus" beside it
+  raised the taxi to 0.64. With "taxi" beside it, the minibus leads at 0.46 and the taxi falls to 0.39. "taxi" with
+  "minibus" beside it made one box on the pilot frames, R01's, at 0.57.
+- **Tram.** "tram" with "minibus" beside it boxed R01's green minibus at 0.37, above R01's tram at 0.27; with "minibus"
+  and "bus" it found nothing. "double-decker tram", which every Hong Kong tram is, with "minibus" and "bus" beside it
+  raises R01's tram to 0.43 but still boxes green minibuses: 0.41 on R01, 0.55 on R10, 0.52 on R34, 0.38 on R37,
+  0.47 on R39. No phrase or distractor kept the tram and lost the minibuses.
+- **Lion heads** draw other phrases: "hanging roast duck" boxed them at 0.60 on R37 and 0.59 on R22, and "hello kitty"
+  at 0.46 and 0.40, above R01's one Hello Kitty poster at 0.32. "lion dance" beside "hello kitty" lowers the lion heads
+  only to 0.41 and 0.32 and loses the poster, so Hello Kitty has no distractor. For siu mei, "roast meat" (燒味 are
+  roast meats, not only duck) with "lion dance" beside it made no box on the pilot frames.
+- **Vehicles and people** draw objects the frames may lack. "fish tank" boxed R01's taxi at 0.39 and minibus fronts at
+  0.26 to 0.41; car and bus distractors remove all but one, on R34 at 0.27. No phrase found the fish tanks on R39, and
+  "aquarium" found nothing at all. "altar" boxed R01's taxi at 0.32 and a minibus; "rickshaw" boxed delivery riders'
+  scooters at 0.27 to 0.32 and a minibus; "qipao dress" boxed pedestrians in T-shirts at 0.25 to 0.30, and
+  "cheongsam" boxed vehicles. Each now has the distractors those boxes went to.
+- **Porter.** Alone it made 24 boxes on the eight pilot frames, many on ordinary walkers. With "person" beside it, it
+  made 11 and kept the porters on R10 (0.30), R34 (0.39, 0.33) and R48 (0.35).
+- **Older person.** "elderly person" alone made 74 boxes on five pilot frames, 5 to 22 a frame, most on people of any
+  age. With "young person" beside it, it made 20, a little under half on older people. "old person with gray hair"
+  was more precise, about 5 of 7, but narrows the label to people whose hair shows, so it is not used.
+- **Signs** draw other phrases. "bruce lee" boxed a neon sign on R01 at 0.31, and never R01's Bruce Lee posters, which
+  "vintage poster" boxes. "wall calendar" boxed up to 4 things a frame at up to 0.36; "calendar" with "sign" beside it,
+  one, on R01 at 0.25. "lantern" boxes real lanterns on R01, R37 and R39 at 0.32 to 0.46 and keeps no distractor:
+  "neon sign" beside it cut R37's boxes from 11 to 5.
+- **Kept from the first phrase:** "air conditioner" (on R01, six small wall units at 0.25 to 0.30; at that size some
+  may be windows), "clothes hanging to dry", "plastic toys", "bamboo scaffolding" apart from its distractors and
+  "vintage poster". "old tenement building" names what 舊樓 means in Hong Kong and boxed R22's block of flats at 0.47.
 
 ## config.json
 
 | Key | Value | What it does |
 |---|---|---|
 | `tagSize` | 384 | RAM++'s input size, as trained |
-| `boxThreshold` | 0.25 | Grounding DINO's box score floor; BBOX filters higher with `bbox.minConf` (0.35) |
+| `boxThreshold` | 0.25 | Grounding DINO's box score floor, so the lowest score committed. Leo chose 0.25 for BBOX's `bbox.minConf` (pr-26) with every label shown, so the site draws every box kept here |
 | `textThreshold` | 0.2 | the floor for a box's best phrase token |
 | `nmsIou` | 0.5 | class-wise NMS overlap |
 | `maxTextTokens` | 256 | the text encoder's limit, special tokens included |
 | `maxBoxArea` | 0.5 | boxes over half the frame are dropped |
-| `distractors` | `{"delivery-worker": ["person"]}` | extra phrases in a count label's pass whose boxes are dropped |
+| `distractors` | 17 labels' lists, as in the table under "Leo's labels" | extra phrases in a count label's pass whose boxes are dropped |
 | `hide` | `[]` | RAM++ tag ids Leo asks to drop, such as `"tag:collage"` |
 | `palette` | 12 colors | RAM++ tag colors, picked by a hash of the tag id; Leo's labels keep his |
 
-Leo's labels, phrases and colors live in `content/<view>/stats.json` (`L_Prompt` is required on each count label).
+Leo's labels, phrases and colors live in `content/<view>/stats.json`. `L_Prompt` is required on each count label,
+lowercase, without periods or extra spaces, because the run stops on a phrase it would have boxed as something else.
 
 ## The committed run
 
-Finished 15 Dec 2026, 03:12 HKT, on the worker VM: 4 vCPUs (Intel Xeon), 16 GB, Linux 6.12 x86-64, Python 3.12.3,
+Finished 15 Dec 2026, 14:47 HKT, on the worker VM: 4 vCPUs (Intel Xeon), 16 GB, Linux 6.12 x86-64, Python 3.12.3,
 torch 2.5.1+cpu, torchvision 0.20.1+cpu, transformers 4.55.4, timm 0.4.12, with the weights already in the Hugging
-Face cache.
-
-Leo then renamed the stills for rounds 24 to 50 to their true order. The output moved with them by each still's sha256
-(`E_Hash`), with `E_At` and `S_At` the only change, so `D_At` still dates this run. A full rerun on the renamed stills
-(15 Dec 2026, 12:10 HKT) reproduced both files byte for byte apart from `D_At`. Frame numbers below are the true order.
+Face cache. Frame numbers are the true order.
 
 | | |
 |---|---|
-| Wall time | 18 min 41 s, nearly all of it Grounding DINO's five passes a frame (one for the tags, one per label) |
-| CPU time | 52 min user, 18 min system, 4 threads |
-| Peak memory | 2925 MB resident |
+| Wall time | 1 h 38 min 25 s, nearly all of it Grounding DINO's 27 passes a frame (one for the tags, one per label), about 4 s each |
+| Peak memory | 2926 MB resident |
 | RAM++ | 662 tags over the 50 frames from 46 distinct tags: 21 to 29 a frame through R12, 6 to 13 from R13, where `collage`, `art` and `image` appear |
 | Boxes on tags | 1033 at 0.25 or more, 356 at 0.35 or more; 942 of them on `person` |
-| Boxes on Leo's labels | 820 at 0.25 or more; at BBOX's 0.35: neon sign 120, chinese characters 19, food delivery worker 100, lion dance 12, at least one on every frame, 14 on R37 |
-| Output | `tags.json` 18.3 KB gzip (budget 200 KB), `stats.json` 9.3 KB gzip |
+| Boxes on Leo's labels | 1281 at 0.25 or more, 458 at 0.35 or more, on every frame; each label below |
+| Output | `tags.json` 18.7 KB gzip (budget 200 KB), `stats.json` 16.1 KB gzip |
 
-Leo's labels, checked by eye on frames 01, 07, 22, 24, 37 and 48 at 0.35: neon-sign boxes sit on the signs.
-Delivery-worker boxes find R37's Foodpanda and Deliveroo riders, plus a few pedestrians that slip past the `person`
-distractor. Lion-dance boxes at 0.60 and 0.59 on R22 and R24 are the lion heads; the ones at 0.37 and 0.36 on R35 and
-R36 are an orange inset. "chinese characters" rarely boxes the characters themselves, because Grounding DINO reads the
-signs as signs. Useful levers for Leo: the phrase in `L_Prompt`, a distractor in `config.json`, and `bbox.minConf` on
-the site.
+The first run (03:12 HKT) had the first four labels. Leo then renamed the stills for rounds 24 to 50 to their true
+order, and the output moved with them by each still's sha256 (`E_Hash`); a full rerun on the renamed stills (12:10
+HKT) reproduced both files byte for byte apart from `D_At`. This run added Leo's 22 other labels and the delivery
+rider's new phrase. The RAM++ tags, every tag box and the boxes on neon sign, chinese characters and lion dance came
+out byte for byte as in the 03:12 run: each pass depends only on its own prompt and the still.
+
+### What the boxes are
+
+Every box is the detector's proposal, unreviewed. To see what they are, up to 8 boxes per label were drawn at random
+from each score band, 0.25 to 0.30, 0.30 to 0.35 and 0.35 or more, and judged by eye. "About right" scales each
+band's share to the band's size; a box that could not be judged, such as a person seen from behind for "older
+person", counts as not right. These are one reviewer's judgments on samples, not ground truth, and the floors are
+suggestions: the site shows every label from 0.25, as Leo chose.
+
+| Label | Boxes | 0.35 or more | Frames | Right in the samples, by band | About right | The wrong boxes | A floor that would help |
+|---|---|---|---|---|---|---|---|
+| Neon 招牌 | 245 | 120 | 50 | signs in every band | | | 0.25 |
+| Chinese characters | 86 | 19 | 49 | signs, which carry characters, in every band | | | 0.25 |
+| Delivery rider | 79 | 27 | 49 | 6/8, 3/8, 2/8 | 37 | the rickshaw on R24 to R30 at 0.40 to 0.45, stall workers, van fronts | none: the wrong boxes score higher |
+| 舞獅 Lion dance | 41 | 12 | 30 | 3/8, 5/5, 7/8 | 25 | minibuses, trams, the Hello Kitty poster, an orange inset | 0.30 |
+| Minibus | 71 | 45 | 43 | 2/8, 4/8, 4/8 | 32 | R04 to R08's trams, the rickshaw, lion heads, the taxi | 0.30 |
+| Taxi | 2 | 2 | 2 | 2/2 at 0.35 or more | 2 | | 0.25 |
+| Tram | 52 | 37 | 43 | 2/7, 0/8, 1/8 | 7 | green minibuses, van fronts, the rickshaw | none |
+| Stall | 4 | 0 | 3 | 2/3, 1/1 | 3 | a tram | 0.25 |
+| Air con | 52 | 1 | 15 | 3/8, 2/8, 0/1 | 17 to 52 | none off target; most are wall units too small to tell from window boxes | 0.25 |
+| Old building | 24 | 5 | 16 | 8/8, 5/5, 5/5 | 24 | | 0.25 |
+| Bruce Lee | 0 | 0 | 0 | | | | |
+| Hello Kitty | 63 | 19 | 38 | 4/8, 1/8, 0/8 | 14 | lion heads, minibuses, van fronts, trams | none: every box at 0.35 or more is wrong |
+| Laundry | 12 | 7 | 11 | 4/4, 1/1, 7/7 | 12 | none; on R01 to R09 the clothes may be for sale | 0.25 |
+| Qipao | 4 | 1 | 3 | 0/3, 1/1 | 1 | an older woman, a porter | 0.35 keeps R02's red qipao |
+| Plastic toys | 58 | 1 | 32 | 0/8, 0/8, 0/1 | 0 | lion heads, Deliveroo boxes, minibuses, van fronts | 0.39 hides them all |
+| Lantern | 139 | 63 | 20 | 8/8, 8/8, 7/8 | 131 | an orange inset | 0.25 |
+| Joss paper | 10 | 0 | 10 | 0/3, 0/7 | 0 | the 許留山 and 義順牛奶 neon signs | 0.34 hides them all |
+| Fish tank | 10 | 1 | 10 | 0/7, 0/2, 0/1 | 0 | van fronts, minibuses, the rickshaw | 0.36 hides them all |
+| Porter | 62 | 28 | 43 | 3/8, 6/8, 8/8 | 49 | the rickshaw, a stall worker, walkers | 0.30 |
+| Rickshaw | 11 | 3 | 11 | 0/1, 6/7, 3/3 | 9 | 2 unclear, a cart with a lion's face | 0.25 |
+| Siu mei | 0 | 0 | 0 | | | | |
+| Scaffolding | 16 | 3 | 14 | 3/4, 8/8, 3/3 | 15 | R01's hanging clothes | 0.25 |
+| Calendar | 5 | 0 | 5 | 0/5 | 0 | neon signs, a van front, a tram | 0.26 hides them all |
+| Altar | 1 | 0 | 1 | 0/1 | 0 | a van front | 0.28 hides it |
+| Old poster | 56 | 1 | 22 | 5/8, 1/8, 0/1 | 25 | hand-painted shop signboards on R05 to R14 | none: the signboards score higher |
+| Older person | 178 | 63 | 50 | 1/8, 1/8, 4/8, with 12 of 24 unclear | 46 to 135 | young people, delivery riders, people on motorbikes | 0.35 |
+
+Neon sign, chinese characters and lion dance were reviewed the same way when they first ran; their boxes have not
+changed since.
+
+Wrong boxes the phrases could not remove, on all 50 frames:
+
+- **Tram** boxes green minibuses: 47 of its 52 boxes sit on a minibus box (overlap of half or more), and the minibuses
+  score up to 0.55, above the trams on R02, R08 and R09. No phrase or distractor tried kept the trams and lost them.
+- **Hello Kitty** boxes lion heads, minibuses and van fronts at up to 0.50; the real poster on R01 to R04 scores 0.25
+  to 0.33. Distractors that remove the lion heads also remove the poster.
+- **Delivery rider** boxes the rickshaw on R24 to R30 at 0.40 to 0.45, above most real riders (0.25 to 0.44); "rickshaw"
+  beside it does not remove them.
+
+For these three, no score floor separates right boxes from wrong. Plastic toys, joss paper, fish tank, calendar and
+altar are wrong throughout but score below 0.39. Many boxes sit on one object under two labels: older person and
+porter share 49 (the porters are mostly older), minibus and tram 47, Hello Kitty and minibus 37, Hello Kitty and lion
+dance 29. `/dev/analysis/` lists each box with its score.
+
+Levers for Leo: the phrase in `L_Prompt`, a distractor in `config.json`, and `bbox.minConf` on the site.

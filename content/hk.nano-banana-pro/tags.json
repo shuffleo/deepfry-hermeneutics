@@ -12,7 +12,91 @@
     "D_Distract": {
       "delivery-worker": [
         "person"
+      ],
+      "minibus": [
+        "taxi"
+      ],
+      "taxi": [
+        "minibus"
+      ],
+      "tram": [
+        "minibus",
+        "bus"
+      ],
+      "hawker-stall": [
+        "neon sign"
+      ],
+      "bruce-lee": [
+        "neon sign",
+        "lion dance"
+      ],
+      "qipao": [
+        "person",
+        "car"
+      ],
+      "joss-paper": [
+        "sign"
+      ],
+      "fish-tank": [
+        "car",
+        "bus"
+      ],
+      "porter": [
+        "person"
+      ],
+      "rickshaw": [
+        "motorcycle",
+        "minibus"
+      ],
+      "siu-mei": [
+        "lion dance"
+      ],
+      "bamboo-scaffolding": [
+        "neon sign",
+        "clothes"
+      ],
+      "calendar": [
+        "sign"
+      ],
+      "altar": [
+        "car",
+        "bus",
+        "lion dance"
+      ],
+      "vintage-poster": [
+        "neon sign"
+      ],
+      "older-person": [
+        "young person"
       ]
+    },
+    "D_Prompts": {
+      "neon-sign": "neon sign",
+      "chinese-chars": "chinese characters",
+      "delivery-worker": "delivery rider with delivery box",
+      "lion-dance": "lion dance",
+      "minibus": "minibus",
+      "taxi": "taxi",
+      "tram": "double-decker tram",
+      "hawker-stall": "hawker stall",
+      "air-conditioner": "air conditioner",
+      "old-building": "old tenement building",
+      "bruce-lee": "bruce lee",
+      "hello-kitty": "hello kitty",
+      "laundry": "clothes hanging to dry",
+      "qipao": "qipao dress",
+      "plastic-toys": "plastic toys",
+      "lantern": "lantern",
+      "joss-paper": "joss paper",
+      "fish-tank": "fish tank",
+      "porter": "porter carrying a shoulder pole",
+      "rickshaw": "rickshaw",
+      "siu-mei": "roast meat",
+      "bamboo-scaffolding": "bamboo scaffolding",
+      "calendar": "calendar",
+      "altar": "altar",
+      "vintage-poster": "vintage poster",
+      "older-person": "elderly person"
     },
     "D_Libs": {
       "python": "3.12.3",
@@ -22,7 +106,7 @@
       "timm": "0.4.12"
     },
     "D_Device": "cpu",
-    "D_At": "2026-12-15T03:12:56+08:00"
+    "D_At": "2026-12-15T14:47:41+08:00"
   },
   "statLabels": [
     {"L_Id":"tag:alley","L_Name":"alley","L_NameZh":"胡同/球道","L_Kind":"tag","L_Src":"ram","L_Prompt":"alley","L_Color":"#f76b15"},

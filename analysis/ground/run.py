@@ -73,7 +73,7 @@ def fetch(part: dict) -> dict[str, Path]:
     return paths
 
 
-def run_block(lock: dict, config: dict) -> dict:
+def run_block(lock: dict, config: dict, count_phrases: dict[str, str]) -> dict:
     t, c, k, d = lock["tagger"], lock["tagCode"], lock["tagTokenizer"], lock["detector"]
     return {
         "D_Tagger": f"{t['repo']}@{t['revision']}:{t['weights']}",
@@ -86,6 +86,7 @@ def run_block(lock: dict, config: dict) -> dict:
         "D_NmsIou": config["nmsIou"],
         "D_MaxArea": config["maxBoxArea"],
         "D_Distract": config["distractors"],
+        "D_Prompts": count_phrases,
         "D_Libs": {
             "python": platform.python_version(),
             "torch": torch.__version__,
@@ -137,7 +138,10 @@ def main() -> None:
     unphrased = [label["L_Id"] for label in counts if not label.get("L_Prompt")]
     if unphrased:
         raise SystemExit(f"stats.json: count labels without an L_Prompt: {', '.join(unphrased)}")
-    count_phrases = {label["L_Id"]: grounder.clean(label["L_Prompt"]) for label in counts}
+    unclean = [label["L_Id"] for label in counts if grounder.clean(label["L_Prompt"]) != label["L_Prompt"]]
+    if unclean:
+        raise SystemExit(f"stats.json: write L_Prompt lowercase, without periods or extra spaces: {', '.join(unclean)}")
+    count_phrases = {label["L_Id"]: label["L_Prompt"] for label in counts}
     distractors = config["distractors"]
     stray = sorted(set(distractors) - set(count_phrases))
     if stray:
@@ -224,7 +228,7 @@ def main() -> None:
         print(f"  {anchor(r)} {boxed} boxes over {len(shared)} tags and {len(count_phrases)} labels", flush=True)
 
     tags_out = {
-        "run": run_block(lock, config),
+        "run": run_block(lock, config, count_phrases),
         "statLabels": sorted(tag_labels.values(), key=lambda label: label["L_Id"]),
         "stats": tag_events,
         "frameTags": frame_tags,

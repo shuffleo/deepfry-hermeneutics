@@ -95,6 +95,7 @@ const StatLabelS = v.object({
   L_Id: v.pipe(v.string(), v.regex(/^(tag:)?[a-z0-9][a-z0-9-]*$/, "a lowercase id, with tag: before a RAM++ tag's")),
   L_Name: Text,
   L_NameZh: v.optional(Text),
+  L_NameHant: v.optional(Text),
   L_Kind: v.picklist(["count", "tag"]),
   L_Src: v.picklist(["hand", "ram"]),
   L_Prompt: v.optional(Text),
@@ -140,6 +141,7 @@ const DetectRunS = v.object({
   D_NmsIou: v.pipe(Num, v.minValue(0), v.maxValue(1)),
   D_MaxArea: v.pipe(Num, v.gtValue(0), v.maxValue(1)),
   D_Distract: v.record(v.string(), v.array(Text)),
+  D_Prompts: v.record(v.string(), Text),
   D_Libs: v.record(v.string(), Text),
   D_Device: v.picklist(["cpu", "cuda", "mps"]),
   D_At: v.pipe(v.string(), v.isoTimestamp("an ISO 8601 time with its offset")),
@@ -393,6 +395,9 @@ function checkNotes(issues: string[], prefix: string, rounds: number, kinds: Not
 function checkLabels(issues: string[], prefix: string, labels: StatLabel[]) {
   labels.forEach((l, i) => {
     if (l.L_Kind === "count" && !l.L_Prompt) issues.push(`${prefix}statLabels.${i}.L_Prompt: count label "${l.L_Id}" needs a Grounding DINO phrase`)
+    if (l.L_Src === "ram" && l.L_NameHant !== undefined) {
+      issues.push(`${prefix}statLabels.${i}.L_NameHant: "${l.L_Id}" is a RAM++ tag; its Chinese stays RAM++'s own in L_NameZh`)
+    }
   })
 }
 
