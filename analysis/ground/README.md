@@ -209,19 +209,19 @@ suggestions: the site shows every label from 0.25, as Leo chose.
 
 | Label | Boxes | 0.35 or more | Frames | Right in the samples, by band | About right | The wrong boxes | A floor that would help |
 |---|---|---|---|---|---|---|---|
-| Neon 招牌 | 245 | 120 | 50 | signs in every band | | | 0.25 |
-| Chinese characters | 86 | 19 | 49 | signs, which carry characters, in every band | | | 0.25 |
+| Neon 招牌 | 245 | 120 | 50 | 6/8, 6/8, 8/8 | 214 | minibus windows, a van front | 0.25 |
+| Chinese characters | 86 | 19 | 49 | 8/8, 8/8, 8/8 | 86 | | 0.25 |
 | Delivery rider | 79 | 27 | 49 | 6/8, 3/8, 2/8 | 37 | the rickshaw on R24 to R30 at 0.40 to 0.45, stall workers, van fronts | none: the wrong boxes score higher |
-| 舞獅 Lion dance | 41 | 12 | 30 | 3/8, 5/5, 7/8 | 25 | minibuses, trams, the Hello Kitty poster, an orange inset | 0.30 |
-| Minibus | 71 | 45 | 43 | 2/8, 4/8, 4/8 | 32 | R04 to R08's trams, the rickshaw, lion heads, the taxi | 0.30 |
+| 舞獅 Lion dance | 41 | 12 | 30 | 2/8, 5/5, 7/8 | 22 | minibuses, trams, the Hello Kitty poster, an orange inset | 0.30 |
+| Minibus | 71 | 45 | 43 | 2/8, 4/8, 4/8 | 32 | R04 to R08's tram, the rickshaw, lion heads, the taxi | 0.30 |
 | Taxi | 2 | 2 | 2 | 2/2 at 0.35 or more | 2 | | 0.25 |
 | Tram | 52 | 37 | 43 | 2/7, 0/8, 1/8 | 7 | green minibuses, van fronts, the rickshaw | none |
 | Stall | 4 | 0 | 3 | 2/3, 1/1 | 3 | a tram | 0.25 |
 | Air con | 52 | 1 | 15 | 3/8, 2/8, 0/1 | 17 to 52 | none off target; most are wall units too small to tell from window boxes | 0.25 |
 | Old building | 24 | 5 | 16 | 8/8, 5/5, 5/5 | 24 | | 0.25 |
 | Bruce Lee | 0 | 0 | 0 | | | | |
-| Hello Kitty | 63 | 19 | 38 | 4/8, 1/8, 0/8 | 14 | lion heads, minibuses, van fronts, trams | none: every box at 0.35 or more is wrong |
-| Laundry | 12 | 7 | 11 | 4/4, 1/1, 7/7 | 12 | none; on R01 to R09 the clothes may be for sale | 0.25 |
+| Hello Kitty | 63 | 19 | 38 | 3/8, 1/8, 0/8 | 11 | lion heads, minibuses, van fronts, trams | none: all 19 boxes at 0.35 or more are wrong |
+| Laundry | 12 | 7 | 11 | 2/4, 0/1, 0/7, with 10 unclear | 2 to 12 | none off target; on R01 to R09 the clothes may be a stall's stock | 0.25 |
 | Qipao | 4 | 1 | 3 | 0/3, 1/1 | 1 | an older woman, a porter | 0.35 keeps R02's red qipao |
 | Plastic toys | 58 | 1 | 32 | 0/8, 0/8, 0/1 | 0 | lion heads, Deliveroo boxes, minibuses, van fronts | 0.39 hides them all |
 | Lantern | 139 | 63 | 20 | 8/8, 8/8, 7/8 | 131 | an orange inset | 0.25 |
@@ -233,18 +233,18 @@ suggestions: the site shows every label from 0.25, as Leo chose.
 | Scaffolding | 16 | 3 | 14 | 3/4, 8/8, 3/3 | 15 | R01's hanging clothes | 0.25 |
 | Calendar | 5 | 0 | 5 | 0/5 | 0 | neon signs, a van front, a tram | 0.26 hides them all |
 | Altar | 1 | 0 | 1 | 0/1 | 0 | a van front | 0.28 hides it |
-| Old poster | 56 | 1 | 22 | 5/8, 1/8, 0/1 | 25 | hand-painted shop signboards on R05 to R14 | none: the signboards score higher |
+| Old poster | 56 | 1 | 22 | 4/8, 0/8, 0/1, with 2 unclear | 18 | hand-painted shop signboards on R05 to R14; the Hello Kitty poster is unclear | none: the signboards score higher |
 | Older person | 178 | 63 | 50 | 1/8, 1/8, 4/8, with 12 of 24 unclear | 46 to 135 | young people, delivery riders, people on motorbikes | 0.35 |
 
-Neon sign, chinese characters and lion dance were reviewed the same way when they first ran; their boxes have not
+The neon sign, chinese characters and lion dance samples were drawn when those labels first ran; their boxes have not
 changed since.
 
 Wrong boxes the phrases could not remove, on all 50 frames:
 
 - **Tram** boxes green minibuses: 47 of its 52 boxes sit on a minibus box (overlap of half or more), and the minibuses
   score up to 0.55, above the trams on R02, R08 and R09. No phrase or distractor tried kept the trams and lost them.
-- **Hello Kitty** boxes lion heads, minibuses and van fronts at up to 0.50; the real poster on R01 to R04 scores 0.25
-  to 0.33. Distractors that remove the lion heads also remove the poster.
+- **Hello Kitty** boxes lion heads, minibuses and van fronts at up to 0.50, all 19 of its boxes at 0.35 or more; the
+  real poster on R01 to R04 scores 0.25 to 0.33. Distractors that remove the lion heads also remove the poster.
 - **Delivery rider** boxes the rickshaw on R24 to R30 at 0.40 to 0.45, above most real riders (0.25 to 0.44); "rickshaw"
   beside it does not remove them.
 
