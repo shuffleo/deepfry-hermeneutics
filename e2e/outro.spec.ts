@@ -45,14 +45,15 @@ function near(a: Rect, b: Rect, px: number) {
 test.describe("@outro", () => {
   test.beforeEach(motionEngines)
 
-  // OT1, OT4: the stack spreads into a grid in the thread, with room under it for the label, and rests there.
-  test("the images rest in a grid across the thread, under Gemini's header and over its composer", async ({ page, settings }) => {
+  test("the pile opens into a grid and closes into a clickable pile", async ({ page, settings }) => {
     test.setTimeout(120_000)
     await pausedClock(page)
     await settings({}, { intro: true, tools: false, query: { intro: "outro" } })
     const layer = outro(page)
     await advance(page, async () => ((await layer.probe())?.moment ?? "") === "grid", { stepMs: FRAME_MS, maxMs: 20_000 })
     await expect(layer.tap, "no tap while the grid spreads").toHaveCount(0)
+    await advance(page, async () => ((await layer.probe())?.moment ?? "") === "cluster", { stepMs: FRAME_MS })
+    await expect(layer.tap, "no tap while the grid closes").toHaveCount(0)
     await resting(page)
     expect((await layer.probe())!.moment).toBe("rest")
     const thread = (await page.locator('[data-part="intro"] [data-part="thread"]').boundingBox())!
@@ -62,7 +63,7 @@ test.describe("@outro", () => {
     expect(thread.y + thread.height, "and ends over the composer").toBeLessThanOrEqual(composer.y + 0.5)
     for (let i = 0; i < 4; i++) {
       const tap = (await layer.tap.boundingBox())!
-      expect(tap.width, "a grid across the thread, not a stack").toBeGreaterThan(thread.width * 0.6)
+      expect(tap.width, "a single pile, not a grid").toBeLessThan(thread.width * 0.8)
       expect(tap.x, `breath ${i}`).toBeGreaterThanOrEqual(thread.x - 0.5)
       expect(tap.x + tap.width, `breath ${i}`).toBeLessThanOrEqual(thread.x + thread.width + 0.5)
       expect(tap.y, `breath ${i}`).toBeGreaterThanOrEqual(thread.y - 0.5)
@@ -72,7 +73,7 @@ test.describe("@outro", () => {
   })
 
   // OT1 to OT3 and OT6, a capture every 16 ms of the page's clock from the tap to the analyzer.
-  test("a tap on the grid pans the camera down to the analyzer, frame 01 landing exactly on the stage", async ({ page, settings }, info) => {
+  test("a tap on the pile pans down with a trail of cards and lands frame 01 exactly on the screen", async ({ page, settings }, info) => {
     test.setTimeout(180_000)
     const m = await manifestOf(page, VIEW)
     await pausedClock(page)
@@ -91,11 +92,18 @@ test.describe("@outro", () => {
     await expect(ui.root).toHaveAttribute("data-step", "panning")
     const pan: Scenes[] = []
     const handover: { editor: number; canvas: number; diff: number }[] = []
+    let leadOnlyFrames = 0
     for (let t = 0, after = 0; after < 3; t += FRAME_MS) {
       if (t > 20_000) throw new Error("the pan never handed over to the analyzer")
       await page.clock.runFor(FRAME_MS)
       const s = await scenesOf(page)
-      if (s.canvas) pan.push(s)
+      if (s.canvas) {
+        pan.push(s)
+        if (s.editor <= 2) {
+          expect((await layer.probe())!.visibleCards, "only frame 01 remains visibly drawn just before the DOM handoff").toBe(1)
+          leadOnlyFrames++
+        }
+      }
       if (s.canvas === 0 || s.editor <= HANDOVER_PX) handover.push({ editor: s.editor, canvas: s.canvas, diff: await presented(page, stage, want) })
       if (s.canvas === 0) after++
     }
@@ -109,6 +117,7 @@ test.describe("@outro", () => {
       if (i > 0) expect(s.intro!, `frame ${i}: the camera only moves down`).toBeLessThanOrEqual(pan[i - 1]!.intro! + 1e-6)
     })
     expect(pan.some((s) => s.intro! < -s.height * 0.25 && s.intro! > -s.height * 0.75), "the camera passes between the scenes").toBe(true)
+    expect(leadOnlyFrames, "the lead has time to settle on its own before the swap").toBeGreaterThan(2)
     expect(handover.some((h) => h.canvas === 1) && handover.some((h) => h.canvas === 0), "captures either side of the handover").toBe(true)
     for (const h of handover) expect(h.diff, `frame 01 on the stage, canvas ${h.canvas ? "on" : "gone"}`).toBeLessThanOrEqual(MATCH)
 
@@ -119,11 +128,12 @@ test.describe("@outro", () => {
     expect(await scenesOf(page)).toMatchObject({ intro: null, editor: 0, editorOpacity: "1", canvas: 0, overflow: "visible" })
     await page.clock.resume()
     await expectEditorOnFrame01(page)
+    await expect(page.locator('[data-part="pagewheel"]')).toBeVisible()
     await pressSpace(page)
     await expect.poll(async () => (await engine(page).position()).tag, { message: "the analyzer takes input" }).toBe("playing")
   })
 
-  test("a tap on the label under the grid starts the pan too", async ({ page, settings }, info) => {
+  test("a tap on the label under the pile starts the pan too", async ({ page, settings }, info) => {
     test.setTimeout(120_000)
     await pausedClock(page)
     await settings({}, { intro: true, tools: false, query: { intro: "outro" } })
@@ -138,7 +148,7 @@ test.describe("@outro", () => {
     await expect(intro(page).root).toHaveCount(0)
   })
 
-  test("Start Analysis sits centred under the grid, the whole grid is its button, both follow a resize, and a tap on an image pans", async ({ page, settings }, info) => {
+  test("Start Analysis and its clickable pile stay aligned after resize", async ({ page, settings }, info) => {
     test.setTimeout(120_000)
     await pausedClock(page)
     await settings({}, { intro: true, tools: false, query: { intro: "outro" } })
@@ -148,8 +158,8 @@ test.describe("@outro", () => {
     await expect(layer.tap).toHaveText("Start Analysis")
 
     // What the layer draws in the thread, read from the capture: nothing past the button but its focus ring, and the
-    // grid within it. Gemini's header and composer stay for the pan, outside the thread.
-    const gridUnder = async () => {
+    // pile within it. Gemini's header and composer stay for the pan, outside the thread.
+    const pileUnder = async () => {
       const [button, label, skip, thread] = await Promise.all([
         layer.tap.boundingBox(),
         ui.root.locator('[data-part="outro-label"]').boundingBox(),
@@ -174,26 +184,26 @@ test.describe("@outro", () => {
           }
         }
       }
-      return { button: button!, label: label!, outside, grid: { x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 } }
+      return { button: button!, label: label!, outside, pile: { x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 } }
     }
-    const check = (s: Awaited<ReturnType<typeof gridUnder>>, at: string) => {
+    const check = (s: Awaited<ReturnType<typeof pileUnder>>, at: string) => {
       expect(s.outside, `${at}: drawn past the button`).toBeLessThanOrEqual(20)
-      expect(s.grid.width, `${at}: the grid fills the button`).toBeGreaterThan(0.5 * s.button.width)
-      expect(Math.abs(s.label.x + s.label.width / 2 - (s.grid.x + s.grid.width / 2)), `${at}: the label centred under the grid`).toBeLessThanOrEqual(8)
-      expect(s.label.y, `${at}: the label below the grid`).toBeGreaterThanOrEqual(s.grid.y + s.grid.height - 4)
+      expect(s.pile.width, `${at}: the pile fills the button`).toBeGreaterThan(0.5 * s.button.width)
+      expect(Math.abs(s.label.x + s.label.width / 2 - (s.pile.x + s.pile.width / 2)), `${at}: the label centred under the pile`).toBeLessThanOrEqual(8)
+      expect(s.label.y, `${at}: the label below the pile`).toBeGreaterThanOrEqual(s.pile.y + s.pile.height - 4)
     }
-    const before = await gridUnder()
+    const before = await pileUnder()
     check(before, "as it shows")
 
-    // Larger: the grid keeps its size and recentres, so it stays wholly in view.
+    // Larger: the pile keeps its size and recentres, so it stays wholly in view.
     const view = page.viewportSize()!
     await page.setViewportSize({ width: Math.round(view.width * 1.1), height: Math.round(view.height * 1.05) })
     await page.clock.runFor(10 * FRAME_MS)
-    const after = await gridUnder()
+    const after = await pileUnder()
     check(after, "resized")
-    expect(Math.abs(after.button.x - before.button.x), "the button moved with the grid").toBeGreaterThan(4)
+    expect(Math.abs(after.button.x - before.button.x), "the button moved with the pile").toBeGreaterThan(4)
 
-    const g = after.grid
+    const g = after.pile
     if (info.project.use.hasTouch) await page.touchscreen.tap(g.x + g.width / 2, g.y + g.height / 3)
     else await page.mouse.click(g.x + g.width / 2, g.y + g.height / 3)
     await expect(ui.root).toHaveAttribute("data-step", "panning")
@@ -268,7 +278,7 @@ test.describe("@perf", () => {
         const w = window as unknown as Recorded
         return { frames: [...w.__frames], moments: [...w.__moments] }
       })
-    await expect.poll(async () => (await read()).moments.map((m) => m.moment)).toEqual(["gather", "grid", "rest", "pan", "landed"])
+    await expect.poll(async () => (await read()).moments.map((m) => m.moment)).toEqual(["gather", "grid", "cluster", "rest", "pan", "landed"])
     const { frames, moments } = await read()
     const at = (moment: string) => moments.find((m) => m.moment === moment)!.t
     const spans = [

@@ -1,5 +1,5 @@
 import { DEFAULTS } from "@/settings/file"
-import { GLIDE, GLIDE_TURNS_PER_S, glideStep, smearOf, speedOf, warpOf } from "./speed"
+import { GLIDE, GLIDE_TURNS_PER_S, glideStep, scrollCap, smearOf, speedOf, warpOf } from "./speed"
 
 const FROM = DEFAULTS["intro.speedFrom"]
 const TOP = 1000 / DEFAULTS["intro.minIntervalMs"]
@@ -55,6 +55,12 @@ describe("speed (IN21)", () => {
     expect(speeds[0]).toBeLessThanOrEqual(GLIDE.accel * (frame / 1000) + 1e-9)
     expect(Math.max(...speeds)).toBeLessThanOrEqual(GLIDE_TURNS_PER_S + 1e-9)
     expect(speeds.length * frame, "a turn takes about half a second").toBeLessThan(1000)
+  })
+
+  it("raises the scroll speed with the send rate without exceeding the flash-limited ceiling", () => {
+    expect(scrollCap(0.7, 1)).toBeLessThan(scrollCap(1.5, 1))
+    expect(scrollCap(1.5, 0.5)).toBeLessThan(scrollCap(1.5, 1))
+    expect(scrollCap(5, 2)).toBe(GLIDE_TURNS_PER_S)
   })
 
   it("skips whole turns when more than one behind, and keeps within a turn of the fastest rounds", () => {

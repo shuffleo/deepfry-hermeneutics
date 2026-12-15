@@ -7,7 +7,7 @@ export type Pan = {
   gsap: typeof gsap
   settings: Settings
   planes: Plane[]
-  // The planes in the order they leave: frame 01's plane leads, and its neighbours in the grid go first after it.
+  // The frames leave top to bottom, with frame 01 leading.
   order: readonly number[]
   group: Group
   camera: Camera
@@ -19,27 +19,49 @@ export type Pan = {
   moment(m: Moment): void
 }
 
-// Each plane left behind shrinks to this share of its size as it sinks away.
-const SINK = 0.82
-
-// OT3: the camera comes down a viewport as one move, carrying the DOM with it. Frame 01's plane flies on the same ease
-// to the stage image, so on screen it travels straight from its place in the grid to the stage while the analyzer rises
-// under it. The rest of the grid stays behind in the Gemini scene and sinks and fades, frame 01's neighbours first.
+// The cards deal into the stage as one trail. The lead stays solid over the display until the editor takes over.
 export function pan(o: Pan): GSAPTimeline {
-  const d = o.settings["outro.panMs"] / 1000
+  const flight = o.settings["outro.panMs"] / 1000
+  const spread = o.order.length > 1 ? o.settings["outro.spread"] / 1000 : 0
+  const d = flight + spread
   const ease = o.settings["outro.panEase"]
+  const t = o.target
   const [lead, ...rest] = o.order.map((i) => o.planes[i]!)
-  const tl = o.gsap.timeline({ onStart: () => o.moment("pan") })
+  const tail = rest.map((plane) => ({
+    plane,
+    start: { ...plane },
+    travel: { fraction: 0 },
+    lift: Math.max(0, Math.min(plane.y - plane.h / 2, t.y - o.height - t.h / 2, o.height * 0.13)),
+  }))
+  const tl = o.gsap.timeline({
+    onStart: () => o.moment("pan"),
+    onUpdate: () => {
+      for (const { plane, start, travel, lift } of tail) {
+        const k = travel.fraction
+        // Delay the cards in screen space, so the camera cannot pull the waiting end of the trail out of view.
+        const arc = Math.sin(k * Math.PI)
+        const size = k * k
+        plane.x = start.x + (t.x - start.x) * k
+        plane.y = start.y + (t.y - o.height - start.y) * k - lift * arc + o.camera.y
+        plane.w = start.w + (t.w - start.w) * size
+        plane.h = start.h + (t.h - start.h) * size
+        plane.rot = start.rot * (1 - k)
+        plane.radius = start.radius + (t.radius - start.radius) * size
+      }
+    },
+  })
   tl.to(o.group, { scale: 1, duration: d * 0.25, ease: "power1.out" }, 0)
   tl.to(o.camera, { y: o.height, duration: d, ease, onUpdate: () => o.move(o.camera.y) }, 0)
   if (lead) {
     lead.z = o.planes.length + 1
-    const t = o.target
     tl.to(lead, { x: t.x, y: t.y, w: t.w, h: t.h, rot: 0, radius: t.radius, blur: 0, duration: d, ease }, 0)
   }
-  const delays = spreadDelays(rest.length, { spread: d * 300, spreadEase: o.settings["outro.spreadEase"] })
-  rest.forEach((plane, k) => {
-    tl.to(plane, { w: plane.w * SINK, h: plane.h * SINK, opacity: 0, duration: d * 0.5, ease: "power2.in" }, delays[k]! / 1000)
+  const delays = spreadDelays(o.order.length, { spread, spreadEase: o.settings["outro.spreadEase"] })
+  tail.forEach(({ plane, travel }, k) => {
+    const at = delays[k + 1]!
+    tl.to(travel, { fraction: 1, duration: flight, ease: "power3.inOut" }, at)
+    // Overlapping translucent cards can still read as opaque. Ease them out early and leave frame 01 alone at the swap.
+    tl.to(plane, { opacity: 0, duration: flight * 0.4, ease: "power2.out" }, at + flight * 0.42)
   })
   return tl
 }

@@ -1,7 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react"
 import { Smear } from "@/app/delight/SpeedBlur"
-import { cubicBezier } from "@/model/ease"
-import { EASE_SETTLE } from "@/model/loupe"
 import type { Frame } from "@/model/types"
 import type { Motion } from "@/motion/gsap"
 import { turnNow } from "@/motion/theatre"
@@ -35,13 +33,12 @@ type Props = {
 
 type Stage = "thinking" | "loading" | "revealing" | "developed"
 
-const SETTLE = cubicBezier(EASE_SETTLE)
 // One sweep of the shimmer across "Thinking", in seconds.
 const SHIMMER_S = 1.6
 
 export const imageName = (frame: Frame) => frame.F_Alt ?? `Image ${String(frame.F_Round).padStart(2, "0")}`
 
-// IN5, IN16 and IN22: Gemini's reply. "Thinking" shows over a gray skeleton at the image's ratio; the thumb tier,
+// IN5, IN16 and IN22: Gemini's reply. "Thinking" gives way to a gray skeleton at the image's ratio; the thumb tier,
 // upscaled under a static blur, then fades in over the skeleton, and a band sharp above a soft lower edge comes down
 // over it carrying the mid tier, which moves against it so the picture holds still while the band uncovers it top to
 // bottom. "Thinking" then reads "Show thinking", as Gemini's does once it has answered. Under reduced motion (AX1) the
@@ -49,6 +46,7 @@ export const imageName = (frame: Frame) => frame.F_Alt ?? `Image ${String(frame.
 export function Reveal({ frame, state, aspect, motion, still, revealMs, blurPx, fadeMs, loader, thinkMs, shimmer, smear, onShown, onDeveloped }: Props) {
   const band = useRef<HTMLDivElement>(null)
   const mid = useRef<HTMLImageElement>(null)
+  const status = useRef<HTMLDivElement>(null)
   const thumbHost = useRef<HTMLDivElement>(null)
   const thumbUrl = `/media/${frame.F_Src.thumb}`
   const developed = useRef(state === "done")
@@ -101,7 +99,11 @@ export function Reveal({ frame, state, aspect, motion, still, revealMs, blurPx, 
     let think: { kill(): void } | undefined
     let tl: { kill(): void } | undefined
     const thought = new Promise<void>((resolve) => {
-      think = gsap.delayedCall(t.thinkMs / 1000, resolve)
+      if (!start.still && t.thinkMs >= 160 && status.current) {
+        think = gsap.to(status.current, { opacity: 0, duration: 0.16, delay: (t.thinkMs - 160) / 1000, ease: "power1.in", onComplete: resolve })
+      } else {
+        think = gsap.delayedCall(t.thinkMs / 1000, resolve)
+      }
     })
     void Promise.all([img.decode().catch(() => {}), thought]).then(() => {
       if (!live) return
@@ -114,9 +116,13 @@ export function Reveal({ frame, state, aspect, motion, still, revealMs, blurPx, 
       tl = timeline
       let at = 0
       if (start.loader) {
-        timeline.call(() => setStage("loading"), undefined, 0)
-        timeline.fromTo(stillOf(thumbUrl), { opacity: 0 }, { opacity: 1, duration: t.loaderMs / 1000, ease: SETTLE }, 0)
         at = t.loaderMs / 1000
+        const hold = at * 0.32
+        timeline.call(() => {
+          if (status.current) gsap.set(status.current, { clearProps: "opacity" })
+          setStage("loading")
+        }, undefined, 0)
+        timeline.fromTo(stillOf(thumbUrl), { opacity: 0 }, { opacity: 1, duration: at - hold, ease: "sine.inOut" }, hold)
       }
       timeline.call(
         () => {
@@ -153,11 +159,11 @@ export function Reveal({ frame, state, aspect, motion, still, revealMs, blurPx, 
     transform: moves ? `translateY(${100 * (1 + start.share)}%)` : undefined,
     opacity: start.hidden && start.still ? 0 : undefined,
   }
-  const thinking = stage === "thinking" || stage === "loading"
+  const thinking = stage === "thinking"
   return (
     <Message data-part="reply-row" data-round={frame.F_Round} className="flex-col items-start gap-2">
-      <div data-part="thinking" data-thinking={thinking ? "" : undefined} aria-hidden="true" className="text-muted-foreground flex h-6 items-center text-sm">
-        {thinking && shimmer && !still ? <ThinkingBar shimmer={{ duration: SHIMMER_S }} /> : thinking ? "Thinking" : "Show thinking"}
+      <div ref={status} data-part="thinking" data-thinking={thinking ? "" : undefined} aria-hidden="true" className="text-muted-foreground flex h-6 items-center text-sm">
+        {thinking && shimmer && !still ? <ThinkingBar shimmer={{ duration: SHIMMER_S }} /> : thinking ? "Thinking" : <span className={start.loader ? "intro-thinking-done" : undefined}>Show thinking</span>}
       </div>
       <div
         role="img"
@@ -167,10 +173,10 @@ export function Reveal({ frame, state, aspect, motion, still, revealMs, blurPx, 
         data-stage={stage}
         data-revealing={stage === "revealing" ? "" : undefined}
         data-developed={stage === "developed" ? "" : undefined}
-        className="bg-secondary relative shrink-0 overflow-hidden"
+        className={`relative shrink-0 overflow-hidden ${start.loader && thinking ? "" : "bg-secondary"}`}
         style={{ width: "min(80vw, 400px)", aspectRatio: aspect }}
       >
-        {start.loader && thinking && <div data-layer="skeleton" className="absolute inset-0" />}
+        {start.loader && stage === "loading" && <div data-layer="skeleton" className="absolute inset-0" />}
         <div ref={thumbHost} className="contents" />
         <div ref={band} data-layer="band" className="absolute inset-x-0 top-0 overflow-hidden" style={bandStyle}>
           <img ref={mid} data-layer="mid" src={`/media/${frame.F_Src.mid}`} alt="" decoding="async" className="absolute inset-x-0 top-0 w-full object-cover" style={midStyle} />

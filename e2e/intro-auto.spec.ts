@@ -61,9 +61,10 @@ async function sendTwo(page: Page, info: TestInfo) {
   }
 }
 
-// IN7's typing time for an auto round's prompt: IN2's schedule at double speed.
-function typedMs(prompt: string) {
-  const c = { cps: DEFAULTS["intro.typeCps"] * 2, jitter: DEFAULTS["intro.typeJitter"], punctMs: DEFAULTS["intro.typePunctMs"] / 2, seed: DEFAULTS["intro.typeSeed"] }
+// The full auto keystrokes start at double speed and accelerate with the authored beat.
+function typedMs(prompt: string, interval: number) {
+  const boost = 2 * Math.sqrt(900 / interval) * DEFAULTS["intro.autoTypeSpeed"]
+  const c = { cps: DEFAULTS["intro.typeCps"] * boost, jitter: DEFAULTS["intro.typeJitter"], punctMs: DEFAULTS["intro.typePunctMs"] / boost, seed: DEFAULTS["intro.typeSeed"] }
   return typingSchedule(prompt, c).reduce((a, b) => a + b, 0)
 }
 
@@ -152,8 +153,9 @@ test.describe("@intro auto", () => {
     const end = steps.find((s) => s.round === String(last) && (s.step === "sending" || s.step === "developing"))!.t
     let expectedMs = 0
     for (let r = FIRST_AUTO; r <= last; r++) {
-      expectedMs += Math.max(DEFAULTS["intro.minIntervalMs"], Math.round(staticRamp(r).intervalMs))
-      if (r <= DEFAULTS["intro.autoTypeUntil"]) expectedMs += typedMs(m.frames[r - 1]!.F_Prompt)
+      const interval = Math.max(DEFAULTS["intro.minIntervalMs"], staticRamp(r).intervalMs)
+      expectedMs += Math.round(interval)
+      if (r <= DEFAULTS["intro.autoTypeUntil"]) expectedMs += typedMs(m.frames[r - 1]!.F_Prompt, interval)
     }
     expect(Math.abs(end - start - expectedMs) / expectedMs, `${Math.round(end - start)} ms against ${Math.round(expectedMs)}`).toBeLessThanOrEqual(0.1)
 
@@ -162,26 +164,28 @@ test.describe("@intro auto", () => {
     expect(texts).toEqual([AUTO_TEXT, doneText(round(last))])
   })
 
-  test("the round counter ticks with each send and hides from screen readers", async ({ page, openIntro }, info) => {
+  test("the composer keeps typing at a faster pace into the late auto rounds", async ({ page, openIntro }, info) => {
     test.setTimeout(180_000)
     await pausedClock(page)
     await openIntro()
     const ui = intro(page)
-    const counter = ui.root.locator('[data-part="round-counter"]')
-    await expect(counter).toHaveAttribute("aria-hidden", "true")
-    await expect(counter).toHaveAttribute("data-value", "01")
     await sendTwo(page, info)
-    const seen: string[] = []
+    const partials = new Map<number, number>()
     await advance(
       page,
       async () => {
-        const v = (await counter.getAttribute("data-value")) ?? ""
-        if (v !== seen.at(-1)) seen.push(v)
-        return v === "12"
+        const { round, typing } = await ui.root.evaluate((el) => {
+          const chars = [...el.querySelectorAll('[data-part="composer"] .intro-char')]
+          const visible = chars.filter((char) => getComputedStyle(char).visibility === "visible")
+          return { round: Number(el.dataset.round), typing: visible.length > 0 && visible.length < chars.length }
+        })
+        if (typing) partials.set(round, (partials.get(round) ?? 0) + 1)
+        return round === 14
       },
       { stepMs: FRAME_MS, maxMs: 60_000 },
     )
-    expect(seen.slice(seen.indexOf("03"))).toEqual(["03", "04", "05", "06", "07", "08", "09", "10", "11", "12"])
+    expect(partials.get(12)).toBeGreaterThan(0)
+    expect(partials.get(12)).toBeLessThan(partials.get(3)!)
   })
 
   test("under reduced motion the auto rounds keep a fixed 400 ms interval and the thread jumps", async ({ page, openIntro }, info) => {

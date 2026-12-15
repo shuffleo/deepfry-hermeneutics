@@ -9,7 +9,6 @@ import { useSettings } from "@/settings/store"
 import { Announcer } from "./Announcer"
 import { autoTyping, Cadence } from "./auto"
 import { Composer } from "./Composer"
-import { Counter } from "./Counter"
 import { AUTO_TEXT, canSend, doneText, sentText, type HomeEvent } from "./machine"
 import { Outro } from "./Outro"
 import { SkipIntro } from "./SkipIntro"
@@ -112,7 +111,6 @@ export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
   const sentFrom = useRef<DOMRect | null>(null)
   const composer = useRef<HTMLDivElement>(null)
   const [said, setSaid] = useState("")
-  const [imageShown, setImageShown] = useState(false)
   // The last intro step stays on screen through the outro and while the intro fades out.
   const [shown, setShown] = useState<IntroPhase>(INTRO_START as IntroPhase)
   if (phase.tag === "intro" && phase !== shown) setShown(phase)
@@ -128,19 +126,22 @@ export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
   const cadence = useRef<Cadence | null>(null)
   const decoded = useRef(new Set<number>())
   const autoOn = phase.tag === "intro" && phase.auto
+  const ramp = rampNow(p.round)
   const typing = autoTyping(p.round, {
     until: s["intro.autoTypeUntil"],
+    intervalMs: Math.max(s["intro.minIntervalMs"], ramp.intervalMs),
+    speed: s["intro.autoTypeSpeed"],
     typing: { cps: s["intro.typeCps"], jitter: s["intro.typeJitter"], punctMs: s["intro.typePunctMs"], seed: s["intro.typeSeed"] },
     mode: s["delight.typing"] && !still ? "type" : "whole",
   })
-  const typedAuto = p.auto && typing.mode === "type"
+  const typedAuto = p.auto && typing.mode === "type" && typing.budgetMs === undefined
 
   // What the cadence does, with this render's state.
   const act = {
     send(round: number) {
       if (round <= s["intro.autoTypeUntil"] && !still) {
         setPresses((n) => n + 1)
-        sentFrom.current = root.current?.querySelector('[data-part="prompt-text"]')?.getBoundingClientRect() ?? null
+        sentFrom.current = composer.current?.querySelector('[data-part="prompt-text"] > span:not(.intro-caret)')?.getBoundingClientRect() ?? null
       }
       setTurn(round, { state: "sending" })
       dispatch({ type: "SEND" })
@@ -243,16 +244,8 @@ export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
     >
       <div ref={surface} data-part="surface" className="bg-page absolute inset-0 -z-10" />
       <SkipIntro onSkip={() => dispatch({ type: "SKIP" })} />
-      <header className="col-span-full row-start-1 flex h-14 items-center justify-between px-5">
+      <header className="col-span-full row-start-1 flex h-14 items-center px-5">
         <span className="text-xl">Gemini</span>
-        <Counter
-          round={outroSeen ? last : p.round}
-          shown={imageShown || outroSeen}
-          motion={motion}
-          still={still}
-          ticker={{ on: s["delight.ticker"], spring: { damping: s["intro.tickerDamping"], stiffness: s["intro.tickerStiffness"] } }}
-          fade={{ ms: s["intro.tickerInMs"], risePx: s["intro.tickerRisePx"] }}
-        />
       </header>
       <Thread
         turns={turns}
@@ -270,6 +263,8 @@ export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
           on: s["delight.speedBlur"],
           from: s["intro.speedFrom"],
           topPace: 1000 / s["intro.minIntervalMs"],
+          scrollSpeed: s["intro.scrollSpeed"],
+          blur: s["intro.motionBlur"],
           stretchMax: s["intro.stretchMax"],
           leanMax: s["intro.leanMax"],
         }}
@@ -282,7 +277,6 @@ export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
           if (r === last) dispatch({ type: "SENT" })
         }}
         onShown={(r) => {
-          setImageShown(true)
           if (auto.has(r)) cadence.current?.shown(r)
         }}
         onDeveloped={(r) => {
@@ -299,6 +293,7 @@ export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
         canSend={canSend(phase)}
         caret={{ style: s["intro.caretStyle"], ms: s["intro.caretMs"] }}
         config={p.auto ? typing.config : { cps: s["intro.typeCps"], jitter: s["intro.typeJitter"], punctMs: s["intro.typePunctMs"], seed: s["intro.typeSeed"] }}
+        budgetMs={p.auto ? typing.budgetMs : undefined}
         motion={motion}
         glow={{
           gradient: s["delight.glow"],
@@ -308,11 +303,11 @@ export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
           max: s["intro.glowMax"],
           still,
         }}
-        press={{ armed: typedAuto, count: presses, ms: rampNow(p.round).pressMs }}
+        press={{ armed: typedAuto, count: presses, ms: ramp.pressMs }}
         rootRef={composer}
         onTyped={() => {
           dispatch({ type: "TYPED" })
-          if (p.auto) cadenceNow()?.ready(p.round)
+          if (p.auto) cadenceNow()?.ready(p.round, typing.budgetMs)
         }}
         onSend={(from) => {
           sentFrom.current = from
@@ -321,7 +316,7 @@ export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
         }}
       />
       <p data-part="disclaimer" className="text-muted-foreground col-start-2 row-start-4 self-center py-3 text-center text-xs">
-        Gemini can make mistakes, so double-check it
+        AI can make beautiful mistakes
       </p>
       <Outro
         phase={phase}

@@ -1,7 +1,7 @@
 import { gsap } from "gsap"
 import { DEFAULTS } from "@/settings/file"
 import { hurry, landingOf, scenes, shortPan } from "./camera"
-import { gridArea, gridOf } from "./gather"
+import { clusterOf, gridArea, stackOrder, stackSize } from "./gather"
 import { screenOf, type Plane, type Rect } from "./layer"
 import { pan } from "./pan"
 
@@ -32,10 +32,11 @@ describe("the outro's pan", () => {
     }
   })
 
-  it("ends with the camera a viewport down, frame 01 on the stage at rest and the rest of the grid faded out", () => {
-    const grid = gridOf(50, gridArea({ x: 0, y: 56, width: 1440, height: 690 }, { width: 1440, height: H }), 3 / 4, { columns: 8, scatter: 20, rotation: 10, seed: 1 })
-    const planes = grid.map((b) => ({ ...plane(b.x, b.y), w: b.w, h: b.h, rot: b.rot, z: b.z }))
-    const order = planes.map((_, i) => i)
+  it("flies the cards in top-first order and lands frame 01 on the screen with the tail faded out", () => {
+    const order = stackOrder(50, 1)
+    const view = { width: 1440, height: H }
+    const stack = clusterOf(order, gridArea({ x: 0, y: 56, width: 1440, height: 690 }, view), stackSize(view, 3 / 4), 1, 10)
+    const planes = stack.map((b) => ({ ...plane(b.x, b.y), ...b }))
     const group = { x: 720, y: 450, scale: 1.04 }
     const camera = { y: 0 }
     const moved: number[] = []
@@ -43,10 +44,31 @@ describe("the outro's pan", () => {
     const target = { ...landingOf(stage, { x: 0, y: 0 }, H), radius: 17 }
     const tl = pan({ gsap, settings: DEFAULTS, planes, order, group, camera, height: H, target, move: (y) => moved.push(y), moment: (m) => moments.push(m) })
     tl.pause()
-    expect(tl.duration()).toBeCloseTo(DEFAULTS["outro.panMs"] / 1000, 6)
-    tl.progress(0.5)
+    expect(tl.duration()).toBeCloseTo((DEFAULTS["outro.panMs"] + DEFAULTS["outro.spread"]) / 1000, 6)
+    tl.progress(0.25)
+    const first = order[1]!
+    const last = order.at(-1)!
+    expect(planes[0]!.y).toBeGreaterThan(stack[0]!.y)
+    expect(planes[first]!.y).toBeGreaterThan(stack[first]!.y)
+    expect(planes[last]!.y - camera.y).toBeCloseTo(stack[last]!.y, 5)
+    expect(planes[first]!.opacity).toBe(1)
     expect(camera.y).toBeGreaterThan(0)
     expect(camera.y).toBeLessThan(H)
+    for (const fraction of [0.25, 0.4, 0.55, 0.7, 0.85]) {
+      tl.progress(fraction)
+      for (const i of order.slice(1)) {
+        const card = screenOf(planes[i]!, group, { x: 0, y: 0 }, camera)
+        expect(card.y - card.h / 2, `frame ${i + 1} stays in the viewport at ${fraction}`).toBeGreaterThan(0)
+      }
+    }
+    // Sample the authored timeline, independently of software GL frame delivery.
+    // A two-frame paint gap near the handoff should not remove a pile of translucent cards at once.
+    const tail = order.slice(1).map((i) => planes[i]!)
+    tl.time(tl.duration() - 0.35)
+    expect(tail.some((p) => p.opacity > 0 && p.opacity < 1), "the trail fades before it lands").toBe(true)
+    tl.time(tl.duration() - 0.16)
+    expect(tail.filter((p) => p.opacity > 0).length, "the lead flies alone near the DOM handoff").toBe(0)
+    expect(planes[0]!.opacity).toBe(1)
     tl.progress(1)
     expect(camera.y).toBe(H)
     expect(moved.at(-1)).toBe(H)
@@ -54,7 +76,7 @@ describe("the outro's pan", () => {
     const lead = planes[order[0]!]!
     expect(lead).toMatchObject({ x: target.x, y: target.y, w: target.w, h: target.h, rot: 0, radius: 17, blur: 0, opacity: 1 })
     expect(lead.z).toBeGreaterThan(Math.max(...planes.filter((p) => p !== lead).map((p) => p.z)))
-    for (const i of order.slice(1)) expect(planes[i]!.opacity, `plane ${i}`).toBe(0)
+    for (const i of order.slice(1)) expect(planes[i], `plane ${i}`).toMatchObject({ x: target.x, y: target.y, opacity: 0 })
     expect(moments).toEqual(["pan"])
   })
 

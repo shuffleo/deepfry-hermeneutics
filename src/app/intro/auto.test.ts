@@ -201,14 +201,24 @@ describe("IN7", () => {
   const prompt = "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong"
   const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0)
 
-  it("types the prompts of rounds up to intro.autoTypeUntil at double speed, and shows later ones whole", () => {
-    const at6 = autoTyping(6, { until: 6, typing, mode: "type" })
-    expect(at6.mode).toBe("type")
-    expect(sum(typingSchedule(prompt, at6.config))).toBeCloseTo(sum(typingSchedule(prompt, typing)) / 2, 6)
-    expect(autoTyping(7, { until: 6, typing, mode: "type" }).mode).toBe("whole")
+  const options = { until: 6, speed: 1, intervalMs: 900, typing, mode: "type" } as const
+
+  it("starts at double speed and keeps typing during fast rounds inside their beat", () => {
+    const first = autoTyping(3, options)
+    const at6 = autoTyping(6, { ...options, intervalMs: 500 })
+    expect(first.mode).toBe("type")
+    expect(at6.budgetMs).toBeUndefined()
+    expect(sum(typingSchedule(prompt, first.config))).toBeCloseTo(sum(typingSchedule(prompt, typing)) / 2, 6)
+    expect(at6.config.cps).toBeGreaterThan(first.config.cps)
+    const fast = autoTyping(30, { ...options, intervalMs: 200 })
+    expect(fast.mode).toBe("type")
+    expect(fast.budgetMs).toBeGreaterThan(0)
+    expect(fast.budgetMs).toBeLessThan(100)
+    expect(autoTyping(30, { ...options, intervalMs: 200, speed: 2 }).budgetMs).toBeLessThan(fast.budgetMs!)
   })
 
   it("shows every prompt whole with typing off", () => {
-    expect(autoTyping(3, { until: 6, typing, mode: "whole" }).mode).toBe("whole")
+    expect(autoTyping(3, { ...options, mode: "whole" }).mode).toBe("whole")
+    expect(autoTyping(30, { ...options, mode: "whole" }).budgetMs).toBeUndefined()
   })
 })
