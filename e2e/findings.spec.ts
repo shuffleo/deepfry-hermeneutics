@@ -52,6 +52,49 @@ test.describe("@findings", () => {
     await expect(p.findings.locator("svg, [data-kit='icon']")).toHaveCount(0)
   })
 
+  test("prints Notes on the LCD with the spec-01 divider and row states", async ({ page, open }) => {
+    await open()
+    await showPanel(page)
+    const p = panel(page)
+    const head = page.locator('[data-part="findings-head"]')
+    await expect(head).toHaveCSS("border-bottom-style", "dashed")
+    await expect(head).toHaveCSS("border-bottom-width", "1px")
+    await expect(head).toHaveCSS("border-bottom-color", "rgba(20, 20, 19, 0.22)")
+    await expect(head).toHaveCSS("text-shadow", "none")
+
+    const current = p.finding("n001")
+    const other = p.finding("n002")
+    await expect(current).toHaveAttribute("aria-current", "true")
+    await expect(current).toHaveCSS("font-weight", "600")
+    await expect(current.locator('[data-part="row-text"]')).toHaveCSS("text-shadow", "rgba(20, 20, 19, 0.09) 0.25px 1px 0px")
+    await expect(other).toHaveCSS("font-weight", "400")
+    await expect(other.locator('[data-part="row-text"]')).toHaveCSS("text-shadow", "rgba(20, 20, 19, 0.14) 0.25px 1px 0px")
+    await expect(other).toHaveCSS("transition-property", "color")
+    await expect(other).toHaveCSS("transition-duration", "0.12s")
+    await expect(other).toHaveCSS("color", "rgba(20, 20, 19, 0.55)")
+
+    if (await page.evaluate(() => matchMedia("(hover: hover) and (pointer: fine)").matches)) {
+      await other.hover()
+      await expect(other).toHaveCSS("color", "rgb(20, 20, 19)")
+      await expect(other).toHaveCSS("background-color", "rgba(20, 20, 19, 0.04)")
+      await current.hover()
+      await expect(current).toHaveCSS("color", rgb(DEFAULTS["look.activeRow"]))
+      await expect(other).toHaveCSS("color", "rgba(20, 20, 19, 0.55)")
+
+      await page.mouse.move(0, 0)
+      await page.keyboard.press("Tab")
+      await other.focus()
+      await expect(other).toBeFocused()
+      await expect(other).toHaveCSS("font-weight", "600")
+      await expect(other).toHaveCSS("outline-width", "2px")
+      await expect(other).not.toHaveAttribute("aria-current", "true")
+    }
+
+    await p.tab("Logs").click()
+    await expect(p.logRow(1)).toHaveCSS("text-shadow", "none")
+    await expect(p.logRow(1)).toHaveCSS("font-weight", "400")
+  })
+
   // PN11: a tap goes to the finding's frame at once with the crossfade, a seek like a page tap.
   test("a tap on a finding seeks to its frame, alone on the stage image.fadeMs into the crossfade", async ({ page, open, browserName }, info) => {
     const { tl, note } = await setup(page)
