@@ -24,10 +24,8 @@ Do not edit these files. Change `scripts/vendor/spec-01.json` and run `pnpm vend
 
 - Imports from `@/registry/hardware/` point at `@/kit/`.
 - `ui/hardware/skin.css` leaves out `hardware-dash.css`, `hardware-side-tabs.css`, `hardware-wheel.css`, `hardware-accordion.css`, `hardware-dials.css`, `hardware-dpad.css`, `hardware-navbar.css`, `hardware-slide-switch.css`, `hardware-menu.css`, which style kit pieces this app does not render; they are not vendored. A component whose skin file is left out renders unstyled, so take it off `skin.drop` before using it.
-- `lib/sound.ts` is not vendored: the site makes no sound, so nothing may create an `AudioContext`. Haptics stay (`look.haptics`).
-- `lib/install.ts`: Installs no sounds.
-- `lib/haptics.ts`: A haptic plays no sound.
-- `ui/hardware.tsx`: Its comment no longer lists sounds.
+- `lib/sound.ts`: A popup sounds as it opens only when the user's own press or key came in the last 1.5 s, the window the kit already gives a press. One the page opens by itself, like the settings drawer a phone restores at load, stays silent and makes no `AudioContext`.
+- `ui/page-wheel.tsx`: The drum ticks only on a turn the user makes (a drag, a flick, a scroll, a key or a tap on it). A page change from outside, such as playback or a seek, turns it silently, so playback never calls `navigator.vibrate` or plays the kit's tick.
 - `ui/hardware/hardware-textures.css` points at PNG files in `ui/hardware/textures/` in place of base64 data URIs, so the tiles load as images instead of weighing on the CSS.
 - `ui/icon.tsx` is generated: it draws Material Symbols Outlined (weight 300, optical size 24) at 24 px in place of Carbon, and throws on a name it does not map.
 - The skin's `@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@200;300;400;500&display=block")` is replaced by `fonts.css`, the self-hosted Spec Mono faces from upstream's `index.html`, imported from `ui/hardware.tsx`. Spec Mono is upstream's subset of IBM Plex Mono, renamed because the OFL reserves "Plex"; its license is `public/fonts/OFL-SpecMono.txt`.
@@ -77,6 +75,7 @@ Do not edit these files. Change `scripts/vendor/spec-01.json` and run `pnpm vend
 - `lib/input-modality.ts`
 - `lib/install.ts`
 - `lib/safari-tabbing.ts`
+- `lib/sound.ts`
 - `ui/button.tsx`
 - `ui/button-group.tsx`
 - `ui/toolbar.tsx`
