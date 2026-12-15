@@ -72,6 +72,7 @@ These are design or adapted-source references, not additional runtime packages.
 
 - [iMovie](https://www.apple.com/imovie/) informs the editor arrangement, timeline and skimming.
 - [magnify-3d](https://github.com/amitdiamant/magnify-3d) by Amit Diamant (MIT) informs the loupe's glass profile and controls.
+- [atelier-ui](https://www.atelier-ui.com/) informs the pixelated hover cue and stack-grid outro.
 - [motion-primitives](https://github.com/ibelick/motion-primitives) by ibelick (MIT) informs the Send glow, tab highlight and About morph, rebuilt with GSAP.
 - [Fancy Components](https://www.fancycomponents.dev/) informs the About text's scramble-in effect, rebuilt with GSAP.
 - [Frame.io](https://frame.io/) informs playhead-stamped annotations in the separate annotation branch.
