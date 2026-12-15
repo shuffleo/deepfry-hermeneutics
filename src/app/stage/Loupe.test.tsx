@@ -46,6 +46,17 @@ const motion = (progress = 1) =>
 const key = () => screen.getByRole("button", { name: "Loupe" })
 const magnifier = () => screen.queryByRole("application")
 
+// jsdom has no pointer capture, which a press on the magnifier takes for its drag.
+HTMLElement.prototype.setPointerCapture = () => {}
+
+// A press on the magnifier and a release `by` px away.
+function press(el: Element, by: number, pointerType = "mouse") {
+  const at = { pointerId: 1, button: 0, isPrimary: true, pointerType }
+  fireEvent.pointerDown(el, { ...at, clientX: 100, clientY: 100 })
+  fireEvent.pointerMove(el, { ...at, clientX: 100 + by, clientY: 100 })
+  fireEvent.pointerUp(el, { ...at, clientX: 100 + by, clientY: 100 })
+}
+
 function setup() {
   const player = stillPlayer()
   render(<EditorView manifest={hkManifest} player={player} />)
@@ -129,6 +140,21 @@ describe("the loupe on a fine pointer", () => {
     expect(loupe.presented()).toMatchObject({ scale: 1, opacity: 1 })
   })
 
+  // LP14
+  it("hides on a click on it, turning the key off, while a press that moves 4 px is a drag", () => {
+    const { loupe } = setup()
+    fireEvent.click(key())
+    press(magnifier()!, 4)
+    expect(key(), "a 4 px move drags").toHaveAttribute("aria-pressed", "true")
+    expect(magnifier()).not.toBeNull()
+    press(magnifier()!, 3)
+    expect(key()).toHaveAttribute("aria-pressed", "false")
+    expect(loupe.state()).toMatchObject({ tag: "hidden" })
+    motion()
+    expect(magnifier()).toBeNull()
+    expect(document.querySelectorAll("[inert]")).toHaveLength(0)
+  })
+
   it("ends hidden with nothing part-way when Esc lands halfway through a note's loupe scaling in", () => {
     const { loupe } = setup()
     act(() => loupe.note("n008", { x: 0.3, y: 0.6, r: 0.2, zoom: 3 }))
@@ -201,6 +227,18 @@ describe("the loupe and the inspected note", () => {
     expect(inspector.state()).toEqual({ tag: "none" })
   })
 
+  it("ends the inspection and stays hidden after a click on the note's loupe, even over the user's own (LP14)", () => {
+    const { inspector, loupe } = parked()
+    fireEvent.click(key())
+    act(() => inspector.tapNote(n003))
+    press(magnifier()!, 0)
+    motion()
+    expect(magnifier()).toBeNull()
+    expect(key()).toHaveAttribute("aria-pressed", "false")
+    expect(inspector.state()).toEqual({ tag: "none" })
+    expect(loupe.state()).toMatchObject({ tag: "hidden" })
+  })
+
   it("with loupe.persist off, play takes the user's loupe even while a note has it on loan", () => {
     settingsStore().set("loupe.persist", false)
     const { inspector, play } = parked()
@@ -217,10 +255,13 @@ describe("the loupe on a touch screen", () => {
   beforeEach(() => pointer(false))
   afterEach(() => vi.restoreAllMocks())
 
-  it("has no key, but still shows a note's loupe", () => {
+  it("has no key, but still shows a note's loupe, and a tap on it dismisses it", () => {
     const { loupe } = setup()
     expect(screen.queryByRole("button", { name: "Loupe" })).toBeNull()
     act(() => loupe.note("n003", { x: 0.5, y: 0.35, r: 0.16, zoom: 2.5 }))
     expect(magnifier()).toHaveAccessibleName("Magnifier at 50% across, 35% down, 2.5 times")
+    press(magnifier()!, 0, "touch")
+    motion()
+    expect(magnifier(), "a tap on it dismisses it (LP14)").toBeNull()
   })
 })

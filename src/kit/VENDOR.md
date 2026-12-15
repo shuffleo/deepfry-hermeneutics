@@ -29,6 +29,7 @@ Do not edit these files. Change `scripts/vendor/spec-01.json` and run `pnpm vend
 - `lib/install.ts`: Installs no sounds.
 - `lib/haptics.ts`: A haptic plays no sound.
 - `ui/hardware.tsx`: Its comment no longer lists sounds.
+- `ui/page-wheel.tsx`: The drum ticks only on a turn the user makes (a drag, a flick, a scroll, a key or a tap on it). A page change from outside, such as playback or a seek, turns it silently, so playback never calls `navigator.vibrate`.
 - `ui/hardware/hardware-textures.css` points at PNG files in `ui/hardware/textures/` in place of base64 data URIs, so the tiles load as images instead of weighing on the CSS.
 - `ui/icon.tsx` is generated: it draws Material Symbols Outlined (weight 300, optical size 24) at 24 px in place of Carbon, and throws on a name it does not map.
 - The skin's `@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@200;300;400;500&display=block")` is replaced by `fonts.css`, the self-hosted Spec Mono faces from upstream's `index.html`, imported from `ui/hardware.tsx`. Spec Mono is upstream's subset of IBM Plex Mono, renamed because the OFL reserves "Plex"; its license is `public/fonts/OFL-SpecMono.txt`.

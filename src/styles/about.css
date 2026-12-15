@@ -23,7 +23,7 @@
 }
 
 /* L8: on phones it fills the width inside the safe areas. */
-[data-skin="hardware"][data-layout="phone"] [data-kit="dialog"][data-part="about"] {
+[data-skin="hardware"][data-device="phone"] [data-kit="dialog"][data-part="about"] {
   width: auto;
 }
 
