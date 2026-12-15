@@ -73,8 +73,10 @@ test.describe("@metrics", () => {
 
   // PN5: hover or focus on a fine pointer, a tap on touch. Leo: the formula is math in the card's own print, never its
   // source, and Higher and Lower open their lines in bold, once.
-  test("each readout's name opens its hover card with its title, what it measures, its formula as math, higher, lower and the source", async ({ page, open }, info) => {
+  test("each readout's name opens its hover card with its title, what it measures, its formula as math, higher, lower and the source", async ({ page, open, browserName }, info) => {
     test.skip(deviceOf(info) === "desktop-webkit", WEBKIT_DUPLICATE)
+    // Every readout's card opens and closes, and software WebKit on CI takes one to two seconds a tap.
+    if (browserName === "webkit") test.setTimeout(120_000)
     const manifest = await manifestOf(page, VIEW)
     const touch = !!info.project.use.hasTouch
     await open()

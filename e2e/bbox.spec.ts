@@ -5,6 +5,7 @@ import { round, type ViewManifest } from "../src/model/types"
 import { DEFAULTS } from "../src/settings/file"
 import { expect, pressSpace, test, VIEW } from "./fixtures"
 import { engine, manifestOf, timelineFor } from "./probes/engine"
+import { ENDS } from "./probes/loupe"
 import { key, panel, press, showPanel } from "./probes/panel"
 import { SETTLE_MS, settledOn } from "./probes/timeline"
 
@@ -350,7 +351,8 @@ test.describe("@bbox", () => {
       await expect(panel(page).boxes.locator("[data-hot]"), "the lens points at no box").toHaveCount(0)
       await page.keyboard.press("Escape")
     }
-    await expect.poll(hole, { message: "with the loupe gone, nothing is cut away" }).toBeNull()
+    // The hole shrinks with the lens's scale-out, which software WebKit stretches over seconds.
+    await expect.poll(hole, { ...ENDS, message: "with the loupe gone, nothing is cut away" }).toBeNull()
   })
 
   // A phone draws the boxes too small for a finger to land inside two of them clear of every outline, so a finger

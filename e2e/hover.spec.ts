@@ -3,12 +3,20 @@ import { expect, pressSpace, test } from "./fixtures"
 import { engine } from "./probes/engine"
 import { ENDS, hover, imageBox, loupeKey, loupeProjects, onImage, waitShown } from "./probes/loupe"
 
-async function sweep(page: Page, y: number) {
+// Sweeps across the image at height y and returns the largest push the field held after any step. The trail fades in
+// wall time and software WebKit on CI draws about once a second, so a read after the whole sweep can follow a draw
+// that has already faded it.
+async function sweep(page: Page, y: number, steps = 20) {
   const b = await imageBox(page)
   const from = onImage(b, { x: 0.15, y })
   const to = onImage(b, { x: 0.85, y })
   await page.mouse.move(from.x, from.y)
-  await page.mouse.move(to.x, to.y, { steps: 20 })
+  let peak = 0
+  for (let i = 1; i <= steps; i++) {
+    await page.mouse.move(from.x + ((to.x - from.x) * i) / steps, from.y + ((to.y - from.y) * i) / steps)
+    peak = Math.max(peak, (await hover(page)).energy)
+  }
+  return peak
 }
 
 test.describe("@hover", () => {
@@ -17,8 +25,7 @@ test.describe("@hover", () => {
   test("a sweep breaks the picture into blocks under the pointer, and they settle back to nothing", async ({ page, open }) => {
     await open()
     await engine(page).ready()
-    await sweep(page, 0.5)
-    expect((await hover(page)).energy, "the sweep pushed the blocks").toBeGreaterThan(0)
+    expect(await sweep(page, 0.5), "the sweep pushed the blocks").toBeGreaterThan(0)
     await expect.poll(async () => (await hover(page)).drawn, { ...ENDS, intervals: [16] }).toBe(true)
     await expect.poll(async () => hover(page), ENDS).toEqual({ on: true, energy: 0, drawn: false })
   })
@@ -29,8 +36,7 @@ test.describe("@hover", () => {
     await e.ready()
     await pressSpace(page)
     await expect.poll(async () => (await e.position()).tag).toBe("playing")
-    await sweep(page, 0.4)
-    expect((await hover(page)).energy).toBeGreaterThan(0)
+    expect(await sweep(page, 0.4), "the sweep pushed the blocks while playing").toBeGreaterThan(0)
     await pressSpace(page)
   })
 
