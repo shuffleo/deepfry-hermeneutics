@@ -42,6 +42,8 @@ The 50 Gemini stills from Drive (folder `hk-maxxing damnatio_memori`, 8 Dec 2026
 
 The plan is [planning/hk-maxxing-plan-2026-12.md](planning/hk-maxxing-plan-2026-12.md), and [AGENTS.md](AGENTS.md) lists the commands. This repo is the analyzer for HK-Maxxing; it is not the Réel Yau Ma Tei explorer.
 
+The `cursor/dev-preview-8889` branch is reserved for a developer preview and is fast-forwarded to `main` by GitHub Actions. Open its Workers preview with `?devmode=true` to create findings. Preview edits are browser-local drafts: export them before clearing site data or changing browsers. The sync stops if the branch diverges rather than overwriting work. Preview URLs are public unless protected and may be removed when Cloudflare's preview limit is reached.
+
 ## Credits
 
 The artistic and research sources are credited [above](#sources). The implementation credits below cover the site and its offline analysis.
