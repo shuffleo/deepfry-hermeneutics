@@ -41,7 +41,11 @@ function useFrameRect(layer: RefObject<HTMLDivElement | null>) {
     const measure = () => {
       const s = el.getBoundingClientRect()
       const c = canvas.getBoundingClientRect()
-      setFrame({ x: c.left - s.left, y: c.top - s.top, w: c.width, h: c.height })
+      // The stage takes its new size at once and glides there on a transform (L9), which scales the layer and the
+      // canvas alike while the resize is observed; dividing it out keeps the frame in the layer's own pixels.
+      const laid = parseFloat(getComputedStyle(el).width)
+      const k = s.width > 0 && laid > 0 ? s.width / laid : 1
+      setFrame({ x: (c.left - s.left) / k, y: (c.top - s.top) / k, w: c.width / k, h: c.height / k })
     }
     measure()
     const ro = new ResizeObserver(measure)
