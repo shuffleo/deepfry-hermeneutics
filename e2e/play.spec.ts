@@ -1,12 +1,12 @@
 import { anchorAt, FRAME_TOLERANCE_MS, startOf } from "../src/model/timeline"
 import { DEFAULTS } from "../src/settings/file"
-import { expect, expectNoSoundControls, pressSpace, test, VIEW } from "./fixtures"
+import { expect, expectNoSoundControls, pressSpace, soundsStarted, test, VIEW } from "./fixtures"
 import { engine, manifestOf, timelineFor, type PresentedFrame } from "./probes/engine"
 import { PERF_PROJECTS, runProbe, type FadeResult } from "./probes/perf"
 
 test.describe("@play", () => {
   // On page.clock, so the 6 s are exact.
-  test("Space plays for 6 s with the page wheel on the playhead, and a second press stops it", async ({ page, open }) => {
+  test("Space plays for 6 s with the page wheel on the playhead and no sound of its own, and a second press stops it", async ({ page, open }) => {
     const e = engine(page)
     await page.clock.install()
     await open()
@@ -24,7 +24,9 @@ test.describe("@play", () => {
 
     await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
     await pressSpace(page)
+    const pressed = (await soundsStarted(page)).length
     await page.clock.runFor(6000)
+    expect(await soundsStarted(page), "sounds while it played").toHaveLength(pressed)
 
     const playing = await read()
     expect(playing.tag).toBe("playing")
@@ -45,6 +47,35 @@ test.describe("@play", () => {
     expect(later.at, "the clock stays stopped").toBe(stopped.at)
     expect(later.wheel).toBe(String(anchorAt(tl, later.at).round))
     await expectNoSoundControls(page)
+  })
+
+  // The kit's drum ticks as each page passes its center. Playback turns it a page a frame, from outside, and only a
+  // turn the visitor makes ticks.
+  test("playback turns the page wheel without a sound, and a turn the visitor makes ticks", async ({ page, open }) => {
+    const e = engine(page)
+    await page.clock.install()
+    await open()
+    await e.ready()
+    const wheel = page.getByRole("slider", { name: "Frames" })
+    await expect(wheel).toHaveAttribute("aria-valuenow", "1")
+
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+    await pressSpace(page)
+    await expect.poll(async () => (await e.position()).tag).toBe("playing")
+    const pressed = (await soundsStarted(page)).length
+    await page.clock.runFor(6000)
+    await expect(wheel, "playback turned the drum").not.toHaveAttribute("aria-valuenow", "1")
+    expect(await soundsStarted(page), "sounds while playback turned the drum").toHaveLength(pressed)
+
+    await pressSpace(page)
+    await expect.poll(async () => (await e.position()).tag).toBe("paused")
+    const stopped = (await soundsStarted(page)).length
+    const before = Number(await wheel.getAttribute("aria-valuenow"))
+    await wheel.focus()
+    await page.keyboard.press("ArrowRight")
+    await page.clock.runFor(1000)
+    await expect(wheel, "the visitor's turn").toHaveAttribute("aria-valuenow", String(before + 1))
+    expect((await soundsStarted(page)).length, "a turn the visitor makes ticks").toBeGreaterThan(stopped)
   })
 
   // TR7, MD1, MD2: each frame holds play.frameMs and the next crossfades in over image.fadeMs from its start.

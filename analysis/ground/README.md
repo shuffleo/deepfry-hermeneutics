@@ -51,17 +51,17 @@ RAM++'s code was written against them. That is why this environment stands apart
 
 The plan put the tags and Leo's labels in one prompt. On these stills that prompt gave Leo's labels almost nothing:
 with 6 to 29 tags beside them (`person`, `crowd`, `sign`, `neon light`), the tags took the boxes. Measured on frames
-01, 13, 32, 45 and 50, boxes at the BBOX default floor of 0.35:
+01, 13, 37, 41 and 48, boxes at the BBOX default floor of 0.35:
 
 | Prompt | neon sign | chinese characters | food delivery worker | lion dance |
 |---|---|---|---|---|
-| tags and labels together, frame 32 | 1 | 0 | 1 | 0 |
-| each label alone, frame 32 | 7 | 1 | 9 | 1 |
+| tags and labels together, frame 37 | 1 | 0 | 1 | 0 |
+| each label alone, frame 37 | 7 | 1 | 9 | 1 |
 
 Alone, a phrase finds more, including things that are not there: "food delivery worker" boxed ordinary pedestrians
 (2 at 0.35 or more on frame 01, which has no riders). The `person` distractor absorbs them: frame 01 drops to 0, and
-frame 32 keeps 6 of its riders. "chinese characters" alone returned one box over the whole frame on frames 13, 32 and
-45; `maxBoxArea` 0.5 drops it, and every box like it on tags such as `city` or `collage`. Each label pass costs about
+frame 37 keeps 6 of its riders. "chinese characters" alone returned one box over the whole frame on frames 13, 37 and
+41; `maxBoxArea` 0.5 drops it, and every box like it on tags such as `city` or `collage`. Each label pass costs about
 4 s a frame on the CPU.
 
 ## config.json
@@ -86,6 +86,10 @@ Finished 15 Dec 2026, 03:12 HKT, on the worker VM: 4 vCPUs (Intel Xeon), 16 GB, 
 torch 2.5.1+cpu, torchvision 0.20.1+cpu, transformers 4.55.4, timm 0.4.12, with the weights already in the Hugging
 Face cache.
 
+Leo then renamed the stills for rounds 24 to 50 to their true order. The output moved with them by each still's sha256
+(`E_Hash`), with `E_At` and `S_At` the only change, so `D_At` still dates this run. A full rerun on the renamed stills
+(15 Dec 2026, 12:10 HKT) reproduced both files byte for byte apart from `D_At`. Frame numbers below are the true order.
+
 | | |
 |---|---|
 | Wall time | 18 min 41 s, nearly all of it Grounding DINO's five passes a frame (one for the tags, one per label) |
@@ -93,12 +97,12 @@ Face cache.
 | Peak memory | 2925 MB resident |
 | RAM++ | 662 tags over the 50 frames from 46 distinct tags: 21 to 29 a frame through R12, 6 to 13 from R13, where `collage`, `art` and `image` appear |
 | Boxes on tags | 1033 at 0.25 or more, 356 at 0.35 or more; 942 of them on `person` |
-| Boxes on Leo's labels | 820 at 0.25 or more; at BBOX's 0.35: neon sign 120, chinese characters 19, food delivery worker 100, lion dance 12, at least one on every frame, 14 on R32 |
+| Boxes on Leo's labels | 820 at 0.25 or more; at BBOX's 0.35: neon sign 120, chinese characters 19, food delivery worker 100, lion dance 12, at least one on every frame, 14 on R37 |
 | Output | `tags.json` 18.3 KB gzip (budget 200 KB), `stats.json` 9.3 KB gzip |
 
-Leo's labels, checked by eye on frames 01, 07, 22, 32, 40 and 50 at 0.35: neon-sign boxes sit on the signs.
-Delivery-worker boxes find R32's Foodpanda and Deliveroo riders, plus a few pedestrians that slip past the `person`
-distractor. Lion-dance boxes at 0.59 and 0.60 on R22 and R40 are the lion heads; the ones at 0.36 and 0.37 on R31 and
-R44 are an orange inset. "chinese characters" rarely boxes the characters themselves, because Grounding DINO reads the
+Leo's labels, checked by eye on frames 01, 07, 22, 24, 37 and 48 at 0.35: neon-sign boxes sit on the signs.
+Delivery-worker boxes find R37's Foodpanda and Deliveroo riders, plus a few pedestrians that slip past the `person`
+distractor. Lion-dance boxes at 0.60 and 0.59 on R22 and R24 are the lion heads; the ones at 0.37 and 0.36 on R35 and
+R36 are an orange inset. "chinese characters" rarely boxes the characters themselves, because Grounding DINO reads the
 signs as signs. Useful levers for Leo: the phrase in `L_Prompt`, a distractor in `config.json`, and `bbox.minConf` on
 the site.

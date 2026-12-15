@@ -49,7 +49,7 @@ box-averaged down by exactly 2, so all fifty are measured at one scale.
 | `stepSsim` | hidden | | SSIM to the round before, settings as Similarity ("whisper"); its dips are the ruptures |
 
 On these stills, template X, the widest at 187.2°, wins harmony on all 50 frames. So Color Harmony reads how much hue
-strays outside X's two opposite sectors: 0.989 at R01, falling to 0.942 at R50 as the palette spreads.
+strays outside X's two opposite sectors: 0.989 at R01, falling to 0.940 at R50 as the palette spreads.
 
 Luma is `skimage.color.rgb2gray`, except for `noise`, which reads Pillow's 8-bit "L" as main's noise measure did.
 Shares are stored on 0..1; a `G_Unit` of `%` scales them on screen. `G_Method` in `measures.json` names each method
@@ -69,19 +69,21 @@ on a mismatch.
 ## The narrative cross-check
 
 `planning/artistic-narrative.md` quotes the stored measures, rounded. `--check-narrative` fails unless every figure it
-quotes is the value in `measures.json` rounded to the figure's own decimals: the 28 figures of its table, the red-cast
-peak of 11.7, the simulacrum of 0.92 at R50, and the step-SSIM means of about 0.95 over rounds 6 to 12 and 0.66 over
-rounds 13 to 21. The chroma and noise rises, "about 60%" and "roughly 75%", must hold to the nearest 5%. Its ruptures
-must be the four lowest step-SSIM rounds, deepest first. The check also recomputes the seven cited measures from the
-stills, and fails if `measures.json` no longer holds them.
+quotes is the value in `measures.json` rounded to the figure's own decimals: the 29 figures of its table, the red-cast
+peak of 11.7, the simulacrum of 0.92 at R50, the step-SSIM means of about 0.95 over rounds 6 to 12 and 0.66 over
+rounds 13 to 21, and the rises in mean chroma and noise from R01 to R50 in whole percent. Its deepest step and the
+cluster after it must be the five lowest step-SSIM rounds, deepest first. The check also recomputes the seven cited
+measures from the stills, and fails if `measures.json` no longer holds them.
 
 | Figure | Narrative | `measures.json` |
 |---|---|---|
-| near-black R01 → R50 | 17.7% → 5.6% | 17.68% → 5.64% |
-| SSIM to R01 at R13, R50 | 0.28, 0.08 | 0.2818, 0.0788 |
-| ruptures, SSIM to the round before at R40, R45, R43, R32 | 0.16, 0.32, 0.41, 0.46 | 0.157, 0.3205, 0.4057, 0.4606 |
+| near-black R01 → R50 | 17.7% → 4.8% | 17.68% → 4.84% |
+| SSIM to R01 at R13, R50 | 0.28, 0.08 | 0.2818, 0.0820 |
+| chroma, noise R01 → R50 | +64%, +63% | +64.0%, +63.2% |
+| deepest step, SSIM to the round before at R37 | 0.46 | 0.4606 |
+| the cluster after it, R22, R49, R24, R36 | 0.56, 0.57, 0.59, 0.59 | 0.5594, 0.5703, 0.5859, 0.5874 |
 
-The next lowest round is R24 at 0.516. Round 13, where Gemini starts returning 1792 × 2400 frames, is a plateau break
+The next lowest round is R31 at 0.6000. Round 13, where Gemini starts returning 1792 × 2400 frames, is a plateau break
 rather than a dip: its 0.677 sits level with rounds 14 to 21.
 
 ## The committed run
@@ -89,9 +91,13 @@ rather than a dip: its 0.677 sits level with rounds 14 to 21.
 `measure.py` on the worker VM, 15 Dec 2026: 4 vCPUs (Intel Xeon), 16 GB, Linux 6.12 x86-64, Python 3.12.3, torch
 2.5.1+cpu, lpips 0.1.4, piq 0.8.0, scikit-image 0.26.0, numpy 2.5.5, with the weights already cached.
 
+It reran after Leo renamed the stills for rounds 24 to 50 to their true order. Every measure but `stepSsim` kept its
+value for each still, now at the still's new round; `stepSsim` changed only at the 10 rounds whose round before is now a
+different still: 24, 27, 34, 36, 41, 43, 46, 47, 49 and 50.
+
 | | |
 |---|---|
-| Wall time | 1 min 21 s for the 50 stills (2 min 44 s user CPU); `--check-narrative` 20 s |
+| Wall time | 1 min 27 s for the 50 stills (2 min 34 s user CPU); `--check-narrative` 20 s |
 | Peak memory | 3342 MB resident |
 | Output | `measures.json` 2.6 KB gzip (budget 20 KB) |
 
@@ -99,9 +105,9 @@ Sample values, R01 → R13 → R32 → R50:
 
 | Metric | R01 | R13 | R32 | R50 |
 |---|---|---|---|---|
-| Colorfulness | 52.47 | 61.81 | 63.06 | 63.36 |
-| Color Harmony | 0.989 | 0.961 | 0.955 | 0.942 |
-| COLOR Entropy (bits) | 5.344 | 6.251 | 6.234 | 6.480 |
-| Drift (LPIPS) | 0 | 0.523 | 0.664 | 0.682 |
-| Similarity (SSIM) | 1 | 0.282 | 0.089 | 0.079 |
-| Visual Quality (CLIP-IQA) | 0.879 | 0.881 | 0.935 | 0.894 |
+| Colorfulness | 52.47 | 61.81 | 61.34 | 64.08 |
+| Color Harmony | 0.989 | 0.961 | 0.943 | 0.940 |
+| COLOR Entropy (bits) | 5.344 | 6.251 | 6.285 | 6.504 |
+| Drift (LPIPS) | 0 | 0.523 | 0.671 | 0.684 |
+| Similarity (SSIM) | 1 | 0.282 | 0.104 | 0.082 |
+| Visual Quality (CLIP-IQA) | 0.879 | 0.881 | 0.872 | 0.757 |
