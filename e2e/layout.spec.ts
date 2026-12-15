@@ -48,6 +48,11 @@ function measure(page: Page) {
       return r.width > 0 || r.height > 0 ? { x: r.x, y: r.y, width: r.width, height: r.height } : null
     }
     const q = (selector: string) => box(document.querySelector(selector))
+    const outer = (el: Element) =>
+      getComputedStyle(el)
+        .boxShadow.split(/,(?![^(]*\))/)
+        .filter((s) => !s.includes("inset"))
+        .map((s) => s.replace(/rgba?\([^)]*\)/, "").trim().split(/\s+/).map(parseFloat))
     const radius = (selector: string) => {
       const el = document.querySelector(selector)
       return el ? parseFloat(getComputedStyle(el).borderTopLeftRadius) : null
@@ -116,10 +121,9 @@ function measure(page: Page) {
       sheetRest: document.querySelector('[data-part="panel-sheet"]')?.getAttribute("data-snap") ?? null,
       sheetInert: [...document.querySelectorAll('[data-part="panel-sheet"] :is([data-part="screen"], [data-part="findings"])')].map((el) => !!el.closest("[inert]")),
       // The stage display's outer shadows, without the insets: [x, y, blur, spread] each.
-      stageShadows: getComputedStyle(document.querySelector('[data-region="stage"] [data-kit="display-bezel"]')!)
-        .boxShadow.split(/,(?![^(]*\))/)
-        .filter((s) => !s.includes("inset"))
-        .map((s) => s.replace(/rgba?\([^)]*\)/, "").trim().split(/\s+/).map(parseFloat)),
+      stageShadows: outer(document.querySelector('[data-region="stage"] [data-kit="display-bezel"]')!),
+      // The same for the metric displays, the screen and the mini chart, whichever are drawn.
+      metricShadows: [...document.querySelectorAll('[data-part="screen"] [data-kit="display-bezel"], [data-part="mini-chart"] [data-kit="display-bezel"]')].map(outer),
       radius: { player: radius('[data-part="player-card"]'), card: radius('[data-part="panel-card"]'), bezel: radius('[data-region="stage"] [data-kit="display-bezel"]') },
       bezel: q('[data-region="stage"] [data-kit="display-bezel"]')!,
       image: q('[data-region="stage"] [data-kit="display-screen"]')!,
@@ -279,6 +283,10 @@ test.describe("@layout", () => {
 
       if (layout === "split") checkSplit(m, fine)
       else checkSheet(m, fine)
+
+      // Leo: the metric displays are set into the panel too, with no shadow cast below them.
+      expect(m.metricShadows.length, "the screen's display").toBeGreaterThanOrEqual(1)
+      for (const shadows of m.metricShadows) expect(shadows.filter(([, , blur]) => blur! > 0), "a metric display casts no shadow").toEqual([])
 
       // TL1: the page wheel is the timeline everywhere, and no strip, reel or tile is left in the analyzer.
       expect(m.wheel, "the page wheel").not.toBeNull()

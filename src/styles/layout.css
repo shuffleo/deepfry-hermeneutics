@@ -74,8 +74,10 @@ html {
   padding: 16px 16px 18px;
 }
 
-/* The stage is set into the player card's surface: the kit display's rim and lip without the shadow it casts. */
-[data-skin="hardware"][data-layout="split"] [data-region="stage"] [data-kit="display-bezel"]:not(#_) {
+/* The stage, on wide screens, and the metric displays are set into their card's surface: the kit display's rim and
+   lip without the shadow it casts. */
+[data-skin="hardware"][data-layout="split"] [data-region="stage"] [data-kit="display-bezel"]:not(#_),
+[data-skin="hardware"] :is([data-part="screen"], [data-part="mini-chart"]) [data-kit="display-bezel"]:not(#_) {
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.12),
     inset 0 -1px 0 rgb(0 0 0 / calc(0.8 * var(--shadow-k))),
