@@ -38,6 +38,7 @@ export function labelRow(l: StatLabel): StatLabel {
   return {
     L_Id: l.L_Id,
     L_Name: l.L_Name,
+    ...(l.L_NameHant ? { L_NameHant: l.L_NameHant } : {}),
     ...(l.L_NameZh ? { L_NameZh: l.L_NameZh } : {}),
     L_Kind: l.L_Kind,
     L_Src: l.L_Src,
