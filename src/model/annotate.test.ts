@@ -13,9 +13,11 @@ import {
   nextNoteId,
   oneLine,
   removeNote,
+  runFirst,
   saveNote,
   stampAt,
 } from "./annotate.ts"
+import { fixtureRun } from "./fixtures.ts"
 import { buildTimeline, msOf } from "./timeline.ts"
 import { ms, round, type Note, type StatLabel } from "./types.ts"
 
@@ -174,6 +176,34 @@ describe("labelId", () => {
     const before = [label("a"), label("b"), label("c")]
     const after = [{ ...label("a"), L_Prompt: "other" }, label("c"), label("d")]
     expect(diffLabels(before, after)).toEqual({ added: ["d"], changed: ["a"], removed: ["b"] })
+  })
+})
+
+// The build refuses a count label missing from the run's D_Prompts or whose L_Prompt has changed since
+// (analysis/ground/README.md), and the site's boxes are the review of that run.
+describe("runFirst", () => {
+  const committed = [label("neon", "Neon sign"), label("taxi", "Red taxi")]
+  const run = { ...fixtureRun, D_Prompts: { neon: "neon sign", taxi: "red taxi" } }
+
+  it("lets a name or a color through", () => {
+    expect(runFirst(run, committed, [{ ...committed[0]!, L_Name: "Neon 招牌", L_Color: "#000000" }, committed[1]!])).toEqual([])
+  })
+
+  it("holds back a new label, a new phrase and a deletion, each naming its label", () => {
+    const added = runFirst(run, committed, [...committed, label("minibus", "Minibus")])
+    expect(added).toHaveLength(1)
+    expect(added[0]).toMatch(/"minibus".*pnpm analysis:ground/)
+    const phrased = runFirst(run, committed, [{ ...committed[0]!, L_Prompt: "neon light" }, committed[1]!])
+    expect(phrased).toHaveLength(1)
+    expect(phrased[0]).toMatch(/neon.*"neon sign".*"neon light".*pnpm analysis:ground/)
+    const deleted = runFirst(run, committed, [committed[0]!])
+    expect(deleted).toHaveLength(1)
+    expect(deleted[0]).toMatch(/"taxi"/)
+  })
+
+  it("reports only what the change adds, not what the committed files already had", () => {
+    const unrun = { ...run, D_Prompts: { neon: "neon sign" } }
+    expect(runFirst(unrun, committed, [{ ...committed[0]!, L_Color: "#000000" }, committed[1]!])).toEqual([])
   })
 })
 

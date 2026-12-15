@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 import { Pane as Tweakpane, type ButtonApi } from "tweakpane"
 import { useLabels } from "@/app/annotate"
 import { useEditor } from "@/app/context"
-import { labelId } from "@/model/annotate"
+import { labelId, RUN_FIRST, runFirst } from "@/model/annotate"
 import type { StatLabel } from "@/model/types"
 import { countLabels, withLabels } from "./drafts"
 import { save, saveStatus } from "./saves"
@@ -15,9 +15,9 @@ const PALETTE = ["#e5484d", "#12a594", "#8e4ec6", "#0090ff", "#f76b15", "#978365
 
 const phraseOf = (text: string) => text.trim().toLowerCase().replace(/\s+/g, " ")
 
-// DV8: Leo's count labels, each with its name, color and Grounding DINO phrase. New label adds one with an id from
-// its name; deleting one that has boxes asks for a second press, since its boxes go with it. A new label has no boxes
-// until pnpm analysis:ground runs again.
+// DV8: Leo's count labels, each with its name, color and Grounding DINO phrase. A name or a color saves at once. New
+// label, a phrase and a deletion (after a second press, since its boxes go with it) are refused with the parser's
+// reason until the detection run has boxed them, so no draft or file holds a change that cannot land.
 export function LabelsFolder() {
   const { manifest } = useEditor()
   const labels = useLabels()
@@ -30,9 +30,17 @@ export function LabelsFolder() {
     pane.on("fold", (ev) => (ev.expanded ? open.add("labels") : open.delete("labels")))
     const timers: ReturnType<typeof setTimeout>[] = []
 
-    const commit = (next: StatLabel[], problem?: string) => {
-      if (problem) return saveStatus.set({ ok: false, message: "Not saved.", lines: [problem] })
-      void save(manifest, () => ({ statLabels: withLabels(manifest, next) }))
+    const refuse = (lines: string[]) => {
+      saveStatus.set({ ok: false, message: "Not saved.", lines })
+      return false
+    }
+    const commit = (next: StatLabel[], problem?: string): boolean => {
+      if (problem) return refuse([problem])
+      const all = withLabels(manifest, next)
+      const waits = runFirst(manifest.run, manifest.statLabels, all)
+      if (waits.length) return refuse([RUN_FIRST, ...waits])
+      void save(manifest, () => ({ statLabels: all }))
+      return true
     }
     const edit = (id: string, patch: Partial<StatLabel>) => commit(mine.map((l) => (l.L_Id === id ? { ...l, ...patch } : l)))
 
@@ -47,11 +55,14 @@ export function LabelsFolder() {
         if (!name) return commit(mine, `${l.L_Id} needs a name.`)
         edit(l.L_Id, { L_Name: name })
       })
-      f.addBinding(params, "phrase", { label: "Phrase" }).on("change", (ev) => {
+      const phraseField = f.addBinding(params, "phrase", { label: "Phrase" })
+      phraseField.on("change", (ev) => {
         const phrase = phraseOf(ev.value)
         if (phrase === l.L_Prompt) return
-        if (!phrase) return commit(mine, `${l.L_Id} needs a phrase for Grounding DINO.`)
-        edit(l.L_Id, { L_Prompt: phrase })
+        const saved = phrase ? edit(l.L_Id, { L_Prompt: phrase }) : commit(mine, `${l.L_Id} needs a phrase for Grounding DINO.`)
+        if (saved) return
+        params.phrase = l.L_Prompt ?? ""
+        phraseField.refresh()
       })
       f.addBinding(params, "color", { label: "Color", view: "color" }).on("change", (ev) => {
         if (ev.last && ev.value !== l.L_Color) edit(l.L_Id, { L_Color: ev.value })
@@ -72,7 +83,9 @@ export function LabelsFolder() {
           )
           return
         }
-        commit(mine.filter((x) => x.L_Id !== l.L_Id))
+        if (commit(mine.filter((x) => x.L_Id !== l.L_Id))) return
+        armed = false
+        del.title = title
       })
     }
 

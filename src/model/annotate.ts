@@ -1,6 +1,7 @@
 import { compareAnchors } from "./anchor.ts"
+import { checkRun } from "./tags.ts"
 import { anchorAt, type Timeline } from "./timeline.ts"
-import type { Anchor, Area, Ms, Note, NoteKind, StatLabel } from "./types.ts"
+import type { Anchor, Area, DetectRun, Ms, Note, NoteKind, StatLabel } from "./types.ts"
 
 // Record makes a one-line finding; editing one in place may add paragraphs (DV6, DV7, default 8).
 export type FieldMode = "record" | "edit"
@@ -72,6 +73,20 @@ function diffBy<T>(before: readonly T[], after: readonly T[], id: (x: T) => stri
 
 export const diffNotes = (before: readonly Note[], after: readonly Note[]) => diffBy(before, after, (n) => n.N_Id)
 export const diffLabels = (before: readonly StatLabel[], after: readonly StatLabel[]) => diffBy(before, after, (l) => l.L_Id)
+
+// The parser holds every count label to the phrase the detection run boxed for it (D_Prompts), and the site's boxes
+// to the review of that run. So a new label, a new phrase or a deleted label waits for pnpm analysis:ground and the
+// review, and only a name or a color lands from the Labels folder. These are the parser's reasons the change adds.
+export const RUN_FIRST = "A new label, a new phrase or a deletion waits for pnpm analysis:ground and the review."
+export function runFirst(run: DetectRun, committed: readonly StatLabel[], next: readonly StatLabel[]): string[] {
+  const issuesOf = (labels: readonly StatLabel[]) => {
+    const issues: string[] = []
+    checkRun(issues, "", run, labels)
+    return issues
+  }
+  const had = new Set(issuesOf(committed))
+  return issuesOf(next).filter((i) => !had.has(i))
+}
 
 const round4 = (n: number) => Math.round(n * 1e4) / 1e4
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n))

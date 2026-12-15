@@ -1,6 +1,7 @@
 import { writeFile } from "node:fs/promises"
 import path from "node:path"
 import type { Page, TestInfo } from "@playwright/test"
+import { RUN_FIRST } from "../src/model/annotate"
 import { msOf } from "../src/model/timeline"
 import { round as asRound } from "../src/model/types"
 import { DEFAULTS } from "../src/settings/file"
@@ -195,7 +196,7 @@ test.describe("@annotate", () => {
     if (browserName === "chromium") {
       await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
       await a.pane.getByRole("button", { name: "Copy findings" }).click()
-      await expect(a.status).toContainText("Copied 11 findings and 4 labels.")
+      await expect(a.status).toContainText(`Copied ${(await notesFile()).notes.length + 1} findings and ${(await statsFile()).statLabels.length} labels.`)
       const copiedText = JSON.parse(await page.evaluate(() => navigator.clipboard.readText())) as Exported
       expect(copiedText.notes.map((n) => n.N_Id)).toContain("n011")
     }
@@ -292,39 +293,49 @@ test.describe("@annotate", () => {
     expect(ids).toEqual([...anchors].sort((x, y) => byAnchor(x.N_At) - byAnchor(y.N_At)).map((n) => n.N_Id))
   })
 
-  test("the Labels folder adds a label and deletes one with its boxes after a second press", async ({ page, settings }, info) => {
+  // The build refuses a count label missing from the run's D_Prompts or whose L_Prompt has changed since, and the
+  // site's boxes are the review of that run (analysis/ground/README.md), so only a name or a color lands at once.
+  test("the Labels folder saves a new name at once, and refuses a new label, a new phrase and a deletion until the run has boxed them", async ({ page, settings }, info) => {
     desktopOnly(info)
     const a = annotate(page)
     const stats = await statsFile()
     const lion = stats.statLabels.find((l) => l.L_Id === "lion-dance")!
     const boxes = stats.stats.filter((s) => s.S_Label === "lion-dance").length
+    const ids = stats.statLabels.map((l) => l.L_Id)
     await settings({}, { devmode: true })
     await editable(page)
 
     const title = a.labels.locator(".tp-rotv_b")
     await expect(title).toHaveText(`Labels (${stats.statLabels.length})`)
     await title.click()
+    await labelsFolder(page, lion.L_Name).locator("> .tp-fldv_b").click()
+    await labelsRow(page, lion.L_Name, "Name").locator("input").fill("Lion dance 舞獅")
+    await labelsRow(page, lion.L_Name, "Name").locator("input").press("Tab")
+    await expect(a.status).toContainText("changed label lion-dance")
+    expect((await readDraft(page))!.statLabels.find((l) => l.L_Id === "lion-dance")).toMatchObject({ L_Name: "Lion dance 舞獅", L_Prompt: lion.L_Prompt })
+
+    const phrase = labelsRow(page, "Lion dance 舞獅", "Phrase").locator("input")
+    await phrase.fill("lion dancers")
+    await phrase.press("Tab")
+    await expect(a.status).toContainText(RUN_FIRST)
+    await expect(a.status).toContainText("lion-dance")
+    await expect(phrase, "a refused phrase goes back to the run's").toHaveValue(lion.L_Prompt!)
+
     await labelsFolder(page, "New label").locator("> .tp-fldv_b").click()
     await labelsRow(page, "New label", "Name").locator("input").fill("Red taxi")
     await labelsRow(page, "New label", "Name").locator("input").press("Tab")
-    await labelsRow(page, "New label", "Phrase").locator("input").fill("Red  Taxi ")
-    await labelsRow(page, "New label", "Phrase").locator("input").press("Tab")
     await labelsFolder(page, "New label").getByRole("button", { name: "Add label" }).click()
-    await expect(a.status).toContainText("added label red-taxi")
-    await expect(title).toHaveText(`Labels (${stats.statLabels.length + 1})`)
-    const added = (await readDraft(page))!.statLabels.find((l) => l.L_Id === "red-taxi")!
-    expect(added).toMatchObject({ L_Id: "red-taxi", L_Name: "Red taxi", L_Kind: "count", L_Prompt: "red taxi" })
-    expect(added.L_Color).toMatch(/^#[0-9a-f]{6}$/)
+    await expect(a.status).toContainText(RUN_FIRST)
+    await expect(a.status).toContainText("red-taxi")
+    await expect(title).toHaveText(`Labels (${stats.statLabels.length})`)
 
-    const folder = labelsFolder(page, lion.L_Name)
-    await folder.locator("> .tp-fldv_b").click()
+    const folder = labelsFolder(page, "Lion dance 舞獅")
     await folder.getByRole("button", { name: `Delete it and its ${boxes} boxes` }).click()
     await expect(folder.getByRole("button", { name: `Press again to delete ${boxes} boxes` })).toBeVisible()
-    expect((await readDraft(page))!.statLabels.map((l) => l.L_Id), "one press deletes nothing").toContain("lion-dance")
     await folder.getByRole("button", { name: `Press again to delete ${boxes} boxes` }).click()
-    await expect(a.status).toContainText("removed label lion-dance")
-    await expect(labelsFolder(page, lion.L_Name)).toHaveCount(0)
-    expect((await readDraft(page))!.statLabels.map((l) => l.L_Id)).not.toContain("lion-dance")
+    await expect(a.status).toContainText(RUN_FIRST)
+    await expect(folder.getByRole("button", { name: `Delete it and its ${boxes} boxes` })).toBeVisible()
+    expect((await readDraft(page))!.statLabels.map((l) => l.L_Id), "the draft holds nothing that cannot land").toEqual(ids)
   })
 
   for (const choice of ["Keep the draft", "Discard it"] as const) {
@@ -435,24 +446,22 @@ test.describe("@annotate under pnpm dev", () => {
     await expect(panel(page).finding("n011").locator('[data-part="paragraph"]')).toHaveText(["A red taxi waits at the kerb"])
   })
 
-  test("a new label writes the label list in stats.json and leaves every box's line alone", async ({ page }) => {
+  test("a renamed label rewrites only its name in stats.json, every box's line and every other label left alone", async ({ page }) => {
     const a = annotate(page)
+    const lion = (await statsFile()).statLabels.find((l) => l.L_Id === "lion-dance")!
     await openDev(page, server!.url)
     await editable(page)
     await a.labels.locator(".tp-rotv_b").click()
-    await labelsFolder(page, "New label").locator("> .tp-fldv_b").click()
-    await labelsRow(page, "New label", "Name").locator("input").fill("Red taxi")
-    await labelsRow(page, "New label", "Name").locator("input").press("Tab")
-    await labelsFolder(page, "New label").getByRole("button", { name: "Add label" }).click()
+    await labelsFolder(page, lion.L_Name).locator("> .tp-fldv_b").click()
+    await labelsRow(page, lion.L_Name, "Name").locator("input").fill("Lion dance 舞獅")
+    await labelsRow(page, lion.L_Name, "Name").locator("input").press("Tab")
     await expect(a.status).toContainText(SAVED_STATS)
-    await expect(a.status).toContainText("added label red-taxi")
+    await expect(a.status).toContainText("changed label lion-dance")
 
-    const text = await copied(root, "stats.json")
-    const labels = (JSON.parse(text) as { statLabels: LabelRow[] }).statLabels
-    expect(labels.map((l) => l.L_Id)).toEqual([...(await statsFile()).statLabels.map((l) => l.L_Id), "red-taxi"])
-    expect(labels.at(-1)).toMatchObject({ L_Name: "Red taxi", L_Kind: "count", L_Src: "hand", L_Prompt: "red taxi" })
-    const boxLines = (t: string) => t.slice(t.indexOf('"stats"'))
-    expect(boxLines(text)).toBe(boxLines(await committed("stats.json")))
+    const before = await committed("stats.json")
+    const name = (s: string) => `"L_Name": ${JSON.stringify(s)}`
+    expect(before.split(name(lion.L_Name))).toHaveLength(2)
+    await expect.poll(() => copied(root, "stats.json")).toBe(before.replace(name(lion.L_Name), name("Lion dance 舞獅")))
   })
 
   test("@interrupt an edit cancelled mid-save leaves the file and the row as they were", async ({ page }) => {

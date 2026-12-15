@@ -79,29 +79,27 @@ describe("landing findings", () => {
 describe("landing labels", () => {
   const taxi: StatLabel = { L_Id: "red-taxi", L_Name: "Red taxi", L_Kind: "count", L_Src: "hand", L_Prompt: "red taxi", L_Color: "#e5484d" }
 
-  it("adds a label to stats.json and leaves every box's line alone", async () => {
+  it("lands a new name and color and leaves every box's line alone", async () => {
     const { statLabels } = await statsOf()
     const rows = rawRows(await readFile(file("stats.json"), "utf8"), "stats")!
-    const landed = await land(root, VIEW, { statLabels: [...statLabels, taxi] })
-    expect(landed).toEqual([{ path: `content/${VIEW}/stats.json`, changes: ["added label red-taxi"] }])
-    expect(await readFile(file("stats.json"), "utf8")).toBe(statsFileText([...statLabels, taxi], rows))
+    const next = statLabels.map((l) => (l.L_Id === "lion-dance" ? { ...l, L_Name: "Lion dance", L_Color: "#000000" } : l))
+    const landed = await land(root, VIEW, { statLabels: next })
+    expect(landed).toEqual([{ path: `content/${VIEW}/stats.json`, changes: ["changed label lion-dance"] }])
+    expect(await readFile(file("stats.json"), "utf8")).toBe(statsFileText(next, rows))
   })
 
-  it("drops a deleted label's boxes and counts them", async () => {
-    const { statLabels, stats } = await statsOf()
-    const boxes = stats.filter((s) => s.S_Label === "lion-dance").length
-    expect(boxes).toBeGreaterThan(0)
-    const landed = await land(root, VIEW, { statLabels: statLabels.filter((l) => l.L_Id !== "lion-dance") })
-    expect(landed[0]!.changes).toEqual([`removed label lion-dance and its ${boxes} boxes`])
-    const after = await statsOf()
-    expect(after.stats.filter((s) => s.S_Label === "lion-dance")).toEqual([])
-    expect(after.stats).toHaveLength(stats.length - boxes)
-  })
-
-  it("keeps a label the detection run still names, with the parser's reason", async () => {
+  // The build refuses a count label missing from the run's D_Prompts or whose L_Prompt has changed since, and the
+  // site's boxes are the review of that run (analysis/ground/README.md).
+  it("refuses a new label, a new phrase or a deletion until the run has boxed it, and writes nothing", async () => {
+    const before = await readFile(file("stats.json"), "utf8")
     const { statLabels } = await statsOf()
-    const issues = await refused(land(root, VIEW, { statLabels: statLabels.filter((l) => l.L_Id !== "delivery-worker") }))
-    expect(issues.join("\n")).toMatch(/delivery-worker/)
+    const cases: [StatLabel[], RegExp][] = [
+      [[...statLabels, taxi], /red-taxi.*pnpm analysis:ground/],
+      [statLabels.map((l) => (l.L_Id === "lion-dance" ? { ...l, L_Prompt: "lion dancers" } : l)), /lion-dance.*pnpm analysis:ground/],
+      [statLabels.filter((l) => l.L_Id !== "lion-dance"), /lion-dance/],
+    ]
+    for (const [next, why] of cases) expect((await refused(land(root, VIEW, { statLabels: next }))).join("\n")).toMatch(why)
+    expect(await readFile(file("stats.json"), "utf8")).toBe(before)
   })
 
   it("refuses a label the parser would, such as one with no phrase", async () => {
@@ -125,10 +123,10 @@ describe("pnpm notes:import", () => {
     expect(await readFile(file("notes.json"), "utf8")).toBe(before)
   })
 
-  it("prints added, changed and removed findings and labels", async () => {
+  it("prints added, changed and removed findings and changed labels", async () => {
     const text = await exported((notes, labels) => [
       [{ ...notes[0]!, N_Body: "Edited" }, ...notes.slice(2), { N_Id: "n011", N_At: parseAnchor("R50"), N_Kind: "absent", N_Body: "New" }],
-      [{ ...labels[0]!, L_Color: "#000000" }, ...labels.slice(1, 3)],
+      [{ ...labels[0]!, L_Color: "#000000" }, ...labels.slice(1)],
     ])
     expect(formatLanded(await landExport(root, text))).toEqual([
       `content/${VIEW}/notes.json:`,
@@ -137,8 +135,15 @@ describe("pnpm notes:import", () => {
       "- removed finding n002",
       `content/${VIEW}/stats.json:`,
       "- changed label neon-sign",
-      expect.stringMatching(/^- removed label lion-dance and its \d+ boxes$/),
     ])
+  })
+
+  it("lands nothing from an export whose labels wait for the run, its findings included", async () => {
+    const before = { notes: await readFile(file("notes.json"), "utf8"), stats: await readFile(file("stats.json"), "utf8") }
+    const text = await exported((notes, labels) => [notes.slice(1), labels.filter((l) => l.L_Id !== "lion-dance")])
+    expect((await refused(landExport(root, text))).join("\n")).toMatch(/lion-dance/)
+    expect(await readFile(file("notes.json"), "utf8")).toBe(before.notes)
+    expect(await readFile(file("stats.json"), "utf8")).toBe(before.stats)
   })
 
   it("runs from the command line, exiting 1 on a bad file", async () => {
