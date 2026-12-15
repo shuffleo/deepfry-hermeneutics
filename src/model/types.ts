@@ -95,6 +95,7 @@ export interface StatLabel {
   L_Id: string
   L_Name: string
   L_NameZh?: string
+  L_NameHant?: string
   L_Kind: "count" | "tag"
   L_Src: "hand" | "ram"
   // Grounding DINO's phrase, English and lowercase. Every count has one.

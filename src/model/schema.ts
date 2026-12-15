@@ -95,6 +95,7 @@ const StatLabelS = v.object({
   L_Id: v.pipe(v.string(), v.regex(/^(tag:)?[a-z0-9][a-z0-9-]*$/, "a lowercase id, with tag: before a RAM++ tag's")),
   L_Name: Text,
   L_NameZh: v.optional(Text),
+  L_NameHant: v.optional(Text),
   L_Kind: v.picklist(["count", "tag"]),
   L_Src: v.picklist(["hand", "ram"]),
   L_Prompt: v.optional(Text),
