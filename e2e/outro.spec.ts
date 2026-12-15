@@ -138,6 +138,67 @@ test.describe("@outro", () => {
     await expect(intro(page).root).toHaveCount(0)
   })
 
+  test("Start Analysis sits centred under the grid, the whole grid is its button, both follow a resize, and a tap on an image pans", async ({ page, settings }, info) => {
+    test.setTimeout(120_000)
+    await pausedClock(page)
+    await settings({}, { intro: true, tools: false, query: { intro: "outro" } })
+    const ui = intro(page)
+    const layer = outro(page)
+    await resting(page)
+    await expect(layer.tap).toHaveText("Start Analysis")
+
+    // What the layer draws in the thread, read from the capture: nothing past the button but its focus ring, and the
+    // grid within it. Gemini's header and composer stay for the pan, outside the thread.
+    const gridUnder = async () => {
+      const [button, label, skip, thread] = await Promise.all([
+        layer.tap.boundingBox(),
+        ui.root.locator('[data-part="outro-label"]').boundingBox(),
+        ui.skip.boundingBox(),
+        page.locator('[data-part="intro"] [data-part="thread"]').boundingBox(),
+      ])
+      const shot = await grayOf(await page.screenshot({ scale: "css", animations: "allow" }))
+      const bg = shot.px[0]!
+      const inside = (r: Rect, x: number, y: number, pad = 0) => x >= r.x - pad && x < r.x + r.width + pad && y >= r.y - pad && y < r.y + r.height + pad
+      let outside = 0
+      let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity]
+      for (let y = Math.max(0, Math.floor(thread!.y)); y < Math.min(shot.h, thread!.y + thread!.height); y++) {
+        for (let x = Math.max(0, Math.floor(thread!.x)); x < Math.min(shot.w, thread!.x + thread!.width); x++) {
+          if (Math.abs(shot.px[y * shot.w + x]! - bg) < 0.06 || inside(skip!, x, y, 2)) continue
+          if (!inside(button!, x, y, 8)) outside++
+          // Inset past the focus ring, whose rounded corners cut inside the button's box.
+          else if (!inside(label!, x, y, 2) && inside(button!, x, y, -8)) {
+            x0 = Math.min(x0, x)
+            y0 = Math.min(y0, y)
+            x1 = Math.max(x1, x)
+            y1 = Math.max(y1, y)
+          }
+        }
+      }
+      return { button: button!, label: label!, outside, grid: { x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 } }
+    }
+    const check = (s: Awaited<ReturnType<typeof gridUnder>>, at: string) => {
+      expect(s.outside, `${at}: drawn past the button`).toBeLessThanOrEqual(20)
+      expect(s.grid.width, `${at}: the grid fills the button`).toBeGreaterThan(0.5 * s.button.width)
+      expect(Math.abs(s.label.x + s.label.width / 2 - (s.grid.x + s.grid.width / 2)), `${at}: the label centred under the grid`).toBeLessThanOrEqual(8)
+      expect(s.label.y, `${at}: the label below the grid`).toBeGreaterThanOrEqual(s.grid.y + s.grid.height - 4)
+    }
+    const before = await gridUnder()
+    check(before, "as it shows")
+
+    // Larger: the grid keeps its size and recentres, so it stays wholly in view.
+    const view = page.viewportSize()!
+    await page.setViewportSize({ width: Math.round(view.width * 1.1), height: Math.round(view.height * 1.05) })
+    await page.clock.runFor(10 * FRAME_MS)
+    const after = await gridUnder()
+    check(after, "resized")
+    expect(Math.abs(after.button.x - before.button.x), "the button moved with the grid").toBeGreaterThan(4)
+
+    const g = after.grid
+    if (info.project.use.hasTouch) await page.touchscreen.tap(g.x + g.width / 2, g.y + g.height / 3)
+    else await page.mouse.click(g.x + g.width / 2, g.y + g.height / 3)
+    await expect(ui.root).toHaveAttribute("data-step", "panning")
+  })
+
   test("reduced motion crossfades to the editor with no layer and no tap", async ({ page, settings }) => {
     await page.emulateMedia({ reducedMotion: "reduce" })
     await settings({}, { intro: true, tools: false, query: { intro: "outro" } })

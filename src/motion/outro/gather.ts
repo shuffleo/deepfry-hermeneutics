@@ -38,16 +38,26 @@ const HOLD = 0.2
 export const GRID_LABEL = 48
 export const BREATH_SCALE = 1.04
 
+// The cards that show at the top of the stack, and how many frames apart any two of them are.
+export const TOP_CARDS = 6
+export const TOP_GAP = 6
+
 // OT1: the frame at each depth of the stack, top first. Frame 01 is always on top, and the other frames lie under it
-// in a seeded shuffle, so no run of near-identical early frames shows at the top of the pile.
+// in a seeded shuffle. Neighbouring frames look alike, so the cards just under frame 01 come from far apart in the run.
 export function stackOrder(n: number, seed: number): number[] {
-  const rest = Array.from({ length: Math.max(n - 1, 0) }, (_, i) => i + 1)
+  if (n <= 0) return []
+  const rest = Array.from({ length: n - 1 }, (_, i) => i + 1)
   const random = seeded(seed)
   for (let i = rest.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1))
     ;[rest[i], rest[j]] = [rest[j]!, rest[i]!]
   }
-  return n > 0 ? [0, ...rest] : []
+  const top = [0]
+  for (const f of rest) {
+    if (top.length >= TOP_CARDS) break
+    if (top.every((t) => Math.abs(t - f) >= TOP_GAP)) top.push(f)
+  }
+  return [...top, ...rest.filter((f) => !top.includes(f))]
 }
 
 // OT7: each image's delay in ms, the first at 0 and the last at `spread`. The ease spaces the gaps, so no two are the

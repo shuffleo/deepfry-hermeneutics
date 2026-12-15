@@ -94,16 +94,19 @@ export async function recordIntro(page: Page) {
 }
 
 // Samples the intro for some frames: which properties its Web Animations animate, and every element whose
-// transform, opacity, filter or box-shadow changed between samples.
+// transform, opacity, filter or box-shadow changed from one frame to the next.
 export async function sampleMotion(page: Page, frames = 20) {
   return page.evaluate(async (frames) => {
     const root = document.querySelector('[data-part="intro"]')!
+    // By element, so parts that mount or unmount while sampling are not compared with their neighbours.
     const read = () =>
-      [root, ...root.querySelectorAll("*")].map((el) => {
-        const s = getComputedStyle(el)
-        return { transform: s.transform, opacity: s.opacity, filter: s.filter, boxShadow: s.boxShadow }
-      })
-    const first = read()
+      new Map(
+        [root, ...root.querySelectorAll("*")].map((el) => {
+          const s = getComputedStyle(el)
+          return [el, { transform: s.transform, opacity: s.opacity, filter: s.filter, boxShadow: s.boxShadow }]
+        }),
+      )
+    let last = read()
     const changed = { transform: 0, opacity: 0, filter: 0, boxShadow: 0 }
     const animated = new Set<string>()
     for (let f = 0; f < frames; f++) {
@@ -113,11 +116,12 @@ export async function sampleMotion(page: Page, frames = 20) {
         for (const k of effect?.getKeyframes() ?? []) for (const p of Object.keys(k)) animated.add(p)
       }
       const now = read()
-      now.forEach((s, i) => {
-        const was = first[i]
+      now.forEach((s, el) => {
+        const was = last.get(el)
         if (!was) return
         for (const p of Object.keys(changed) as (keyof typeof changed)[]) if (s[p] !== was[p]) changed[p]++
       })
+      last = now
     }
     return { animated: [...animated], changed }
   }, frames)

@@ -9,6 +9,8 @@ Do not edit these files. Change `scripts/vendor/prompt-kit.json` and run `pnpm v
 |---|---|
 | `components/prompt-kit/prompt-input.tsx` | `prompt-input.tsx` |
 | `components/prompt-kit/message.tsx` | `message.tsx` |
+| `components/prompt-kit/thinking-bar.tsx` | `thinking-bar.tsx` |
+| `components/prompt-kit/text-shimmer.tsx` | `text-shimmer.tsx` |
 
 ## Changes from upstream
 
@@ -26,3 +28,10 @@ Do not edit these files. Change `scripts/vendor/prompt-kit.json` and run `pnpm v
   - Leaves out `MessageAction` and its Tooltip import.
   - `MessageContent` renders plain text only, so the Markdown renderer and its dependencies stay out.
   - Exports what is left: `Message`, `MessageContent` and `MessageActions`.
+- `thinking-bar.tsx`
+  - Leaves out the Next.js `"use client"` directive, which Vite drops with a warning.
+  - Imports `TextShimmer` from its file beside it.
+  - Leaves out lucide's `ChevronRight` and the `onClick` button it marks: the thread's thinking state is a label, not a control.
+  - Takes `shimmer`, passed on to `TextShimmer`, in place of `onClick`, so the label can run static and take the thread's timing.
+- `text-shimmer.tsx`
+  - Leaves out the Next.js `"use client"` directive, which Vite drops with a warning.

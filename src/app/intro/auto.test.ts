@@ -32,12 +32,12 @@ const FIXTURE: TheatreState = {
 }
 
 const RAMP = rampFrom(FIXTURE)
-const CONFIG: CadenceConfig = { first: 3, last: 50, minIntervalMs: 200, still: false }
+const CONFIG: CadenceConfig = { first: 3, last: 50, minIntervalMs: 200, still: false, thinkMs: 0 }
 
 // A clock the test moves by hand, and a Cadence on it. Its sends and reveals land in `log`. Unless told to wait, each
 // image has decoded and Theatre has loaded from the start, each send's rise lands at once with the next prompt whole
-// and ready, and each reveal ends after its length.
-function harness(config = CONFIG, o: { held?: number[]; noTheatre?: boolean } = {}) {
+// and ready, and each reveal shows its image after `loaderMs` of the round and ends its length after that.
+function harness(config = CONFIG, o: { held?: number[]; noTheatre?: boolean; loaderMs?: (round: number) => number } = {}) {
   let now = 0
   let timers: { at: number; fn: () => void }[] = []
   const later = (ms: number, fn: () => void) => {
@@ -47,7 +47,7 @@ function harness(config = CONFIG, o: { held?: number[]; noTheatre?: boolean } = 
       timers = timers.filter((x) => x !== t)
     }
   }
-  const log = { sent: new Map<number, number>(), revealed: new Map<number, { at: number; ms: number }>(), done: null as number | null }
+  const log = { sent: new Map<number, number>(), revealed: new Map<number, { at: number; ms: number }>(), shown: new Map<number, number>(), done: null as number | null }
   const cadence: Cadence = new Cadence(config, {
     now: () => now,
     later,
@@ -61,7 +61,12 @@ function harness(config = CONFIG, o: { held?: number[]; noTheatre?: boolean } = 
     },
     reveal: (r, ms) => {
       log.revealed.set(r, { at: now, ms })
-      later(ms, () => cadence.revealed(r))
+      const loader = o.loaderMs?.(r) ?? 0
+      later(loader, () => {
+        log.shown.set(r, now)
+        cadence.shown(r)
+      })
+      later(loader + ms, () => cadence.revealed(r))
     },
     done: () => (log.done = now),
   })
@@ -140,10 +145,44 @@ describe("the automatic rounds' cadence", () => {
     expect(h.log.done).toBe(last.at + last.ms + RAMP(50).holdMs)
   })
 
+  it("holds each send until the round before shows its image, so a typed round's loader keeps the images in order", () => {
+    const loaderMs = 280
+    const h = harness({ ...CONFIG, thinkMs: 200 }, { loaderMs: (r) => (r <= 6 ? loaderMs : 0) })
+    h.run(120_000)
+    expect(h.log.shown.size).toBe(48)
+    for (let r = 4; r <= 50; r++) {
+      expect(h.log.sent.get(r)!, `round ${r} waits for round ${r - 1}'s image`).toBeGreaterThanOrEqual(h.log.shown.get(r - 1)!)
+      expect(h.log.shown.get(r)!, `round ${r} shows after round ${r - 1}`).toBeGreaterThan(h.log.shown.get(r - 1)!)
+    }
+    expect(h.log.sent.get(7)! - h.log.revealed.get(6)!.at, "round 7 waits out round 6's loader").toBeGreaterThanOrEqual(loaderMs)
+  })
+
   it("keeps a fixed interval under reduced motion", () => {
     const h = harness({ ...CONFIG, still: true })
     h.run(120_000)
     for (const [r, gap] of gaps(h.log.sent)) expect(gap, `round ${r}`).toBe(STILL_INTERVAL_MS)
+  })
+
+  it("thinks for intro.thinkAutoMs between each send landing and its develop, and never sends sooner for it", () => {
+    const thinkMs = 200
+    const h = harness({ ...CONFIG, thinkMs })
+    h.run(120_000)
+    for (let r = 3; r <= 50; r++) expect(h.log.revealed.get(r)!.at - h.log.sent.get(r)!, `round ${r}`).toBe(thinkMs)
+    for (const [r, gap] of gaps(h.log.sent)) {
+      expect(gap, `round ${r}`).toBeGreaterThanOrEqual(Math.max(CONFIG.minIntervalMs, Math.round(RAMP(r).intervalMs)))
+      expect(h.log.sent.get(r)!, `round ${r} waits for round ${r - 1}'s develop`).toBeGreaterThanOrEqual(h.log.revealed.get(r - 1)!.at)
+    }
+    expect(h.log.done).not.toBeNull()
+  })
+
+  it("develops nothing more once stopped mid-thought", () => {
+    const h = harness({ ...CONFIG, thinkMs: 200 })
+    h.run(1000)
+    expect(h.log.sent.has(3)).toBe(true)
+    expect(h.log.revealed.has(3)).toBe(false)
+    h.cadence.stop()
+    h.run(60_000)
+    expect(h.log.revealed.size).toBe(0)
   })
 
   it("sends nothing more once stopped", () => {

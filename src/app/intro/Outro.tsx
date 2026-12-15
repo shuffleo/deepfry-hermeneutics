@@ -102,7 +102,7 @@ type Run = {
   resize: ResizeObserver | null
   gather: GSAPTimeline | null
   breath: GSAPTween | null
-  // The grid's tap target, kept over it as the viewport resizes.
+  // The tap target: the grid and the label's row under it, kept over them as the viewport resizes.
   bounds: (() => Rect) | null
   // Set with the tap; the pan's timeline follows once its code has loaded.
   panned: boolean
@@ -180,7 +180,10 @@ export function Outro({ phase, frames, aspect, root, motion, editorReady, leavin
       r.gather.eventCallback("onComplete", () => {
         dispatch({ type: "OUTRO_DONE" })
         r.breath = g.breathe({ gsap, settings: settings.current, group: layer.group })
-        r.bounds = () => bounds(planes, g.BREATH_SCALE, layer.group, layer.offset)
+        r.bounds = () => {
+          const b = bounds(planes, g.BREATH_SCALE, layer.group, layer.offset)
+          return { ...b, height: b.height + g.GRID_LABEL }
+        }
         setTap(r.bounds())
       })
     })()
@@ -312,16 +315,19 @@ export function Outro({ phase, frames, aspect, root, motion, editorReady, leavin
   )
 
   if (!tap || phase.tag !== "outro" || phase.step !== "resting") return null
+  // The whole grid is the button, with its label under it.
   return (
     <button
       ref={tapButton}
       type="button"
       data-part="outro-tap"
       onClick={() => dispatch({ type: "TAP" })}
-      className="text-muted-foreground focus-visible:outline-ring absolute z-[2] flex items-end justify-center rounded-3xl pb-0 text-sm focus-visible:outline-2 focus-visible:outline-offset-4"
-      style={{ left: tap.x, top: tap.y, width: tap.width, height: tap.height + 36 }}
+      className="focus-visible:outline-ring group absolute z-[2] flex items-end justify-center rounded-3xl text-sm focus-visible:outline-2 focus-visible:outline-offset-4"
+      style={{ left: tap.x, top: tap.y, width: tap.width, height: tap.height }}
     >
-      Open the editor
+      <span data-part="outro-label" className="bg-primary text-primary-foreground rounded-full px-5 py-2.5 font-medium transition-transform duration-150 group-active:scale-95">
+        Start Analysis
+      </span>
     </button>
   )
 }

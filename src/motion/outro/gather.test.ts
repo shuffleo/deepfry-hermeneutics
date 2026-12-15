@@ -1,15 +1,15 @@
 import { gsap } from "gsap"
 import { DEFAULTS } from "@/settings/file"
 import { registry } from "@/settings/registry"
-import { BREATH_SCALE, gather, gatherParams, gridArea, gridOf, spreadDelays, stackOf, stackOrder, stackSize, type GridBox } from "./gather"
+import { BREATH_SCALE, gather, gatherParams, gridArea, gridOf, spreadDelays, stackOf, stackOrder, stackSize, TOP_CARDS, TOP_GAP, type GridBox } from "./gather"
 import type { Plane, Rect } from "./layer"
 
 const VIEW = { width: 1440, height: 900 }
 const ASPECT = 3 / 4
 // The thread's box: under Gemini's 56 px header, over the composer.
 const THREAD: Rect = { x: 0, y: 56, width: 1440, height: 690 }
-// The "Start Analysis" label's row under the tap target.
-const LABEL_ROW = 36
+// The "Start Analysis" label's row under the grid: the 40 px pill and 8 px over it.
+const LABEL_ROW = 48
 const ids = (n: number) => Array.from({ length: n }, (_, i) => i)
 const gridParams = { columns: DEFAULTS["outro.columns"], scatter: DEFAULTS["outro.scatter"], rotation: DEFAULTS["outro.rotation"], seed: DEFAULTS["outro.seed"] }
 
@@ -42,6 +42,13 @@ describe("the outro's stack and grid", () => {
       const order = stackOrder(50, seed)
       expect(order[0], `seed ${seed}`).toBe(0)
       expect([...order].sort((a, b) => a - b), `seed ${seed}`).toEqual(ids(50))
+    }
+  })
+
+  it("draws the cards just under frame 01 from far apart in the run, since neighbouring frames look alike", () => {
+    for (let seed = 1; seed <= 100; seed++) {
+      const top = stackOrder(50, seed).slice(0, TOP_CARDS)
+      for (const a of top) for (const b of top) if (a !== b) expect(Math.abs(a - b), `seed ${seed}: frames ${a + 1} and ${b + 1}`).toBeGreaterThanOrEqual(TOP_GAP)
     }
   })
 

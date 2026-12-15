@@ -25,4 +25,8 @@ export const rows = defineRows({
   "delight.scrambleMs": num("DL8", "Scramble", ms(3000, 50, 100), 900),
   "delight.scrambleLetters": num("DL8", "Scrambled letters", { min: 1, max: 12, step: 1 }, 4),
   "delight.scrambleOffsetMs": num("DL8", "Scramble between blocks", ms(400), 80),
+  "delight.ticker": bool("DL9", "Number ticker counter", true),
+  "delight.thinking": bool("DL10", "Thinking shimmer", true),
+  "delight.rows": bool("DL11", "Prompt FLIP and animated rows", true),
+  "delight.speedBlur": bool("DL12", "Speed blur and warp", true),
 })
