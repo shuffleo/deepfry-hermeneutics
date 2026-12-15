@@ -1,17 +1,19 @@
 import { frameNumber, startOf } from "../src/model/timeline"
-import { expect, expectNoSoundControls, test } from "./fixtures"
+import { expect, expectNoSoundControls, soundsStarted, test } from "./fixtures"
 import { timelineOf } from "./probes/timeline"
 
 test.describe("@kit", () => {
-  // The imagesOnly fixture fails this test if the press creates an AudioContext.
-  test("the kit's presses make no sound: no mute key, no meter, and no AudioContext after a press", async ({ page, open }, info) => {
+  // The imagesOnly fixture fails this test if a sound starts before the press or plays on past a blip.
+  test("a press on a kit key makes the kit's short sound, and nothing sounds before it: no mute key and no meter", async ({ page, open }, info) => {
     await open()
     await expect(page.locator("[data-layout]")).toBeVisible()
     await expectNoSoundControls(page)
+    expect(await soundsStarted(page), "sounds before any press").toEqual([])
     const next = page.getByRole("button", { name: "Next page" })
     await (info.project.use.hasTouch ? next.tap() : next.click())
     const { tl } = await timelineOf(page)
     await expect(page.locator('[data-part="lcd"] [data-kit="lcd-lit"]')).toHaveText(frameNumber(tl, startOf(tl, 2)))
+    await expect.poll(async () => (await soundsStarted(page)).length, { message: "sounds after the press" }).toBeGreaterThan(0)
   })
 
   test("LK9: a light scheme, with theme-color and the page behind it in the panel's color", async ({ page, open }) => {

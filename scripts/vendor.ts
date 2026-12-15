@@ -21,8 +21,6 @@ type Source = {
   strip: string
   rewrite: Record<string, string>
   items: string[]
-  // Files the listed items ship that are left out, and patches that take out their uses.
-  drop: { files: string[]; why: string }
   patches: Patch[]
   skin: { file: string; drop: string[]; textures: { file: string; to: string } }
   icon: { item: string; file: string; map: Record<string, string> }
@@ -158,22 +156,19 @@ async function vendor(s: Source) {
 
   const skinDir = path.posix.dirname(s.skin.file)
   const dropped = new Set(s.skin.drop.map((f) => path.posix.join(skinDir, f)))
-  const droppedFiles = new Set(s.drop.files)
-  const dropImport = new RegExp(`from\\s+["']@/kit/(${s.drop.files.map((f) => f.replace(/\.tsx?$/, "").replaceAll(".", "\\.")).join("|")})["']`)
   const patched = new Set<string>()
   const textures: string[] = []
   for (const item of items) {
     for (const { path: file } of item.files) {
       if (!file.startsWith(s.strip)) fail(`${s.name}: ${file} is outside ${s.strip}`)
       const rel = file.slice(s.strip.length)
-      if (dropped.delete(rel) || droppedFiles.delete(rel)) continue
+      if (dropped.delete(rel)) continue
       let text = await readFile(path.join(src, file), "utf8")
       for (const [from, to] of Object.entries(s.rewrite)) text = text.replaceAll(from, to)
       for (const p of s.patches.filter((p) => p.file === rel)) {
         text = patch(s, p, text)
         patched.add(rel)
       }
-      if (s.drop.files.length && dropImport.test(text)) fail(`${s.name}: ${rel} still imports a file on drop.files; patch the import out`)
       if (rel === s.fonts.importFrom) text = addFontImport(text, s.fonts.importAs)
       if (rel === s.skin.file) text = dropImports(s, text)
       if (rel === s.skin.textures.file) {
@@ -192,7 +187,6 @@ async function vendor(s: Source) {
     }
   }
   if (dropped.size) fail(`${s.name}: skin.drop names ${[...dropped].join(", ")}, which no listed item ships`)
-  if (droppedFiles.size) fail(`${s.name}: drop.files names ${[...droppedFiles].join(", ")}, which no listed item ships`)
   const stray = s.patches.filter((p) => !patched.has(p.file))
   if (stray.length) fail(`${s.name}: patches name ${stray.map((p) => p.file).join(", ")}, which no listed item ships`)
   written.push(...textures)
@@ -317,7 +311,6 @@ ${s.items.map((i) => `- \`${i}\``).join("\n")}
 
 - Imports from \`${Object.keys(s.rewrite).join("`, `")}\` point at \`${Object.values(s.rewrite).join("`, `")}\`.
 - \`${s.skin.file}\` leaves out ${s.skin.drop.map((f) => `\`${f}\``).join(", ")}, which style kit pieces this app does not render; they are not vendored. A component whose skin file is left out renders unstyled, so take it off \`skin.drop\` before using it.
-- ${s.drop.files.map((f) => `\`${f}\``).join(", ")} ${s.drop.files.length === 1 ? "is" : "are"} not vendored: ${s.drop.why}
 ${[...new Set(s.patches.map((p) => p.file))].map((file) => `- \`${file}\`: ${[...new Set(s.patches.filter((p) => p.file === file).map((p) => p.why))].join(" ")}`).join("\n")}
 - \`${s.skin.textures.file}\` points at PNG files in \`${s.skin.textures.to}/\` in place of base64 data URIs, so the tiles load as images instead of weighing on the CSS.
 - \`${s.icon.file}\` is generated: it draws Material Symbols Outlined (weight 300, optical size 24) at 24 px in place of Carbon, and throws on a name it does not map.
