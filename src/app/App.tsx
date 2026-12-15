@@ -25,8 +25,9 @@ function loadEditor() {
 
 // Memoized: the intro's phase lives here and changes several times a round, and the covered editor's props do not.
 const Editor = memo(lazy(loadEditor))
-const ContactSheet = lazy(() => import("@/dev/ContactSheet"))
-const AnalysisPage = lazy(() => import("@/dev/AnalysisPage"))
+// Null in the production build, so neither page's chunk is emitted.
+const ContactSheet = __HK_DEVMODE__ ? lazy(() => import("@/dev/ContactSheet")) : null
+const AnalysisPage = __HK_DEVMODE__ ? lazy(() => import("@/dev/AnalysisPage")) : null
 
 function afterFirstPaint(fn: () => void): () => void {
   let timer = 0
@@ -89,9 +90,9 @@ function Page() {
     case null:
       return <Home />
     case "contact-sheet":
-      return <ContactSheet />
+      return ContactSheet && <ContactSheet />
     case "analysis":
-      return <AnalysisPage />
+      return AnalysisPage && <AnalysisPage />
     default:
       return unreachable(page)
   }
