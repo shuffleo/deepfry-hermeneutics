@@ -1111,6 +1111,8 @@ Build the player chrome on ui-sdk under the spec-01 skin. It costs about 24 KB f
 
 ## Assets
 
+The asset inventory below describes the original Drive import. Rounds 24–50 now follow Leo's corrected order; the JPEG bytes and the native-size WebP copies were moved together.
+
 ### Verified on `main` (13 Dec 2026)
 
 - `stills/01.jpeg` to `stills/50.jpeg` are the masters, in generation order (Drive `createdTime`). They total 234.3 MB, of which 37.6 MB is C2PA metadata.
