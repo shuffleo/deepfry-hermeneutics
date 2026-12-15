@@ -207,6 +207,51 @@ def nominees(events: list[dict], tiles: list[str], final: dict[str, tuple[str, s
     return out
 
 
+def merges(near: dict[str, list[str]], pairs: dict[str, dict], final: dict[str, tuple[str, str | None]],
+           labels: dict[str, str]) -> tuple[dict[str, str], list[str]]:
+    """Which relabels merge into which box, and which become uncertain, from the adjudicator's look at each pair.
+
+    A relabel with nominees records `same`: the nominee showing the same object, null when none does, or "unclear".
+    Confirmed links join relabels into one object per group. A group keeps its accepted box for the target label, or
+    failing one its first relabel; the rest merge into that box."""
+    unclear = [t for t, n in near.items() if n and pairs[t]["same"] == "unclear"]
+    for t in unclear:
+        final[t] = ("uncertain", None)
+    parent: dict[str, str] = {}
+
+    def root(t: str) -> str:
+        while parent.get(t, t) != t:
+            t = parent[t]
+        return t
+
+    for t, n in near.items():
+        same = pairs[t]["same"] if n else None
+        if same in (None, "unclear"):
+            continue
+        if same not in n:
+            raise SystemExit(f"tile {t}: the same object, {same}, is not one of its nominees {n}")
+        to = final[t][1]
+        if labels[same] == to:
+            if final[same] != ("accept", None):
+                raise SystemExit(f"tile {t} is the same object as {same}, which is not accepted; adjudicate both")
+        elif final[same] != ("relabel", to) or pairs.get(same, {}).get("same") in (None, "unclear"):
+            raise SystemExit(f"tiles {t} and {same} are relabels of one object; record it on both")
+        a, b = root(t), root(same)
+        if a != b:
+            parent[max(a, b)] = min(a, b)
+    groups: dict[str, list[str]] = {}
+    for t in parent.keys() | set(parent.values()):
+        groups.setdefault(root(t), []).append(t)
+    merged: dict[str, str] = {}
+    for members in groups.values():
+        kept = [t for t in members if final[t] == ("accept", None)]
+        if len(kept) > 1:
+            raise SystemExit(f"tiles {' '.join(sorted(kept))} are accepted boxes of one object; adjudicate them")
+        keep = kept[0] if kept else min(members)
+        merged.update({t: keep for t in members if t != keep})
+    return merged, unclear
+
+
 def record(view: str, index_path: Path, passes_dir: Path, adjudication: Path, reviewer: str, at: str) -> None:
     """review.json from the two passes' files, the adjudication of every disagreement and every nominated pair."""
     stats, tags, view_dir = load(view)
@@ -248,24 +293,9 @@ def record(view: str, index_path: Path, passes_dir: Path, adjudication: Path, re
     unchecked = [t for t, n in near.items() if n and sorted(pairs.get(t, {}).get("checked", [])) != sorted(n)]
     if unchecked:
         raise SystemExit("nominated pairs need a look: " + " ".join(f"{t}~{','.join(near[t])}" for t in unchecked))
-    event_of = dict(zip(tiles, events))
-    merged: dict[str, str] = {}
-    for t, n in near.items():
-        same = pairs[t]["same"] if n else None
-        if same is None:
-            continue
-        if same == "unclear":
-            final[t], why[t] = ("uncertain", None), pairs[t]["why"]
-        elif same not in n:
-            raise SystemExit(f"tile {t}: the same object, {same}, is not one of its nominees {n}")
-        elif event_of[same]["S_Label"] == final[t][1]:
-            if final[same] != ("accept", None):
-                raise SystemExit(f"tile {t} is the same object as {same}, which is not accepted; adjudicate both")
-            merged[t], why[t] = same, pairs[t]["why"]
-        elif pairs.get(same, {}).get("same") != t:
-            raise SystemExit(f"tiles {t} and {same} are relabels of one object; record it on both")
-        elif t > same:
-            merged[t], why[t] = same, pairs[t]["why"]
+    merged, unclear = merges(near, pairs, final, {t: e["S_Label"] for t, e in zip(tiles, events)})
+    for t in [*merged, *unclear]:
+        why[t] = pairs[t]["why"]
 
     rows = []
     for t, b in zip(tiles, ids):

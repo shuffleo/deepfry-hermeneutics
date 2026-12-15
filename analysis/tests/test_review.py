@@ -45,5 +45,32 @@ def test_overlap_only_nominates_pairs_on_the_same_frame_for_the_target_label():
     assert review.nominees(events, tiles, final) == {"1": ["2", "6"], "6": ["1", "2"]}
 
 
+def test_relabels_of_one_object_merge_into_its_accepted_box_or_their_first():
+    labels = {"1": "tram", "2": "lantern", "3": "neon", "4": "minibus", "5": "neon", "6": "lantern", "7": "neon"}
+    final = {t: ("relabel", "minibus") for t in labels}
+    final["4"] = ("accept", None)
+    near = {"1": ["2", "4"], "2": ["1", "3", "4"], "3": ["2"], "5": ["6"], "6": ["5"], "7": ["5", "6"]}
+    pairs = {
+        "1": {"same": "4"}, "2": {"same": "1"}, "3": {"same": "2"},
+        "5": {"same": "6"}, "6": {"same": "5"}, "7": {"same": None},
+    }
+    assert review.merges(near, pairs, dict(final), labels) == ({"1": "4", "2": "4", "3": "4", "6": "5"}, [])
+
+
+def test_a_pair_merges_only_when_both_sides_were_looked_at():
+    labels = {"1": "tram", "2": "lantern", "3": "minibus"}
+    final = {"1": ("relabel", "minibus"), "2": ("relabel", "minibus"), "3": ("reject", None)}
+    one_sided = {"1": {"same": "2"}, "2": {"same": None}}
+    with pytest.raises(SystemExit, match="record it on both"):
+        review.merges({"1": ["2"], "2": ["1"]}, one_sided, dict(final), labels)
+    with pytest.raises(SystemExit, match="not accepted"):
+        review.merges({"1": ["3"]}, {"1": {"same": "3"}}, dict(final), labels)
+    with pytest.raises(SystemExit, match="not one of its nominees"):
+        review.merges({"1": ["2"]}, {"1": {"same": "3"}}, dict(final), labels)
+    unclear = dict(final)
+    assert review.merges({"1": ["2"], "2": ["1"]}, {"1": {"same": "unclear"}, "2": {"same": None}}, unclear, labels) == ({}, ["1"])
+    assert unclear["1"] == ("uncertain", None)
+
+
 def test_the_committed_files_are_the_reviewed_proposals():
     assert review.problems("hk.nano-banana-pro") == []
