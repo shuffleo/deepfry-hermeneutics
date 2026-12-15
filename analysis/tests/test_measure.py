@@ -150,10 +150,10 @@ def test_the_narratives_figures_are_the_stored_measures():
 def test_the_narrative_check_names_a_moved_rupture():
     stored = measure.stored_values(CONTENT / "hk.nano-banana-pro" / "measures.json")
     stored["stepSsim"] = [*stored["stepSsim"]]
-    stored["stepSsim"][43 - 1] = 0.6
+    stored["stepSsim"][49 - 1] = 0.7
     failures = measure.narrative_failures(stored, log=lambda _: None)
-    assert failures[0].startswith("stepSsim R43: narrative 0.41")
-    assert failures[-1].startswith("stepSsim: the lowest rounds are [40, 45, 32, 24]")
+    assert failures[0].startswith("stepSsim R49: narrative 0.57")
+    assert failures[-1].startswith("stepSsim: the lowest rounds are [37, 22, 24, 36, 31]")
 
 
 def test_committed_measures_match_the_specs():
