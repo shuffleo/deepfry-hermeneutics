@@ -60,3 +60,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Leo: the curated Traditional name leads, a size up so its strokes stay open beside the 11 px English. */
+[data-part="chip"] [data-part="label-hant"] {
+  font-size: 12px;
+}

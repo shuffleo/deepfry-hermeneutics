@@ -1,9 +1,9 @@
 import type { Page } from "@playwright/test"
 import { FIT, frameToStage } from "../src/model/geometry"
-import type { Timeline } from "../src/model/timeline"
+import { anchorAt, FRAME_TOLERANCE_MS, startOf, type Timeline } from "../src/model/timeline"
 import { round, type ViewManifest } from "../src/model/types"
 import { DEFAULTS } from "../src/settings/file"
-import { expect, test, VIEW } from "./fixtures"
+import { expect, pressSpace, test, VIEW } from "./fixtures"
 import { engine, manifestOf, timelineFor } from "./probes/engine"
 import { key, panel, press, showPanel } from "./probes/panel"
 import { SETTLE_MS, settledOn } from "./probes/timeline"
@@ -109,7 +109,7 @@ async function find(page: Page, test: (p: Pt) => boolean) {
 
 test.describe("@bbox", () => {
   // ST1 to ST4, ST6 on frame 7, then ST3 between frames and on frame 8, and nothing with BBOX off.
-  test("BBOX draws frame 7's boxes from stats.json over bbox.minConf within 1 px, says so, hides them between frames and with BBOX off", async ({ page, open, browserName }, info) => {
+  test("BBOX draws frame 7's boxes from stats.json over bbox.minConf within 1 px, says so, keeps them paused between frames, and hides them with BBOX off", async ({ page, open, browserName }, info) => {
     const manifest = await manifestOf(page, VIEW)
     const tl = timelineFor(manifest)
     const boxes = panel(page).boxes
@@ -145,9 +145,11 @@ test.describe("@bbox", () => {
     })
     expect(offImage, "chips outside the image").toBe(0)
 
+    // ST3, after Leo: paused between frames 7 and 8 the stage shows frame 7 whole, and BBOX its boxes.
     await engine(page).send({ type: "TAP", to: round(7), pos: 0.5 })
     await expect.poll(() => engine(page).position(), { timeout: 30_000 }).toMatchObject({ tag: "paused" })
-    await expect(boxes, "ST3: none between frames").toHaveCount(0)
+    await expect(status).toHaveText(statusFor(manifest, 7))
+    expectWithin(await drawnBoxes(page), await expectedBoxes(page, manifest, 7), "frame 7, paused after it")
 
     await goTo(page, tl, 8, browserName)
     await expect(boxes).toBeVisible()
@@ -159,6 +161,66 @@ test.describe("@bbox", () => {
     await expect(boxes).toHaveCount(0)
     await expect(status).toHaveText("")
   })
+
+  // Leo: Space, then BBOX, showed no boxes, playing or paused. BBOX draws the frame the stage shows whole while the
+  // stills play, never pauses them, stays on through a pause, follows a step, and goes when toggled off, by its key or
+  // by B alike.
+  for (const via of ["the BBOX key", "B"] as const) {
+    test(`Space plays, ${via} shows each frame's boxes as play reaches it, Space pauses with them on, a step moves them, and off hides them`, async ({ page, open }, info) => {
+      test.skip(!!info.project.use.hasTouch, "Space and B are a keyboard's")
+      const manifest = await manifestOf(page, VIEW)
+      const tl = timelineFor(manifest)
+      const bbox = key(page, "Bbox")
+      const toggle = () => (via === "B" ? page.keyboard.press("b") : bbox.click())
+      const now = () =>
+        page.evaluate(() => ({
+          status: document.querySelector('[data-part="box-layer"] [role="status"]')?.textContent ?? "",
+          drawn: document.querySelectorAll('[data-part="boxes"] [data-part="box"]').length,
+          ...window.__hkEngine!.position(),
+        }))
+      const shows = (n: Awaited<ReturnType<typeof now>>) => {
+        const r = anchorAt(tl, n.at).round
+        return n.status === statusFor(manifest, r) && n.drawn === shownOn(manifest, r).length ? r : 0
+      }
+      await open()
+      await engine(page).ready()
+      await pressSpace(page)
+      await expect.poll(async () => (await now()).tag).toBe("playing")
+      await toggle()
+      await expect(bbox).toHaveAttribute("aria-pressed", "true")
+      expect((await now()).tag, "BBOX leaves the stills playing").toBe("playing")
+
+      const reached = new Set<number>()
+      await expect
+        .poll(
+          async () => {
+            const n = await now()
+            if (n.tag === "playing" && shows(n)) reached.add(shows(n))
+            return reached.size
+          },
+          { message: "frames play reaches show their boxes", timeout: 20_000, intervals: [50] },
+        )
+        .toBeGreaterThanOrEqual(2)
+
+      await page.keyboard.press("Space")
+      await expect.poll(async () => (await now()).tag).toBe("paused")
+      await expect(bbox, "a pause leaves BBOX on").toHaveAttribute("aria-pressed", "true")
+      await expect.poll(async () => shows(await now()), { message: "the paused frame's boxes" }).toBeGreaterThan(0)
+      const stopped = await now()
+      const paused = shows(stopped)
+      // A pause within a frame's tolerance of the next start already counts as there, so the step goes one further.
+      const next = startOf(tl, round(paused + 1)) - stopped.at <= FRAME_TOLERANCE_MS ? paused + 2 : paused + 1
+
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+      await page.keyboard.press("ArrowRight")
+      await expect.poll(async () => shows(await now()), { message: "a step shows the next frame's boxes" }).toBe(next)
+
+      await toggle()
+      await expect(bbox).toHaveAttribute("aria-pressed", "false")
+      await expect(panel(page).boxes).toHaveCount(0)
+      expect(await now(), "off says nothing and leaves the transport paused").toMatchObject({ status: "", tag: "paused" })
+    })
+  }
 
   // Every frame has boxes at the default floor, so the highest floor finds one that has none.
   test("a frame with none of the shown labels' boxes over bbox.minConf says so", async ({ page, settings, browserName }, info) => {
@@ -227,7 +289,9 @@ test.describe("@bbox", () => {
     await expect(boxes.locator(`[data-part="chip"][data-i="${chip.i}"]`)).toHaveAttribute("data-hot", "")
     await expect(boxes.locator(`[data-part="box"][data-i="${chip.i}"]`)).toHaveAttribute("data-hot", "")
     const moved = (await boxesOf(page, `[data-part="chip"][data-i="${chip.i}"]`))[0]!
-    expect([moved.x, moved.y], "hovering never moves a chip").toEqual([chip.x, chip.y])
+    expect(moved.y, "hovering never moves a chip").toBe(chip.y)
+    expect(moved.x + moved.width, "nor its right edge").toBeCloseTo(chip.x + chip.width, 0)
+    expect(moved.x, "one the image's edge cuts short reaches left only, over where it rests").toBeLessThanOrEqual(chip.x + 0.5)
 
     await page.mouse.click(deep!.x, deep!.y)
     await expect(page.locator('[data-part="loupe"]'), "LP1: the click still shows the loupe").toBeVisible()
@@ -337,5 +401,89 @@ test.describe("@bbox", () => {
       const overlap = Math.max(0, Math.min(ca.x + ca.width, cb.x + cb.width) - Math.max(ca.x, cb.x)) * Math.max(0, Math.min(ca.y + ca.height, cb.y + cb.height) - Math.max(ca.y, cb.y))
       expect(overlap / Math.min(ca.width, cb.width), `"${ca.text}" and "${cb.text}" at one corner overlap by under a pixel`).toBeLessThan(1)
     }
+  })
+
+  // Leo: a label names itself in its curated Hong Kong Traditional name, then in short English, on its chip and in
+  // COUNTS, each once, and the chip meant shows whole on any screen. Analysis supplies L_NameHant; this routes it in,
+  // with two dozen counts at the longest names analysis plans, four Han and fourteen Latin characters.
+  test("labels show their Traditional Chinese then their English once, whole on the chip meant and in two dozen COUNTS", async ({ page, open, browserName }, info) => {
+    const HANT: Record<string, string> = { "neon-sign": "霓虹招牌", "chinese-chars": "中文字", "delivery-worker": "外賣速遞", "lion-dance": "舞獅" }
+    const NAMED: Record<string, string> = { "neon-sign": "霓虹招牌 Neon", "chinese-chars": "中文字 Chinese characters", "delivery-worker": "外賣速遞 Delivery rider", "lion-dance": "舞獅 Lion dance" }
+    const COUNTS = Array.from({ length: 22 }, (_, n) => ({ L_Id: `count-${n + 5}`, L_Name: `Count label ${String(n + 5).padStart(2, "0")}`, L_NameHant: "測試標籤", L_Kind: "count", L_Src: "hand", L_Prompt: `thing ${n}`, L_Color: "#3e63dd" }))
+    await page.route(/\/media\/(?!registry)[^?]+\.json/, async (route) => {
+      const res = await route.fetch()
+      const m = (await res.json()) as { statLabels?: Record<string, string>[] }
+      if (!m.statLabels) return route.fulfill({ response: res })
+      for (const l of m.statLabels) if (HANT[l.L_Id!]) l.L_NameHant = HANT[l.L_Id!]!
+      m.statLabels.find((l) => l.L_Id === "delivery-worker")!.L_Name = "Delivery rider"
+      m.statLabels.splice(m.statLabels.findIndex((l) => l.L_Src === "ram"), 0, ...COUNTS)
+      await route.fulfill({ response: res, json: m })
+    })
+    const manifest = await manifestOf(page, VIEW)
+    const r = manifest.frames.map((f) => f.F_Round).find((n) => shownOn(manifest, n).some((s) => s.label.L_Id === "delivery-worker"))!
+    await open()
+    await engine(page).ready()
+    if (r !== 1) await goTo(page, timelineFor(manifest), r, browserName)
+    await press(key(page, "Bbox"), info)
+    const boxes = panel(page).boxes
+    await expect(boxes).toBeVisible()
+
+    const labelOf = new Map(await boxes.locator('[data-part="box"]').evaluateAll((els) => els.map((el) => [el.getAttribute("data-i"), el.getAttribute("data-label")!] as const)))
+    const read = () =>
+      boxes.locator('[data-part="chip"]').evaluateAll((els) =>
+        els.map((el) => {
+          const b = el.getBoundingClientRect()
+          const hant = el.querySelector('[lang="zh-Hant-HK"]')
+          return { i: el.getAttribute("data-i"), text: el.textContent ?? "", hant: hant?.textContent ?? null, x: b.x, y: b.y, width: b.width, height: b.height, cut: el.scrollWidth > el.clientWidth }
+        }),
+      )
+    const chips = await read()
+    for (const c of chips) {
+      const id = labelOf.get(c.i)!
+      const l = manifest.statLabels.find((s) => s.L_Id === id)!
+      if (NAMED[id]) {
+        expect(c.text, id).toBe(NAMED[id])
+        expect(c.hant, `${id}: its Traditional name marked zh-Hant-HK`).toBe(HANT[id])
+      } else {
+        expect(c.text, `${id}: its name as supplied, without RAM++'s L_NameZh`).toBe(l.L_Name)
+        expect(c.hant, id).toBeNull()
+      }
+    }
+
+    // The rider's chip the image's right edge cuts shortest, where a finger or the pointer lands on it alone.
+    const centreY = (c: Box) => c.y + c.height / 2
+    const alone = (c: (typeof chips)[number]) => chips.every((o) => o === c || !within(o, { x: c.x + 4, y: centreY(c) }, 1))
+    const rider = chips.filter((c) => labelOf.get(c.i) === "delivery-worker" && alone(c)).sort((a, b) => Number(b.cut) - Number(a.cut) || b.x + b.width - (a.x + a.width))[0]
+    expect(rider, "a rider's chip clear of the others").toBeDefined()
+    if (info.project.use.hasTouch) await page.touchscreen.tap(rider!.x + 4, centreY(rider!))
+    else await page.mouse.move(rider!.x + 4, centreY(rider!))
+    const hot = boxes.locator(`[data-part="chip"][data-i="${rider!.i}"]`)
+    await expect(hot).toHaveAttribute("data-hot", "")
+    await expect(boxes.locator('[data-part="chip"]').last(), "it paints over the rest").toHaveAttribute("data-hot", "")
+    const canvas = (await page.locator('[data-region="stage"] canvas').boundingBox())!
+    const meant = (await read()).find((c) => c.i === rider!.i)!
+    expect(meant.cut, "the chip meant shows its whole name").toBe(false)
+    expect(meant.x, "inside the image").toBeGreaterThanOrEqual(canvas.x - 0.5)
+    expect(meant.x + meant.width, "inside the image").toBeLessThanOrEqual(canvas.x + canvas.width + 0.5)
+    expect(meant.y, "where it rests").toBe(rider!.y)
+    expect(await hot.locator('[lang="zh-Hant-HK"]').evaluate((el) => parseFloat(getComputedStyle(el).fontSize)), "its Han no smaller than its English").toBeGreaterThanOrEqual(11)
+
+    await showPanel(page)
+    const p = panel(page)
+    const screen = page.locator('[data-part="screen"]').filter({ has: page.getByRole("tabpanel") }).first()
+    await press(p.tab("Logs"), info)
+    const tall = (await screen.boundingBox())!.height
+    await press(p.tab("Counts"), info)
+    const names = p.tabPanel.locator("dt")
+    const hands = manifest.statLabels.filter((l) => l.L_Src !== "ram").map((l) => NAMED[l.L_Id] ?? l.L_Name)
+    await expect(names).toHaveText([...hands, ...COUNTS.map((l) => `${l.L_NameHant} ${l.L_Name}`)])
+    expect((await screen.boundingBox())!.height, "COUNTS keeps LOGS' height").toBeCloseTo(tall, 0)
+    const fit = await names.evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent))
+    expect(fit, "every name fits its column").toEqual([])
+    expect(await names.first().locator('[lang="zh-Hant-HK"]').evaluate((el) => parseFloat(getComputedStyle(el).fontSize)), "Han at a legible size").toBeGreaterThanOrEqual(10)
+    const viewport = p.tabPanel.locator('[data-kit="scroll-area-viewport"]')
+    await viewport.evaluate((el) => el.scrollTo({ top: el.scrollHeight }))
+    const [last, view] = [(await names.last().boundingBox())!, (await viewport.boundingBox())!]
+    expect(last.y + last.height, "the last label scrolls into the screen").toBeLessThanOrEqual(view.y + view.height + 0.5)
   })
 })

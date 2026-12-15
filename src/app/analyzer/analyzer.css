@@ -160,8 +160,9 @@
   }
 }
 
-/* PN8: LOGS keeps the screen's height, as tall as readouts over a chart, wherever it is. */
-[data-part="screen-panel"][data-tab="logs"] {
+/* PN8: LOGS keeps the screen's height, as tall as readouts over a chart, wherever it is. COUNTS, which can hold
+   two dozen labels, does too. */
+[data-part="screen-panel"]:is([data-tab="logs"], [data-tab="counts"]) {
   height: calc(44px + 8px + var(--chart-h, 72px));
 }
 
@@ -188,6 +189,13 @@
     letter-spacing: 0.14em;
     text-transform: uppercase;
     color: var(--screen-dim);
+  }
+
+  /* Leo: a label's Traditional name takes its own line over the English, at a size Han stays legible at. */
+  & dt [data-part="label-hant"] {
+    display: block;
+    font-size: calc(10 * var(--type));
+    letter-spacing: 0.04em;
   }
 
   & dd {
@@ -364,7 +372,8 @@
 }
 
 [data-part="finding-scroll"],
-[data-part="logs"] {
+[data-part="logs"],
+[data-part="counts"] {
   position: relative;
   display: grid;
   flex: 1;
@@ -390,6 +399,7 @@
 
 /* Each list keeps its text out of the scrollbar's 16 px, with 4 px to spare. */
 [data-part="logs"] [data-kit="scroll-area-content"],
+[data-part="counts"] [data-kit="scroll-area-content"],
 [data-part="finding-scroll"] [data-part="finding"] {
   padding-inline-end: 20px;
 }

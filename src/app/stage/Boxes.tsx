@@ -5,7 +5,8 @@ import { bboxesOn, bboxStatus } from "@/model/stats"
 import { round, type Box } from "@/model/types"
 import { useSetting } from "@/settings/store"
 import { useEditor } from "../context"
-import { useOnFrame } from "../analyzer/playhead"
+import { LabelName } from "../LabelName"
+import { useBoxedRound } from "../analyzer/playhead"
 import { useBbox } from "../bbox"
 import { useLoupeController } from "../loupe"
 import type { Overlay } from "./overlays"
@@ -130,7 +131,9 @@ function useHotBox(layer: RefObject<HTMLDivElement | null>, scene: string, targe
 // Where two boxes share a corner, as Leo's label and the RAM++ tag for one rider do, their chips would cover each
 // other. In paint order each chip takes the highest place, at its corner or flush under a chip placed before it, inside
 // its own box and the image, that covers none placed before it, or else the place that hides the least of any one of
-// them, so no chip sits wholly over another where a place would show both. Hovering never moves a chip.
+// them, so no chip sits wholly over another where a place would show both. A chip the image's right edge cuts short
+// shows its whole name while its box is the one meant, reaching left from that edge over the place it rests in, so
+// hovering never moves a chip from under the pointer, nor any other chip.
 function useChipsApart(layer: RefObject<HTMLDivElement | null>, rects: readonly Rect[], frame: Rect) {
   useLayoutEffect(() => {
     const spans = [...(layer.current?.querySelectorAll<HTMLElement>('[data-part="chip"]') ?? [])].sort((a, b) => Number(a.dataset.i) - Number(b.dataset.i))
@@ -138,7 +141,9 @@ function useChipsApart(layer: RefObject<HTMLDivElement | null>, rects: readonly 
     for (const span of spans) {
       const b = rects[Number(span.dataset.i)]
       if (!b) continue
-      const [x, top, w] = [span.offsetLeft, span.offsetTop, span.offsetWidth]
+      const [x, top, full] = [span.offsetLeft, span.offsetTop, span.offsetWidth]
+      const room = frame.x + frame.w - x
+      const w = Math.min(full, room)
       const hidden = (y: number) =>
         Math.max(0, ...placed.map((p) => (Math.max(0, Math.min(x + w, p.x + p.w) - Math.max(x, p.x)) * Math.max(0, Math.min(y + CHIP_H, p.y + p.h) - Math.max(y, p.y))) / (p.w * p.h || 1)))
       const lowest = Math.min(b.y + b.h, frame.y + frame.h) - CHIP_H
@@ -148,7 +153,8 @@ function useChipsApart(layer: RefObject<HTMLDivElement | null>, rects: readonly 
         if (hidden(y) === 0) break
         if (hidden(place) < hidden(y)) y = place
       }
-      span.style.translate = y === top ? "" : `0 ${y - top}px`
+      const dx = Math.min(0, room - full)
+      span.style.translate = y === top && dx === 0 ? "" : `${dx}px ${y - top}px`
       placed.push({ x, y, w, h: CHIP_H })
     }
   })
@@ -203,7 +209,7 @@ function Boxes() {
   const strokePx = useSetting("overlay.strokePx")
   const fill = useSetting("overlay.fill")
   const chips = useSetting("overlay.chips")
-  const onFrame = useOnFrame()
+  const onFrame = useBoxedRound()
   const layer = useRef<HTMLDivElement>(null)
   const frame = useFrameRect(layer)
   const inLens = useLensHole(layer)
@@ -260,11 +266,11 @@ function Boxes() {
                       "--box-ink": inkOn(label.L_Color),
                       left: Math.min(Math.max(b.x, frame.x), frame.x + frame.w),
                       top: Math.min(Math.max(b.y, frame.y), frame.y + frame.h - CHIP_H),
-                      maxWidth: Math.max(0, frame.x + frame.w - Math.max(b.x, frame.x)),
+                      maxWidth: i === hot ? frame.w : Math.max(0, frame.x + frame.w - Math.max(b.x, frame.x)),
                     } as CSSProperties
                   }
                 >
-                  {label.L_Name}
+                  <LabelName label={label} />
                 </span>
               )
             })}

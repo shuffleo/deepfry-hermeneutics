@@ -51,10 +51,12 @@ test.describe("@panel", () => {
         await press(p.tab("Counts"), info)
         await expect(p.tabPanel.locator('[data-part="readout"]')).toHaveCount(labels.length)
         if (!info.project.use.hasTouch) {
-          // With nothing focusable inside, the panel itself is the next tab stop, and its focus shows.
+          // With nothing focusable inside, the list itself is the next tab stop, so a keyboard scrolls it where it overflows,
+          // and its focus shows.
           await page.keyboard.press("Tab")
-          await expect(p.tabPanel).toBeFocused()
-          await expect(p.tabPanel).toHaveCSS("outline-style", "solid")
+          const stop = p.tabPanel.locator('[data-kit="scroll-area-viewport"]')
+          await expect(stop).toBeFocused()
+          await expect(stop).toHaveCSS("outline-style", "solid")
         }
       }
     })
