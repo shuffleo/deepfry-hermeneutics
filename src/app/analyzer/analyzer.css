@@ -74,11 +74,22 @@
 /* PN2: the screen is the kit's display with Figma's 22 px corners and 8 px of bezel. */
 [data-part="screen"] {
   --bezel: 8px;
+  --panel-content-h: calc(40 * var(--type));
   position: relative;
   flex: none;
 
   & [data-kit="display"] {
     width: 100%;
+  }
+
+  /* The sheet's mini chart sits beside the readouts, so only an inline chart needs extra height. */
+  &[data-chart]:not([data-mini]) {
+    --panel-content-h: calc(44 * var(--type) + 8px + var(--chart-h));
+  }
+
+  /* The mini chart narrows the readouts enough for their labels to wrap. */
+  &[data-mini] {
+    --panel-content-h: calc(48 * var(--type));
   }
 }
 
@@ -167,7 +178,6 @@
 
 /* A panel with nothing focusable inside, such as COUNTS, is a tab stop itself, so its focus shows like a tab's. */
 [data-part="screen-panel"] {
-  --panel-content-h: calc(44 * var(--type) + 8px + var(--chart-h));
   box-sizing: content-box;
   min-height: var(--panel-content-h);
   padding-top: 10px;
