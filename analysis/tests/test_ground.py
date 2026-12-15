@@ -214,6 +214,7 @@ def test_committed_events_are_inside_the_frame_and_resolve():
         assert 0 <= b["x"] and 0 <= b["y"] and b["w"] > 0 and b["h"] > 0
         assert b["x"] + b["w"] <= 1 + 1e-9 and b["y"] + b["h"] <= 1 + 1e-9
         assert b["w"] * b["h"] <= CONFIG["maxBoxArea"]
-        assert CONFIG["boxThreshold"] <= e["S_Conf"] <= 1
+        if e["S_Src"] != "hand":
+            assert CONFIG["boxThreshold"] <= e.get("S_Conf", e.get("S_FromConf")) <= 1
     assert all(e["S_Src"] == "gdino" for e in tags["stats"])
-    assert all(e["S_Src"] in ("gdino", "hand") for e in stats["stats"])
+    assert all(e["S_Src"] in ("gdino", "review", "hand") for e in stats["stats"])

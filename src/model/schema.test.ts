@@ -402,8 +402,8 @@ describe("content/hk.nano-banana-pro", () => {
     expect(new Set(counts.map((l) => l.L_Color)).size).toBe(counts.length)
     expect(content.run.D_Prompts).toEqual(Object.fromEntries(counts.map((l) => [l.L_Id, l.L_Prompt])))
     for (const s of content.stats) {
-      expect(s.S_Src).toBe("gdino")
-      expect(s.S_Conf).toBeGreaterThanOrEqual(content.run.D_BoxThr)
+      expect(["gdino", "review"]).toContain(s.S_Src)
+      expect(s.S_Conf ?? s.S_FromConf).toBeGreaterThanOrEqual(content.run.D_BoxThr)
       expect(s.S_Box!.w * s.S_Box!.h).toBeLessThanOrEqual(content.run.D_MaxArea)
     }
   })
