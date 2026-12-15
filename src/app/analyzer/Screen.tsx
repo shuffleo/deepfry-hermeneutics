@@ -28,7 +28,7 @@ function linedOf(tab: ScreenTab): Lined | null {
   }
 }
 
-// PN2 to PN4, PN7, PN8: the dark screen: its tabs with the model's tag at the right over a dotted rule, then the tab's
+// PN2 to PN4, PN7, PN8: the dark screen: its tabs, with the model's tag at the right unless there are five, over a dotted rule, then the tab's
 // readouts and chart, or the prompts. The chart shows where the arrangement has room for it (L11); in the sheet it is a
 // mini chart in a display of its own beside the screen (Figma 20:94), which keeps the last lined tab's lines while a
 // tab without lines is on the screen.
@@ -68,7 +68,8 @@ export function Screen() {
                     </TabsTab>
                   ))}
                 </TabsList>
-                {tag && (
+                {/* Leo: five tabs take the tag's room. */}
+                {tag && tabs.length < 5 && (
                   <span data-part="screen-tag" translate="no">
                     {tag}
                   </span>

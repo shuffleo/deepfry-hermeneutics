@@ -1,4 +1,13 @@
 {
   "schema": 1,
-  "values": {}
+  "values": {
+    "hover.grid": 30,
+    "hover.radius": 2.5,
+    "hover.strength": 0.3,
+    "hover.aberration": 0.3,
+    "hover.trail": 0.7,
+    "panel.third": "five",
+    "bbox.show": "all",
+    "bbox.minConf": 0.25
+  }
 }

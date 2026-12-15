@@ -30,11 +30,12 @@ export function shownValue(id: string, value: number, similarity: SimilarityMode
   return id === "similarity" && similarity === "inverse" ? 1 - value : value
 }
 
-export type Third = "logs" | "contrast" | "counts" | "four"
+export type Third = "logs" | "contrast" | "counts" | "four" | "five"
 export type ScreenTab = "color" | "decay" | "contrast" | "counts" | "logs"
 export type Names = "figma" | "narrative" | "both"
 
-// PN3: COLOR and DECAY, then the third tab panel.third picks, or both CONTRAST and LOGS.
+// PN3: COLOR and DECAY, then the third tab panel.third picks, both CONTRAST and LOGS, or those and the box labels'
+// COUNTS too.
 export function screenTabs(third: Third): ScreenTab[] {
   switch (third) {
     case "logs":
@@ -43,6 +44,8 @@ export function screenTabs(third: Third): ScreenTab[] {
       return ["color", "decay", third]
     case "four":
       return ["color", "decay", "contrast", "logs"]
+    case "five":
+      return ["color", "decay", "contrast", "logs", "counts"]
     default:
       return unreachable(third)
   }

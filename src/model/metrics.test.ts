@@ -31,12 +31,14 @@ describe("shownValue", () => {
 })
 
 describe("screenTabs", () => {
-  it("puts panel.third after COLOR and DECAY, or CONTRAST and LOGS for four", () => {
+  it("puts panel.third after COLOR and DECAY, CONTRAST and LOGS for four, and the box labels' COUNTS too for five", () => {
     expect(screenTabs("logs")).toEqual(["color", "decay", "logs"])
     expect(screenTabs("contrast")).toEqual(["color", "decay", "contrast"])
     expect(screenTabs("counts")).toEqual(["color", "decay", "counts"])
     expect(screenTabs("four")).toEqual(["color", "decay", "contrast", "logs"])
-    expect(screenTabs(DEFAULTS["panel.third"])).toEqual(["color", "decay", "logs"])
+    expect(screenTabs("five")).toEqual(["color", "decay", "contrast", "logs", "counts"])
+    // Leo chose five for PN3.
+    expect(screenTabs(DEFAULTS["panel.third"])).toEqual(["color", "decay", "contrast", "logs", "counts"])
   })
 })
 
