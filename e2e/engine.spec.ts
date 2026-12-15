@@ -4,6 +4,7 @@ import { startOf } from "../src/model/timeline"
 import { round, type Round } from "../src/model/types"
 import { expect, test, VIEW } from "./fixtures"
 import { engine, manifestOf, timelineFor } from "./probes/engine"
+import { panel, sheetSettled, showPanel } from "./probes/panel"
 import { screencast, type RegionFrame } from "./probes/screencast"
 import { stillDistance } from "./probes/still"
 import { SETTLE_MS } from "./probes/timeline"
@@ -140,5 +141,34 @@ test.describe("@engine", () => {
     const still = (await e.stage())!
     expect(still.tier).toBe(css.w * css.dpr <= 1008 ? "mid" : "full")
     expect(still.backing.width).toBe(Math.min(Math.round(css.w * css.dpr), still.source.width))
+  })
+
+  // On the iPad the raised sheet narrows a full-tier stage under mid's 1008 device px; a stage that swapped tiers there
+  // would drop its stills and decode the other tier's while it glides, and the glide would hold still until they were in.
+  test("keeps its tier through the sheet's rise and fall, loading none of the other tier's stills", async ({ page, open, browserName }, info) => {
+    test.skip(info.project.name !== "ipad-pro-11", "the iPad's peeking stage is the one wide enough for full; the iPhone's is mid")
+    const e = engine(page)
+    const p = panel(page)
+    const canvas = page.locator('[data-region="stage"] canvas')
+    const width = () => canvas.evaluate((c) => c.clientWidth * devicePixelRatio)
+    await open()
+    await e.ready()
+    await expect.poll(async () => (await e.last())?.source, { timeout: browserName === "webkit" ? SETTLE_MS.webkit : SETTLE_MS.default }).toBe("still")
+    const { tier } = (await e.stage())!
+    expect(tier, "a peeking sheet leaves the stage wide enough for full").toBe("full")
+    const manifest = await manifestOf(page, VIEW)
+    const others = manifest.frames.map((f) => `/media/${f.F_Src.mid}`)
+    const loaded: string[] = []
+    page.on("request", (req) => {
+      if (others.some((src) => req.url().endsWith(src))) loaded.push(req.url())
+    })
+
+    await showPanel(page)
+    expect(await width(), "the raised sheet narrows the stage under mid's width").toBeLessThanOrEqual(1008)
+    expect((await e.stage())!.tier).toBe(tier)
+    await p.close.click()
+    await sheetSettled(page)
+    expect((await e.stage())!.tier).toBe(tier)
+    expect(loaded, "mid stills loaded while the sheet moved").toEqual([])
   })
 })

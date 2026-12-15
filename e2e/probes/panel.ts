@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, type TestInfo } from "@playwright/test"
 import type { Note } from "../../src/model/types"
 import type { DeviceName } from "../devices"
+import { SETTLE_MS } from "./timeline"
 
 export const deviceOf = (info: TestInfo) => info.project.name as DeviceName | "touch-throttled"
 export const isPhone = (info: TestInfo) => deviceOf(info) === "iphone-16"
@@ -49,8 +50,10 @@ export async function showPanel(page: Page) {
 // How much of the sheet shows above the window's bottom edge.
 export const shownHeight = (sheet: Locator) => sheet.evaluate((node) => Math.round(window.innerHeight - node.getBoundingClientRect().top))
 
-// Resolves once the sheet has stopped sliding and the stage and the wheel row have stopped following it.
+// Resolves once the sheet has stopped sliding and the stage and the wheel row have stopped following it. Software
+// WebKit on CI draws about once a second, and a slide takes a few of its frames to start, end and drop.
 export async function sheetSettled(page: Page) {
+  const webkit = page.context().browser()?.browserType().name() === "webkit"
   await expect
     .poll(
       () =>
@@ -60,7 +63,7 @@ export async function sheetSettled(page: Page) {
               .flatMap((s) => [...document.querySelectorAll(s)])
               .flatMap((el) => el.getAnimations()).length,
         ),
-      { message: "the sheet and the stage settle" },
+      { message: "the sheet and the stage settle", timeout: SETTLE_MS[webkit ? "webkit" : "default"] },
     )
     .toBe(0)
 }

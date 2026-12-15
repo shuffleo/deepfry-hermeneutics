@@ -14,7 +14,7 @@ import { createFrameMeter } from "../meter"
 import type { PlayerSnapshot, ScrubMotion } from "../player"
 import type { Capture, EngineMetrics, FrameSource, OverlayInfo, PresentedFrame, StageInfo } from "../probe"
 import { createSpeed, shownAt } from "../speed"
-import { backingSize, stageTier, type StageTier } from "../tier"
+import { backingSize, stageTier, tierAfterResize, type StageTier } from "../tier"
 import { createZoomTier, needsZoom } from "../zoomTier"
 import { createBasePass, mainLayer, type Layer, type Pass } from "./base"
 import { createHoverField, createHoverPass, type HoverConfig } from "./hover"
@@ -171,7 +171,7 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
     const w = canvas.clientWidth
     const h = canvas.clientHeight
     if (!w || !h) return
-    const next = stageTier(w, devicePixelRatio)
+    const next = tierAfterResize(tier, w, devicePixelRatio)
     if (next !== tier) {
       tier = next
       media.dispose()

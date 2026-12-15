@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { backingSize, stageTier } from "./tier"
+import { backingSize, stageTier, tierAfterResize } from "./tier"
 
 describe("the stage tier (MD6)", () => {
   it("is mid up to 1008 device pixels across the stage and full above", () => {
@@ -8,6 +8,13 @@ describe("the stage tier (MD6)", () => {
     expect(stageTier(504, 2)).toBe("mid")
     expect(stageTier(505, 2)).toBe("full")
     expect(stageTier(393, 3)).toBe("full")
+  })
+
+  it("moves up to full as the stage grows past mid, and keeps full as it shrinks, as under the raised sheet", () => {
+    expect(tierAfterResize("mid", 662, 2)).toBe("full")
+    expect(tierAfterResize("full", 341, 2)).toBe("full")
+    expect(tierAfterResize("mid", 341, 2)).toBe("mid")
+    expect(tierAfterResize("mid", 1008, 1)).toBe("mid")
   })
 })
 
