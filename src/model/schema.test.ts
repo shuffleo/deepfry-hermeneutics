@@ -255,6 +255,29 @@ describe("parseManifest", () => {
     expect(() => parseManifest(m)).toThrow(/stats\.0\.S_Conf/)
   })
 
+  it("keeps a reviewed relabel's proposal label and score apart from its own label", () => {
+    const withStat = (s: Record<string, unknown>) => {
+      const m = manifest()
+      m.statLabels.push({ L_Id: "tram", L_Name: "Tram", L_Kind: "count", L_Src: "hand", L_Prompt: "tram", L_Color: "#00aa88" })
+      m.run.D_Prompts = { neon: "neon sign", tram: "tram" }
+      m.stats.push({ S_Label: "neon", S_At: "R02", S_Box: { x: 0.1, y: 0.1, w: 0.2, h: 0.2 }, ...s })
+      return m
+    }
+    const review = { S_Src: "review", S_From: "tram", S_FromConf: 0.6 }
+    expect(parseManifest(withStat(review)).stats[1]).toMatchObject({ S_Src: "review", S_From: "tram", S_FromConf: 0.6 })
+    expect(parseManifest(withStat({ ...review, S_From: "tag:sign" })).stats[1]!.S_From).toBe("tag:sign")
+    rejects(withStat({ ...review, S_Conf: 0.6 }), "stats.1.S_Conf: a review box has no score for its own label")
+    rejects(withStat({ S_Src: "review", S_From: "tram" }), "stats.1: a review box needs S_From and S_FromConf")
+    rejects(withStat({ ...review, S_From: "neon" }), 'stats.1.S_From: a review box was relabelled from another label, not "neon"')
+    rejects(withStat({ ...review, S_From: "bus" }), 'stats.1.S_From: "bus" is not a stat label')
+    rejects(withStat({ ...review, S_FromConf: 1.4 }), "stats.1.S_FromConf: 1.4 is outside 0..1")
+    rejects(withStat({ ...review, S_Label: "tag:sign", S_From: "neon" }), 'stats.1.S_Label: a review box names a count label, not "tag:sign"')
+    rejects(withStat({ S_Src: "gdino" }), "stats.1.S_Conf: a gdino box needs its score")
+    rejects(withStat({ S_Src: "gdino", S_Conf: 0.4, S_From: "tram", S_FromConf: 0.6 }), "stats.1: only a review box has S_From and S_FromConf")
+    rejects(withStat({ S_Src: "hand", S_Conf: 0.4 }), "stats.1.S_Conf: a hand box has no score")
+    rejects(withStat({ S_Src: "hand", S_From: "tram" }), "stats.1: only a review box has S_From and S_FromConf")
+  })
+
   it("caps a note's loupe zoom at loupe.zoomMax", () => {
     const m = manifest()
     m.notes[0]!.N_Area!.zoom = 9

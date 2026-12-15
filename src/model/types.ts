@@ -104,13 +104,17 @@ export interface StatLabel {
   L_Color: string
 }
 
-// One box on a frame. A rerun of analysis/ground/run.py replaces only the "gdino" events.
+// One box on a frame. S_Conf is the detector's score for S_Label's own prompt and nothing else, so a "review" box,
+// placed by the detector and named by the reviewer, has none: S_From and S_FromConf are the label and score it was
+// proposed with. analysis/ground/review.py writes the "gdino" and "review" events and keeps the "hand" ones.
 export interface StatEvent {
   S_Label: string
   S_At: Anchor
   S_Box?: Box
   S_Conf?: number
-  S_Src: "gdino" | "hand"
+  S_Src: "gdino" | "review" | "hand"
+  S_From?: string
+  S_FromConf?: number
 }
 
 export type Template = "i" | "V" | "L" | "I" | "T" | "Y" | "X"

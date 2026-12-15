@@ -40,8 +40,41 @@ describe("seriesOf", () => {
   })
 
   it("drops events under the confidence floor", () => {
-    const tags = [{ ...ev("bus", 1), S_Conf: 0.3 }, { ...ev("bus", 1), S_Conf: 0.9 }]
+    const tags: StatEvent[] = [
+      { ...ev("bus", 1), S_Conf: 0.3, S_Src: "gdino" },
+      { ...ev("bus", 1), S_Conf: 0.9, S_Src: "gdino" },
+    ]
     expect(seriesOf(tags, "bus", 2, 0.4)).toEqual([1, 0])
+  })
+})
+
+// One box of each kind on R01: the detector's own at 0.3, a reviewed relabel from a 0.6 tram box, and a hand box.
+// A relabel has no score for its own label, so it passes only a floor at or below the run's threshold, 0.25.
+describe("the box floor", () => {
+  const box = { x: 0.1, y: 0.1, w: 0.2, h: 0.2 }
+  const kinds: StatEvent[] = [
+    { ...ev("minibus", 1, box), S_Conf: 0.3, S_Src: "gdino" },
+    { ...ev("minibus", 1, box), S_Src: "review", S_From: "tram", S_FromConf: 0.6 },
+    { ...ev("minibus", 1, box), S_Src: "hand" },
+  ]
+  const shown = (minConf: number, boxThr?: number) => [
+    tally(kinds, round(1), minConf, boxThr).get("minibus")?.count ?? 0,
+    seriesOf(kinds, "minibus", 1, minConf, boxThr)[0],
+    boxesAt(kinds, "minibus", round(1), minConf, boxThr).length,
+  ]
+
+  it("shows every kind at or below the run's threshold", () => {
+    expect(shown(0, 0.25)).toEqual([3, 3, 3])
+    expect(shown(0.25, 0.25)).toEqual([3, 3, 3])
+  })
+
+  it("hides a relabel above the run's threshold, whatever its proposal scored", () => {
+    expect(shown(0.3, 0.25)).toEqual([2, 2, 2])
+    expect(shown(0.4, 0.25)).toEqual([1, 1, 1])
+  })
+
+  it("hides a relabel at any raised floor when the run's threshold isn't given", () => {
+    expect(shown(0.25)).toEqual([2, 2, 2])
   })
 })
 

@@ -69,7 +69,7 @@ describe("buildManifest", () => {
       noteKinds: [{ K_Id: "obs", K_Label: "Observation", K_Color: "#ffffff" }],
       notes: [{ N_Id: "n1", N_At: { round: 2 as never, pos: 0.5 }, N_Kind: "obs", N_Body: "x" }],
       statLabels: [{ L_Id: "taxi", L_Name: "Taxi", L_Kind: "count" as const, L_Src: "hand" as const, L_Prompt: "taxi", L_Color: "#ff0000" }],
-      stats: [{ S_Label: "taxi", S_At: { round: 3 as never, pos: 0 }, S_Src: "gdino" as const }],
+      stats: [{ S_Label: "taxi", S_At: { round: 3 as never, pos: 0 }, S_Conf: 0.5, S_Src: "gdino" as const }],
       run: { ...fixtureRun, D_Prompts: { taxi: "taxi" } },
     }
     const m = buildManifest(c, frames)
