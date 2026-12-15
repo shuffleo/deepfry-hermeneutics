@@ -16,7 +16,8 @@ const HOLD_MS = 2000
 const FROM = 20
 
 test.describe("@shuttle", () => {
-  test("a 2 s hold each way shuttles in that direction and lands on a frame's still", async ({ page, open, browserName }, info) => {
+  // TL4, TR3, TR4: a long press on either page wheel key shuttles until release and lands on a still, on every profile.
+  test("a 2 s hold on each page wheel key shuttles in its direction and lands on a frame's still", async ({ page, open, browserName }, info) => {
     const touch = !!info.project.use.hasTouch
     const settle = browserName === "webkit" ? SETTLE_MS.webkit : SETTLE_MS.default
     test.setTimeout(browserName === "webkit" ? 300_000 : 90_000)
@@ -29,27 +30,22 @@ test.describe("@shuttle", () => {
     await e.send({ type: "TAP", to: round(FROM) })
     await settledOn(page, tl, FROM, settle)
 
-    const keys = { 1: page.getByRole("button", { name: "Next frame" }), [-1]: page.getByRole("button", { name: "Previous frame" }) }
+    const keys = { 1: page.getByRole("button", { name: "Next page" }), [-1]: page.getByRole("button", { name: "Previous page" }) }
     for (const dir of [1, -1] as const) {
       const from = (await e.position()).at
       await e.reset()
-      if (touch) {
-        // iOS: no callout and no selection on a long press. Engines without the property report nothing for it.
-        const style = await keys[dir].evaluate((el) => getComputedStyle(el).getPropertyValue("-webkit-touch-callout"))
-        expect(["none", ""], "the key's touch callout").toContain(style)
-        const opened = await keys[dir].evaluate((el) => el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })))
-        expect(opened, "a long press's context menu").toBe(false)
-        await longPress(page, keys[dir], HOLD_MS, true)
-        expect(await page.evaluate(() => getSelection()?.toString() ?? ""), "text selected by the long press").toBe("")
-      } else {
-        const arrow = dir > 0 ? "ArrowRight" : "ArrowLeft"
-        await page.keyboard.down(arrow)
-        await page.waitForTimeout(HOLD_MS)
-        await page.keyboard.up(arrow)
-      }
+      // iOS: no callout and no selection on a long press. Engines without the property report nothing for it.
+      const style = await keys[dir].evaluate((el) => getComputedStyle(el).getPropertyValue("-webkit-touch-callout"))
+      expect(["none", ""], "the key's touch callout").toContain(style)
+      const opened = await keys[dir].evaluate((el) => el.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })))
+      expect(opened, "a long press's context menu").toBe(false)
+      await longPress(page, keys[dir], HOLD_MS, touch)
+      expect(await page.evaluate(() => getSelection()?.toString() ?? ""), "text selected by the long press").toBe("")
 
-      const started = (await e.transport()).find((t) => t.type === "scrub-start")
+      const log = await e.transport()
+      const started = log.find((t) => t.type === "scrub-start")
       expect(started?.rate, "the hold shuttles in its direction").toBe(dir * DEFAULTS["shuttle.minRate"])
+      expect(log.filter((t) => t.type === "seek"), "the kit's repeat never pages").toEqual([])
       await expect.poll(async () => (await e.position()).tag, { message: "the shuttle lands", timeout: settle }).toBe("paused")
       const { at } = await e.position()
       const landed = anchorAt(tl, at)
@@ -70,10 +66,11 @@ test.describe("@perf", () => {
     const run = await runProbe<TransportResult>(page, "transport", { throttle: info.project.name === "touch-throttled" })
     await info.attach(`perf-transport-${info.project.name}.json`, { body: JSON.stringify(run, null, 2), contentType: "application/json" })
     const { step, shuttle } = run.play
-    expect.soft(step.p95Ms, "step: input to the frame presented, p95 over 50").toBeLessThanOrEqual(run.touch ? 80 : 50)
+    expect.soft(step.p95Ms, "step: input to the first frame of the crossfade, p95 over 50").toBeLessThanOrEqual(run.touch ? 80 : 50)
+    expect.soft(step.lateStill, "step: targets not alone on screen by image.fadeMs + 50 ms").toBe(0)
     for (const [way, r] of Object.entries({ forward: shuttle.forward, back: shuttle.back })) {
       expect.soft(r.maxRate, `shuttle ${way}: the ramp passes 4×`).toBeGreaterThanOrEqual(4)
-      expect.soft(r.fps, `shuttle ${way}: distinct frames per second`).toBeGreaterThanOrEqual(24)
+      expect.soft(r.fps, `shuttle ${way}: presented frames per second`).toBeGreaterThanOrEqual(24)
       expect.soft(r.maxAgeMs, `shuttle ${way}: oldest frame presented`).toBeLessThanOrEqual(100)
       expect.soft(r.blank, `shuttle ${way}: blank frames`).toBe(0)
     }

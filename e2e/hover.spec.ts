@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test"
-import { expect, test } from "./fixtures"
+import { expect, pressSpace, test } from "./fixtures"
 import { engine } from "./probes/engine"
 import { ENDS, hover, imageBox, loupeKey, loupeProjects, onImage, waitShown } from "./probes/loupe"
 
@@ -27,11 +27,11 @@ test.describe("@hover", () => {
     await open()
     const e = engine(page)
     await e.ready()
-    await page.getByRole("button", { name: "Play" }).click()
+    await pressSpace(page)
     await expect.poll(async () => (await e.position()).tag).toBe("playing")
     await sweep(page, 0.4)
     expect((await hover(page)).energy).toBeGreaterThan(0)
-    await page.getByRole("button", { name: "Play" }).click()
+    await pressSpace(page)
   })
 
   test("it is off while the loupe shows", async ({ page, open }) => {

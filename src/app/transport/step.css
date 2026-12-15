@@ -1,7 +1,0 @@
-/* A long press on a step key is a shuttle: no callout, no text selection, and no pan to cancel the pointer. */
-[data-part="step-key"] {
-  -webkit-touch-callout: none;
-  -webkit-user-select: none;
-  user-select: none;
-  touch-action: none;
-}

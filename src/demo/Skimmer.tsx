@@ -1,8 +1,8 @@
 import { axisOf } from "@/model/anchor"
 import { anchorAt, rounds } from "@/model/timeline"
-import { useEditor, usePlayhead } from "../context"
+import { useEditor, usePlayhead } from "@/app/context"
 
-// TL10, LK3: a line in the skimmer color where the hover is, beside the playhead, while a skim shows.
+// TL7: a line in the skimmer color where the hover is, beside the playhead, while a skim shows.
 export function Skimmer() {
   const { timeline } = useEditor()
   const { skim } = usePlayhead()

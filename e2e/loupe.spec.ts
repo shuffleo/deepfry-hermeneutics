@@ -1,10 +1,10 @@
 import path from "node:path"
 import type { Page } from "@playwright/test"
-import { startOf, buildTimeline } from "../src/model/timeline"
+import { startOf } from "../src/model/timeline"
 import { round } from "../src/model/types"
 import { DEFAULTS } from "../src/settings/file"
-import { expect, test, VIEW } from "./fixtures"
-import { engine, manifestOf } from "./probes/engine"
+import { expect, pressSpace, test, VIEW } from "./fixtures"
+import { engine, manifestOf, timelineFor } from "./probes/engine"
 import { inspector, isPhone } from "./probes/panel"
 import { timeline } from "./probes/timeline"
 import {
@@ -163,18 +163,18 @@ test.describe("@loupe", () => {
     await page.mouse.move(drop.x, drop.y, { steps: 12 })
 
     const during = await page.evaluate(() => {
-      const play = document.querySelector('[aria-label="Play"]')!
-      const r = play.getBoundingClientRect()
+      const key = document.querySelector('[data-part="transport"] [aria-label="Loupe"]')!
+      const r = key.getBoundingClientRect()
       const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
       return {
         transportInert: !!document.querySelector('[data-part="transport"]')!.closest("[inert]"),
         inspectorInert: !!document.querySelector('[data-region="inspector"]')!.closest("[inert]"),
         stageInert: !!document.querySelector('[data-region="stage"]')!.closest("[inert]"),
-        playTakesClick: !!hit && play.contains(hit),
+        keyTakesClick: !!hit && key.contains(hit),
         selection: getSelection()?.toString() ?? "",
       }
     })
-    expect(during).toEqual({ transportInert: true, inspectorInert: true, stageInert: false, playTakesClick: false, selection: "" })
+    expect(during).toEqual({ transportInert: true, inspectorInert: true, stageInert: false, keyTakesClick: false, selection: "" })
     await page.mouse.up()
 
     const px = onePixel(b)
@@ -190,11 +190,11 @@ test.describe("@loupe", () => {
     await e.ready()
     await loupeKey(page).click()
     await waitShown(page)
-    await page.getByRole("button", { name: "Play" }).click()
+    await pressSpace(page)
     await expect.poll(async () => (await e.position()).at, ENDS).toBeGreaterThan(1500)
     expect(await lens(page)).toMatchObject({ scale: 1, opacity: 1, source: "stage", settledAt: null })
     await expect(loupeKey(page)).toHaveAttribute("aria-pressed", "true")
-    await page.getByRole("button", { name: "Play" }).click()
+    await pressSpace(page)
   })
 
   test("on a settled frame the lens shows the zoom tier's own pixels, and never loads it for a frame no larger than the stage tier", async ({ page, open }) => {
@@ -202,7 +202,7 @@ test.describe("@loupe", () => {
     const e = engine(page)
     await e.ready()
     const manifest = await manifestOf(page, VIEW)
-    const tl = buildTimeline(manifest.transitions)
+    const tl = timelineFor(manifest)
 
     await e.send({ type: "TAP", to: round(5) })
     await expect.poll(async () => (await e.position()).at, ENDS).toBe(startOf(tl, round(5)))
@@ -226,12 +226,13 @@ test.describe("@loupe", () => {
     expect(zoomFetches.map((u) => u.replace(/^.*\/frames\//, ""))).toEqual([frame.F_Src.zoom.replace(/^.*\/frames\//, "")])
   })
 
-  test("while a skim shows another frame, the lens magnifies that frame and not the playhead's", async ({ page, open }) => {
-    await open()
+  // TL7: only the demo strip skims.
+  test("on the demo strip, while a skim shows another frame, the lens magnifies that frame and not the playhead's @demo", async ({ page, demo }) => {
+    await demo("/demo/")
     const e = engine(page)
     await e.ready()
     const manifest = await manifestOf(page, VIEW)
-    const tl = buildTimeline(manifest.transitions)
+    const tl = timelineFor(manifest)
     const r = round(20)
     await e.send({ type: "TAP", to: r })
     await expect.poll(async () => (await e.position()).at, ENDS).toBe(startOf(tl, r))
@@ -272,9 +273,9 @@ test.describe("@loupe", () => {
     // A tap on the note being inspected clears it, so this one shows the loupe only if Esc ended the inspection.
     await notes.noteRow("n008").click()
     await waitShown(page, { x: 0.3, y: 0.6 })
-    await page.getByRole("button", { name: "Play" }).click()
+    await pressSpace(page)
     await waitHidden(page)
-    await page.getByRole("button", { name: "Play" }).click()
+    await pressSpace(page)
   })
 })
 
@@ -282,7 +283,7 @@ test.describe("@loupe on touch", () => {
   test("touch profiles find no loupe key, and a note with an area still shows its loupe", async ({ page, open }, info) => {
     test.skip(!info.project.use.hasTouch, "the loupe key is for fine pointers (LP1)")
     await open()
-    await expect(page.getByRole("button", { name: "Play" })).toBeVisible()
+    await expect(page.getByRole("navigation", { name: "Frames" })).toBeVisible()
     await expect(loupeKey(page)).toHaveCount(0)
     await expect(magnifier(page)).toHaveCount(0)
 
@@ -345,7 +346,7 @@ test.describe("@perf", () => {
     const e = engine(page)
     await e.ready()
     const manifest = await manifestOf(page, VIEW)
-    const tl = buildTimeline(manifest.transitions)
+    const tl = timelineFor(manifest)
     const r = round(20)
     await e.send({ type: "TAP", to: r })
     await expect.poll(async () => (await e.position()).at, ENDS).toBe(startOf(tl, r))

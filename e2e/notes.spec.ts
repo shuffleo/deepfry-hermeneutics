@@ -1,7 +1,7 @@
-import { buildTimeline, msOf, type Timeline } from "../src/model/timeline"
+import { msOf, type Timeline } from "../src/model/timeline"
 import { round, type Anchor } from "../src/model/types"
 import { expect, test, VIEW } from "./fixtures"
-import { engine, manifestOf } from "./probes/engine"
+import { engine, manifestOf, timelineFor } from "./probes/engine"
 import { deviceOf, inspector, isPhone, WEBKIT_DUPLICATE } from "./probes/panel"
 import { PERF_PROJECTS, throttle } from "./probes/perf"
 import { SETTLE_MS, settledOn } from "./probes/timeline"
@@ -10,14 +10,14 @@ const waitFor = (browserName: string) => SETTLE_MS[browserName === "webkit" ? "w
 
 async function setup(page: Parameters<typeof manifestOf>[0]) {
   const manifest = await manifestOf(page, VIEW)
-  const tl: Timeline = buildTimeline(manifest.transitions)
+  const tl: Timeline = timelineFor(manifest)
   const note = (id: string) => manifest.notes.find((n) => n.N_Id === id)!
   return { manifest, tl, note }
 }
 
 test.describe("@notes", () => {
-  // PN3: the row's tap is the strip's tap, a fast scrub to the note's anchor (TL7).
-  test("tapping n003 fast-scrubs to its frame", async ({ page, open, browserName }, info) => {
+  // PN3: the row's tap is the page wheel's, a seek to the note's anchor that crossfades there (TL3).
+  test("tapping n003 seeks to its frame", async ({ page, open, browserName }, info) => {
     const { tl, note } = await setup(page)
     const n003 = note("n003")
     const p = inspector(page)
@@ -27,7 +27,7 @@ test.describe("@notes", () => {
     if (isPhone(info)) await page.getByRole("button", { name: "All notes" }).click()
     await p.noteRow("n003").click()
     await settledOn(page, tl, n003.N_At.round, waitFor(browserName))
-    expect((await engine(page).transport()).map((e) => e.type), "a fast scrub, not a cut").toEqual(["scrub-start", "scrub-end"])
+    expect((await engine(page).transport()).map((e) => e.type), "a seek, with no scrub").toEqual(["seek"])
   })
 
   // PN2: the active note changes exactly at each anchor, the list keeps it in view, and the phone card shows it.

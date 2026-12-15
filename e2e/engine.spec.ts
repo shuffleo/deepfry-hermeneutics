@@ -1,9 +1,9 @@
 import path from "node:path"
 import { dhashDistance } from "../scripts/media/image"
-import { buildTimeline, startOf } from "../src/model/timeline"
+import { startOf } from "../src/model/timeline"
 import { round, type Round } from "../src/model/types"
 import { expect, test, VIEW } from "./fixtures"
-import { engine, manifestOf } from "./probes/engine"
+import { engine, manifestOf, timelineFor } from "./probes/engine"
 import { screencast, type RegionFrame } from "./probes/screencast"
 import { stillDistance } from "./probes/still"
 
@@ -29,7 +29,7 @@ test.describe("@engine", () => {
     await open()
     await e.ready()
     const manifest = await manifestOf(page, VIEW)
-    const tl = buildTimeline(manifest.transitions)
+    const tl = timelineFor(manifest)
     const canvas = page.locator('[data-region="stage"] canvas')
 
     for (const r of randomRounds(10, manifest.view.V_Rounds, 4)) {
@@ -80,7 +80,7 @@ test.describe("@engine", () => {
     await open()
     await e.ready()
     const manifest = await manifestOf(page, VIEW)
-    const tl = buildTimeline(manifest.transitions)
+    const tl = timelineFor(manifest)
     await e.send({ type: "TAP", to: round(7) })
     await expect.poll(() => e.last()).toMatchObject({ source: "still", shown: startOf(tl, 7) })
 
@@ -102,7 +102,7 @@ test.describe("@engine", () => {
       .toBeLessThanOrEqual(DHASH_MAX)
   })
 
-  test("the probe page runs every scenario and prints JSON headed by the device and both viewports", async ({ page }, info) => {
+  test("the probe page runs every scenario and prints JSON headed by the device and both viewports", async ({ page, browserName }, info) => {
     test.setTimeout(300_000)
     await page.goto("/probe/?rounds=1&auto=1")
     await page.waitForFunction(() => window.__probe?.done, null, { timeout: 280_000, polling: 500 })
@@ -112,11 +112,14 @@ test.describe("@engine", () => {
     expect(json).toMatchObject({ probe: 1, ua: await page.evaluate(() => navigator.userAgent), reloadedDuringRun: null })
     expect(json.os).toEqual(expect.any(String))
     expect(json.viewport[orientation]).toMatchObject({ innerWidth: viewport.width, innerHeight: viewport.height })
-    expect(Object.keys(json.scenarios)).toEqual(["webgl", "play", "scrub", "transport"])
+    expect(Object.keys(json.scenarios)).toEqual(["webgl", "play", "fade", "transport"])
     expect(json.scenarios.webgl.webgl2).toBe(true)
     expect(json.scenarios.play).toMatchObject({ refused: false, stall: expect.any(Object), seam: expect.any(Object), memory: expect.any(Object) })
     expect(json.scenarios.play.frames).toBeGreaterThan(0)
     expect(json.scenarios.play.sources).not.toHaveProperty("video")
+    expect(json.scenarios.fade).toMatchObject({ rounds: 1, blank: 0, lumaOff: 0 })
+    // Software WebKit on CI draws about once a second, so a 150 ms crossfade can pass between two of its frames.
+    if (browserName !== "webkit") expect(json.scenarios.fade.fadeFrames, "frames drawn during the crossfade into R02").toBeGreaterThan(0)
   })
 
   test("picks the stage tier by device pixels and caps the backing store at the source's width", async ({ page, open }) => {

@@ -1,8 +1,8 @@
 import type { Page } from "@playwright/test"
 import { anchorAt, startOf, type Timeline } from "../src/model/timeline"
-import { DEFAULTS } from "../src/settings/file"
+import { DEMO_DEFAULTS } from "../src/demo/settings"
 import { TOUCH_THROTTLED } from "./devices"
-import { expect, test, VIEW } from "./fixtures"
+import { demoPageFor, expect, test, VIEW } from "./fixtures"
 import { engine } from "./probes/engine"
 import { SETTLE_MS, timeline, timelineOf, touch } from "./probes/timeline"
 
@@ -24,16 +24,16 @@ async function landed(page: Page, tl: Timeline, timeout: number) {
   return anchorAt(tl, (await e.position()).at).round
 }
 
-test.describe("@reel", () => {
+test.describe("@demo @reel", () => {
   test.beforeEach(({ browserName }) => {
     test.slow(browserName === "webkit", "software WebKit draws about a frame a second")
   })
 
-  test("a flick moves the reel under the playhead and snaps to a frame", async ({ page, open, browserName }, info) => {
+  test("a flick moves the reel under the playhead and snaps to a frame", async ({ page, demo, browserName }, info) => {
     test.skip(!info.project.use.hasTouch, "the reel is the touch profiles' timeline")
     const e = engine(page)
     const t = timeline(page)
-    await open()
+    await demo(demoPageFor(info))
     await e.ready()
     const { tl } = await timelineOf(page)
     const box = (await t.scroller.boundingBox())!
@@ -55,14 +55,14 @@ test.describe("@reel", () => {
     })
     const r = await landed(page, tl, browserName === "webkit" ? SETTLE_MS.webkit : SETTLE_MS.default)
     expect(r, "the flick carried the reel several frames on").toBeGreaterThan(5)
-    expect(await e.last()).toMatchObject({ source: "still", shown: startOf(tl, r) })
+    await expect.poll(() => e.last(), { message: "the landing crossfades to the frame's still" }).toMatchObject({ source: "still", shown: startOf(tl, r) })
   })
 
-  test("a touch during playback takes over, and playback resumes after the settle", async ({ page, open }, info) => {
+  test("a touch during playback takes over, and playback resumes after the settle", async ({ page, demo }, info) => {
     test.skip(!info.project.use.hasTouch, "the reel is the touch profiles' timeline")
     const e = engine(page)
     const t = timeline(page)
-    await open()
+    await demo(demoPageFor(info))
     await e.ready()
     const { tl } = await timelineOf(page)
     await page.getByRole("button", { name: "Play" }).tap()
@@ -77,7 +77,7 @@ test.describe("@reel", () => {
       .poll(
         async () => {
           const before = (await e.position()).at
-          await page.waitForTimeout(DEFAULTS["scrub.idleMs"] * 3)
+          await page.waitForTimeout(DEMO_DEFAULTS["scrub.idleMs"] * 3)
           const { tag, at } = await e.position()
           return { tag, moved: at - before }
         },
@@ -105,7 +105,7 @@ test.describe("@reel", () => {
     try {
       const e = engine(page)
       const t = timeline(page)
-      await page.goto(`/?${new URLSearchParams({ v: VIEW, intro: "skip" })}`)
+      await page.goto(`/demo/reel/?${new URLSearchParams({ v: VIEW })}`)
       await e.ready()
       const { tl } = await timelineOf(page)
       const box = (await t.scroller.boundingBox())!
@@ -134,11 +134,11 @@ test.describe("@reel", () => {
     }
   })
 
-  test("a wheel burst over the strip scrubs live and settles on a frame once the wheel stops", async ({ page, open, browserName }, info) => {
+  test("a wheel burst over the strip scrubs live and settles on a frame once the wheel stops", async ({ page, demo, browserName }, info) => {
     test.skip(!!info.project.use.hasTouch, "desktops scrub the strip with the wheel and trackpad")
     const e = engine(page)
     const t = timeline(page)
-    await open()
+    await demo(demoPageFor(info))
     await e.ready()
     const { tl } = await timelineOf(page)
     const box = await t.stripBox()
@@ -160,7 +160,7 @@ test.describe("@reel", () => {
         { timeout: browserName === "webkit" ? SETTLE_MS.webkit : SETTLE_MS.default },
       )
       .toEqual({ tag: "paused", pos: 0 })
-    const steps = (100 * 10) / DEFAULTS["scrub.wheelPxPerFrame"]
+    const steps = (100 * 10) / DEMO_DEFAULTS["scrub.wheelPxPerFrame"]
     expect(anchorAt(tl, (await e.position()).at).round, "one frame per scrub.wheelPxPerFrame").toBe(1 + steps)
   })
 })

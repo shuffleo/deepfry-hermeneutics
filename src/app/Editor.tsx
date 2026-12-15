@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react"
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode, type RefObject } from "react"
 import { createPlayer } from "@/engine/engine"
 import type { Player } from "@/engine/player"
 import { decodePoster, posterOf } from "@/engine/poster"
 import { Hardware } from "@/kit/ui/hardware"
-import { buildTimeline } from "@/model/timeline"
 import type { ViewManifest } from "@/model/types"
 import { unreachable } from "@/model/unreachable"
 import { useSettings } from "@/settings/store"
@@ -24,7 +23,7 @@ const POSTER_WAIT_MS = 1000
 // The editor shows once the stage's poster has decoded, so its first paint has the picture on the stage, not the
 // screen's black.
 function usePosterReady(manifest: ViewManifest | null, player: Player | null) {
-  const poster = manifest && player ? posterOf(manifest, player.snapshot().at) : null
+  const poster = manifest && player ? posterOf(manifest, player.timeline(), player.snapshot().at) : null
   const [decoded, setDecoded] = useState<string | null>(null)
   useEffect(() => {
     if (!poster) return
@@ -67,7 +66,8 @@ export default function Editor({ onReady, covered = false }: { onReady?: () => v
 export function EditorView({ manifest, player, covered = false }: { manifest: ViewManifest; player: Player; covered?: boolean }) {
   const root = useRef<HTMLDivElement>(null)
   const arrangement = useLayoutClass(root)
-  const timeline = useMemo(() => buildTimeline(manifest.transitions), [manifest])
+  // TR7: the player rebuilds the timeline when play.frameMs changes, keeping the playhead on its frame.
+  const timeline = useSyncExternalStore(player.subscribe, player.timeline)
   const context = useMemo(() => ({ manifest, timeline, player, arrangement }), [manifest, timeline, player, arrangement])
   const { V_Key, V_AspectW, V_AspectH } = manifest.view
   return (
@@ -77,7 +77,6 @@ export function EditorView({ manifest, player, covered = false }: { manifest: Vi
       data-view={V_Key}
       data-layout={arrangement.layout}
       data-pointer={arrangement.pointer}
-      data-timeline={arrangement.timeline}
       style={{ "--ar-w": V_AspectW, "--ar-h": V_AspectH } as CSSProperties}
     >
       <EditorContext value={context}>
@@ -99,18 +98,16 @@ export function EditorView({ manifest, player, covered = false }: { manifest: Vi
 type ShellProps = { root?: RefObject<HTMLDivElement | null>; covered?: boolean; children?: ReactNode; style?: CSSProperties } & Record<`data-${string}`, string>
 
 // The one Hardware root, keyed by LK2's color, which also tints the browser chrome (LK9) once nothing covers it.
-function Shell({ root, covered = false, children, style, ...data }: ShellProps) {
+export function Shell({ root, covered = false, children, style, ...data }: ShellProps) {
   const s = useSettings()
   const fallback = useRef<HTMLDivElement>(null)
   const ref = root ?? fallback
   useBrowserChrome(ref, !covered)
   // L3 and L5 are shares of the app rather than the window, so the dev pane narrows the inspector before the stage,
-  // and the phone stage counts the top bar in the app's height. The phone grid gives the stage the height the page
-  // wheel frees from the reel.
+  // and the phone stage counts the top bar in the app's height.
   const shares = {
     "--panel-share": s["layout.panel.vw"],
     "--stage-share": s["layout.phone.stageMaxH"],
-    "--reel-tile-phone": `${s["reel.tileH.phone"]}px`,
   } as CSSProperties
   return (
     <Hardware

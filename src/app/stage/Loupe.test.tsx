@@ -2,8 +2,8 @@ import { act, fireEvent, render, screen } from "@testing-library/react"
 import { gsap } from "gsap"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { Player, TransportEvent } from "@/engine/player"
-import { hkManifest } from "@/model/fixtures"
-import { buildTimeline, msOf } from "@/model/timeline"
+import { hkManifest, hkTimeline } from "@/model/fixtures"
+import { msOf } from "@/model/timeline"
 import { ms, round, type Note, type ViewManifest } from "@/model/types"
 import { settingsStore } from "@/settings/store"
 import { EditorView } from "../Editor"
@@ -13,6 +13,7 @@ import { loupeOf } from "../loupe"
 const held = { state: { tag: "paused", at: ms(0) }, at: ms(0) } as const
 const stillPlayer = (): Player => ({
   mount: () => () => {},
+    timeline: () => hkTimeline,
   send: () => {},
   snapshot: () => held,
   subscribe: () => () => {},
@@ -149,7 +150,7 @@ describe("the loupe and the inspected note", () => {
 
   // Already paused on n003's anchor, so a tap on the note lands at once.
   function parked() {
-    const at = msOf(buildTimeline(manifest.transitions), n003.N_At)
+    const at = msOf(hkTimeline, n003.N_At)
     const snapshot = { state: { tag: "paused", at }, at } as const
     const transport = new Set<(e: TransportEvent) => void>()
     const player: Player = {

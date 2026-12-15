@@ -3,6 +3,7 @@ import type { Clock } from "@/engine/clock"
 import { createPlayer } from "@/engine/engine"
 import type { PlayerInput } from "@/engine/player"
 import { hkManifest } from "@/model/fixtures"
+import { msOf, startOf } from "@/model/timeline"
 import { round, type Note, type ViewManifest } from "@/model/types"
 import { createSettingsStore } from "@/settings/store"
 import { createInspector } from "./inspect"
@@ -50,14 +51,12 @@ function setup({ reducedMotion = false } = {}) {
 }
 
 describe("the inspector's Inspect", () => {
-  it("fast-scrubs to a tapped note's anchor and shows its area once the scrub lands", () => {
-    const { player, advance, sent, inspector } = setup()
+  it("seeks to a tapped note's anchor and shows its area as the seek lands, at once (PN3)", () => {
+    const { player, sent, inspector } = setup()
     inspector.tapNote(withArea)
     expect(sent).toEqual([{ type: "TAP", to: 11, pos: 0 }])
     expect(inspector.state()).toEqual({ tag: "note", id: "n003" })
-    expect(inspector.shownNote(), "not before the scrub lands").toBeNull()
-    advance(1000)
-    expect(player.snapshot().state).toEqual({ tag: "paused", at: 30_000 })
+    expect(player.snapshot().state).toEqual({ tag: "paused", at: startOf(player.timeline(), round(11)) })
     expect(inspector.shownNote()).toEqual({ id: "n003", area })
   })
 
@@ -66,7 +65,7 @@ describe("the inspector's Inspect", () => {
     inspector.tapNote(between)
     expect(sent).toEqual([{ type: "TAP", to: 41, pos: 0.5 }])
     advance(1000)
-    expect(player.snapshot().at).toBe(121_500)
+    expect(player.snapshot().at).toBe(msOf(player.timeline(), between.N_At))
     expect(inspector.shownNote()?.id).toBe("n009")
   })
 

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { Player, PlayerInput, PlayerSnapshot } from "@/engine/player"
-import { hkManifest } from "@/model/fixtures"
+import { hkManifest, hkTimeline } from "@/model/fixtures"
 import { ms } from "@/model/types"
 import { DEFAULTS } from "@/settings/file"
 import { EditorView } from "./Editor"
@@ -22,6 +22,7 @@ function recording() {
   const sent: PlayerInput[] = []
   const player: Player = {
     mount: () => () => {},
+    timeline: () => hkTimeline,
     send: (e) => void sent.push(e),
     snapshot: () => snap,
     subscribe: () => () => {},
@@ -73,9 +74,9 @@ describe("the arrow keys", () => {
     expect(sent).toEqual([{ type: "SHUTTLE_START", dir: 1 }, { type: "SHUTTLE_END" }])
   })
 
-  it("stay with the timeline Slider while it has focus", () => {
+  it("stay with the page wheel while it has focus", () => {
     const sent = recording()
-    const slider = screen.getByRole("slider", { name: "Timeline" })
+    const slider = screen.getByRole("slider", { name: "Frames" })
     slider.focus()
     const right = arrow("ArrowRight", slider)
     right.down()
@@ -95,65 +96,23 @@ describe("the arrow keys", () => {
   })
 })
 
-describe("the previous and next keys", () => {
-  const key = (name: "Previous frame" | "Next frame") => screen.getByRole("button", { name })
+describe("the page wheel's keys", () => {
+  const key = (name: "Previous page" | "Next page") => screen.getByRole("button", { name })
   const press = (el: Element) => fireEvent.pointerDown(el, { pointerId: 1, button: 0, isPrimary: true })
-  const lift = (el: Element) => {
-    fireEvent.pointerUp(el, { pointerId: 1, button: 0, isPrimary: true })
-    fireEvent.click(el, { detail: 1 })
-  }
 
-  it("are enabled and name the arrows as their shortcuts", () => {
+  it("replace the transport's previous and next keys (TR1)", () => {
     recording()
-    expect(key("Previous frame")).not.toHaveAttribute("aria-disabled")
-    expect(key("Previous frame")).toHaveAttribute("aria-keyshortcuts", "ArrowLeft")
-    expect(key("Next frame")).not.toHaveAttribute("aria-disabled")
-    expect(key("Next frame")).toHaveAttribute("aria-keyshortcuts", "ArrowRight")
-  })
-
-  it("step once for a tap, and the click after it adds nothing", () => {
-    const sent = recording()
-    press(key("Next frame"))
-    vi.advanceTimersByTime(120)
-    lift(key("Next frame"))
-    press(key("Previous frame"))
-    lift(key("Previous frame"))
-    expect(sent).toEqual([
-      { type: "STEP", dir: 1 },
-      { type: "STEP", dir: -1 },
-    ])
-  })
-
-  it("shuttle on a long press until the pointer lifts", () => {
-    const sent = recording()
-    press(key("Previous frame"))
-    vi.advanceTimersByTime(HOLD_MS)
-    expect(sent).toEqual([{ type: "SHUTTLE_START", dir: -1 }])
-    vi.advanceTimersByTime(2000)
-    lift(key("Previous frame"))
-    expect(sent).toEqual([{ type: "SHUTTLE_START", dir: -1 }, { type: "SHUTTLE_END" }])
+    expect(screen.queryByRole("button", { name: "Previous frame" })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Next frame" })).toBeNull()
+    expect(key("Previous page")).toBeInTheDocument()
+    expect(key("Next page")).toBeInTheDocument()
   })
 
   it("land a shuttle when the browser cancels the pointer", () => {
     const sent = recording()
-    press(key("Next frame"))
+    press(key("Next page"))
     vi.advanceTimersByTime(HOLD_MS)
-    fireEvent.pointerCancel(key("Next frame"), { pointerId: 1 })
+    fireEvent.pointerCancel(key("Next page"), { pointerId: 1 })
     expect(sent).toEqual([{ type: "SHUTTLE_START", dir: 1 }, { type: "SHUTTLE_END" }])
-  })
-
-  it("step once when Enter, Space or a screen reader clicks them", () => {
-    const sent = recording()
-    fireEvent.click(key("Next frame"), { detail: 0 })
-    fireEvent.click(key("Previous frame"), { detail: 0 })
-    expect(sent).toEqual([
-      { type: "STEP", dir: 1 },
-      { type: "STEP", dir: -1 },
-    ])
-  })
-
-  it("open no context menu on a long press", () => {
-    recording()
-    expect(fireEvent.contextMenu(key("Next frame"))).toBe(false)
   })
 })

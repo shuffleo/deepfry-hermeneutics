@@ -1,9 +1,8 @@
 import type { Page } from "@playwright/test"
-import type { Settings } from "../src/settings/registry"
 import { expect, test, VIEW } from "./fixtures"
 import { engine, manifestOf } from "./probes/engine"
 import { advance, ENDS, expectEditorOnFrame01, intro, introProjects, motionEngines, press } from "./probes/intro"
-import { crop, difference, expected, grayOf, inView, outro, spread, targetsOf, type Gray, type Target } from "./probes/outro"
+import { crop, difference, expected, grayOf, inView, outro, targetsOf } from "./probes/outro"
 
 const T0 = new Date("2026-12-14T00:00:00Z")
 const FRAME_MS = 16
@@ -13,10 +12,9 @@ async function pausedClock(page: Page) {
   await page.clock.pauseAt(new Date(T0.getTime() + 1000))
 }
 
-// A target shows a picture, not the strip's well or the screen's black, and the right kind of picture: not squeezed,
-// cropped or far off in the run. Neighbouring frames differ by as little as 0.012 here, under how differently the layer
-// and the editor resample a frame (up to 0.09), so which frame lands where is variants.test.ts's to check.
-const EMPTY = 0.03
+// A target shows the right kind of picture: not squeezed, cropped or far off in the run. Neighbouring frames differ by
+// as little as 0.012 here, under how differently the layer and the editor resample a frame (up to 0.09), so which frame
+// lands where is variants.test.ts's to check.
 const MATCH = 0.15
 
 async function awaitingTap(page: Page) {
@@ -27,64 +25,12 @@ async function awaitingTap(page: Page) {
 test.describe("@outro", () => {
   test.beforeEach(motionEngines)
 
-  for (const [mode, values] of [
-    ["strip", { "timeline.mode": "strip" }],
-    ["reel", { "timeline.mode": "reel" }],
-  ] as const satisfies readonly (readonly [string, Partial<Settings>])[]) {
-    test(`stack-grid deals frame 01 onto the stage and 01 to 50 onto the ${mode}, with no empty frame at any landing`, async ({ page, settings }, info) => {
-      test.setTimeout(240_000)
-      const m = await manifestOf(page, VIEW)
-      await pausedClock(page)
-      await settings(values, { intro: true, tools: false, query: { intro: "outro" } })
-      const ui = intro(page)
-      const layer = outro(page)
-      // React shows a suspended editor on a timer, which the paused clock holds.
-      const timeline = () => page.evaluate(() => document.querySelector<HTMLElement>('[data-part="editor"]')?.dataset.timeline)
-      await advance(page, async () => (await timeline()) === mode, { stepMs: FRAME_MS, maxMs: 20_000 })
-      await awaitingTap(page)
-      expect((await layer.probe())!.planes).toBe(m.frames.length + 1)
-
-      const view = page.viewportSize()!
-      const targets = (await targetsOf(page)).filter((t) => inView(t.rect, view))
-      expect(targets.filter((t) => t.kind === "tile").length, "tiles on screen").toBeGreaterThan(0)
-      const want = new Map<Target, Gray>()
-      for (const t of targets) want.set(t, await expected(page, m.frames[t.round - 1]!, t.rect))
-
-      await press(layer.tap, info)
-      const faults: string[] = []
-      let after = 0
-      for (let f = 0; f < 600 && after < 4; f++) {
-        await page.clock.runFor(FRAME_MS)
-        const probe = (await layer.probe())!
-        const shot = await grayOf(await page.screenshot({ scale: "css", animations: "allow" }))
-        const landed = new Set(probe.landed)
-        const gone = (await layer.canvas.count()) === 0
-        if (gone) after++
-        for (const t of targets) {
-          const key = t.kind === "stage" ? "stage" : t.round
-          if (!gone && !landed.has(key)) continue
-          const region = crop(shot, t.rect)
-          const name = `${t.kind} ${t.round} at frame ${f}${gone ? " after the handover" : ""}`
-          if (spread(region) < EMPTY) faults.push(`${name}: empty`)
-          else if (difference(region, want.get(t)!) > MATCH) faults.push(`${name}: not frame ${String(t.round).padStart(2, "0")}`)
-        }
-      }
-      expect(faults).toEqual([])
-      await expect(layer.canvas).toHaveCount(0)
-      const probe = (await layer.probe())!
-      expect(probe.disposed).toBe(true)
-      expect(probe.memory).toEqual({ geometries: 0, textures: 0 })
-      await page.clock.resume()
-      await expect(ui.root).toHaveCount(0, ENDS)
-      await expectEditorOnFrame01(page)
-    })
-  }
-
-  test("with the page wheel in the filmstrip's place, every plane lands stacked behind frame 01 on the stage", async ({ page, settings }, info) => {
+  // TL1: the analyzer has no tiles to deal onto, so the stack-grid lands every plane behind frame 01.
+  test("every plane lands stacked behind frame 01 on the stage", async ({ page, settings }, info) => {
     test.setTimeout(120_000)
     const m = await manifestOf(page, VIEW)
     await pausedClock(page)
-    await settings({ "timeline.kind": "pagewheel" }, { intro: true, tools: false, query: { intro: "outro" } })
+    await settings({}, { intro: true, tools: false, query: { intro: "outro" } })
     const layer = outro(page)
     await awaitingTap(page)
     const stage = (await targetsOf(page)).find((t) => t.kind === "stage")!
@@ -109,7 +55,7 @@ test.describe("@outro", () => {
 test.describe("@outro landing", () => {
   test.beforeEach(introProjects)
 
-  test("the outro lands in the editor on frame 01 with the tiles in order and its canvas removed", async ({ page, settings }, info) => {
+  test("the outro lands in the editor on frame 01 with its canvas removed", async ({ page, settings }, info) => {
     test.setTimeout(180_000)
     const m = await manifestOf(page, VIEW)
     await settings({}, { intro: true, tools: false, query: { intro: "outro" } })
@@ -124,8 +70,7 @@ test.describe("@outro landing", () => {
     await engine(page).ready()
     const view = page.viewportSize()!
     const targets = (await targetsOf(page)).filter((t) => inView(t.rect, view))
-    const tiles = targets.filter((t) => t.kind === "tile")
-    expect(tiles.map((t) => t.round)).toEqual(tiles.map((_, i) => tiles[0]!.round + i))
+    expect(targets.filter((t) => t.kind === "tile"), "tiles").toEqual([])
     const shot = await grayOf(await page.screenshot({ scale: "css" }))
     for (const t of targets) {
       const want = await expected(page, m.frames[t.round - 1]!, t.rect)

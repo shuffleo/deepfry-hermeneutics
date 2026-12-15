@@ -4,7 +4,7 @@ import { createAgent } from "@ui-sdk/react/agent"
 import { useShortcut } from "@ui-sdk/react/shortcuts"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import type { Player, PlayerInput } from "@/engine/player"
-import { hkManifest } from "@/model/fixtures"
+import { hkManifest, hkTimeline } from "@/model/fixtures"
 import { ms } from "@/model/types"
 import { settingsStore } from "@/settings/store"
 import { EditorView } from "./Editor"
@@ -18,6 +18,7 @@ function recordingPlayer() {
   const events: PlayerInput[] = []
   const player: Player = {
     mount: () => () => {},
+    timeline: () => hkTimeline,
     send: (e) => void events.push(e),
     snapshot: () => held,
     subscribe: () => () => {},

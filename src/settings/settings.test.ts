@@ -53,7 +53,7 @@ describe("registry", () => {
   })
 
   it("labels each binding with its decision id, uniquely within a folder", () => {
-    expect(paneLabel(registry["scrub.tapMaxMs"])).toBe("TL7 Fast scrub cap")
+    expect(paneLabel(registry["play.frameMs"])).toBe("TR7 Frame hold")
     const seen = new Set<string>()
     for (const [key, e] of entries) {
       const id = `${e.group}/${e.sub ?? ""}/${e.label}`
@@ -91,9 +91,9 @@ describe("defaults.json", () => {
 
 describe("settings file", () => {
   it("round-trips export then import", () => {
-    const changed: Settings = { ...DEFAULTS, "scrub.tapMaxMs": 900, "timeline.mode": "reel", "image.ease": [0.1, 0.2, 0.3, 0.4] }
+    const changed: Settings = { ...DEFAULTS, "play.frameMs": 1200, "shuttle.release": "nearest", "image.ease": [0.1, 0.2, 0.3, 0.4] }
     const file = exportSettings(changed, new Date("2026-12-14T03:00:00Z"))
-    expect(file.changed).toEqual(["timeline.mode", "scrub.tapMaxMs", "image.ease"])
+    expect(file.changed).toEqual(["shuttle.release", "play.frameMs", "image.ease"])
     expect(file.exportedAt).toBe("2026-12-14T03:00:00.000Z")
     const parsed = parseSettingsText(JSON.stringify(file))
     expect(parsed).toEqual({ ok: true, values: changed })
@@ -106,13 +106,13 @@ describe("settings file", () => {
   it("rejects an unknown key, a wrong type and an out-of-range value, naming each key", () => {
     const r = parseSettingsFile({
       schema: 1,
-      values: { "scrub.tapMaxMz": 700, "look.haptics": "yes", "scrub.tapMaxMs": 5000, "hold.ms": 600 },
+      values: { "play.frameMz": 700, "look.haptics": "yes", "play.frameMs": 9000, "hold.ms": 600 },
     })
     expect(r.ok).toBe(false)
     expect(!r.ok && r.errors).toEqual([
-      "scrub.tapMaxMz: not a setting",
+      "play.frameMz: not a setting",
       'look.haptics: expected true or false, got "yes"',
-      "scrub.tapMaxMs: 5000 is above the maximum 2000",
+      "play.frameMs: 9000 is above the maximum 5000",
     ])
   })
 
@@ -126,10 +126,11 @@ describe("settings file", () => {
       ["hold.ms", 100, "hold.ms: 100 is below the minimum 200"],
       ["hold.ms", "500", 'hold.ms: expected a number, got "500"'],
       ["hold.ms", Number.NaN, "hold.ms: expected a number, got NaN"],
-      ["timeline.mode", "film", 'timeline.mode: "film" is not one of auto, strip, reel'],
+      ["shuttle.release", "far", 'shuttle.release: "far" is not one of next, nearest'],
+      ["play.frameMs", 499, "play.frameMs: 499 is below the minimum 500"],
       ["look.playhead", "white", 'look.playhead: "white" is not a #rrggbb color'],
-      ["scrub.tapEase", [0, 0, 2, 1], "scrub.tapEase: expected four numbers with x1 and x2 in 0..1"],
-      ["scrub.tapEase", [0, 0, 1], "scrub.tapEase: expected four numbers with x1 and x2 in 0..1"],
+      ["image.ease", [0, 0, 2, 1], "image.ease: expected four numbers with x1 and x2 in 0..1"],
+      ["image.ease", [0, 0, 1], "image.ease: expected four numbers with x1 and x2 in 0..1"],
       ["intro.ramp", "elsewhere.json", 'intro.ramp: read-only, stays "src/motion/theatre-state.json"'],
     ]
     for (const [key, value, message] of bad) expect(validateValue(key, value), message).toBe(message)
@@ -146,13 +147,13 @@ describe("settings file", () => {
 
 describe("applySettingsFile", () => {
   it("returns the new defaults, lists each change as id, label, old and new, and writes only the overrides", () => {
-    const r = applySettingsFile(ROW_DEFAULTS, { schema: 1, values: { "scrub.tapMaxMs": 900, "hold.ms": registry["hold.ms"].default } })
+    const r = applySettingsFile(ROW_DEFAULTS, { schema: 1, values: { "play.frameMs": 1200, "hold.ms": registry["hold.ms"].default } })
     expect(r.ok).toBe(true)
     if (!r.ok) return
-    expect(r.values["scrub.tapMaxMs"]).toBe(900)
-    expect(r.changes).toEqual([{ key: "scrub.tapMaxMs", decision: "TL7", label: "Fast scrub cap", from: 700, to: 900 }])
-    expect(formatChange(r.changes[0]!)).toBe("TL7 Fast scrub cap (scrub.tapMaxMs): 700 → 900")
-    expect(JSON.parse(r.text)).toEqual({ schema: 1, values: { "scrub.tapMaxMs": 900 } })
+    expect(r.values["play.frameMs"]).toBe(1200)
+    expect(r.changes).toEqual([{ key: "play.frameMs", decision: "TR7", label: "Frame hold", from: 1000, to: 1200 }])
+    expect(formatChange(r.changes[0]!)).toBe("TR7 Frame hold (play.frameMs): 1000 → 1200")
+    expect(JSON.parse(r.text)).toEqual({ schema: 1, values: { "play.frameMs": 1200 } })
   })
 
   it("drops a value set back to its row default from the file", () => {

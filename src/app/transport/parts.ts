@@ -1,6 +1,6 @@
 import { collectParts, type Part } from "../parts"
 
-// TR1: the LCD at the start, previous, play and next in the centre, the toggles at the end.
+// TR1: the LCD at the start, rocker keys in the centre, the toggles at the end.
 export const TRANSPORT_SLOTS = ["start", "center", "end"] as const
 export type TransportSlot = (typeof TRANSPORT_SLOTS)[number]
 export type TransportPart = Part<TransportSlot>

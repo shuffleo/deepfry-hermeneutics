@@ -1,11 +1,19 @@
 import { test as base, expect, type Page } from "@playwright/test"
+import type { DemoSettings } from "../src/demo/settings"
 import type { Settings } from "../src/settings/registry"
-import { DEVMODE_KEY, SETTINGS_KEY } from "../src/settings/storage"
+import { DEMO_SETTINGS_KEY, DEVMODE_KEY, SETTINGS_KEY } from "../src/settings/storage"
 
 export const VIEW = "hk.nano-banana-pro"
 
 type Open = (query?: Record<string, string>) => Promise<void>
 type SeedSettings = (values: Partial<Settings>, options?: { devmode?: boolean; tools?: boolean; intro?: boolean; query?: Record<string, string> }) => Promise<void>
+export type DemoPage = "/demo/" | "/demo/reel/"
+type OpenDemo = (path?: DemoPage, seed?: { demo?: Partial<DemoSettings>; settings?: Partial<Settings> }) => Promise<void>
+
+// The demo a profile's own pointer would use: the strip under a hovering mouse, the reel under a finger.
+export function demoPageFor(info: { project: { use: { hasTouch?: boolean } } }): DemoPage {
+  return info.project.use.hasTouch ? "/demo/reel/" : "/demo/"
+}
 
 // The site shows stills only: no video, no ambient audio, and no request for clip or audio files. Its only sounds are
 // the kit's press feedback, short synthesized blips that each follow a deliberate input.
@@ -17,7 +25,7 @@ const SOUND_AFTER_INPUT_MS = 5000
 // The kit's longest voice lasts under 0.3 s.
 const SOUND_MAX_S = 1
 
-export const test = base.extend<{ open: Open; openIntro: Open; settings: SeedSettings; consoleClean: void; imagesOnly: void }>({
+export const test = base.extend<{ open: Open; openIntro: Open; settings: SeedSettings; demo: OpenDemo; consoleClean: void; imagesOnly: void }>({
   // The editor, past the intro as if "Skip intro" had been pressed at once.
   open: async ({ page }, use) => {
     await use(async (query = {}) => {
@@ -45,6 +53,25 @@ export const test = base.extend<{ open: Open; openIntro: Open; settings: SeedSet
         { settingsKey: SETTINGS_KEY, devKey: DEVMODE_KEY, file: { schema: 1, values }, tools },
       )
       await (intro ? openIntro : open)({ ...(devmode ? { devmode: "true" } : {}), ...query })
+    })
+  },
+
+  // TL7: a demo timeline page. Seeded rows need ?devmode=true to load, and the demo's pane then starts closed.
+  demo: async ({ page }, use) => {
+    await use(async (path = "/demo/", { demo, settings } = {}) => {
+      const seeded = !!(demo || settings)
+      if (seeded) {
+        await page.addInitScript(
+          ({ demoKey, settingsKey, demo, settings }) => {
+            if (sessionStorage.getItem("hk-maxxing:e2e-seeded")) return
+            sessionStorage.setItem("hk-maxxing:e2e-seeded", "1")
+            localStorage.setItem(demoKey, JSON.stringify({ schema: 1, values: demo }))
+            localStorage.setItem(settingsKey, JSON.stringify({ schema: 1, values: settings }))
+          },
+          { demoKey: DEMO_SETTINGS_KEY, settingsKey: SETTINGS_KEY, demo: demo ?? {}, settings: { "dev.paneOpen": false, ...settings } },
+        )
+      }
+      await page.goto(`${path}?${new URLSearchParams({ v: VIEW, ...(seeded ? { devmode: "true" } : {}) })}`)
     })
   },
 
@@ -159,6 +186,12 @@ function spyOnMedia({ spy, afterInputMs, maxS }: { spy: string; afterInputMs: nu
       }
     }
   }).observe(document, { childList: true, subtree: true })
+}
+
+// TR1: Space plays and pauses. A focused key keeps its own Space, so nothing is left focused first.
+export async function pressSpace(page: Page) {
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await page.keyboard.press("Space")
 }
 
 // No mute key, sound or volume control, and no level meter: the transport's only bar graph was the audio meter.

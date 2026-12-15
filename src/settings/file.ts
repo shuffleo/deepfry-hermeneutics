@@ -19,7 +19,11 @@ export function entryOf(key: SettingKey): Entry {
 }
 
 export function validateValue(key: SettingKey, value: unknown): string | null {
-  const e = entryOf(key)
+  return validateEntry(key, entryOf(key), value)
+}
+
+// One value against its row, for the register's rows and for rows kept outside it, as the demo's are.
+export function validateEntry(key: string, e: Entry, value: unknown): string | null {
   switch (e.kind) {
     case "number":
       if (typeof value !== "number" || !Number.isFinite(value)) return `${key}: expected a number, got ${show(value)}`

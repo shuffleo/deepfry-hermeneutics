@@ -2,8 +2,9 @@ import { useLayoutEffect, useRef, type ReactNode } from "react"
 import { inSlot } from "../parts"
 import { TRANSPORT, TRANSPORT_SLOTS, type TransportSlot } from "./parts"
 
-// TR1: the LCD at the start, previous, play and next on one rocker cap in the centre, the toggles at the end.
-export function Transport() {
+// TR1: the LCD at the start and the toggles at the end. Center parts share one rocker cap; with none, as now that the
+// page wheel's keys step and the analyzer has no play key, the centre stays empty. Children join the end slot.
+export function Transport({ children }: { children?: ReactNode }) {
   return (
     <div data-part="transport" data-region="transport" role="group" aria-label="Transport">
       {TRANSPORT_SLOTS.map((slot) => (
@@ -12,6 +13,7 @@ export function Transport() {
             {inSlot(TRANSPORT, slot).map(({ order, Component }) => (
               <Component key={order} />
             ))}
+            {slot === "end" && children}
           </SlotFrame>
         </div>
       ))}
@@ -20,7 +22,7 @@ export function Transport() {
 }
 
 function SlotFrame({ slot, children }: { slot: TransportSlot; children: ReactNode }) {
-  return slot === "center" ? <Rocker label="Playback">{children}</Rocker> : children
+  return slot === "center" && inSlot(TRANSPORT, slot).length > 0 ? <Rocker label="Playback">{children}</Rocker> : children
 }
 
 // The kit's ButtonGroup markup, with zones that are whole parts: a zone can be a disabled Button or a Toggle.

@@ -1,0 +1,28 @@
+/* TL7: links between the demos, where the analyzer's inspector sits. */
+[data-part="demo-nav"] {
+  grid-area: inspector;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px var(--pad);
+
+  & a {
+    color: var(--ink);
+    text-decoration: none;
+    text-transform: uppercase;
+
+    &[aria-current="page"] {
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+  }
+}
+
+/* The demo's pane takes its width from the page, as the developer mode pane does on the other side. */
+[data-skin="hardware"][data-kit="sheet"][data-demo-pane="right"] {
+  padding-right: calc(var(--dev-pane-w) + 20px);
+}
+
+[data-skin="hardware"][data-kit="sheet"][data-demo-pane="left"] {
+  padding-left: calc(var(--dev-pane-w) + 20px);
+}

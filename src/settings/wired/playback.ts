@@ -2,9 +2,8 @@ import type { SettingKey } from "../registry.ts"
 
 export const wired = [
   "play.loop",
-  "image.style",
-  "image.pushScale",
-  "image.displaceAmt",
+  "play.frameMs",
+  "image.fadeMs",
   "image.ease",
   "decode.radius.touch",
   "decode.radius.desktop",
