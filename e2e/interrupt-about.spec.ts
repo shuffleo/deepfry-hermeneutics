@@ -62,7 +62,7 @@ test("@interrupt About's fade keeps its opacity when Esc reverses it", async ({ 
   await aboutKey(page).focus()
   await warm
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))
-  await aboutKey(page).evaluate((key: HTMLElement) => key.click())
+  await page.keyboard.press("Enter")
   await page.clock.runFor(HALF)
   expect(await motionOf(page)).toBe("opening")
 
