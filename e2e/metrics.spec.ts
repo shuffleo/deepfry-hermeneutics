@@ -32,6 +32,62 @@ async function goTo(page: Page, tl: Timeline, r: number, browserName: string) {
 }
 
 test.describe("@metrics", () => {
+  test("all tabs keep the taller screen height and lined tabs put the extra space above the chart", async ({ page, open }, info) => {
+    test.skip(deviceOf(info) === "desktop-webkit", WEBKIT_DUPLICATE)
+    await open()
+    await showPanel(page)
+    const p = panel(page)
+    await press(p.tab("Logs"), info)
+    const height = (await p.screenDisplay.boundingBox())!.height
+    for (const tab of ["Counts", "Color", "Decay", "Contrast"] as const) {
+      await press(p.tab(tab), info)
+      expect((await p.screenDisplay.boundingBox())!.height, `${tab} keeps the Logs display height`).toBeCloseTo(height, 0)
+      const chart = p.tabPanel.locator('[data-part="chart"]')
+      if (await chart.count()) {
+        const [graph, numbers, pane] = await Promise.all([
+          chart.boundingBox(),
+          p.tabPanel.locator('[data-part="readouts"]').boundingBox(),
+          p.tabPanel.boundingBox(),
+        ])
+        expect(graph!.y - numbers!.y - numbers!.height).toBeGreaterThan(8)
+        expect(graph!.y + graph!.height).toBeCloseTo(pane!.y + pane!.height, 0)
+      }
+    }
+  })
+
+  test("the screen height stays fixed with large, wrapping metric names", async ({ page, settings }, info) => {
+    test.skip(deviceOf(info) !== "desktop-chromium", "wrapping readouts above an inline chart")
+    await settings({ "look.typeScale": 1.5, "panel.names": "narrative", "chart.h": 48 }, { tools: false })
+    await showPanel(page)
+    const p = panel(page)
+    await press(p.tab("Logs"), info)
+    const height = (await p.screenDisplay.boundingBox())!.height
+    for (const tab of ["Counts", "Color", "Decay", "Contrast"] as const) {
+      await press(p.tab(tab), info)
+      expect((await p.screenDisplay.boundingBox())!.height, `${tab} keeps the Logs display height`).toBeCloseTo(height, 0)
+    }
+  })
+
+  test("metric card title, body and references share the same left and right insets", async ({ page, open }, info) => {
+    test.skip(deviceOf(info) === "desktop-webkit", WEBKIT_DUPLICATE)
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    await open()
+    await showPanel(page)
+    const name = panel(page).tabPanel.locator('[data-kit="readout-name"]').first()
+    if (info.project.use.hasTouch) await name.tap()
+    else await name.hover()
+    const card = openCard(page).locator("[data-metric-card]")
+    await expect(card).toBeVisible()
+    const insets = await card.evaluate((el) => {
+      const outer = el.getBoundingClientRect()
+      return [...el.children].map((child) => {
+        const inner = child.getBoundingClientRect()
+        return [inner.left - outer.left, outer.right - inner.right]
+      })
+    })
+    expect(insets).toEqual(Array.from({ length: 7 }, () => [16, 16]))
+  })
+
   test("each readout shows measures.json's value for the frame at frames 1, 13, 32 and 50", async ({ page, open, browserName }, info) => {
     test.skip(deviceOf(info) === "desktop-webkit", WEBKIT_DUPLICATE)
     const manifest = await manifestOf(page, VIEW)

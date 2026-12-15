@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { Pane as Tweakpane, type ButtonApi } from "tweakpane"
-import { useLabels } from "@/app/annotate"
+import { useAnnotations } from "@/app/annotate"
 import { useEditor } from "@/app/context"
 import { labelId, RUN_FIRST, runFirst } from "@/model/annotate"
 import type { StatLabel } from "@/model/types"
@@ -20,7 +20,7 @@ const phraseOf = (text: string) => text.trim().toLowerCase().replace(/\s+/g, " "
 // reason until the detection run has boxed them, so no draft or file holds a change that cannot land.
 export function LabelsFolder() {
   const { manifest } = useEditor()
-  const labels = useLabels()
+  const { statLabels: labels } = useAnnotations()
   const [host, setHost] = useState<HTMLDivElement | null>(null)
 
   useEffect(() => {

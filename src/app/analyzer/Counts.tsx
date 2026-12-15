@@ -9,29 +9,30 @@ import { useReachedRound } from "./playhead"
 import { ScrollList } from "./ScrollList"
 
 // PN3: with panel.third on COUNTS, Leo's labels counted on the frame the playhead has reached, from the boxes over
-// the BBOX floor, each named in Traditional Chinese and English where the analysis supplies both. The list keeps the
-// screen's height and scrolls inside it, as LOGS does.
+// the BBOX floor, most to least. Equal counts keep the labels' catalog order.
 export function Counts() {
   const { manifest } = useEditor()
   const minConf = useSetting("bbox.minConf")
   const reached = useReachedRound()
   const labels = useLabels()
   const counts = tally(manifest.stats, round(reached), minConf, manifest.run.D_BoxThr)
+  const rows = labels
+    .filter((l) => l.L_Src !== "ram")
+    .map((label) => ({ label, count: counts.get(label.L_Id)?.count ?? 0 }))
+    .toSorted((a, b) => b.count - a.count)
   return (
     <ScrollList part="counts" end="fade" focusable>
       <dl data-part="readouts" data-count>
-        {labels
-          .filter((l) => l.L_Src !== "ram")
-          .map((l) => (
-            <div key={l.L_Id} data-part="readout" style={{ "--metric": l.L_Color } as CSSProperties}>
-              <dt>
-                <LabelName label={l} />
-              </dt>
-              <dd>
-                <span data-part="readout-value">{counts.get(l.L_Id)?.count ?? 0}</span>
-              </dd>
-            </div>
-          ))}
+        {rows.map(({ label, count }) => (
+          <div key={label.L_Id} data-part="readout" data-label={label.L_Id} style={{ "--metric": label.L_Color } as CSSProperties}>
+            <dt>
+              <LabelName label={label} />
+            </dt>
+            <dd>
+              <span data-part="readout-value">{count}</span>
+            </dd>
+          </div>
+        ))}
       </dl>
     </ScrollList>
   )

@@ -1,3 +1,4 @@
+import { labelText } from "./labels.ts"
 import type { PlayerState } from "./player.ts"
 import { anchorAt, startOf, type Timeline } from "./timeline.ts"
 import { unreachable } from "./unreachable.ts"
@@ -77,9 +78,13 @@ export function bboxesOn(labels: readonly StatLabel[], stats: readonly StatEvent
 // ST6: what BBOX shows, for a polite status line.
 export function bboxStatus(drawn: readonly Drawn[], at: Round): string {
   if (drawn.length === 0) return `No boxes on frame ${at}.`
-  const counts = new Map<string, number>()
-  for (const { label } of drawn) counts.set(label.L_Name, (counts.get(label.L_Name) ?? 0) + 1)
-  const parts = [...counts].map(([name, n]) => `${n} ${name}`)
+  const counts = new Map<string, { label: StatLabel; n: number }>()
+  for (const { label } of drawn) {
+    const row = counts.get(label.L_Id)
+    if (row) row.n++
+    else counts.set(label.L_Id, { label, n: 1 })
+  }
+  const parts = [...counts.values()].map(({ label, n }) => `${n} ${labelText(label)}`)
   return `${drawn.length} ${drawn.length === 1 ? "box" : "boxes"} on frame ${at}: ${parts.join(", ")}.`
 }
 

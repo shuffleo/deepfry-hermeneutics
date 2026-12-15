@@ -22,16 +22,16 @@ async function sweep(page: Page, y: number, steps = 20) {
 test.describe("@hover", () => {
   test.beforeEach(loupeProjects)
 
-  test("a sweep breaks the picture into blocks under the pointer, and they settle back to nothing", async ({ page, open }) => {
-    await open()
+  test("a sweep breaks the picture into blocks under the pointer when enabled, and they settle back to nothing", async ({ page, settings }) => {
+    await settings({ "hover.enabled": true }, { tools: false })
     await engine(page).ready()
     expect(await sweep(page, 0.5), "the sweep pushed the blocks").toBeGreaterThan(0)
     await expect.poll(async () => (await hover(page)).drawn, { ...ENDS, intervals: [16] }).toBe(true)
     await expect.poll(async () => hover(page), ENDS).toEqual({ on: true, energy: 0, drawn: false })
   })
 
-  test("it runs while the picture plays", async ({ page, open }) => {
-    await open()
+  test("it runs while the picture plays", async ({ page, settings }) => {
+    await settings({ "hover.enabled": true }, { tools: false })
     const e = engine(page)
     await e.ready()
     await pressSpace(page)
@@ -40,8 +40,8 @@ test.describe("@hover", () => {
     await pressSpace(page)
   })
 
-  test("it is off while the loupe shows", async ({ page, open }) => {
-    await open()
+  test("it is off while the loupe shows", async ({ page, settings }) => {
+    await settings({ "hover.enabled": true }, { tools: false })
     await engine(page).ready()
     await loupeKey(page).click()
     await waitShown(page, { x: 0.5, y: 0.5 })
@@ -49,16 +49,16 @@ test.describe("@hover", () => {
     expect(await hover(page)).toEqual({ on: false, energy: 0, drawn: false })
   })
 
-  test("it is off under reduced motion", async ({ page, open }) => {
+  test("it is off under reduced motion", async ({ page, settings }) => {
     await page.emulateMedia({ reducedMotion: "reduce" })
-    await open()
+    await settings({ "hover.enabled": true }, { tools: false })
     await engine(page).ready()
     await sweep(page, 0.5)
     expect(await hover(page)).toEqual({ on: false, energy: 0, drawn: false })
   })
 
-  test("hover.enabled turns it off", async ({ page, settings }) => {
-    await settings({ "hover.enabled": false }, { tools: false })
+  test("it is off by default", async ({ page, open }) => {
+    await open()
     await engine(page).ready()
     await sweep(page, 0.5)
     expect(await hover(page)).toEqual({ on: false, energy: 0, drawn: false })
