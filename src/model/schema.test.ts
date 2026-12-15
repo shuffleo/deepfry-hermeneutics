@@ -312,6 +312,15 @@ describe("parseRegistry", () => {
     )
     expect(() => parseRegistry({ places, models, views: [{ ...view, V_Mode: "video" }] })).toThrow(`views.0.V_Mode: V_Mode ${GONE}`)
   })
+
+  it("takes an optional M_Tag, the name the metrics screen prints (PN2)", () => {
+    const places = [{ P_Id: "hk", P_Label: "Hong Kong", P_Order: 1 }]
+    const model = { M_Id: "nano-banana-pro", M_Label: "Nano Banana Pro", M_Vendor: "Google", M_Order: 1 }
+    const views = [{ V_Key: "hk.nano-banana-pro", V_Label: "HK", V_Manifest: "hk.nano-banana-pro/manifest.1.json" }]
+    expect(parseRegistry({ places, models: [{ ...model, M_Tag: "NANO-BANANA" }], views }).models[0]!.M_Tag).toBe("NANO-BANANA")
+    expect(parseRegistry({ places, models: [model], views }).models[0]!.M_Tag).toBeUndefined()
+    expect(() => parseRegistry({ places, models: [{ ...model, M_Tag: 7 }], views })).toThrow(/models\.0\.M_Tag/)
+  })
 })
 
 const committed = {

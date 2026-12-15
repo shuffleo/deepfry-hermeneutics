@@ -157,6 +157,9 @@ export async function expectEditorOnFrame01(page: Page) {
   const e = engine(page)
   await e.ready()
   const tl = timelineFor(await manifestOf(page, VIEW))
-  await expect(page.locator('[data-part="lcd"] [data-kit="lcd-lit"]')).toHaveText(frameNumber(tl, ms(0)))
+  await expect(page.getByRole("slider", { name: "Frames" })).toHaveAttribute(
+    "aria-valuenow",
+    String(Number(frameNumber(tl, ms(0)))),
+  )
   expect(await e.position()).toMatchObject({ at: 0, tag: "paused" })
 }

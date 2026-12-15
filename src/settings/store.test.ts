@@ -38,12 +38,13 @@ describe("settings store", () => {
   it("writes layout and look values to :root as CSS variables", () => {
     const root = document.createElement("div")
     const store = createSettingsStore({ devmode: true, root })
-    expect(root.style.getPropertyValue("--layout-phone-stageMaxH")).toBe("44%")
+    expect(root.style.getPropertyValue("--layout-padTop")).toBe(`${DEFAULTS["layout.padTop"]}px`)
     expect(root.style.getPropertyValue("--look-minTarget")).toBe("40px")
     expect(root.style.getPropertyValue("--look-skimmer")).toBe("")
     store.set("look.minTarget", 48)
     expect(root.style.getPropertyValue("--look-minTarget")).toBe("48px")
-    expect(cssVariables(DEFAULTS)["--layout-panel-vw"]).toBe("30vw")
+    expect(cssVariables(DEFAULTS)["--layout-panelW"]).toBe(`${DEFAULTS["layout.panelW"]}px`)
+    expect(cssVariables(DEFAULTS)["--layout-splitMinAspect"]).toBe(String(DEFAULTS["layout.splitMinAspect"]))
     expect(Object.keys(cssVariables(DEFAULTS)).some((k) => k.includes("haptics"))).toBe(false)
   })
 

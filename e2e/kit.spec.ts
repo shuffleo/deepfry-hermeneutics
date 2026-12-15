@@ -1,6 +1,5 @@
-import { frameNumber, startOf } from "../src/model/timeline"
 import { expect, expectNoSoundControls, soundsStarted, test } from "./fixtures"
-import { timelineOf } from "./probes/timeline"
+import { expectFrame, panel, showPanel } from "./probes/panel"
 
 test.describe("@kit", () => {
   // The imagesOnly fixture fails this test if a sound starts before the press or plays on past a blip.
@@ -11,8 +10,7 @@ test.describe("@kit", () => {
     expect(await soundsStarted(page), "sounds before any press").toEqual([])
     const next = page.getByRole("button", { name: "Next page" })
     await (info.project.use.hasTouch ? next.tap() : next.click())
-    const { tl } = await timelineOf(page)
-    await expect(page.locator('[data-part="lcd"] [data-kit="lcd-lit"]')).toHaveText(frameNumber(tl, startOf(tl, 2)))
+    await expectFrame(page, 2)
     await expect.poll(async () => (await soundsStarted(page)).length, { message: "sounds after the press" }).toBeGreaterThan(0)
   })
 
@@ -49,11 +47,18 @@ test.describe("@kit", () => {
     for (const h of found.highlights) expect(h.color, `${h.control}`).toBe("rgba(0, 0, 0, 0)")
   })
 
-  test("LK11: the LCD and the timecode use tabular figures", async ({ page, open }) => {
+  test("LK11: the readouts, the FRAME column, the wheel's numbers and the log's frames use tabular figures", async ({ page, open }) => {
     await open()
-    for (const part of ["lcd", "timecode"]) {
-      await expect(page.locator(`[data-part="${part}"]`)).toHaveCSS("font-variant-numeric", "tabular-nums")
-    }
+    await showPanel(page)
+    const p = panel(page)
+    const figures = [
+      ["a readout", p.tabPanel.locator('[data-part="readout-value"]')],
+      ["the FRAME column", p.findings.locator('[data-part="row-frame"]')],
+      ["the wheel's numbers", page.locator('[data-kit="page-wheel-number"]')],
+    ] as const
+    for (const [what, figure] of figures) await expect(figure.first(), what).toHaveCSS("font-variant-numeric", "tabular-nums")
+    await p.tab("Logs").click()
+    await expect(p.logRow(1).locator('[data-part="row-frame"]'), "the log's frames").toHaveCSS("font-variant-numeric", "tabular-nums")
   })
 
   test("no stylesheet rule transitions all properties", async ({ page, open }) => {

@@ -46,7 +46,7 @@ describe("play and pause", () => {
     expect(screen.queryByRole("button", { name: "Play" })).toBeNull()
     expect(screen.queryByRole("button", { name: /previous frame|next frame/i })).toBeNull()
     act(() => settingsStore().set("play.touchKey", true))
-    expect(screen.getByRole("button", { name: "Play" })).toHaveTextContent("PLAY")
+    expect(screen.getByRole("button", { name: "Play" })).toHaveTextContent("Play")
   })
 
   it("with play.touchKey on, is a PLAY toggle, not pressed while paused, that names Space as its shortcut", () => {

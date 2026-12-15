@@ -20,6 +20,7 @@
     "vendor": "tsx scripts/vendor.ts",
     "icons": "tsx scripts/fetch-icons.ts",
     "fonts": "tsx scripts/fetch-fonts.ts",
+    "math": "tsx scripts/math.ts",
     "settings:import": "tsx scripts/settings-import.ts",
     "media:stills": "tsx scripts/build-derivatives.ts",
     "media:verify": "tsx scripts/verify-media.ts",
@@ -32,7 +33,10 @@
   "pnpm": {
     "onlyBuiltDependencies": [
       "esbuild"
-    ]
+    ],
+    "patchedDependencies": {
+      "vaul@1.1.2": "patches/vaul@1.1.2.patch"
+    }
   },
   "dependencies": {
     "@gsap/react": "2.1.2",
@@ -68,6 +72,7 @@
     "jsdom": "31.3.0",
     "sharp": "0.35.6",
     "tailwindcss": "4.3.5",
+    "temml": "0.14.1",
     "tsx": "4.23.16",
     "typescript": "7.0.2",
     "vite": "8.4.2",

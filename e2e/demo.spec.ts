@@ -23,7 +23,7 @@ test.describe("@demo", () => {
     await demo(demoPageFor(info))
     await e.ready()
     const play = page.getByRole("button", { name: "Play" })
-    await expect(play).toHaveText("PLAY")
+    await expect(play).toHaveText("PLAY", { useInnerText: true })
     await pressSpace(page)
     await expect.poll(async () => (await e.position()).tag).toBe("playing")
     await expect(play).toHaveAttribute("aria-pressed", "true")
@@ -38,8 +38,11 @@ test.describe("@demo", () => {
     const demoRows = await demoPane.locator(".tp-lblv_l").allTextContents()
     for (const label of DEMO_LABELS) expect(demoRows.some((r) => r.startsWith(label)), label).toBe(true)
 
+    // dev.paneOpen, seeded on above, opens the analyzer's pane too until the key is first pressed. The pane has a
+    // Developer mode folder too; the key is the toggle.
     await open({ devmode: "true" })
-    await page.getByRole("button", { name: "Developer mode" }).click()
+    const key = page.getByRole("button", { name: "Developer mode" }).and(page.locator("[aria-pressed]"))
+    if ((await key.getAttribute("aria-pressed")) !== "true") await key.click()
     const pane = page.locator('[data-dev="pane"]')
     await expect(pane).toBeVisible()
     const rows = await pane.locator(".tp-lblv_l").allTextContents()

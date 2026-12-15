@@ -2,9 +2,10 @@ import { createContext, useContext, useSyncExternalStore } from "react"
 import type { Player, PlayerSnapshot } from "@/engine/player"
 import type { Timeline } from "@/model/timeline"
 import type { ViewManifest } from "@/model/types"
-import type { Arrangement } from "./useLayoutClass"
+import type { Arrangement } from "./arrangement"
 
-export type EditorContext = { manifest: ViewManifest; timeline: Timeline; player: Player; arrangement: Arrangement }
+// `tag` is the model's M_Tag from the registry, which the screen prints at its top right.
+export type EditorContext = { manifest: ViewManifest; timeline: Timeline; player: Player; arrangement: Arrangement; tag?: string }
 
 export const Editor = createContext<EditorContext | null>(null)
 

@@ -21,7 +21,7 @@ The plan is `planning/hk-maxxing-plan-2026-12.md`. Each PR builds one box of its
 
 Parallel PRs add files instead of editing shared lists. Each collector validates its files at startup and in `src/app/parts.test.ts`.
 
-- `src/app/transport/*.tsx` export `part: { slot: "start" | "center" | "end", order, Component }`, or `parts: [...]` for a file that holds several. Center parts render a `data-kit="rocker-part"` button inside the key group's cap.
+- `src/app/toolbar/*.tsx` export `part: { slot: "start" | "end", order, Component, bar? }`, or `parts: [...]` for a file that holds several. `start` is the panel card's toolbar row before the toggle group (Record), `end` the group itself, one ui-sdk `Toolbar`. `bar: { side, order }` also puts the part in the sheet arrangement's top bar. Keys render `data-part="key"` on a kit toggle or button.
 - `src/app/stage/*.tsx` export `part: { slot: "image" | "stage", order, Component }`.
 - `src/app/keys/*.{ts,tsx}` export `part: { order, Component }`, where the component registers shortcuts and renders nothing.
 - Parts read the view, the timeline, the player and the arrangement (layout class, pointer) through `useEditor()` in `src/app/context.ts`, and the playhead through `usePlayhead()`.

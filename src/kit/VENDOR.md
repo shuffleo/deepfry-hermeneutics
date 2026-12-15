@@ -19,6 +19,7 @@ Do not edit these files. Change `scripts/vendor/spec-01.json` and run `pnpm vend
 - `dialog`
 - `tooltip`
 - `scroll-area`
+- `hover-card`
 
 ## Changes from upstream
 
@@ -89,6 +90,7 @@ Do not edit these files. Change `scripts/vendor/spec-01.json` and run `pnpm vend
 - `ui/dialog.tsx`
 - `ui/tooltip.tsx`
 - `ui/scroll-area.tsx`
+- `ui/hover-card.tsx`
 - `ui/hardware/textures/grain.png`
 - `ui/hardware/textures/matte.png`
 - `ui/hardware/textures/brushed.png`

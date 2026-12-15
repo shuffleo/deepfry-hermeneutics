@@ -1,11 +1,11 @@
-import { frameNumber, startOf } from "../src/model/timeline"
+import { startOf } from "../src/model/timeline"
 import { expect, expectNoSoundControls, test } from "./fixtures"
 import { engine } from "./probes/engine"
 import { timelineOf } from "./probes/timeline"
 
 test.describe("@step", () => {
   // TL4: a press on a page wheel key steps one frame on every profile.
-  test("the page wheel's keys step 20 frames each way, with the frame, the LCD and the wheel on each one", async ({ page, open, browserName }, info) => {
+  test("the page wheel's keys step 20 frames each way, with the frame and the wheel on each one", async ({ page, open, browserName }, info) => {
     const touch = !!info.project.use.hasTouch
     const timeout = browserName === "webkit" ? 30_000 : 5_000
     test.setTimeout(browserName === "webkit" ? 600_000 : 120_000)
@@ -14,7 +14,6 @@ test.describe("@step", () => {
     await e.ready()
     const { tl } = await timelineOf(page)
     const wheel = page.getByRole("slider", { name: "Frames" })
-    const lit = page.locator('[data-part="lcd"] [data-kit="lcd-lit"]')
     const keys = { 1: page.getByRole("button", { name: "Next page" }), [-1]: page.getByRole("button", { name: "Previous page" }) }
     const step = (dir: 1 | -1) => (touch ? keys[dir].tap() : keys[dir].click())
 
@@ -26,7 +25,6 @@ test.describe("@step", () => {
         const at = startOf(tl, r)
         const what = `step ${i} ${dir > 0 ? "forward" : "back"} to R${r}`
         await expect.poll(() => e.position(), { message: what, timeout }).toMatchObject({ tag: "paused", at })
-        await expect(lit, what).toHaveText(frameNumber(tl, at), { timeout })
         await expect(wheel, what).toHaveAttribute("aria-valuenow", String(r), { timeout })
       }
     }

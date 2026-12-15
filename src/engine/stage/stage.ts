@@ -1,4 +1,4 @@
-import type { LayoutClass } from "@/app/useLayoutClass"
+import type { Device } from "@/app/arrangement"
 import { axisOf } from "@/model/anchor"
 import { cubicBezier, type Ease } from "@/model/ease"
 import type { Point } from "@/model/geometry"
@@ -14,7 +14,7 @@ import { createFrameMeter } from "../meter"
 import type { PlayerSnapshot, ScrubMotion } from "../player"
 import type { Capture, EngineMetrics, FrameSource, OverlayInfo, PresentedFrame, StageInfo } from "../probe"
 import { createSpeed, shownAt } from "../speed"
-import { backingSize, stageTier, type StageTier } from "../tier"
+import { backingSize, stageTier, tierAfterResize, type StageTier } from "../tier"
 import { createZoomTier, needsZoom } from "../zoomTier"
 import { createBasePass, mainLayer, type Layer, type Pass } from "./base"
 import { createHoverField, createHoverPass, type HoverConfig } from "./hover"
@@ -98,7 +98,7 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
   // The widest stage-tier picture drawn so far, which caps the backing store.
   let sourceWidth = Infinity
 
-  const layout = () => (canvas.closest("[data-layout]")?.getAttribute("data-layout") ?? "desktop") as LayoutClass
+  const device = () => (canvas.closest("[data-device]")?.getAttribute("data-device") ?? "desktop") as Device
   const changed = () => {
     dirty = true
     deps.invalidate()
@@ -117,7 +117,7 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
   // MD8: one zoom frame decoded on phones and tablets, two on desktops.
   const zoomTier = createZoomTier({
     manifest,
-    keep: layout() === "desktop" ? 2 : 1,
+    keep: device() === "desktop" ? 2 : 1,
     fetch: fetchBlob,
     decode: (blob) => createImageBitmap(blob),
     onChange: changed,
@@ -171,7 +171,7 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
     const w = canvas.clientWidth
     const h = canvas.clientHeight
     if (!w || !h) return
-    const next = stageTier(w, devicePixelRatio)
+    const next = tierAfterResize(tier, w, devicePixelRatio)
     if (next !== tier) {
       tier = next
       media.dispose()
@@ -186,11 +186,11 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
 
   // The window around the frame the stage is heading to, with the stills it is still fading out.
   const follow = (r: Round, mixing: readonly Round[]) => {
-    const l = layout()
-    const key = `${r}|${l}|${recent.join(",")}|${mixing.join(",")}`
+    const d = device()
+    const key = `${r}|${d}|${recent.join(",")}|${mixing.join(",")}`
     if (key === windowKey) return
     windowKey = key
-    const window = new Set([...decodeWindow({ at: r, layout: l, recent, rounds: last }, settings.get()), ...mixing])
+    const window = new Set([...decodeWindow({ at: r, device: d, recent, rounds: last }, settings.get()), ...mixing])
     media.setWindow([...window].sort((a, b) => a - b).map(round))
   }
 

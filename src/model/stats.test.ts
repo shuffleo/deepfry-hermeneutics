@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { activeNote } from "./notes"
-import { boxesAt, seriesOf, tally } from "./stats"
+import { boxedRound, boxesAt, seriesOf, tally } from "./stats"
 import { buildTimeline } from "./timeline"
 import { ms, round, type Note, type StatEvent } from "./types"
 
@@ -106,5 +106,34 @@ describe("activeNote", () => {
 
   it("does not depend on the order notes are stored in", () => {
     expect(activeNote([...notes].reverse(), tl, ms(3500))?.N_Id).toBe("b")
+  })
+})
+
+// Leo: Space, then BBOX, showed nothing, playing or paused, as the playhead stands exactly on a frame only for an
+// instant of play and a pause stops it where it is.
+describe("boxedRound: the frame the stage shows whole", () => {
+  const tl = buildTimeline(5, 1000)
+  const FADE = 150
+
+  it("playing, draws the frame under the playhead once its crossfade has run, and none during it", () => {
+    expect(boxedRound(tl, "playing", ms(2000), FADE)).toBe(0)
+    expect(boxedRound(tl, "playing", ms(2149), FADE)).toBe(0)
+    expect(boxedRound(tl, "playing", ms(2150), FADE)).toBe(3)
+    expect(boxedRound(tl, "playing", ms(2999), FADE)).toBe(3)
+    expect(boxedRound(tl, "playing", ms(3000), 0), "a cut shows it at once").toBe(4)
+  })
+
+  it("paused anywhere, draws the frame under the playhead; ended, the last", () => {
+    expect(boxedRound(tl, "paused", ms(2000), FADE)).toBe(3)
+    expect(boxedRound(tl, "paused", ms(2400), FADE)).toBe(3)
+    expect(boxedRound(tl, "ended", ms(4000), FADE)).toBe(5)
+  })
+
+  it("while a scrub, settle or shuttle carries the playhead, draws only a frame it stands on", () => {
+    for (const tag of ["scrubbing", "settling", "shuttling"] as const) {
+      expect(boxedRound(tl, tag, ms(2500), FADE), tag).toBe(0)
+      expect(boxedRound(tl, tag, ms(3000), FADE), tag).toBe(4)
+    }
+    expect(boxedRound(tl, "loading", ms(0), FADE)).toBe(0)
   })
 })

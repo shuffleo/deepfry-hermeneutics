@@ -1,4 +1,4 @@
-import { FRAME_TOLERANCE_MS, frameNumber, startOf } from "../src/model/timeline"
+import { anchorAt, FRAME_TOLERANCE_MS, startOf } from "../src/model/timeline"
 import { DEFAULTS } from "../src/settings/file"
 import { expect, expectNoSoundControls, pressSpace, soundsStarted, test, VIEW } from "./fixtures"
 import { engine, manifestOf, timelineFor, type PresentedFrame } from "./probes/engine"
@@ -6,7 +6,7 @@ import { PERF_PROJECTS, runProbe, type FadeResult } from "./probes/perf"
 
 test.describe("@play", () => {
   // On page.clock, so the 6 s are exact.
-  test("Space plays for 6 s with the LCD on the playhead and no sound of its own, and a second press stops it", async ({ page, open }) => {
+  test("Space plays for 6 s with the page wheel on the playhead and no sound of its own, and a second press stops it", async ({ page, open }) => {
     const e = engine(page)
     await page.clock.install()
     await open()
@@ -19,7 +19,7 @@ test.describe("@play", () => {
         // Elapsed time is read at the clock's own tick, so a busy main thread between ticks does not count against it.
         const { at, tag, now } = engine.position()
         const drawn = engine.presented().at(-1)!.requested
-        return { at, tag, drawn, elapsed: now - started.ts, lcd: document.querySelector('[data-part="lcd"] [data-kit="lcd-lit"]')!.textContent }
+        return { at, tag, drawn, elapsed: now - started.ts, wheel: document.querySelector('[role="slider"][aria-label="Frames"]')!.getAttribute("aria-valuenow") }
       })
 
     await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
@@ -33,7 +33,7 @@ test.describe("@play", () => {
     expect(Math.abs(playing.at - playing.elapsed), "playhead against elapsed time").toBeLessThanOrEqual(FRAME_TOLERANCE_MS)
     expect(Math.abs(playing.drawn - playing.at), "the stage keeps up with the playhead").toBeLessThanOrEqual(FRAME_TOLERANCE_MS)
     expect(playing.at).toBeGreaterThanOrEqual(startOf(tl, 6) - FRAME_TOLERANCE_MS)
-    expect(playing.lcd).toBe(frameNumber(tl, playing.at))
+    expect(playing.wheel).toBe(String(anchorAt(tl, playing.at).round))
 
     await pressSpace(page)
     const stopped = await read()
@@ -45,7 +45,7 @@ test.describe("@play", () => {
     await page.clock.runFor(1000)
     const later = await read()
     expect(later.at, "the clock stays stopped").toBe(stopped.at)
-    expect(later.lcd).toBe(frameNumber(tl, later.at))
+    expect(later.wheel).toBe(String(anchorAt(tl, later.at).round))
     await expectNoSoundControls(page)
   })
 
@@ -125,7 +125,7 @@ test.describe("@play", () => {
 
     await settings({ "play.touchKey": true }, { tools: false })
     const play = page.getByRole("button", { name: "Play" })
-    await expect(play).toHaveText("PLAY")
+    await expect(play).toHaveText("PLAY", { useInnerText: true })
     await expect(play).toHaveAttribute("aria-keyshortcuts", "Space")
     const e = engine(page)
     await e.ready()

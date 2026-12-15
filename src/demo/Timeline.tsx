@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, type CSSProperties } from "react"
 import { Slider, SliderControl, SliderThumb, SliderTrack } from "@ui-sdk/react/slider"
 import { useEditor, usePlayhead } from "@/app/context"
-import type { LayoutClass } from "@/app/useLayoutClass"
+import type { Arrangement } from "@/app/arrangement"
 import { anchorOfAxis, axisOf } from "@/model/anchor"
 import { anchorAt, frameText, msOf } from "@/model/timeline"
 import { round } from "@/model/types"
@@ -33,7 +33,7 @@ export function Timeline({ mode }: { mode: DemoMode }) {
   const sizes = {
     "--tiles": frames,
     "--strip-h": `${s["strip.h"]}px`,
-    "--tile-h": `${reelTileH(arrangement.layout, s)}px`,
+    "--tile-h": `${reelTileH(arrangement, s)}px`,
   } as CSSProperties
 
   return (
@@ -92,16 +92,15 @@ function useScrub(): Scrub {
 }
 
 // Tablet tiles on the wider layouts.
-function reelTileH(layout: LayoutClass, s: Readonly<DemoSettings>): number {
-  switch (layout) {
+// A phone held upright, a phone on its side, and everything larger.
+function reelTileH({ device, layout }: Arrangement, s: Readonly<DemoSettings>): number {
+  switch (device) {
     case "phone":
-      return s["reel.tileH.phone"]
-    case "short":
-      return s["reel.tileH.short"]
+      return layout === "sheet" ? s["reel.tileH.phone"] : s["reel.tileH.short"]
     case "tablet":
     case "desktop":
       return s["reel.tileH.tablet"]
     default:
-      return unreachable(layout)
+      return unreachable(device)
   }
 }
