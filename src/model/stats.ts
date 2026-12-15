@@ -5,10 +5,12 @@ import type { Box, Ms, Round, StatEvent, StatLabel } from "./types.ts"
 
 export type Tally = Map<string, { count: number; total: number }>
 
-export function tally(stats: readonly StatEvent[], at: Round, minConf = 0): Tally {
+// minConf is the box floor; boxThr is the run's D_BoxThr, the lowest score the detector kept. Both are required, so
+// no caller can forget the threshold a reviewed relabel is held to.
+export function tally(stats: readonly StatEvent[], at: Round, minConf: number, boxThr: number): Tally {
   const out: Tally = new Map()
   for (const s of stats) {
-    if (s.S_At.round > at || !passes(s, minConf)) continue
+    if (s.S_At.round > at || !passes(s, minConf, boxThr)) continue
     const row = out.get(s.S_Label) ?? { count: 0, total: 0 }
     row.total += 1
     if (s.S_At.round === at) row.count += 1
@@ -17,26 +19,37 @@ export function tally(stats: readonly StatEvent[], at: Round, minConf = 0): Tall
   return out
 }
 
-export function seriesOf(stats: readonly StatEvent[], labelId: string, rounds: number, minConf = 0): number[] {
+export function seriesOf(stats: readonly StatEvent[], labelId: string, rounds: number, minConf: number, boxThr: number): number[] {
   const out = Array.from({ length: rounds }, () => 0)
   for (const s of stats) {
-    if (s.S_Label !== labelId || !passes(s, minConf)) continue
+    if (s.S_Label !== labelId || !passes(s, minConf, boxThr)) continue
     const i = s.S_At.round - 1
     if (i >= 0 && i < rounds) out[i]! += 1
   }
   return out
 }
 
-export function boxesAt(stats: readonly StatEvent[], labelId: string, at: Round, minConf = 0): Box[] {
+export function boxesAt(stats: readonly StatEvent[], labelId: string, at: Round, minConf: number, boxThr: number): Box[] {
   const out: Box[] = []
   for (const s of stats) {
-    if (s.S_Label === labelId && s.S_At.round === at && s.S_Box && passes(s, minConf)) out.push(s.S_Box)
+    if (s.S_Label === labelId && s.S_At.round === at && s.S_Box && passes(s, minConf, boxThr)) out.push(s.S_Box)
   }
   return out
 }
 
-function passes(s: StatEvent, minConf: number) {
-  return s.S_Conf === undefined || s.S_Conf >= minConf
+// A reviewed relabel has no score for its own label, so it counts as the lowest the run kept: it passes a floor
+// only at or below boxThr, and its proposal's S_FromConf never lifts it past a higher one.
+function passes(s: StatEvent, minConf: number, boxThr: number) {
+  switch (s.S_Src) {
+    case "gdino":
+      return s.S_Conf !== undefined && s.S_Conf >= minConf
+    case "review":
+      return minConf <= boxThr
+    case "hand":
+      return true
+    default:
+      return unreachable(s.S_Src)
+  }
 }
 
 export type BboxShow = "labels" | "tags" | "all"
@@ -57,8 +70,8 @@ export function showsLabel(label: Pick<StatLabel, "L_Src">, show: BboxShow): boo
 }
 
 // ST1, ST2: every box BBOX draws on a frame, in the labels' order.
-export function bboxesOn(labels: readonly StatLabel[], stats: readonly StatEvent[], at: Round, show: BboxShow, minConf: number): Drawn[] {
-  return labels.filter((l) => showsLabel(l, show)).flatMap((label) => boxesAt(stats, label.L_Id, at, minConf).map((box) => ({ label, box })))
+export function bboxesOn(labels: readonly StatLabel[], stats: readonly StatEvent[], at: Round, show: BboxShow, minConf: number, boxThr: number): Drawn[] {
+  return labels.filter((l) => showsLabel(l, show)).flatMap((label) => boxesAt(stats, label.L_Id, at, minConf, boxThr).map((box) => ({ label, box })))
 }
 
 // ST6: what BBOX shows, for a polite status line.

@@ -4,6 +4,7 @@ import { linePath } from "@/model/chart"
 import { metricsOn } from "@/model/metrics"
 import { runCredit, tagsAt } from "@/model/tags"
 import { round, type MetricTab, type StatEvent, type StatLabel, type ViewManifest } from "@/model/types"
+import { unreachable } from "@/model/unreachable"
 import "./pages.css"
 
 const TABS: { tab: MetricTab; title: string }[] = [
@@ -16,6 +17,50 @@ const CURVE_W = 160
 const CURVE_H = 28
 
 const pad2 = (n: number) => String(n).padStart(2, "0")
+
+function Name({ label }: { label: StatLabel }) {
+  return (
+    <>
+      {label.L_NameHant && <span lang="zh-Hant-HK">{label.L_NameHant} </span>}
+      {label.L_Name}
+    </>
+  )
+}
+
+// A review box has no score for its own label, so it shows the label and score it was proposed with, never a bare
+// number beside the label the reviewer gave it.
+function Score({ s, labels }: { s: StatEvent; labels: Map<string, StatLabel> }) {
+  switch (s.S_Src) {
+    case "gdino":
+      return <>{s.S_Conf}</>
+    case "review": {
+      const from = labels.get(s.S_From!)?.L_Name ?? s.S_From
+      return (
+        <>
+          relabelled from {from} ({from} {s.S_FromConf})
+        </>
+      )
+    }
+    case "hand":
+      return <>hand</>
+    default:
+      return unreachable(s.S_Src)
+  }
+}
+
+// Hand boxes first, then the detector's by score; a review box counts as the lowest the run kept, below them all.
+function rank(s: StatEvent): number {
+  switch (s.S_Src) {
+    case "hand":
+      return 2
+    case "gdino":
+      return s.S_Conf!
+    case "review":
+      return -1
+    default:
+      return unreachable(s.S_Src)
+  }
+}
 
 function startRound(search: string, rounds: number): number {
   const r = Number(new URLSearchParams(search).get("r"))
@@ -62,8 +107,8 @@ function Analysis({ manifest }: { manifest: ViewManifest }) {
       <header>
         <h1>Analysis</h1>
         <p>
-          {manifest.view.V_Label}: the stored values from <code>measures.json</code>, RAM++'s tags and Grounding DINO's boxes from{" "}
-          <code>tags.json</code> and <code>stats.json</code>, on each frame. {runCredit(manifest.run)}.
+          {manifest.view.V_Label}: the stored values from <code>measures.json</code>, RAM++'s tags and the reviewed Grounding DINO boxes
+          from <code>tags.json</code> and <code>stats.json</code>, on each frame. {runCredit(manifest.run)}.
         </p>
       </header>
       <nav data-part="stepper" aria-label="Frames">
@@ -80,6 +125,7 @@ function Analysis({ manifest }: { manifest: ViewManifest }) {
       </nav>
       <div data-part="analysis">
         <FrameBoxes manifest={manifest} r={r} />
+        <Labels manifest={manifest} r={r} />
         <Metrics manifest={manifest} r={r} />
         <Tags manifest={manifest} r={r} />
         <Run manifest={manifest} />
@@ -97,7 +143,7 @@ function FrameBoxes({ manifest, r }: { manifest: ViewManifest; r: number }) {
   const shown = (l: StatLabel | undefined) => !!l && (l.L_Kind === "count" ? counts : tags)
   const boxes = manifest.stats
     .filter((s): s is StatEvent & Required<Pick<StatEvent, "S_Box">> => s.S_At.round === r && !!s.S_Box && shown(labels.get(s.S_Label)))
-    .toSorted((a, b) => (b.S_Conf ?? 1) - (a.S_Conf ?? 1))
+    .toSorted((a, b) => rank(b) - rank(a))
 
   return (
     <section aria-labelledby="analysis-boxes">
@@ -110,9 +156,9 @@ function FrameBoxes({ manifest, r }: { manifest: ViewManifest; r: number }) {
             const b = s.S_Box
             const style = { left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: `${b.w * 100}%`, height: `${b.h * 100}%`, "--box": l.L_Color }
             return (
-              <div key={i} data-part="box" data-label={l.L_Id} style={style as CSSProperties}>
+              <div key={i} data-part="box" data-label={l.L_Id} data-src={s.S_Src} style={style as CSSProperties}>
                 <span data-part="chip">
-                  {l.L_Name} {s.S_Conf ?? "hand"}
+                  <Name label={l} /> <Score s={s} labels={labels} />
                 </span>
               </div>
             )
@@ -146,15 +192,70 @@ function FrameBoxes({ manifest, r }: { manifest: ViewManifest; r: number }) {
           {boxes.map((s, i) => {
             const l = labels.get(s.S_Label)!
             return (
-              <tr key={i} data-label={l.L_Id}>
+              <tr key={i} data-label={l.L_Id} data-src={s.S_Src}>
                 <td>
-                  <span data-part="swatch" style={{ background: l.L_Color }} /> {l.L_Name}
+                  <span data-part="swatch" style={{ background: l.L_Color }} /> <Name label={l} />
                 </td>
-                <td>{s.S_Conf ?? "hand"}</td>
+                <td>
+                  <Score s={s} labels={labels} />
+                </td>
                 <td>{[s.S_Box.x, s.S_Box.y, s.S_Box.w, s.S_Box.h].join(", ")}</td>
               </tr>
             )
           })}
+        </tbody>
+      </table>
+    </section>
+  )
+}
+
+// Every one of Leo's labels with the phrase the run boxed, so a label with no boxes still shows, at 0.
+function Labels({ manifest, r }: { manifest: ViewManifest; r: number }) {
+  const rounds = manifest.view.V_Rounds
+  const rows = useMemo(
+    () =>
+      manifest.statLabels
+        .filter((l) => l.L_Kind === "count")
+        .map((l) => {
+          const own = manifest.stats.filter((s) => s.S_Label === l.L_Id)
+          return { l, own, frames: new Set(own.map((s) => s.S_At.round)).size }
+        }),
+    [manifest.statLabels, manifest.stats],
+  )
+  return (
+    <section aria-labelledby="analysis-labels">
+      <h2 id="analysis-labels">Leo's labels</h2>
+      <table data-part="label-rows">
+        <caption>
+          {rows.length} labels, each boxed in its own Grounding DINO pass on all {rounds} frames. Every box was proposed at{" "}
+          {manifest.run.D_BoxThr} or above and kept by two review passes; a relabelled box keeps the label and score it was proposed
+          with.
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Label</th>
+            <th scope="col">Phrase</th>
+            <th scope="col">On R{pad2(r)}</th>
+            <th scope="col">Frames</th>
+            <th scope="col">Boxes</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ l, own, frames }) => (
+            <tr key={l.L_Id} data-label={l.L_Id}>
+              <td>
+                <span data-part="swatch" style={{ background: l.L_Color }} /> <Name label={l} />
+              </td>
+              <td>
+                <code>{manifest.run.D_Prompts[l.L_Id]}</code>
+              </td>
+              <td>{own.filter((s) => s.S_At.round === r).length}</td>
+              <td>
+                {frames} of {rounds}
+              </td>
+              <td>{own.length}</td>
+            </tr>
+          ))}
         </tbody>
       </table>
     </section>
@@ -263,6 +364,7 @@ function Run({ manifest }: { manifest: ViewManifest }) {
     ["D_NmsIou", String(run.D_NmsIou)],
     ["D_MaxArea", String(run.D_MaxArea)],
     ["D_Distract", JSON.stringify(run.D_Distract)],
+    ["D_Prompts", Object.entries(run.D_Prompts).map(([k, v]) => `${k}: ${v}`).join(", ")],
     ["D_Libs", Object.entries(run.D_Libs).map(([k, v]) => `${k} ${v}`).join(", ")],
     ["D_Device", run.D_Device],
     ["D_At", run.D_At],

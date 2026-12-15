@@ -1,10 +1,13 @@
-"""RAM++ tags and Grounding DINO boxes for every still of a view, written to content/<view>/tags.json and stats.json.
+"""RAM++ tags and Grounding DINO boxes for every still of a view: the proposals in content/<view>/proposals/.
 
 Every weight downloads from Hugging Face at the revision in models.lock.json, and both weight files are checked
 against their size and sha256 before they load. Per still, in round order: RAM++ tags it, then Grounding DINO boxes
 its tags in one prompt and each count label's phrase in a prompt of its own, next to that label's distractors from
 config.json. Boxes on tags go to tags.json, boxes on count labels to stats.json; boxes on distractors and boxes over
 maxBoxArea of the frame go nowhere.
+
+These are proposals, not the site's boxes: review.py turns them into content/<view>/tags.json and stats.json once
+every box has been judged by eye, and its check fails until a rerun's proposals are reviewed.
 
     analysis/ground/.venv/bin/python analysis/ground/run.py [--view hk.nano-banana-pro] [--threads 4]
 """
@@ -32,6 +35,7 @@ from PIL import Image
 
 import grounder
 import tagger
+from rows import lines
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
@@ -73,7 +77,7 @@ def fetch(part: dict) -> dict[str, Path]:
     return paths
 
 
-def run_block(lock: dict, config: dict) -> dict:
+def run_block(lock: dict, config: dict, count_phrases: dict[str, str]) -> dict:
     t, c, k, d = lock["tagger"], lock["tagCode"], lock["tagTokenizer"], lock["detector"]
     return {
         "D_Tagger": f"{t['repo']}@{t['revision']}:{t['weights']}",
@@ -86,6 +90,7 @@ def run_block(lock: dict, config: dict) -> dict:
         "D_NmsIou": config["nmsIou"],
         "D_MaxArea": config["maxBoxArea"],
         "D_Distract": config["distractors"],
+        "D_Prompts": count_phrases,
         "D_Libs": {
             "python": platform.python_version(),
             "torch": torch.__version__,
@@ -96,19 +101,6 @@ def run_block(lock: dict, config: dict) -> dict:
         "D_Device": "cpu",
         "D_At": datetime.now(ZONE).isoformat(timespec="seconds"),
     }
-
-
-def lines(obj: dict, rows: tuple[str, ...]) -> str:
-    """Pretty JSON with one line per row of each listed array, so a rerun's diff reads per box."""
-    parts = []
-    for key, value in obj.items():
-        if key in rows:
-            body = ",\n".join("    " + json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in value)
-            parts.append(f'  "{key}": [\n{body}\n  ]' if value else f'  "{key}": []')
-        else:
-            text = json.dumps(value, ensure_ascii=False, indent=2).replace("\n", "\n  ")
-            parts.append(f'  "{key}": {text}')
-    return "{\n" + ",\n".join(parts) + "\n}\n"
 
 
 def main() -> None:
@@ -137,7 +129,10 @@ def main() -> None:
     unphrased = [label["L_Id"] for label in counts if not label.get("L_Prompt")]
     if unphrased:
         raise SystemExit(f"stats.json: count labels without an L_Prompt: {', '.join(unphrased)}")
-    count_phrases = {label["L_Id"]: grounder.clean(label["L_Prompt"]) for label in counts}
+    unclean = [label["L_Id"] for label in counts if grounder.clean(label["L_Prompt"]) != label["L_Prompt"]]
+    if unclean:
+        raise SystemExit(f"stats.json: write L_Prompt lowercase, without periods or extra spaces: {', '.join(unclean)}")
+    count_phrases = {label["L_Id"]: label["L_Prompt"] for label in counts}
     distractors = config["distractors"]
     stray = sorted(set(distractors) - set(count_phrases))
     if stray:
@@ -224,17 +219,16 @@ def main() -> None:
         print(f"  {anchor(r)} {boxed} boxes over {len(shared)} tags and {len(count_phrases)} labels", flush=True)
 
     tags_out = {
-        "run": run_block(lock, config),
+        "run": run_block(lock, config, count_phrases),
         "statLabels": sorted(tag_labels.values(), key=lambda label: label["L_Id"]),
         "stats": tag_events,
         "frameTags": frame_tags,
     }
-    (view_dir / "tags.json").write_text(lines(tags_out, ("statLabels", "stats", "frameTags")))
-
-    # A rerun replaces only gdino events. A fixture file's events were never real, so they go with the flag.
-    kept = [] if stats.get("fixture") else [e for e in stats["stats"] if e.get("S_Src") == "hand"]
-    stats_out = {"statLabels": stats["statLabels"], "stats": kept + count_events}
-    stats_path.write_text(lines(stats_out, ("stats",)))
+    proposals = view_dir / "proposals"
+    proposals.mkdir(exist_ok=True)
+    (proposals / "tags.json").write_text(lines(tags_out, ("statLabels", "stats", "frameTags")))
+    stats_out = {"statLabels": stats["statLabels"], "stats": count_events}
+    (proposals / "stats.json").write_text(lines(stats_out, ("stats",)))
 
     secs = time.time() - started
     peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
@@ -243,6 +237,7 @@ def main() -> None:
         f"{sum(len(f['tags']) for f in frames)} frame tags over {rounds} frames "
         f"in {secs:.0f} s, peak {peak:.0f} MB, {args.threads} CPU threads"
     )
+    print(f"proposals in {proposals.relative_to(ROOT)}; review them before review.py apply (README, Reviewing the boxes)")
 
 
 if __name__ == "__main__":

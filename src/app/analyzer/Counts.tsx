@@ -14,7 +14,7 @@ export function Counts() {
   const { manifest } = useEditor()
   const minConf = useSetting("bbox.minConf")
   const reached = useReachedRound()
-  const counts = tally(manifest.stats, round(reached), minConf)
+  const counts = tally(manifest.stats, round(reached), minConf, manifest.run.D_BoxThr)
   return (
     <ScrollList part="counts" end="fade" focusable>
       <dl data-part="readouts" data-count>

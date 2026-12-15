@@ -214,7 +214,7 @@ function Boxes() {
   const frame = useFrameRect(layer)
   const inLens = useLensHole(layer)
 
-  const listed = on && onFrame > 0 ? bboxesOn(manifest.statLabels, manifest.stats, round(onFrame), show, minConf) : []
+  const listed = on && onFrame > 0 ? bboxesOn(manifest.statLabels, manifest.stats, round(onFrame), show, minConf, manifest.run.D_BoxThr) : []
   const status = on && onFrame > 0 ? bboxStatus(listed, round(onFrame)) : ""
   const drawn = listed.toSorted((a, b) => b.box.w * b.box.h - a.box.w * a.box.h)
   const rects = drawn.map(({ box }) => toStage(box, frame))

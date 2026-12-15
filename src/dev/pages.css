@@ -189,6 +189,18 @@
   width: 25%;
 }
 
+[data-dev-page="analysis"] table[data-part="label-rows"] {
+  table-layout: fixed;
+}
+
+[data-dev-page="analysis"] table[data-part="label-rows"] th:first-child {
+  width: 32%;
+}
+
+[data-dev-page="analysis"] table[data-part="label-rows"] th:nth-child(2) {
+  width: 32%;
+}
+
 [data-dev-page="analysis"] svg {
   display: block;
   width: 100%;
