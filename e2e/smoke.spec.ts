@@ -24,8 +24,7 @@ test.describe("@smoke", () => {
     }
   })
 
-  // Space is the page's shortcut, not a press on a kit key, so it plays without the kit's press sound.
-  test("Space plays with no mute key, no level meter, no video and no sound", async ({ page, open }) => {
+  test("Space plays with frame clicks and no audio controls or video", async ({ page, open }) => {
     const e = engine(page)
     await open()
     await expect(page.locator("[data-layout]")).toBeVisible()
@@ -33,11 +32,9 @@ test.describe("@smoke", () => {
     await expectNoSoundControls(page)
     await pressSpace(page)
     await expect.poll(async () => (await e.position()).tag).toBe("playing")
-    await page.waitForTimeout(1500)
-    expect(await soundsStarted(page), "sounds from Space or while it played").toEqual([])
+    await expect.poll(async () => (await soundsStarted(page)).length).toBeGreaterThan(0)
     await pressSpace(page)
     await expect.poll(async () => (await e.position()).tag).toBe("paused")
-    expect(await soundsStarted(page), "sounds from Space").toEqual([])
     await expectNoSoundControls(page)
   })
 

@@ -132,10 +132,9 @@ test.describe("@delight", () => {
     await expect(p.raise, "focus stays on the key, which reads Show the analysis again").toBeFocused()
   })
 
-  // DL4: the end of each list blurs or fades while rows remain below, and the last row always scrolls clear. The LCD
-  // takes Magic UI's progressive blur; on the screen's dark glass, Leo's smooth fade of the list's own text.
+  // Findings stay clear; Logs can fade on the dark glass. The last row always scrolls fully into view.
   for (const blur of [true, false]) {
-    test(`the last row clears the blur at the end of each list, delight.blur ${blur ? "on" : "off"}`, async ({ page, settings }, info) => {
+    test(`Findings stay clear and the last row scrolls into view, delight.blur ${blur ? "on" : "off"}`, async ({ page, settings }, info) => {
       test.skip(isPhone(info), "the lists sit in the panel card on wider layouts")
       test.skip(deviceOf(info) === "desktop-webkit", "the iPad covers the blur on WebKit")
       test.skip(!blur && deviceOf(info) !== "desktop-chromium", "without the blur the list is the kit's own, so one browser covers it")
@@ -144,7 +143,7 @@ test.describe("@delight", () => {
       const p = panel(page)
       await expect(p.card.locator('[data-part="tab-highlight"]'), "DL5 is off by default, so no highlight").toHaveCount(0)
       const lists = [
-        { name: "Findings", tab: null, part: "finding-scroll", end: "blur" },
+        { name: "Findings", tab: null, part: "finding-scroll", end: "none" },
         { name: "Logs", tab: "Logs" as const, part: "logs", end: "fade" },
       ] as const
       for (const { name, tab, part, end } of lists) {
@@ -152,18 +151,17 @@ test.describe("@delight", () => {
         const scroll = p.card.locator(`[data-part="${part}"]`)
         const viewport = scroll.locator('[data-kit="scroll-area-viewport"]')
         const layer = scroll.locator('[data-part="list-blur"]')
-        const shows = async () => (end === "blur" ? layer.isVisible() : fading(viewport))
+        const shows = () => fading(viewport)
         const overflows = await viewport.evaluate((el) => el.scrollHeight > el.clientHeight + 1)
         expect(overflows, `${name} scrolls at ${SHORT.width}×${SHORT.height}`).toBe(true)
-        if (end === "fade") await expect(layer, `${name}: the glass fades rather than blurs`).toHaveCount(0)
-        if (blur) await expect.poll(shows, { message: `${name}: the ${end} shows while rows remain` }).toBe(true)
-        else expect(await shows(), `${name}: no ${end} with delight.blur off`).toBe(false)
-        if (!blur) await expect(layer).toHaveCount(0)
+        await expect(layer).toHaveCount(0)
+        if (blur && end === "fade") await expect.poll(shows, { message: `${name}: text fades while rows remain` }).toBe(true)
+        else expect(await shows(), `${name}: no fade`).toBe(false)
 
         // Rows can still be laying out when the list first scrolls, so it scrolls to the end until the end holds.
         await expect(async () => {
           await viewport.evaluate((el) => el.scrollTo({ top: el.scrollHeight }))
-          if (blur) await expect.poll(shows, { message: `${name}: the ${end} goes at the end`, timeout: 1_000 }).toBe(false)
+          if (blur && end === "fade") await expect.poll(shows, { message: `${name}: the fade goes at the end`, timeout: 1_000 }).toBe(false)
         }).toPass()
         const last = scroll.locator("ol > li:last-child")
         const [row, view] = [(await last.boundingBox())!, (await viewport.boundingBox())!]

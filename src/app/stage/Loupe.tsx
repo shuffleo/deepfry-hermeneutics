@@ -14,6 +14,7 @@ import {
   followInspector,
   loupeName,
   placeLoupe,
+  pressLoupeKey,
   useLoupeController,
   useLoupeState,
   type LoupeController,
@@ -76,6 +77,7 @@ function Surface({ controller }: { controller: LoupeController }) {
     const p = press.current
     press.current = null
     if (!p || p.id !== e.pointerId || Math.hypot(e.clientX - p.x, e.clientY - p.y) >= CLICK_SLOP_PX) return
+    if (controller.state().tag === "hidden") pressLoupeKey(controller)
     controller.send({ type: "SHOW_AT", ...framePoint(e, e.currentTarget.getBoundingClientRect()) })
   }
   const onPointerLeave = () => {
@@ -203,6 +205,8 @@ function Magnifier({ controller, draggable }: { controller: LoupeController; dra
     const p = press.current
     end(e)
     if (!p || p.id !== e.pointerId || p.far || Math.hypot(e.clientX - p.x, e.clientY - p.y) >= CLICK_SLOP_PX) return
+    if (!draggable && !finePointer(e)) return
+    pressLoupeKey(controller)
     inspector.escape()
     controller.send({ type: "HIDE" })
   }

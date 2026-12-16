@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test"
 import { startOf } from "../src/model/timeline"
 import { round } from "../src/model/types"
 import { DEFAULTS } from "../src/settings/file"
-import { expect, pressSpace, test, VIEW } from "./fixtures"
+import { expect, pressSpace, soundsStarted, test, VIEW } from "./fixtures"
 import { engine, manifestOf, timelineFor } from "./probes/engine"
 import { panel, showPanel } from "./probes/panel"
 import { timeline } from "./probes/timeline"
@@ -73,6 +73,33 @@ test.describe("@loupe", () => {
     await page.mouse.up()
     await page.waitForTimeout(400)
     expect(await atSecond(), "the drag on the image left it at the second click").toBe(true)
+  })
+
+  test("opening from the image and dismissing from the lens both click and depress the loupe key", async ({ page, open }) => {
+    await open()
+    await engine(page).ready()
+    const key = loupeKey(page)
+    await key.evaluate((el) => {
+      const animate = el.animate.bind(el)
+      el.dataset.keyPresses = "0"
+      el.animate = (...args) => {
+        el.dataset.keyPresses = String(Number(el.dataset.keyPresses) + 1)
+        return animate(...args)
+      }
+    })
+    const p = onImage(await imageBox(page), { x: 0.4, y: 0.4 })
+    const initial = (await soundsStarted(page)).length
+    await page.mouse.click(p.x, p.y)
+    await waitShown(page)
+    await expect(key).toHaveAttribute("aria-pressed", "true")
+    await expect(key).toHaveAttribute("data-key-presses", "1")
+    const shown = (await soundsStarted(page)).length
+    expect(shown).toBeGreaterThan(initial)
+    await page.mouse.click(p.x, p.y)
+    await waitHidden(page)
+    await expect(key).toHaveAttribute("aria-pressed", "false")
+    await expect(key).toHaveAttribute("data-key-presses", "2")
+    expect((await soundsStarted(page)).length).toBeGreaterThan(shown)
   })
 
   test("L shows it with focus on it, the arrows step it by 1% and 10% with Shift, and no frame step fires", async ({ page, open }) => {

@@ -1,6 +1,6 @@
 import { useEffect } from "react"
 import { useEditor } from "../context"
-import { useLoupeController } from "../loupe"
+import { pressLoupeKey, useLoupeController } from "../loupe"
 import { stageViewOf } from "../StageGestures"
 import type { Overlay } from "./overlays"
 
@@ -34,6 +34,7 @@ function TouchLoupe() {
       }),
       stage.onTap(({ target }) => {
         if (controller.state().tag !== "shown" || !(target instanceof Element) || !target.closest('[data-part="loupe"]')) return false
+        pressLoupeKey(controller)
         controller.send({ type: "HIDE" })
         return true
       }),

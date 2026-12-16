@@ -16,14 +16,14 @@ export function ScrollList({
 }: {
   part: string
   viewport?: Ref<HTMLDivElement>
-  end?: "blur" | "fade"
+  end?: "blur" | "fade" | "none"
   focusable?: boolean
   children: ReactNode
 }) {
   const on = useSetting("delight.blur")
   const height = useSetting("delight.blurHeight")
   return (
-    <ScrollArea type="scroll" data-part={part} data-blur={on ? end : undefined} style={{ "--blur-height": height } as CSSProperties}>
+    <ScrollArea type="scroll" data-part={part} data-blur={on && end !== "none" ? end : undefined} style={{ "--blur-height": height } as CSSProperties}>
       <ScrollAreaViewport ref={viewport} data-kit="scroll-area-viewport" tabIndex={focusable ? 0 : undefined}>
         <ScrollAreaContent data-kit="scroll-area-content">{children}</ScrollAreaContent>
       </ScrollAreaViewport>

@@ -2,6 +2,7 @@ import { gsap } from "gsap"
 import { useSyncExternalStore } from "react"
 import { stageInput } from "@/engine/engine"
 import type { Player } from "@/engine/player"
+import { haptic } from "@/kit/lib/haptics"
 import { cubicBezier } from "@/model/ease"
 import { frameToStage, type Point, type View2D } from "@/model/geometry"
 import { EASE_SETTLE, GLIDE_MS, loupe, type Loupe, type LoupeConfig, type LoupeEvent } from "@/model/loupe"
@@ -36,6 +37,14 @@ export type LoupeController = {
 }
 
 export const REDUCED_MOTION = "(prefers-reduced-motion: reduce)"
+
+export function pressLoupeKey({ refs }: LoupeController) {
+  haptic("selection")
+  if (!matchMedia(REDUCED_MOTION).matches) {
+    refs.key?.animate?.([{ scale: "0.96" }, { scale: "1" }], { duration: 160, easing: "ease-out" })
+  }
+}
+
 const settle = cubicBezier(EASE_SETTLE)
 const UNIT = { x: 0, y: 0, w: 1, h: 1 }
 

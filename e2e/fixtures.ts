@@ -16,7 +16,7 @@ export function demoPageFor(info: { project: { use: { hasTouch?: boolean } } }):
 }
 
 // The site shows stills only: no video, no ambient audio, and no request for clip or audio files. Its only sounds are
-// the kit's press feedback, short synthesized blips that each follow a deliberate input.
+// short synthesized clicks for direct interaction and deliberate frame playback.
 const MEDIA_REQUEST = /\/clips\/|\/audio\/|\.(mp4|webm|m4a)([?#]|$)/
 const SPY = "hk-maxxing:media-spy"
 // About a browser's transient activation. Software WebKit draws a few frames a second, so a drum a key sent turning
@@ -153,7 +153,11 @@ function spyOnMedia({ spy, afterInputMs, maxS }: { spy: string; afterInputMs: nu
       proto.start = function (this: AudioScheduledSourceNode, ...args: number[]) {
         const since = held.size ? 0 : performance.now() - input
         started.push(since)
-        if (since > afterInputMs) report(input === -Infinity ? "a sound before any input" : `a sound ${Math.round(since)} ms after the last input`)
+        if (since > afterInputMs) {
+          const transport = window.__hkEngine?.position().tag
+          const frameClicks = input !== -Infinity && (transport === "playing" || transport === "shuttling")
+          if (!frameClicks) report(input === -Infinity ? "a sound before any input" : `a sound ${Math.round(since)} ms after the last input`)
+        }
         from.set(this, Math.max(args[0] ?? 0, this.context.currentTime))
         unstopped.add(this)
         queueMicrotask(() => {

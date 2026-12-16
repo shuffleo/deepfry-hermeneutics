@@ -5,8 +5,20 @@ import { engine, manifestOf, timelineFor, type PresentedFrame } from "./probes/e
 import { PERF_PROJECTS, runProbe, type FadeResult } from "./probes/perf"
 
 test.describe("@play", () => {
+  test("programmatic playback turns the wheel without starting audio", async ({ page, open }) => {
+    const e = engine(page)
+    await page.clock.install()
+    await open()
+    await e.ready()
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
+    await e.send({ type: "PLAY" })
+    await page.clock.runFor(2500)
+    await expect(page.getByRole("slider", { name: "Frames" })).not.toHaveAttribute("aria-valuenow", "1")
+    expect(await soundsStarted(page)).toEqual([])
+  })
+
   // On page.clock, so the 6 s are exact.
-  test("Space plays for 6 s with the page wheel on the playhead and no sound of its own, and a second press stops it", async ({ page, open }) => {
+  test("Space plays for 6 s with the page wheel on the playhead, and a second press stops it", async ({ page, open }) => {
     const e = engine(page)
     await page.clock.install()
     await open()
@@ -24,9 +36,7 @@ test.describe("@play", () => {
 
     await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
     await pressSpace(page)
-    const pressed = (await soundsStarted(page)).length
     await page.clock.runFor(6000)
-    expect(await soundsStarted(page), "sounds while it played").toHaveLength(pressed)
 
     const playing = await read()
     expect(playing.tag).toBe("playing")
@@ -49,9 +59,7 @@ test.describe("@play", () => {
     await expectNoSoundControls(page)
   })
 
-  // The kit's drum ticks as each page passes its center. Playback turns it a page a frame, from outside, and only a
-  // turn the visitor makes ticks.
-  test("playback turns the page wheel without a sound, and a turn the visitor makes ticks", async ({ page, open }) => {
+  test("frame clicks continue past the Space gesture, and turning the stopped wheel still clicks", async ({ page, open }) => {
     const e = engine(page)
     await page.clock.install()
     await open()
@@ -62,10 +70,9 @@ test.describe("@play", () => {
     await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000)
     await pressSpace(page)
     await expect.poll(async () => (await e.position()).tag).toBe("playing")
-    const pressed = (await soundsStarted(page)).length
-    await page.clock.runFor(6000)
+    await page.clock.runFor(6500)
     await expect(wheel, "playback turned the drum").not.toHaveAttribute("aria-valuenow", "1")
-    expect(await soundsStarted(page), "sounds while playback turned the drum").toHaveLength(pressed)
+    expect((await soundsStarted(page)).some((since) => since > 5000), "playback still clicks after five seconds").toBe(true)
 
     await pressSpace(page)
     await expect.poll(async () => (await e.position()).tag).toBe("paused")

@@ -79,7 +79,7 @@ export function Findings() {
         <span>Frame</span>
         <span>Finding</span>
       </div>
-      <ScrollList part="finding-scroll" viewport={viewport}>
+      <ScrollList part="finding-scroll" viewport={viewport} end="none">
         <ol data-part="finding-list" aria-label="Findings">
           {rows}
         </ol>
