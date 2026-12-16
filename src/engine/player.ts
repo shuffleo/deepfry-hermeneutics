@@ -5,7 +5,7 @@ import type { Timeline } from "@/model/timeline"
 import type { Anchor, Ms } from "@/model/types"
 
 // skim is there only while one shows or fades: the stage draws it, and the LCD reads its position.
-export type PlayerSnapshot = { state: PlayerState; at: Ms; skim?: Exclude<Skim, { tag: "off" }> }
+export type PlayerSnapshot = { state: PlayerState; at: Ms; skim?: Exclude<Skim, { tag: "off" }>; frameClicks?: true }
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
 
@@ -38,7 +38,7 @@ export type ScrubSource = { get(): Readonly<ScrubMotion>; subscribe(fn: () => vo
 // The one object React reads the playhead from, through useSyncExternalStore.
 export interface Player {
   mount(canvas: HTMLCanvasElement): () => void
-  send(event: PlayerInput): void
+  send(event: PlayerInput, feedback?: "frame-clicks"): void
   snapshot(): PlayerSnapshot
   // The view's frames at play.frameMs, rebuilt when it changes; subscribers hear of it with the playhead.
   timeline(): Timeline

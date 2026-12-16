@@ -88,7 +88,7 @@ export function transportHold(player: Player, settings: SettingsStore, now = per
         case "STEP":
           return player.send({ type: "STEP", dir: e.dir })
         case "SHUTTLE_START":
-          return player.send({ type: "SHUTTLE_START", dir: e.dir })
+          return player.send({ type: "SHUTTLE_START", dir: e.dir }, "frame-clicks")
         case "SHUTTLE_END":
           return player.send({ type: "SHUTTLE_END" })
         default:

@@ -7,7 +7,7 @@ import type { Settings } from "@/settings/registry"
 import { settingsStore, type SettingsStore } from "@/settings/store"
 import { rafClock, type Clock } from "./clock"
 import { noScrub, playerConfig, skimConfig } from "./config"
-import type { Player, PlayerInput, PlayerSnapshot, ScrubMotion, ScrubSource, TransportEvent } from "./player"
+import type { Player, PlayerSnapshot, ScrubMotion, ScrubSource, TransportEvent } from "./player"
 import type { EngineMetrics, EngineProbe } from "./probe"
 import { mountStage, type MountedStage, type StageInput } from "./stage/stage"
 import { transportEvents } from "./transport"
@@ -51,6 +51,9 @@ export function createPlayer(
 
   let skimmed: Skim = { tag: "off" }
   let snap: PlayerSnapshot = { state, at: positionOf(state, clock.now(), made.ctx) }
+  // Only an editor transport control opts in; the probe and other programmatic callers stay silent.
+  let playClicks = false
+  let shuttleClicks = false
   let snapNow = clock.now()
   const listeners = new Set<() => void>()
   const transports = new Set<(e: TransportEvent) => void>()
@@ -72,8 +75,9 @@ export function createPlayer(
     const c = ctx(now)
     const at = positionOf(state, now, c)
     const shown = skimmed.tag === "off" ? undefined : skimmed
-    if (state === snap.state && at === snap.at && shown === snap.skim) return
-    snap = shown ? { state, at, skim: shown } : { state, at }
+    const clicks = (state.tag === "playing" && playClicks) || (state.tag === "shuttling" && shuttleClicks)
+    if (state === snap.state && at === snap.at && shown === snap.skim && clicks === !!snap.frameClicks) return
+    snap = { state, at, ...(shown && { skim: shown }), ...(clicks && { frameClicks: true }) }
     snapNow = now
     for (const fn of listeners) fn()
   }
@@ -104,8 +108,10 @@ export function createPlayer(
     else unschedule()
   }
 
-  const send = (input: PlayerInput) => {
+  const send: Player["send"] = (input, feedback) => {
     const now = clock.now()
+    if (input.type === "PLAY") playClicks = feedback === "frame-clicks"
+    if (input.type === "SHUTTLE_START") shuttleClicks = feedback === "frame-clicks"
     if (input.type === "SKIM") return skimTo({ type: "MOVE", at: input.at }, now)
     if (input.type === "SKIM_LEAVE") return skimTo({ type: "LEAVE", now }, now)
     let event = { ...input, now } as PlayerEvent

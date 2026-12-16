@@ -33,13 +33,11 @@ export function PageWheel() {
   useEffect(() => {
     let previous = anchorAt(timeline, player.snapshot().at).round
     return player.subscribe(() => {
-      const { at, state } = player.snapshot()
+      const { at, frameClicks } = player.snapshot()
       const next = anchorAt(timeline, at).round
       if (next === previous) return
       previous = next
-      if ((state.tag === "playing" || state.tag === "shuttling") && navigator.userActivation?.hasBeenActive !== false) {
-        soundFor("selection")
-      }
+      if (frameClicks) soundFor("selection")
     })
   }, [player, timeline])
 

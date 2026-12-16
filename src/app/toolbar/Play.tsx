@@ -17,7 +17,11 @@ export function PlayKey() {
   return (
     <Tooltip shortcut="space">
       <TooltipTrigger
-        render={<Toggle data-kit="toggle" data-part="key" pressed={playing} onPressedChange={(next) => player.send({ type: next ? "PLAY" : "PAUSE" })} />}
+        render={
+          <Toggle data-kit="toggle" data-part="key" pressed={playing}
+            onPressedChange={(next) => next ? player.send({ type: "PLAY" }, "frame-clicks") : player.send({ type: "PAUSE" })}
+          />
+        }
       >
         Play
       </TooltipTrigger>
