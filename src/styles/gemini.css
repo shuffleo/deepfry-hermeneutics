@@ -27,6 +27,7 @@
   --muted-foreground: #575b5f;
   --input: transparent;
   --ring: #0b57d0;
+  --fast-scroll-veil: 92%;
   /* DL2's gradient, in Gemini's own colors. */
   --glow: conic-gradient(from 0deg, #4285f4, #9b72cb, #d96570, #4285f4);
   color-scheme: light;
@@ -41,6 +42,7 @@
   --secondary: #333537;
   --muted-foreground: #a2a9b0;
   --ring: #a8c7fa;
+  --fast-scroll-veil: 78%;
   color-scheme: dark;
 }
 
@@ -185,6 +187,12 @@
 
 [data-skin="gemini"] [data-part="thread"][data-speed-blur] :is([data-part="reply"], [data-part="bubble"], [data-part="thinking"]) {
   filter: blur(var(--intro-motion-blur));
+}
+
+/* At full coverage the light scheme stays above 0.8 luminance and the dark scheme's entire
+   moving range stays below a 0.1 luminance difference, including white to black. */
+[data-skin="gemini"] [data-part="thread-veil"] {
+  background: color-mix(in srgb, var(--page) var(--fast-scroll-veil), transparent);
 }
 
 /* The placeholder arrives as its own beat before the blurred thumb. */

@@ -168,11 +168,10 @@ test.describe("@outro", () => {
     // What the layer draws in the thread, read from the capture: nothing past the button but its focus ring, and the
     // pile within it. Gemini's header and composer stay for the pan, outside the thread.
     const pileUnder = async () => {
-      const [button, label, skip, thread] = await Promise.all([
+      const [button, label, thread] = await Promise.all([
         layer.tap.boundingBox(),
         ui.root.locator('[data-part="outro-label"]').boundingBox(),
-        ui.skip.boundingBox(),
-        page.locator('[data-part="intro"] [data-part="thread"]').boundingBox(),
+        ui.root.locator('[data-part="thread"]').boundingBox(),
       ])
       const shot = await grayOf(await page.screenshot({ scale: "css", animations: "allow" }))
       const bg = shot.px[0]!
@@ -181,7 +180,7 @@ test.describe("@outro", () => {
       let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity]
       for (let y = Math.max(0, Math.floor(thread!.y)); y < Math.min(shot.h, thread!.y + thread!.height); y++) {
         for (let x = Math.max(0, Math.floor(thread!.x)); x < Math.min(shot.w, thread!.x + thread!.width); x++) {
-          if (Math.abs(shot.px[y * shot.w + x]! - bg) < 0.06 || (skip && inside(skip, x, y, 2))) continue
+          if (Math.abs(shot.px[y * shot.w + x]! - bg) < 0.06) continue
           if (!inside(button!, x, y, 8)) outside++
           // Inset past the focus ring, whose rounded corners cut inside the button's box.
           else if (!inside(label!, x, y, 2) && inside(button!, x, y, -8)) {
@@ -211,6 +210,10 @@ test.describe("@outro", () => {
     check(after, "resized")
     expect(Math.abs(after.button.x - before.button.x), "the button moved with the pile").toBeGreaterThan(4)
 
+    await expect(ui.composer).toHaveCSS("visibility", "hidden")
+    await expect(ui.skip).toBeHidden()
+    await expect(ui.root.locator('[data-part="gemini"]')).toBeHidden()
+    await expect(ui.root.locator('[data-part="disclaimer"]')).toBeHidden()
     const g = after.pile
     if (info.project.use.hasTouch) await page.touchscreen.tap(g.x + g.width / 2, g.y + g.height / 3)
     else await page.mouse.click(g.x + g.width / 2, g.y + g.height / 3)

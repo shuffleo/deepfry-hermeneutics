@@ -112,9 +112,8 @@ export function Thread(p: Props) {
         const blend = Math.min(1, Math.max(0, (speed - 0.75) / 1.25))
         view.scrollTop = start + (end - start) * scrollProgress(position.t)
         view.toggleAttribute("data-speed-blur", blur > 0 && speed > 1)
-        // Blend toward a steady field at speed so moving dark/light rows can't strobe.
-        // This is independent of the optional softening in the Tweakpane.
-        shade.style.opacity = String(blend * 0.83)
+        // Blend toward a steady field at speed, even when the optional blur is off.
+        shade.style.opacity = String(blend)
       },
       onComplete: () => calls.current.onScrolled(),
     })
@@ -162,7 +161,7 @@ export function Thread(p: Props) {
           ))}
         </div>
       </div>
-      <div ref={veil} aria-hidden="true" className="bg-page pointer-events-none absolute inset-0 opacity-0" />
+      <div ref={veil} data-part="thread-veil" aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-0" />
     </div>
   )
 }
