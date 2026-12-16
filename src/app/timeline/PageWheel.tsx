@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react"
 import { holdPointer, transportHold } from "@/engine/shuttle"
+import { soundFor } from "@/kit/lib/sound"
 import { PageWheel as Wheel } from "@/kit/ui/page-wheel"
 import type { Dir } from "@/model/hold"
 import { anchorAt } from "@/model/timeline"
@@ -27,6 +28,21 @@ export function PageWheel() {
   const hold = useMemo(() => transportHold(player, settingsStore()), [player])
   const letGo = useRef(() => {})
   const pressed = useRef(false)
+
+  // The externally driven wheel is silent in the kit. Give running transport its detent sound without vibrating.
+  useEffect(() => {
+    let previous = anchorAt(timeline, player.snapshot().at).round
+    return player.subscribe(() => {
+      const { at, state } = player.snapshot()
+      const next = anchorAt(timeline, at).round
+      if (next === previous) return
+      previous = next
+      if ((state.tag === "playing" || state.tag === "shuttling") && navigator.userActivation?.hasBeenActive !== false) {
+        soundFor("selection")
+      }
+    })
+  }, [player, timeline])
+
   useEffect(
     () => () => {
       letGo.current()

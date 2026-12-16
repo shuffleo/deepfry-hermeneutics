@@ -4,6 +4,7 @@ import { startOf } from "../src/model/timeline"
 import { DEFAULTS } from "../src/settings/file"
 import { expect, pressSpace, soundsStarted, test, VIEW } from "./fixtures"
 import { engine, manifestOf } from "./probes/engine"
+import { longPress } from "./probes/press"
 import { stillDistance } from "./probes/still"
 import { SETTLE_MS, settledOn, timelineOf } from "./probes/timeline"
 
@@ -103,10 +104,7 @@ test.describe("@pagewheel", () => {
     }
   })
 
-  // The drum's tick, a haptic and the kit's sound, answers the user's own turn. Playback turns it once a frame, where a
-  // tick would buzz an Android phone and click through the whole film after its first tap, and Chrome logs each
-  // vibrate call made before a tap as an error.
-  test("playback turns the drum without a haptic or a sound, and a turn the user makes ticks with both", async ({ page, open }) => {
+  test("playback clicks on frame changes without haptics, and turning the drum ticks with both", async ({ page, open }) => {
     test.setTimeout(90_000)
     const vibrations = await countVibrations(page)
     const sounds = async () => (await soundsStarted(page)).length
@@ -117,9 +115,8 @@ test.describe("@pagewheel", () => {
 
     await pressSpace(page)
     await expect.poll(async () => (await e.position()).tag).toBe("playing")
-    const playing = await sounds()
     await expect(wheel).toHaveAttribute("aria-valuenow", "5", { timeout: 30_000 })
-    expect(await sounds(), "sounds while playback turned the drum from 1 to 5").toBe(playing)
+    expect(await sounds(), "one click per frame from 1 to 5").toBeGreaterThanOrEqual(4)
     await pressSpace(page)
     expect(await vibrations(), "navigator.vibrate calls while playback turned the drum from 1 to 5").toBe(0)
 
@@ -128,5 +125,17 @@ test.describe("@pagewheel", () => {
     await page.keyboard.press("ArrowRight")
     await expect.poll(vibrations, { message: "navigator.vibrate calls after the user turned the drum a page" }).toBeGreaterThan(0)
     await expect.poll(sounds, { message: "sounds after the user turned the drum a page" }).toBeGreaterThan(paused)
+  })
+
+  test("holding the page wheel's next key clicks through multiple frames", async ({ page, open }, info) => {
+    await open()
+    await engine(page).ready()
+    const key = page.getByRole("button", { name: "Next page" })
+    const touch = !!info.project.use.hasTouch
+    // The touch hold probe dispatches synthetic events, which can't unlock Web Audio.
+    if (touch) await key.tap()
+    const before = (await soundsStarted(page)).length
+    await longPress(page, key, 2500, touch)
+    expect((await soundsStarted(page)).length - before).toBeGreaterThanOrEqual(4)
   })
 })
