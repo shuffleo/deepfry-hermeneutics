@@ -85,7 +85,7 @@ test.describe("@delight", () => {
             bubble: new DOMMatrix(getComputedStyle(turn.querySelector('[data-part="bubble"]')!).transform).isIdentity,
             fill: getComputedStyle(turn.querySelector('[data-layer="fill"]')!).opacity,
             row: getComputedStyle(turn.querySelector('[data-part="reply-row"]')!).opacity,
-            y: new DOMMatrix(getComputedStyle(document.querySelector('[data-part="thread"] > div')!).transform).m42,
+            y: document.querySelector('[data-part="thread"]')!.scrollTop,
           }
         })
       const start = await read()
@@ -93,83 +93,21 @@ test.describe("@delight", () => {
       expect(start.fill).toBe(on ? "0" : "1")
       expect(start.row).toBe(on ? "0" : "1")
       await page.clock.runFor(DEFAULTS["intro.flipMs"] / 2)
-      expect((await read()).y, "the thread rises").toBeLessThan(start.y)
+      expect((await read()).y, "the thread rises").toBeGreaterThan(start.y)
     })
 
-    test(`DL12 ${on ? "on: from IN21's round the newest images smear and the thread and composer stretch and lean" : "off: the thread runs plain"}`, async ({ page, settings, browserName }, info) => {
-      motionEngines({ browserName }, info)
+    test(`DL12 ${on ? "softens the moving images and bubbles" : "leaves the moving images and bubbles sharp"}`, async ({ page, settings }, info) => {
       test.setTimeout(180_000)
       await pausedClock(page)
       await settings({ "delight.speedBlur": on, "delight.typing": false }, { tools: false, intro: true })
       await sendOne(page, info, 1)
       await sendOne(page, info, 2)
-      const samples: { sent: number; smear: number; textBlur: number; y: number; thread: number[]; composer: number[] }[] = []
-      await advance(
-        page,
-        async () => {
-          const s = await page.evaluate(() => {
-            const matrix = (el: Element) => {
-              const m = new DOMMatrix(getComputedStyle(el).transform)
-              return [m.a, m.b, m.c, m.d]
-            }
-            const box = document.querySelector<HTMLElement>('[data-part="thread"] > div')!
-            const sending = [...document.querySelectorAll<HTMLElement>('[data-part="turn"]')].map((t) => Number(t.dataset.round))
-            return {
-              sent: Math.max(0, ...sending),
-              smear: Math.max(0, ...[...box.querySelectorAll('[data-layer="smear"]')].map((el) => Number(getComputedStyle(el).opacity))),
-              textBlur: Math.max(0, ...[...box.querySelectorAll('[data-part="bubble"]')].map((el) => parseFloat(getComputedStyle(el).filter.slice(5)) || 0)),
-              y: new DOMMatrix(getComputedStyle(box).transform).m42,
-              thread: matrix(document.querySelector('[data-part="thread"]')!),
-              composer: matrix(document.querySelector('[data-part="composer"]')!),
-              round: Number(document.querySelector<HTMLElement>('[data-part="intro"]')!.dataset.round),
-            }
-          })
-          samples.push(s)
-          return s.round >= 14
-        },
-        { stepMs: FRAME_MS, maxMs: 60_000 },
-      )
-      const identity = [1, 0, 0, 1]
-      const before = samples.filter((s) => s.sent < DEFAULTS["intro.speedFrom"])
-      expect(before.length).toBeGreaterThan(0)
-      for (const s of before) {
-        expect(s.smear, `round ${s.sent}: before IN21's round`).toBe(0)
-        expect(s.thread).toEqual(identity)
-        expect(s.composer).toEqual(identity)
-      }
-      const later = samples.filter((s) => s.sent >= DEFAULTS["intro.speedFrom"])
-      if (!on) {
-        for (const s of later) {
-          expect(s.smear, `round ${s.sent}`).toBe(0)
-          expect(s.textBlur, `round ${s.sent}`).toBe(0)
-          expect(s.thread).toEqual(identity)
-          expect(s.composer).toEqual(identity)
-        }
-        return
-      }
-      expect(Math.max(...later.map((s) => s.smear)), "the newest images smear").toBeGreaterThan(0.5)
-      expect(Math.max(...later.map((s) => s.textBlur)), "the bubbles blur with the images").toBeGreaterThan(0.3)
-      const samplesOf = (first: number, last: number) => later.flatMap((s, i) => {
-        const prev = later[i - 1]
-        return prev && s.sent >= first && s.sent <= last ? [Math.abs(s.y - prev.y)] : []
-      })
-      const early = samplesOf(5, 6)
-      const fast = samplesOf(10, 13)
-      expect(fast.filter((dy) => dy > 1).length / fast.length, "scrolling across frames, not just cutting to the next reply").toBeGreaterThan(0.65)
-      expect(fast.reduce((a, b) => a + b) / fast.length).toBeGreaterThan(early.reduce((a, b) => a + b) / early.length)
-      for (const part of ["thread", "composer"] as const) {
-        const warped = later.map((s) => s[part]).filter((m) => m.some((v, i) => Math.abs(v - identity[i]!) > 1e-3))
-        expect(warped.length, `the ${part} stretches and leans`).toBeGreaterThan(0)
-        for (const [a, b, c, d] of warped) {
-          // Leaning by θ keeps the verticals upright and tilts the horizontals, then the stretch s scales the height:
-          // matrix(cos θ, sin θ, 0, s / cos θ).
-          const lean = Math.atan2(b, a)
-          expect(c).toBeCloseTo(0, 3)
-          expect(Math.abs((lean * 180) / Math.PI)).toBeLessThanOrEqual(DEFAULTS["intro.leanMax"] + 1e-3)
-          expect(d * Math.cos(lean)).toBeGreaterThanOrEqual(1 - 1e-3)
-          expect(d * Math.cos(lean)).toBeLessThanOrEqual(DEFAULTS["intro.stretchMax"] + 1e-3)
-        }
-      }
+      const fast = intro(page).root.locator("[data-fast]").first()
+      await advance(page, async () => (await fast.count()) > 0)
+      await page.clock.runFor(600)
+      const filter = on ? /^blur\(/ : "none"
+      await expect(fast.locator('[data-part="bubble"]')).toHaveCSS("filter", filter)
+      await expect(fast.locator('[data-part="reply"]')).toHaveCSS("filter", filter)
     })
   }
 })

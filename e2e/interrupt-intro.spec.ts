@@ -33,7 +33,7 @@ test.describe("@interrupt", () => {
         await advance(page, async () => (await ui.root.getAttribute("data-round")) === String(r) && (await ui.root.getAttribute("data-step")) === "ready")
         await press(ui.send, info)
       }
-      await advance(page, async () => Number(await ui.root.getAttribute("data-round")) >= 15, { maxMs: 60_000 })
+      await advance(page, async () => (await ui.root.locator("[data-fast]").count()) === 44, { maxMs: 60_000 })
       await interrupt(page, info, how)
       const at = await page.locator('[data-part="reply"]').count()
       await page.clock.runFor(3000)
@@ -62,9 +62,7 @@ test.describe("@interrupt", () => {
         } else {
           await advance(page, async () => (await ui.root.getAttribute("data-round")) === "2" && (await ui.root.getAttribute("data-step")) === "ready")
           await press(ui.send, info)
-          const smear = () =>
-            page.evaluate(() => Math.max(0, ...[...document.querySelectorAll('[data-layer="smear"]')].map((el) => Number(getComputedStyle(el).opacity))))
-          await advance(page, async () => (await smear()) > 0.3, { stepMs: FRAME_MS, maxMs: 60_000 })
+          await advance(page, async () => (await ui.root.locator("[data-speed-blur]").count()) === 1, { stepMs: FRAME_MS, maxMs: 60_000 })
         }
         await interrupt(page, info, how)
         const at = await page.locator('[data-part="reply"]').count()

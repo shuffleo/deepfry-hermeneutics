@@ -2,8 +2,8 @@ import type { PlayerState } from "./player.ts"
 import { ms, round, type Round } from "./types.ts"
 import { unreachable } from "./unreachable.ts"
 
-export type IntroStep = "typing" | "ready" | "sending" | "developing"
-// The images gather into one stack and spread from it into a grid (OT1, OT4), which rests over "Start Analysis" until
+export type IntroStep = "typing" | "ready" | "sending" | "developing" | "scrolling" | "holding"
+// The images gather into one stack and spread from it into a grid (OT1, OT4), which rests over "Show Analysis" until
 // a tap (OT2); then the camera pans down to the analyzer, carrying frame 01 from the grid onto the stage (OT3).
 export type OutroStep = "gathering" | "resting" | "panning"
 
@@ -17,6 +17,8 @@ export type PhaseEvent =
   | { type: "SEND" }
   | { type: "SENT" }
   | { type: "DEVELOPED" }
+  | { type: "SCROLLED" }
+  | { type: "REVEAL_LAST" }
   | { type: "OUTRO_DONE" }
   | { type: "TAP" }
   | { type: "LANDED" }
@@ -27,8 +29,9 @@ export type PhaseEvent =
 
 export type PhaseOptions = { rounds: number }
 
-// Rounds 1 and 2 are sent by hand; auto sending starts after the second send.
 const MANUAL_ROUNDS = 2
+export const FIRST_FAST_ROUND = 5
+export const FAST_CHATS = 44
 
 export const INTRO_START: Phase = { tag: "intro", round: round(1), step: "typing", auto: false }
 export const OUTRO_START: Phase = { tag: "outro", step: "gathering" }
@@ -42,16 +45,19 @@ export function phase(p: Phase, e: PhaseEvent, opts: PhaseOptions): Phase {
       return p.tag === "intro" && p.step === "typing" ? { ...p, step: "ready" } : p
     case "SEND":
       if (p.tag !== "intro" || p.step !== "ready") return p
-      // An auto round's send starts the next prompt at once; its turn sends and develops alongside (IN8).
-      return p.auto && p.round < opts.rounds ? { ...p, round: round(p.round + 1), step: "typing" } : { ...p, step: "sending" }
+      return { ...p, step: "sending" }
     case "SENT":
       return p.tag === "intro" && p.step === "sending" ? { ...p, step: "developing" } : p
     case "DEVELOPED": {
       if (p.tag !== "intro" || p.step !== "developing") return p
       if (p.round >= opts.rounds) return OUTRO_START
       const next = round(p.round + 1)
-      return { tag: "intro", round: next, step: "typing", auto: next > MANUAL_ROUNDS }
+      return { tag: "intro", round: next, step: next === FIRST_FAST_ROUND ? "scrolling" : "typing", auto: next > MANUAL_ROUNDS }
     }
+    case "SCROLLED":
+      return p.tag === "intro" && p.step === "scrolling" ? { ...p, round: round(opts.rounds), step: "holding" } : p
+    case "REVEAL_LAST":
+      return p.tag === "intro" && p.step === "holding" ? { ...p, step: "developing" } : p
     case "OUTRO_DONE":
       return p.tag === "outro" && p.step === "gathering" ? { ...p, step: "resting" } : p
     case "TAP":

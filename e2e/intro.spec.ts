@@ -206,7 +206,7 @@ test.describe("@intro", () => {
   })
 
   for (const scheme of ["light", "dark"] as const) {
-    test(`LK9 and IN10 in the ${scheme} scheme: the intro's chrome, and Skip intro bottom right, clear of Send, at 4.5:1`, async ({ page, openIntro }) => {
+    test(`LK9 and IN10 in the ${scheme} scheme: the intro's chrome, and Skip intro top right, clear of Send, at 4.5:1`, async ({ page, openIntro }) => {
       await page.emulateMedia({ colorScheme: scheme })
       await openIntro()
       const ui = intro(page)
@@ -230,8 +230,8 @@ test.describe("@intro", () => {
         expect(skip.width, at).toBeGreaterThanOrEqual(40)
         expect(skip.height, at).toBeGreaterThanOrEqual(40)
         expect(size.width - (skip.x + skip.width), `${at}: off the right edge`).toBeLessThanOrEqual(32)
-        expect(size.height - (skip.y + skip.height), `${at}: off the bottom`).toBeLessThanOrEqual(48)
-        expect(skip.x + skip.width > size.width / 2 && skip.y > size.height / 2, `${at}: bottom right`).toBe(true)
+        expect(skip.y, `${at}: off the top`).toBeLessThanOrEqual(32)
+        expect(skip.x + skip.width > size.width / 2 && skip.y < size.height / 2, `${at}: top right`).toBe(true)
         const apart = skip.x >= send.x + send.width || send.x >= skip.x + skip.width || skip.y >= send.y + send.height || send.y >= skip.y + skip.height
         expect(apart, `${at}: clear of Send`).toBe(true)
       }

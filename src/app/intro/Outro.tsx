@@ -51,12 +51,14 @@ const radiusOf = (el: Element) => parseFloat(getComputedStyle(el).borderTopLeftR
 function startPlanes(root: HTMLElement, frames: readonly Frame[]): Plane[] {
   const origin = root.getBoundingClientRect()
   const last = frames.length
+  const lastReply = root.querySelector(`[data-part="reply"][data-round="${last}"]`)
+  const fallback = lastReply ? rectOf(lastReply, origin) : { x: 0, y: 0, width: 400, height: 536 }
   return frames.map((f) => {
     const round = f.F_Round
     const reply = root.querySelector(`[data-part="reply"][data-round="${round}"]`)
-    const r = reply ? rectOf(reply, origin) : { x: 0, y: -1000, width: 400, height: 536 }
+    const r = reply ? rectOf(reply, origin) : fallback
     const above = -r.height / 2 - (last - round) * 6
-    const y = r.y + r.height < 0 ? above : r.y + r.height / 2
+    const y = !reply || r.y + r.height < 0 ? above : r.y + r.height / 2
     return { x: r.x + r.width / 2, y, w: r.width, h: r.height, rot: 0, z: 0, opacity: 1, blur: 0, radius: reply ? radiusOf(reply) : 16 }
   })
 }
@@ -328,7 +330,7 @@ export function Outro({ phase, frames, aspect, root, motion, editorReady, leavin
       style={{ left: tap.x, top: tap.y, width: tap.width, height: tap.height }}
     >
       <span data-part="outro-label" className="bg-primary text-primary-foreground rounded-full px-5 py-2.5 font-medium transition-transform duration-150 group-active:scale-95">
-        Start Analysis
+        Show Analysis
       </span>
     </button>
   )
