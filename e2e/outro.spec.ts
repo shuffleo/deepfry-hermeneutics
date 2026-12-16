@@ -148,14 +148,22 @@ test.describe("@outro", () => {
     await expect(intro(page).root).toHaveCount(0)
   })
 
-  test("Start Analysis and its clickable pile stay aligned after resize", async ({ page, settings }, info) => {
+  test("Show Analysis and its clickable pile stay aligned after resize", async ({ page, settings }, info) => {
     test.setTimeout(120_000)
     await pausedClock(page)
     await settings({}, { intro: true, tools: false, query: { intro: "outro" } })
     const ui = intro(page)
     const layer = outro(page)
     await resting(page)
-    await expect(layer.tap).toHaveText("Start Analysis")
+    await expect(layer.tap).toHaveText("Show Analysis")
+    await expect(ui.root).toHaveAttribute("data-chrome-faded", "")
+    const fade = await ui.root.locator("[data-intro-chrome]").evaluateAll((els) => els.map((el) => ({
+      part: el.getAttribute("data-part") ?? el.tagName,
+      property: getComputedStyle(el).transitionProperty,
+      duration: getComputedStyle(el).transitionDuration,
+    })))
+    expect(fade.map((el) => el.part)).toEqual(["skip", "gemini", "composer", "disclaimer"])
+    expect(fade.every((el) => el.property.startsWith("opacity") && Number.parseFloat(el.duration) >= 1)).toBe(true)
 
     // What the layer draws in the thread, read from the capture: nothing past the button but its focus ring, and the
     // pile within it. Gemini's header and composer stay for the pan, outside the thread.
@@ -173,7 +181,7 @@ test.describe("@outro", () => {
       let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity]
       for (let y = Math.max(0, Math.floor(thread!.y)); y < Math.min(shot.h, thread!.y + thread!.height); y++) {
         for (let x = Math.max(0, Math.floor(thread!.x)); x < Math.min(shot.w, thread!.x + thread!.width); x++) {
-          if (Math.abs(shot.px[y * shot.w + x]! - bg) < 0.06 || inside(skip!, x, y, 2)) continue
+          if (Math.abs(shot.px[y * shot.w + x]! - bg) < 0.06 || (skip && inside(skip, x, y, 2))) continue
           if (!inside(button!, x, y, 8)) outside++
           // Inset past the focus ring, whose rounded corners cut inside the button's box.
           else if (!inside(label!, x, y, 2) && inside(button!, x, y, -8)) {

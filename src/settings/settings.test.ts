@@ -67,8 +67,9 @@ describe("registry", () => {
     expect(DEFAULTS["look.minTarget"]).toBeGreaterThanOrEqual(40)
   })
 
-  it("never lets the auto interval below the flash floor", () => {
-    expect(registry["intro.minIntervalMs"].min).toBe(167)
+  it("keeps the fast-scroll duration within Leo's 3× peak-speed target", () => {
+    // At the longest allowed duration, a sine ease still peaks at π/2 times average speed.
+    expect(Math.PI * 44 * 500 / registry["intro.fastScrollMs"].max!).toBeGreaterThanOrEqual(6)
   })
 })
 

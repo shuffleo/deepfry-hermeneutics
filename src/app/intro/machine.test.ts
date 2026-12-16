@@ -3,12 +3,14 @@ import { round } from "@/model/types"
 import { AUTO_TEXT, canSend, doneText, home, homeStart, introStart, onReplay, replayIntro, replayOutro, sentText } from "./machine"
 
 const OPTS: PhaseOptions = { rounds: 50 }
-const STEPS: IntroStep[] = ["typing", "ready", "sending", "developing"]
+const STEPS: IntroStep[] = ["typing", "ready", "sending", "developing", "scrolling", "holding"]
 const EVENTS: PhaseEvent[] = [
   { type: "TYPED" },
   { type: "SEND" },
   { type: "SENT" },
   { type: "DEVELOPED" },
+  { type: "SCROLLED" },
+  { type: "REVEAL_LAST" },
   { type: "OUTRO_DONE" },
   { type: "TAP" },
   { type: "LANDED" },
@@ -148,7 +150,7 @@ describe("the live region", () => {
   })
 
   it("says when the rounds start sending on their own, and when the editor is ready, and nothing per round", () => {
-    expect(AUTO_TEXT).toBe("Rounds 3 to 50 now send on their own.")
+    expect(AUTO_TEXT).toBe("The chat continues automatically.")
     expect(doneText(round(50))).toBe("Round 50. The editor is ready.")
   })
 })

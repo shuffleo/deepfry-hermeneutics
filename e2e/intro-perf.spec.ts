@@ -13,22 +13,22 @@ test.describe("@perf", () => {
     info.skip(!PERF_PROJECTS.includes(device) || browserName !== "chromium", "throttles come from Chromium's CDP")
   })
 
-  test("drops at most 2% of frames over rounds 5 to 47, through the speed blur, and the editor is ready after the landing", async ({ page, openIntro }, info) => {
+  test("drops at most 2% of frames during the fast scroll, and the editor is ready after the landing", async ({ page, openIntro }, info) => {
     test.setTimeout(240_000)
     if (info.project.name === "touch-throttled") await throttle(await page.context().newCDPSession(page))
     await page.addInitScript(() => {
-      const w = window as unknown as { __frames: number[]; __rounds: { round: number; t: number }[] }
+      const w = window as unknown as { __frames: number[]; __scroll: { from?: number; to?: number } }
       w.__frames = []
-      w.__rounds = []
+      w.__scroll = {}
       const tick = (t: number) => {
         w.__frames.push(t)
         requestAnimationFrame(tick)
       }
       requestAnimationFrame(tick)
       new MutationObserver(() => {
-        const r = Number(document.querySelector<HTMLElement>('[data-part="intro"]')?.dataset.round ?? 0)
-        if (r && r !== w.__rounds.at(-1)?.round) w.__rounds.push({ round: r, t: performance.now() })
-      }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-round"] })
+        if (document.querySelector("[data-fast]")) w.__scroll.from ??= performance.now()
+        if (document.querySelector('[data-part="intro"][data-step="holding"]')) w.__scroll.to ??= performance.now()
+      }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-step"] })
     })
     await openIntro()
     const ui = intro(page)
@@ -38,13 +38,13 @@ test.describe("@perf", () => {
       await press(ui.send, info)
     }
     await expect(ui.root).toHaveAttribute("data-step", "resting", { timeout: 120_000 })
-    const { frames, rounds } = await page.evaluate(() => {
-      const w = window as unknown as { __frames: number[]; __rounds: { round: number; t: number }[] }
-      return { frames: [...w.__frames], rounds: [...w.__rounds] }
+    const { frames, scroll } = await page.evaluate(() => {
+      const w = window as unknown as { __frames: number[]; __scroll: { from?: number; to?: number } }
+      return { frames: [...w.__frames], scroll: w.__scroll }
     })
-    // Round r's send moves the composer to round r + 1.
-    const from = rounds.find((r) => r.round === 6)!.t
-    const to = rounds.find((r) => r.round === 48)!.t
+    const from = scroll.from!
+    const to = scroll.to!
+    expect(to).toBeGreaterThan(from)
     const inside = frames.filter((t) => t >= from && t <= to)
     const gaps = inside.slice(1).map((t, i) => t - inside[i]!)
     const frame = [...gaps].sort((a, b) => a - b)[Math.floor(gaps.length / 2)]!

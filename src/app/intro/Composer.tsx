@@ -47,6 +47,7 @@ export function Composer({ round, text, mode, ready, canSend, caret, config, bud
     <div
       ref={rootRef}
       data-part="composer"
+      data-intro-chrome=""
       data-caret-style={caret.style}
       className="col-span-full row-start-3 mx-auto w-full max-w-[760px] px-4"
       style={{ "--caret-ms": `${caret.ms}ms` } as CSSProperties}

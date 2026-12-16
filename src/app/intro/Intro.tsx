@@ -1,14 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type Dispatch, type RefObject } from "react"
 import { useMedia } from "@/app/useMedia"
 import type { LoadedView } from "@/app/view"
-import { INTRO_START, type Phase } from "@/model/phase"
+import { FAST_CHATS, FIRST_FAST_ROUND, INTRO_START, type Phase } from "@/model/phase"
 import { round, type Frame } from "@/model/types"
 import type { Motion } from "@/motion/gsap"
-import { loadTheatre, rampNow } from "@/motion/theatre"
 import { useSettings } from "@/settings/store"
 import { Announcer } from "./Announcer"
-import { autoTyping, Cadence } from "./auto"
 import { Composer } from "./Composer"
+import { ImagePreview } from "./ImagePreview"
 import { AUTO_TEXT, canSend, doneText, sentText, type HomeEvent } from "./machine"
 import { Outro } from "./Outro"
 import { SkipIntro } from "./SkipIntro"
@@ -16,7 +15,6 @@ import { decodeOnce } from "./stills"
 import { Thread, type Turn } from "./Thread"
 
 type IntroPhase = Extract<Phase, { tag: "intro" }>
-type AutoTurn = { state: Turn["state"]; revealMs?: number }
 
 type Props = {
   phase: Phase
@@ -28,10 +26,7 @@ type Props = {
   editorReady: boolean
 }
 
-// How many rounds ahead of the composer the auto rounds fetch and decode their stills.
-const AHEAD = 6
-// The outro's bitmaps decode while these last rounds run.
-const PREPARE_FROM = 48
+const NO_FRAMES: readonly Frame[] = []
 
 let motionLoad: Promise<Motion> | undefined
 
@@ -79,27 +74,22 @@ function useIntroChrome(surfaceOf: RefObject<HTMLElement | null>, scheme: "light
   }, [surfaceOf, scheme])
 }
 
-// Each still's thumb and mid, fetched and decoded up to `upTo` as the rounds reach them.
-function usePreloadFrames(frames: readonly Frame[], upTo: number, onDecoded: (round: number) => void) {
-  const done = useRef(onDecoded)
-  useLayoutEffect(() => {
-    done.current = onDecoded
-  })
+function useFastStills(frames: readonly Frame[], prepare: boolean) {
+  const [ready, setReady] = useState(false)
   useEffect(() => {
+    if (!prepare || !frames.length) return
     let live = true
-    for (const f of frames.slice(0, upTo)) {
-      void Promise.all([decodeOnce(`/media/${f.F_Src.thumb}`), decodeOnce(`/media/${f.F_Src.mid}`)]).then(() => live && done.current(f.F_Round))
-    }
+    for (const f of frames.slice(0, FIRST_FAST_ROUND - 1)) void decodeOnce(`/media/${f.F_Src.thumb}`)
+    void Promise.all(frames.slice(FIRST_FAST_ROUND - 1, FIRST_FAST_ROUND - 1 + FAST_CHATS).map((f) => decodeOnce(`/media/${f.F_Src.thumb}`))).then(() => {
+      if (live) setReady(true)
+    })
     return () => {
       live = false
     }
-  }, [frames, upTo])
+  }, [frames, prepare])
+  return ready
 }
 
-// IN1: Gemini's chat, recreated, in which the first two prompts type out and send, and Gemini's replies develop into
-// the reel's first images. From round 3 the rounds send themselves on Theatre's ramp (IN7, IN8, IN12), then the
-// outro gathers the images into a stack and pans down to the editor. Over it all sits "Skip intro" (IN10), and Esc
-// does the same.
 export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
   const s = useSettings()
   const motion = useMotion()
@@ -111,115 +101,83 @@ export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
   const sentFrom = useRef<DOMRect | null>(null)
   const composer = useRef<HTMLDivElement>(null)
   const [said, setSaid] = useState("")
+  const [preview, setPreview] = useState(false)
   // The last intro step stays on screen through the outro and while the intro fades out.
   const [shown, setShown] = useState<IntroPhase>(INTRO_START as IntroPhase)
   if (phase.tag === "intro" && phase !== shown) setShown(phase)
   const [outroSeen, setOutroSeen] = useState(false)
   if (phase.tag === "outro" && !outroSeen) setOutroSeen(true)
+  const [fadeChrome, setFadeChrome] = useState(false)
+  if (phase.tag === "outro" && phase.step === "resting" && !fadeChrome) setFadeChrome(true)
   const p = phase.tag === "intro" ? phase : shown
-  const frames = view?.manifest.frames ?? []
+  const frames = view?.manifest.frames ?? NO_FRAMES
   const last = frames.length
-
-  const [auto, setAuto] = useState<ReadonlyMap<number, AutoTurn>>(() => new Map())
-  const setTurn = (round: number, t: AutoTurn) => setAuto((m) => new Map(m).set(round, t))
   const [presses, setPresses] = useState(0)
-  const cadence = useRef<Cadence | null>(null)
-  const decoded = useRef(new Set<number>())
-  const autoOn = phase.tag === "intro" && phase.auto
-  const ramp = rampNow(p.round)
-  const typing = autoTyping(p.round, {
-    until: s["intro.autoTypeUntil"],
-    intervalMs: Math.max(s["intro.minIntervalMs"], ramp.intervalMs),
-    speed: s["intro.autoTypeSpeed"],
-    typing: { cps: s["intro.typeCps"], jitter: s["intro.typeJitter"], punctMs: s["intro.typePunctMs"], seed: s["intro.typeSeed"] },
-    mode: s["delight.typing"] && !still ? "type" : "whole",
-  })
-  const typedAuto = p.auto && typing.mode === "type" && typing.budgetMs === undefined
-
-  // What the cadence does, with this render's state.
-  const act = {
-    send(round: number) {
-      if (round <= s["intro.autoTypeUntil"] && !still) {
-        setPresses((n) => n + 1)
-        sentFrom.current = composer.current?.querySelector('[data-part="prompt-text"] > span:not(.intro-caret)')?.getBoundingClientRect() ?? null
-      }
-      setTurn(round, { state: "sending" })
-      dispatch({ type: "SEND" })
-    },
-    reveal: (round: number, ms: number) => setTurn(round, { state: "developing", revealMs: ms }),
-    done: () => dispatch({ type: "DEVELOPED" }),
-  }
-  const acts = useRef(act)
-  useLayoutEffect(() => {
-    acts.current = act
-  })
-
-  // The cadence starts with the first auto round and is made where it is first needed, which may be the prompt's
-  // layout effect, before this component's own effects.
-  const cadenceNow = (): Cadence | null => {
-    if (cadence.current || !autoOn || leaving || !last) return cadence.current
-    const c = new Cadence(
-      { first: p.round, last, minIntervalMs: s["intro.minIntervalMs"], still, thinkMs: s["intro.thinkAutoMs"] },
-      {
-        now: () => performance.now(),
-        later: (ms, fn) => {
-          const id = window.setTimeout(fn, ms)
-          return () => clearTimeout(id)
-        },
-        ramp: rampNow,
-        send: (r) => acts.current.send(r),
-        reveal: (r, ms) => acts.current.reveal(r, ms),
-        done: () => acts.current.done(),
-      },
-    )
-    cadence.current = c
-    for (const r of decoded.current) c.decoded(r)
-    const go = () => c.theatre()
-    void loadTheatre().then(go, go)
-    return c
-  }
+  const manual = !p.auto && !outroSeen && !leaving
+  const autoSend = p.auto && p.round < FIRST_FAST_ROUND
+  const speedup = p.round === 4 ? s["intro.autoAcceleration"] : 1
+  const autoPause = s["intro.autoPauseMs"] / speedup
+  const lastPause = s["intro.finalPauseMs"]
+  const fastReady = useFastStills(frames, p.round >= 2 && !still && !leaving)
+  const rolling = p.step === "scrolling" && (still || fastReady)
+  const [fastRowsShown, setFastRowsShown] = useState(false)
+  if (phase.tag === "intro" && rolling && !still && !fastRowsShown) setFastRowsShown(true)
 
   useIntroChrome(surface, scheme)
-  usePreloadFrames(frames, p.auto || (p.round === 2 && p.step === "developing") ? p.round + AHEAD : 2, (r) => {
-    decoded.current.add(r)
-    cadence.current?.decoded(r)
-  })
   useEffect(() => {
-    if (leaving) return
+    for (const frame of frames.slice(0, 2)) {
+      void decodeOnce(`/media/${frame.F_Src.thumb}`)
+      void decodeOnce(`/media/${frame.F_Src.mid}`)
+    }
+  }, [frames])
+  useEffect(() => {
+    if (leaving || preview) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") dispatch({ type: "SKIP" })
+      if (e.key === "Escape" && !e.defaultPrevented) dispatch({ type: "SKIP" })
     }
     document.addEventListener("keydown", onKey)
     return () => document.removeEventListener("keydown", onKey)
-  }, [leaving, dispatch])
+  }, [leaving, preview, dispatch])
   // AX3: the start of the auto rounds and the end, and nothing per round.
   useEffect(() => {
-    if (autoOn) setSaid(AUTO_TEXT)
-  }, [autoOn])
+    if (p.auto) setSaid(AUTO_TEXT)
+  }, [p.auto])
   useEffect(() => {
     if (outroSeen && last) setSaid(doneText(round(last)))
   }, [outroSeen, last])
   useEffect(() => {
-    if (autoOn) cadenceNow()
-  })
+    if (leaving || !autoSend || p.step !== "ready") return
+    const timer = window.setTimeout(() => {
+      sentFrom.current = composer.current?.querySelector('[data-part="prompt-text"] > span:not(.intro-caret)')?.getBoundingClientRect() ?? null
+      if (!still) setPresses((count) => count + 1)
+      dispatch({ type: "SEND" })
+    }, autoPause)
+    return () => clearTimeout(timer)
+  }, [leaving, autoSend, p.step, dispatch, autoPause, still])
   useEffect(() => {
-    if (leaving) cadence.current?.stop()
-  }, [leaving])
-  useEffect(() => () => cadence.current?.stop(), [])
+    if (leaving || p.step !== "holding") return
+    const timer = window.setTimeout(() => dispatch({ type: "REVEAL_LAST" }), lastPause)
+    return () => clearTimeout(timer)
+  }, [leaving, p.step, dispatch, lastPause])
 
   const turns: Turn[] = []
-  for (let r = 1; r <= (outroSeen ? last : p.round); r++) {
-    const frame = frames[r - 1]
-    if (!frame) break
-    const a = auto.get(r)
-    const cut = still || r > s["intro.autoTypeUntil"]
-    if (outroSeen) turns.push({ frame, state: "done" })
-    else if (a) turns.push({ frame, state: a.state, revealMs: a.revealMs, cut })
-    else if (r < p.round) turns.push({ frame, state: "done" })
-    else if (p.step === "sending" || p.step === "developing") turns.push({ frame, state: p.step })
+  const showFinal = (rolling && !leaving) || fastRowsShown || p.step === "holding" || p.round > FIRST_FAST_ROUND || outroSeen
+  for (const frame of frames.slice(0, FIRST_FAST_ROUND - 1)) {
+    if (outroSeen || frame.F_Round < p.round) turns.push({ frame, state: "done" })
+    else if (frame.F_Round === p.round && (p.step === "sending" || p.step === "developing")) turns.push({ frame, state: p.step })
+  }
+  // The chat shows 44 passing turns before the final result. All 50 still belong to the outro and editor.
+  if (fastRowsShown || (outroSeen && p.round === 1 && !still)) {
+    for (const frame of frames.slice(FIRST_FAST_ROUND - 1, Math.min(last - 1, FIRST_FAST_ROUND - 1 + FAST_CHATS))) turns.push({ frame, state: "fast" })
+  }
+  const finalFrame = frames.at(-1)
+  if (showFinal && finalFrame && last >= FIRST_FAST_ROUND) {
+    turns.push({ frame: finalFrame, final: true, state: outroSeen ? "done" : p.step === "developing" ? "developing" : "waiting" })
   }
   const current = frames[p.round - 1]
   const prompt = current && !outroSeen && (p.step === "typing" || p.step === "ready") ? current.F_Prompt : ""
+  const typeBoost = autoSend ? s["intro.autoTypeSpeed"] * speedup : 1
+  const typingConfig = { cps: s["intro.typeCps"] * typeBoost, jitter: s["intro.typeJitter"], punctMs: s["intro.typePunctMs"] / typeBoost, seed: s["intro.typeSeed"] }
   const ratio = view ? view.manifest.view.V_AspectW / view.manifest.view.V_AspectH : 1
   const aspect = view ? `${view.manifest.view.V_AspectW} / ${view.manifest.view.V_AspectH}` : ""
 
@@ -233,18 +191,21 @@ export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
       data-step={phase.tag === "outro" ? phase.step : p.step}
       data-round={p.round}
       data-auto={p.auto ? "" : undefined}
+      data-chrome-faded={fadeChrome ? "" : undefined}
       inert={leaving}
       className="text-foreground font-gemini fixed inset-0 z-[100] grid grid-cols-[minmax(6.5rem,1fr)_minmax(0,760px)_minmax(6.5rem,1fr)] grid-rows-[auto_minmax(0,1fr)_auto_auto] antialiased"
       style={
         {
           padding: "env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)",
           "--intro-radius": `${s["intro.radius"]}px`,
+          "--intro-chrome-fade": `${still ? s["a11y.reducedFadeMs"] : s["intro.chromeFadeMs"]}ms`,
+          "--intro-motion-blur": `${s["intro.motionBlur"] * 9}px`,
         } as CSSProperties
       }
     >
       <div ref={surface} data-part="surface" className="bg-page absolute inset-0 -z-10" />
       <SkipIntro onSkip={() => dispatch({ type: "SKIP" })} />
-      <header className="col-span-full row-start-1 flex h-14 items-center px-5">
+      <header data-part="gemini" data-intro-chrome="" className="col-span-full row-start-1 flex h-14 items-center px-5">
         <span className="text-xl">Gemini</span>
       </header>
       <Thread
@@ -252,48 +213,30 @@ export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
         aspect={aspect}
         motion={motion}
         still={still}
-        reel={p.auto}
-        running={autoOn && !leaving}
-        reveal={{ ms: s["intro.revealMs"], blurPx: s["intro.revealBlurPx"], fadeMs: s["a11y.reducedFadeMs"] }}
-        loaderMs={s["intro.loaderMs"]}
-        thinkMs={s["intro.thinkMs"]}
+        manual={manual}
+        active={!leaving}
+        rolling={rolling && phase.tag === "intro"}
+        restAtEnd={outroSeen && p.round === 1}
+        roll={{ ms: s["intro.fastScrollMs"], count: FAST_CHATS, blur: s["delight.speedBlur"] ? s["intro.motionBlur"] : 0 }}
+        reveal={{ ms: autoSend ? s["intro.autoRevealMs"] / speedup : s["intro.revealMs"], blurPx: s["intro.revealBlurPx"], fadeMs: s["a11y.reducedFadeMs"] }}
+        loaderMs={autoSend ? Math.min(s["intro.loaderMs"], 260) / speedup : s["intro.loaderMs"]}
+        thinkMs={autoSend ? s["intro.thinkAutoMs"] / speedup : s["intro.thinkMs"]}
         shimmer={s["delight.thinking"]}
-        send={{ ms: s["intro.flipMs"], rows: s["delight.rows"], rowScale: s["intro.rowScale"], rowMs: s["intro.rowMs"] }}
-        speed={{
-          on: s["delight.speedBlur"],
-          from: s["intro.speedFrom"],
-          topPace: 1000 / s["intro.minIntervalMs"],
-          scrollSpeed: s["intro.scrollSpeed"],
-          blur: s["intro.motionBlur"],
-          stretchMax: s["intro.stretchMax"],
-          leanMax: s["intro.leanMax"],
-        }}
-        composer={composer}
-        sentFrom={sentFrom}
-        onSent={(r) => {
-          if (!auto.has(r)) return dispatch({ type: "SENT" })
-          setTurn(r, { state: "sent" })
-          cadence.current?.sent(r)
-          if (r === last) dispatch({ type: "SENT" })
-        }}
-        onShown={(r) => {
-          if (auto.has(r)) cadence.current?.shown(r)
-        }}
-        onDeveloped={(r) => {
-          if (!auto.has(r)) return dispatch({ type: "DEVELOPED" })
-          setTurn(r, { state: "done" })
-          cadence.current?.revealed(r)
-        }}
+        send={{ ms: autoSend ? s["intro.autoSlideMs"] / speedup : s["intro.flipMs"], rows: s["delight.rows"], rowScale: s["intro.rowScale"], rowMs: s["intro.rowMs"] }}
+        sentFrom={sentFrom.current}
+        onSent={() => dispatch({ type: "SENT" })}
+        onScrolled={() => dispatch({ type: "SCROLLED" })}
+        onDeveloped={() => { if (!leaving) dispatch({ type: "DEVELOPED" }) }}
+        onPreview={manual ? () => setPreview(true) : undefined}
       />
       <Composer
         round={p.round}
         text={prompt}
-        mode={p.auto ? typing.mode : s["delight.typing"] && !still ? "type" : "whole"}
+        mode={s["delight.typing"] && !still ? "type" : "whole"}
         ready={p.step === "ready"}
         canSend={canSend(phase)}
         caret={{ style: s["intro.caretStyle"], ms: s["intro.caretMs"] }}
-        config={p.auto ? typing.config : { cps: s["intro.typeCps"], jitter: s["intro.typeJitter"], punctMs: s["intro.typePunctMs"], seed: s["intro.typeSeed"] }}
-        budgetMs={p.auto ? typing.budgetMs : undefined}
+        config={typingConfig}
         motion={motion}
         glow={{
           gradient: s["delight.glow"],
@@ -303,19 +246,16 @@ export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
           max: s["intro.glowMax"],
           still,
         }}
-        press={{ armed: typedAuto, count: presses, ms: ramp.pressMs }}
+        press={{ armed: autoSend && !still, count: presses, ms: 140 / speedup }}
         rootRef={composer}
-        onTyped={() => {
-          dispatch({ type: "TYPED" })
-          if (p.auto) cadenceNow()?.ready(p.round, typing.budgetMs)
-        }}
+        onTyped={() => dispatch({ type: "TYPED" })}
         onSend={(from) => {
           sentFrom.current = from
           setSaid(sentText(p.round))
           dispatch({ type: "SEND" })
         }}
       />
-      <p data-part="disclaimer" className="text-muted-foreground col-start-2 row-start-4 self-center py-3 text-center text-xs">
+      <p data-part="disclaimer" data-intro-chrome="" className="text-muted-foreground col-start-2 row-start-4 self-center py-3 text-center text-xs">
         AI can make beautiful mistakes
       </p>
       <Outro
@@ -328,10 +268,11 @@ export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
         leaving={leaving}
         still={still}
         load={p.auto || outroSeen}
-        prepare={p.round >= PREPARE_FROM || outroSeen}
+        prepare={(p.auto && p.round >= 4) || outroSeen}
         dispatch={dispatch}
       />
       <Announcer text={said} />
+      {preview && manual && frames[0] && <ImagePreview frame={frames[0]} onClose={() => setPreview(false)} />}
     </div>
   )
 }

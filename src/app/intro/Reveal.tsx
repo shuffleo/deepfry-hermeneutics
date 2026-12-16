@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react"
-import { Smear } from "@/app/delight/SpeedBlur"
 import type { Frame } from "@/model/types"
 import type { Motion } from "@/motion/gsap"
 import { turnNow } from "@/motion/theatre"
@@ -24,11 +23,8 @@ type Props = {
   thinkMs: number
   // DL10: "Thinking" shimmers.
   shimmer: boolean
-  // DL12: a smeared copy of the image, for when the thread runs fast.
-  smear: boolean
-  // The develop starts: the image shows.
-  onShown: (round: number) => void
-  onDeveloped: (round: number) => void
+  onPreview?: () => void
+  onDeveloped: () => void
 }
 
 type Stage = "thinking" | "loading" | "revealing" | "developed"
@@ -38,12 +34,30 @@ const SHIMMER_S = 1.6
 
 export const imageName = (frame: Frame) => frame.F_Alt ?? `Image ${String(frame.F_Round).padStart(2, "0")}`
 
+// Fast chats show the finished result immediately, with one preloaded still and no reveal timeline.
+export function FastReply({ frame, aspect }: { frame: Frame; aspect: string }) {
+  return (
+    <Message data-part="reply-row" data-round={frame.F_Round} className="flex-col items-start gap-2">
+      <div data-part="thinking" aria-hidden="true" className="text-muted-foreground flex h-6 items-center text-sm">Show thinking</div>
+      <img
+        data-part="reply"
+        data-round={frame.F_Round}
+        data-developed=""
+        alt={imageName(frame)}
+        src={`/media/${frame.F_Src.thumb}`}
+        className="bg-secondary object-cover"
+        style={{ width: "min(80vw, 400px)", aspectRatio: aspect }}
+      />
+    </Message>
+  )
+}
+
 // IN5, IN16 and IN22: Gemini's reply. "Thinking" gives way to a gray skeleton at the image's ratio; the thumb tier,
 // upscaled under a static blur, then fades in over the skeleton, and a band sharp above a soft lower edge comes down
 // over it carrying the mid tier, which moves against it so the picture holds still while the band uncovers it top to
 // bottom. "Thinking" then reads "Show thinking", as Gemini's does once it has answered. Under reduced motion (AX1) the
 // mid fades in instead, and nothing shimmers or pulses.
-export function Reveal({ frame, state, aspect, motion, still, revealMs, blurPx, fadeMs, loader, thinkMs, shimmer, smear, onShown, onDeveloped }: Props) {
+export function Reveal({ frame, state, aspect, motion, still, revealMs, blurPx, fadeMs, loader, thinkMs, shimmer, onPreview, onDeveloped }: Props) {
   const band = useRef<HTMLDivElement>(null)
   const mid = useRef<HTMLImageElement>(null)
   const status = useRef<HTMLDivElement>(null)
@@ -54,9 +68,9 @@ export function Reveal({ frame, state, aspect, motion, still, revealMs, blurPx, 
   // How the reply starts hidden is fixed when it mounts, before any frame shows it, and never re-rendered, so React
   // never writes over the transforms and opacity GSAP takes them on from.
   const [start] = useState(() => ({ still, share: turnNow().bandShare, hidden: !developed.current, loader: loader.on && !developed.current }))
-  const calls = useRef({ onShown, onDeveloped })
+  const calls = useRef(onDeveloped)
   useLayoutEffect(() => {
-    calls.current = { onShown, onDeveloped }
+    calls.current = onDeveloped
   })
 
   // The thumb holds the image's place from the reply's first frame, so it is the element that already decoded it.
@@ -94,7 +108,6 @@ export function Reveal({ frame, state, aspect, motion, still, revealMs, blurPx, 
     if (state !== "developing" || developed.current || !motion || !img || !b) return
     const { gsap } = motion
     const t = timing.current
-    const round = frame.F_Round
     let live = true
     let think: { kill(): void } | undefined
     let tl: { kill(): void } | undefined
@@ -110,7 +123,7 @@ export function Reveal({ frame, state, aspect, motion, still, revealMs, blurPx, 
       const finish = () => {
         developed.current = true
         setStage("developed")
-        calls.current.onDeveloped(round)
+        calls.current()
       }
       const timeline = gsap.timeline({ onComplete: finish })
       tl = timeline
@@ -124,14 +137,7 @@ export function Reveal({ frame, state, aspect, motion, still, revealMs, blurPx, 
         }, undefined, 0)
         timeline.fromTo(stillOf(thumbUrl), { opacity: 0 }, { opacity: 1, duration: at - hold, ease: "sine.inOut" }, hold)
       }
-      timeline.call(
-        () => {
-          setStage("revealing")
-          calls.current.onShown(round)
-        },
-        undefined,
-        at,
-      )
+      timeline.call(() => setStage("revealing"), undefined, at)
       if (start.still) {
         timeline.to(img, { opacity: 1, duration: t.fadeMs / 1000, ease: "none" }, at)
         return
@@ -165,23 +171,36 @@ export function Reveal({ frame, state, aspect, motion, still, revealMs, blurPx, 
       <div ref={status} data-part="thinking" data-thinking={thinking ? "" : undefined} aria-hidden="true" className="text-muted-foreground flex h-6 items-center text-sm">
         {thinking && shimmer && !still ? <ThinkingBar shimmer={{ duration: SHIMMER_S }} /> : thinking ? "Thinking" : <span className={start.loader ? "intro-thinking-done" : undefined}>Show thinking</span>}
       </div>
-      <div
-        role="img"
-        aria-label={imageName(frame)}
-        data-part="reply"
-        data-round={frame.F_Round}
-        data-stage={stage}
-        data-revealing={stage === "revealing" ? "" : undefined}
-        data-developed={stage === "developed" ? "" : undefined}
-        className={`relative shrink-0 overflow-hidden ${start.loader && thinking ? "" : "bg-secondary"}`}
-        style={{ width: "min(80vw, 400px)", aspectRatio: aspect }}
-      >
-        {start.loader && stage === "loading" && <div data-layer="skeleton" className="absolute inset-0" />}
-        <div ref={thumbHost} className="contents" />
-        <div ref={band} data-layer="band" className="absolute inset-x-0 top-0 overflow-hidden" style={bandStyle}>
-          <img ref={mid} data-layer="mid" src={`/media/${frame.F_Src.mid}`} alt="" decoding="async" className="absolute inset-x-0 top-0 w-full object-cover" style={midStyle} />
+      <div className="relative">
+        <div
+          role="img"
+          aria-label={imageName(frame)}
+          data-part="reply"
+          data-round={frame.F_Round}
+          data-stage={stage}
+          data-revealing={stage === "revealing" ? "" : undefined}
+          data-developed={stage === "developed" ? "" : undefined}
+          className={`relative shrink-0 overflow-hidden ${start.loader && thinking ? "" : "bg-secondary"}`}
+          style={{ width: "min(80vw, 400px)", aspectRatio: aspect }}
+        >
+          {start.loader && stage === "loading" && <div data-layer="skeleton" className="absolute inset-0" />}
+          <div ref={thumbHost} className="contents" />
+          <div ref={band} data-layer="band" className="absolute inset-x-0 top-0 overflow-hidden" style={bandStyle}>
+            <img ref={mid} data-layer="mid" src={`/media/${frame.F_Src.mid}`} alt="" decoding="async" className="absolute inset-x-0 top-0 w-full object-cover" style={midStyle} />
+          </div>
         </div>
-        {smear && <Smear src={stillOf(thumbUrl)} />}
+        {onPreview && stage === "developed" && (
+          <button
+            type="button"
+            data-part="open-image-preview"
+            aria-label={`Enlarge ${imageName(frame)}`}
+            onClick={(event) => {
+              event.currentTarget.focus({ preventScroll: true })
+              onPreview()
+            }}
+            className="focus-visible:outline-ring absolute inset-0 cursor-zoom-in rounded-[var(--intro-radius)] focus-visible:outline-2 focus-visible:outline-offset-2"
+          />
+        )}
       </div>
     </Message>
   )

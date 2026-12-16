@@ -27,7 +27,7 @@ export function sentText(r: Round): string {
 }
 
 // AX3's other two: the start of the automatic rounds and the end. Nothing is said per round.
-export const AUTO_TEXT = "Rounds 3 to 50 now send on their own."
+export const AUTO_TEXT = "The chat continues automatically."
 
 export function doneText(last: Round): string {
   return `Round ${last}. The editor is ready.`
