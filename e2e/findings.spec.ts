@@ -29,7 +29,7 @@ test.describe("@findings", () => {
     const { manifest } = await setup(page)
     await withNotes(page, (notes) => [...notes, TWO_PARAGRAPHS, SHARES_R11])
     await open()
-    await showPanel(page)
+    await showPanel(page, "Notes")
     const p = panel(page)
     const head = page.locator('[data-part="findings-head"]')
     await expect(head).toHaveText(/^\s*FRAME\s*FINDING\s*$/, { useInnerText: true })
@@ -54,7 +54,7 @@ test.describe("@findings", () => {
 
   test("prints Notes on the LCD with the spec-01 divider and row states", async ({ page, open }) => {
     await open()
-    await showPanel(page)
+    await showPanel(page, "Notes")
     const p = panel(page)
     const head = page.locator('[data-part="findings-head"]')
     await expect(head).toHaveCSS("border-bottom-style", "dashed")
@@ -102,7 +102,7 @@ test.describe("@findings", () => {
     const e = engine(page)
     await open()
     await e.ready()
-    await showPanel(page)
+    await showPanel(page, "Notes")
     await e.reset()
     await panel(page).finding("n004").click()
     await settledOn(page, tl, n004.N_At.round, settleFor(browserName))
@@ -131,7 +131,7 @@ test.describe("@findings", () => {
     const timeout = settleFor(browserName)
     await open()
     await engine(page).ready()
-    await showPanel(page)
+    await showPanel(page, "Notes")
     const start: Anchor = { round: round(next.N_At.round - 1), pos: 0.5 }
     await engine(page).send({ type: "TAP", to: start.round, pos: start.pos })
     await expect.poll(() => engine(page).position(), { timeout }).toMatchObject({ tag: "paused", at: msOf(tl, start) })
@@ -185,7 +185,7 @@ test.describe("@findings", () => {
     await withNotes(page, (notes) => [...notes, SHARES_R11])
     await open()
     await engine(page).ready()
-    await showPanel(page)
+    await showPanel(page, "Notes")
     await engine(page).send({ type: "TAP", to: round(11) })
     await settledOn(page, tl, 11, settleFor(browserName))
     const p = panel(page)
@@ -193,15 +193,16 @@ test.describe("@findings", () => {
     expect(await p.currentFindings.evaluateAll((els) => els.map((el) => el.getAttribute("data-row")).sort())).toEqual(["n003", SHARES_R11.N_Id])
   })
 
-  // PN11: a finding with an area opens the loupe on it, on every device.
-  test("a finding with an area opens the loupe on its area", async ({ page, open, browserName }) => {
+  // A finding still seeks to its frame on touch; only a fine pointer opens the loupe.
+  test("a finding with an area seeks, and opens a loupe on fine pointers", async ({ page, open, browserName }, info) => {
     const { tl, note } = await setup(page)
     const n003 = note("n003")
     await open()
     await engine(page).ready()
-    await showPanel(page)
+    await showPanel(page, "Notes")
     await panel(page).finding("n003").click()
     await settledOn(page, tl, n003.N_At.round, settleFor(browserName))
-    await waitShown(page, { x: n003.N_Area!.x, y: n003.N_Area!.y })
+    if (info.project.use.hasTouch) await expect(page.locator('[data-part="loupe"]')).toHaveCount(0)
+    else await waitShown(page, { x: n003.N_Area!.x, y: n003.N_Area!.y })
   })
 })

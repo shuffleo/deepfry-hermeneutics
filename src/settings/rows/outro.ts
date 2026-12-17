@@ -38,5 +38,5 @@ export const rows = defineRows({
   "outro.columns": num("OT4", "Grid columns", { min: 2, max: 16, step: 1 }, 8),
   "outro.scatter": num("OT4", "Grid scatter", pct(0, 60), 20),
   "outro.rotation": num("OT4", "Grid tilt", { min: 0, max: 45, step: 1, unit: "°" }, 10),
-  "outro.skipPanMs": num("OT5", "Short pan", ms(2000, 10, 100), 400),
+  "outro.skipPanMs": num("OT5", "Skip crossfade", ms(2000, 10, 100), 400),
 })

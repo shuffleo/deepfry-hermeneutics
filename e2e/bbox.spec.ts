@@ -8,7 +8,7 @@ import { DEFAULTS } from "../src/settings/file"
 import { expect, pressSpace, test, VIEW } from "./fixtures"
 import { engine, manifestOf, timelineFor } from "./probes/engine"
 import { ENDS } from "./probes/loupe"
-import { key, panel, press, showPanel } from "./probes/panel"
+import { key, panel, press } from "./probes/panel"
 import { SETTLE_MS, settledOn } from "./probes/timeline"
 
 type Box = { x: number; y: number; width: number; height: number }
@@ -348,19 +348,15 @@ test.describe("@bbox", () => {
   // Leo: the BBOX layer, chips and all, stays under the loupe. The lens is drawn on the stage's canvas, so the layer is
   // cut away where the lens and its rim stand, and follows it as it moves.
   test("the loupe stands over the boxes and their chips: the layer is cut away under the lens and its rim as it moves", async ({ page, open, browserName }, info) => {
+    test.skip(!!info.project.use.hasTouch, "the loupe is available on fine pointers")
     const manifest = await manifestOf(page, VIEW)
-    const touch = !!info.project.use.hasTouch
-    const r = touch ? 1 : densest(manifest)
+    const r = densest(manifest)
     await open()
     await engine(page).ready()
-    if (!touch) await goTo(page, timelineFor(manifest), r, browserName)
+    await goTo(page, timelineFor(manifest), r, browserName)
     await press(key(page, "Bbox"), info)
     await expect(panel(page).boxes).toBeVisible()
-    if (touch) {
-      // LP1: no loupe key on a touch screen; a finding with an area lends the loupe its spot.
-      await showPanel(page)
-      await panel(page).finding("n003").click()
-    } else await press(key(page, "Loupe"), info)
+    await press(key(page, "Loupe"), info)
     const lens = page.locator('[data-part="loupe"]')
     await expect(lens).toBeVisible()
 
@@ -385,19 +381,14 @@ test.describe("@bbox", () => {
     const under = (await boxesOf(page, '[data-part="box"], [data-part="chip"]')).filter((b) => nearest(b) < g0.r)
     expect(under.length, `frame ${r} draws boxes or chips where the lens stands`).toBeGreaterThan(0)
 
-    if (touch) {
-      // LP14
-      await lens.tap()
-    } else {
-      await lens.focus()
-      for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowRight")
-      await expect.poll(lined, { message: "the hole follows the lens" }).toBeLessThan(1.5)
-      const g = await ring()
-      await page.mouse.move(g.x, g.y)
-      await page.waitForTimeout(200)
-      await expect(panel(page).boxes.locator("[data-hot]"), "the lens points at no box").toHaveCount(0)
-      await page.keyboard.press("Escape")
-    }
+    await lens.focus()
+    for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowRight")
+    await expect.poll(lined, { message: "the hole follows the lens" }).toBeLessThan(1.5)
+    const g = await ring()
+    await page.mouse.move(g.x, g.y)
+    await page.waitForTimeout(200)
+    await expect(panel(page).boxes.locator("[data-hot]"), "the lens points at no box").toHaveCount(0)
+    await page.keyboard.press("Escape")
     // The hole shrinks with the lens's scale-out, which software WebKit stretches over seconds.
     await expect.poll(hole, { ...ENDS, message: "with the loupe gone, nothing is cut away" }).toBeNull()
   })

@@ -16,6 +16,7 @@
 @import "./hardware-rocker.css";
 @import "./hardware-objects.css";
 @import "./hardware-lcd.css";
+@import "./hardware-slide-switch.css";
 @import "./hardware-page-wheel.css";
 @import "./hardware-item-list.css";
 @import "./hardware-bar-graph.css";

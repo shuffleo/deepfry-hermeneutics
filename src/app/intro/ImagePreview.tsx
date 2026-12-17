@@ -21,7 +21,7 @@ export function ImagePreview({ frame, onClose }: { frame: Frame; onClose: () => 
         onClose()
       }}
       onClick={onClose}
-      className="m-auto max-h-none max-w-none overflow-visible bg-transparent p-0 backdrop:bg-black/75"
+      className="m-auto max-h-none max-w-none overflow-visible bg-transparent p-0 backdrop:bg-black/90"
     >
       <button type="button" aria-label="Close image preview" className="focus-visible:outline-ring block cursor-zoom-out rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4">
         <img src={`/media/${frame.F_Src.full}`} alt={imageName(frame)} className="max-h-[92dvh] w-auto max-w-[94vw] rounded-2xl object-contain" />

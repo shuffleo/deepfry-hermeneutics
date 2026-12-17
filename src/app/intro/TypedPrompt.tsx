@@ -14,6 +14,7 @@ type Props = {
   onTyped: () => void
   // The visible text, which the send moves from.
   textRef: RefObject<HTMLSpanElement | null>
+  fastText?: RefObject<HTMLSpanElement | null>
 }
 
 // IN19: what the composer shows while a reply loads and no prompt is in it.
@@ -22,7 +23,7 @@ export const PLACEHOLDER = "問 Gemini"
 // The composer's read-only prompt. A screen reader gets the whole prompt at once from a hidden read-only field; the
 // shown copy types out under a caret (IN3), each character taking its place in the layout from the start so the
 // composer never changes height as it types.
-export function TypedPrompt({ text, mode, blink, config, budgetMs, motion, onTyped, textRef }: Props) {
+export function TypedPrompt({ text, mode, blink, config, budgetMs, motion, onTyped, textRef, fastText }: Props) {
   const box = useRef<HTMLSpanElement>(null)
   const typed = useRef(onTyped)
   useLayoutEffect(() => {
@@ -113,6 +114,8 @@ export function TypedPrompt({ text, mode, blink, config, budgetMs, motion, onTyp
             </span>
             <span className="intro-caret" data-at="end" />
           </>
+        ) : fastText ? (
+          <span ref={fastText} data-part="fast-prompt">{"\u00a0"}</span>
         ) : (
           <span className="text-muted-foreground">{PLACEHOLDER}</span>
         )}

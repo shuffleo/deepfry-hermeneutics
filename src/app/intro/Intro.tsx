@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type Dispatch, type RefObject } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Dispatch, type RefObject } from "react"
 import { useMedia } from "@/app/useMedia"
 import type { LoadedView } from "@/app/view"
-import { FAST_CHATS, FIRST_FAST_ROUND, INTRO_START, type Phase } from "@/model/phase"
+import { FIRST_FAST_ROUND, INTRO_START, type Phase } from "@/model/phase"
 import { round, type Frame } from "@/model/types"
 import type { Motion } from "@/motion/gsap"
 import { useSettings } from "@/settings/store"
@@ -20,8 +20,7 @@ type Props = {
   phase: Phase
   dispatch: Dispatch<HomeEvent>
   view: LoadedView | null
-  // Skipped or landed: the intro takes no input and leaves once the editor under it is ready, by the short pan or, under
-  // reduced motion, a fade.
+  // Skipped or landed: the intro leaves once the editor under it is ready.
   leaving: boolean
   editorReady: boolean
 }
@@ -74,19 +73,19 @@ function useIntroChrome(surfaceOf: RefObject<HTMLElement | null>, scheme: "light
   }, [surfaceOf, scheme])
 }
 
-function useFastStills(frames: readonly Frame[], prepare: boolean) {
+function useFastStills(frames: readonly Frame[], fast: readonly Frame[], prepare: boolean) {
   const [ready, setReady] = useState(false)
   useEffect(() => {
     if (!prepare || !frames.length) return
     let live = true
     for (const f of frames.slice(0, FIRST_FAST_ROUND - 1)) void decodeOnce(`/media/${f.F_Src.thumb}`)
-    void Promise.all(frames.slice(FIRST_FAST_ROUND - 1, FIRST_FAST_ROUND - 1 + FAST_CHATS).map((f) => decodeOnce(`/media/${f.F_Src.thumb}`))).then(() => {
+    void Promise.all(fast.map((f) => decodeOnce(`/media/${f.F_Src.thumb}`))).then(() => {
       if (live) setReady(true)
     })
     return () => {
       live = false
     }
-  }, [frames, prepare])
+  }, [frames, fast, prepare])
   return ready
 }
 
@@ -100,6 +99,7 @@ export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
   const surface = useRef<HTMLDivElement>(null)
   const sentFrom = useRef<DOMRect | null>(null)
   const composer = useRef<HTMLDivElement>(null)
+  const fastText = useRef<HTMLSpanElement>(null)
   const [said, setSaid] = useState("")
   const [preview, setPreview] = useState(false)
   // The last intro step stays on screen through the outro and while the intro fades out.
@@ -112,13 +112,17 @@ export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
   const p = phase.tag === "intro" ? phase : shown
   const frames = view?.manifest.frames ?? NO_FRAMES
   const last = frames.length
+  const fast = useMemo(() => frames.slice(FIRST_FAST_ROUND - 1, -1), [frames])
+  const fastPrompts = useMemo(() => fast.map((f) => Array.from(f.F_Prompt)), [fast])
   const [presses, setPresses] = useState(0)
   const manual = !p.auto && !outroSeen && !leaving
-  const autoSend = p.auto && p.round < FIRST_FAST_ROUND
-  const speedup = p.round === 4 ? s["intro.autoAcceleration"] : 1
-  const autoPause = s["intro.autoPauseMs"] / speedup
+  const autoSend = p.auto && p.step !== "scrolling"
+  const final = p.round === last
+  const earlyAuto = autoSend && !final
+  const speedup = p.round >= 4 ? s["intro.autoAcceleration"] : 1
+  const autoPause = s["intro.autoPauseMs"] / (earlyAuto ? speedup : 1)
   const lastPause = s["intro.finalPauseMs"]
-  const fastReady = useFastStills(frames, p.round >= 2 && !still && !leaving)
+  const fastReady = useFastStills(frames, fast, p.round >= 2 && !still && !leaving)
   const rolling = p.step === "scrolling" && (still || fastReady)
   const [fastRowsShown, setFastRowsShown] = useState(false)
   if (phase.tag === "intro" && rolling && !still && !fastRowsShown) setFastRowsShown(true)
@@ -156,27 +160,35 @@ export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
   }, [leaving, autoSend, p.step, dispatch, autoPause, still])
   useEffect(() => {
     if (leaving || p.step !== "holding") return
-    const timer = window.setTimeout(() => dispatch({ type: "REVEAL_LAST" }), lastPause)
+    const timer = window.setTimeout(() => dispatch({ type: "FINISH_INTRO" }), lastPause)
     return () => clearTimeout(timer)
   }, [leaving, p.step, dispatch, lastPause])
 
   const turns: Turn[] = []
-  const showFinal = (rolling && !leaving) || fastRowsShown || p.step === "holding" || p.round > FIRST_FAST_ROUND || outroSeen
-  for (const frame of frames.slice(0, FIRST_FAST_ROUND - 1)) {
-    if (outroSeen || frame.F_Round < p.round) turns.push({ frame, state: "done" })
-    else if (frame.F_Round === p.round && (p.step === "sending" || p.step === "developing")) turns.push({ frame, state: p.step })
+  for (const frame of frames) {
+    const n = frame.F_Round
+    if (n >= FIRST_FAST_ROUND && n < last) {
+      if (fastRowsShown || (outroSeen && p.round === 1 && !still)) turns.push({ frame, state: "fast" })
+      continue
+    }
+    if (outroSeen || n < p.round || (n === p.round && p.step === "holding")) turns.push({ frame, state: "done" })
+    else if (n === p.round && (p.step === "sending" || p.step === "developing")) turns.push({ frame, state: p.step })
   }
-  // The chat shows 44 passing turns before the final result. All 50 still belong to the outro and editor.
-  if (fastRowsShown || (outroSeen && p.round === 1 && !still)) {
-    for (const frame of frames.slice(FIRST_FAST_ROUND - 1, Math.min(last - 1, FIRST_FAST_ROUND - 1 + FAST_CHATS))) turns.push({ frame, state: "fast" })
-  }
-  const finalFrame = frames.at(-1)
-  if (showFinal && finalFrame && last >= FIRST_FAST_ROUND) {
-    turns.push({ frame: finalFrame, final: true, state: outroSeen ? "done" : p.step === "developing" ? "developing" : "waiting" })
+  const rollComposer = (progress: number) => {
+    const at = progress * fastPrompts.length
+    const prompt = fastPrompts[Math.floor(at)]
+    const turn = at % 1
+    const sent = !!prompt && turn >= 0.84
+    composer.current?.toggleAttribute("data-fast-sent", sent)
+    const el = fastText.current
+    if (!el) return
+    const count = prompt ? Math.ceil(prompt.length * Math.min(1, (turn + 0.06) / 0.68)) : 0
+    const text = !prompt || sent ? "\u00a0" : prompt.slice(0, s["delight.typing"] ? count : prompt.length).join("")
+    if (text !== el.textContent) el.textContent = text
   }
   const current = frames[p.round - 1]
   const prompt = current && !outroSeen && (p.step === "typing" || p.step === "ready") ? current.F_Prompt : ""
-  const typeBoost = autoSend ? s["intro.autoTypeSpeed"] * speedup : 1
+  const typeBoost = earlyAuto ? s["intro.autoTypeSpeed"] * speedup : 1
   const typingConfig = { cps: s["intro.typeCps"] * typeBoost, jitter: s["intro.typeJitter"], punctMs: s["intro.typePunctMs"] / typeBoost, seed: s["intro.typeSeed"] }
   const ratio = view ? view.manifest.view.V_AspectW / view.manifest.view.V_AspectH : 1
   const aspect = view ? `${view.manifest.view.V_AspectW} / ${view.manifest.view.V_AspectH}` : ""
@@ -216,15 +228,17 @@ export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
         manual={manual}
         active={!leaving}
         rolling={rolling && phase.tag === "intro"}
+        finalReveal={final && p.step === "developing"}
         restAtEnd={outroSeen && p.round === 1}
-        roll={{ ms: s["intro.fastScrollMs"], count: FAST_CHATS, blur: s["delight.speedBlur"] ? s["intro.motionBlur"] : 0 }}
-        reveal={{ ms: autoSend ? s["intro.autoRevealMs"] / speedup : s["intro.revealMs"], blurPx: s["intro.revealBlurPx"], fadeMs: s["a11y.reducedFadeMs"] }}
-        loaderMs={autoSend ? Math.min(s["intro.loaderMs"], 260) / speedup : s["intro.loaderMs"]}
-        thinkMs={autoSend ? s["intro.thinkAutoMs"] / speedup : s["intro.thinkMs"]}
+        roll={{ ms: s["intro.fastScrollMs"], count: fast.length, blur: s["delight.speedBlur"] ? s["intro.motionBlur"] : 0 }}
+        reveal={{ ms: earlyAuto ? s["intro.autoRevealMs"] / speedup : final ? s["intro.autoRevealMs"] : s["intro.revealMs"], blurPx: s["intro.revealBlurPx"], fadeMs: s["a11y.reducedFadeMs"] }}
+        loaderMs={autoSend ? Math.min(s["intro.loaderMs"], 260) / (earlyAuto ? speedup : 1) : s["intro.loaderMs"]}
+        thinkMs={autoSend ? s["intro.thinkAutoMs"] / (earlyAuto ? speedup : 1) : s["intro.thinkMs"]}
         shimmer={s["delight.thinking"]}
-        send={{ ms: autoSend ? s["intro.autoSlideMs"] / speedup : s["intro.flipMs"], rows: s["delight.rows"], rowScale: s["intro.rowScale"], rowMs: s["intro.rowMs"] }}
+        send={{ ms: earlyAuto ? s["intro.autoSlideMs"] / speedup : s["intro.flipMs"], rows: s["delight.rows"], rowScale: s["intro.rowScale"], rowMs: s["intro.rowMs"] }}
         sentFrom={sentFrom.current}
         onSent={() => dispatch({ type: "SENT" })}
+        onRoll={rollComposer}
         onScrolled={() => dispatch({ type: "SCROLLED" })}
         onDeveloped={() => { if (!leaving) dispatch({ type: "DEVELOPED" }) }}
         onPreview={manual ? () => setPreview(true) : undefined}
@@ -248,6 +262,7 @@ export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
         }}
         press={{ armed: autoSend && !still, count: presses, ms: 140 / speedup }}
         rootRef={composer}
+        fastText={rolling && !still && !leaving ? fastText : undefined}
         onTyped={() => dispatch({ type: "TYPED" })}
         onSend={(from) => {
           sentFrom.current = from

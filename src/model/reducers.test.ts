@@ -335,7 +335,7 @@ describe("Phase", () => {
     const opts = { rounds: 2 } as const
     let p: Phase = { tag: "intro", round: round(2), step: "developing", auto: false }
     const seen: string[] = []
-    const events: PhaseEvent[] = [{ type: "DEVELOPED" }, { type: "OUTRO_DONE" }, { type: "TAP" }, { type: "LANDED" }]
+    const events: PhaseEvent[] = [{ type: "DEVELOPED" }, { type: "FINISH_INTRO" }, { type: "OUTRO_DONE" }, { type: "TAP" }, { type: "LANDED" }]
     for (const e of events) {
       for (let i = 0; i < 3; i++) {
         const next = phase(p, e, opts)
@@ -343,7 +343,7 @@ describe("Phase", () => {
         p = next
       }
     }
-    expect(seen).toEqual(["gathering", "resting", "panning", "editor"])
+    expect(seen).toEqual(["intro", "gathering", "resting", "panning", "editor"])
     expect(p).toEqual(editor)
     expect(phase(p, { type: "ENDED" }, opts)).toEqual({ ...editor, playedThrough: true })
   })
@@ -363,22 +363,22 @@ describe("Phase", () => {
     expect(phase({ tag: "outro", step: "gathering" }, { type: "TAP" }, opts), "no pan before the stack rests").toEqual({ tag: "outro", step: "gathering" })
   })
 
-  it("sends only rounds 3 and 4, then scrolls and holds before developing the last result", () => {
+  it("sends four prompts, scrolls, then types and sends the last prompt before holding its output", () => {
     const opts = { rounds: 50 } as const
     let p: Phase = { tag: "intro", round: round(3), step: "typing", auto: true }
-    for (const r of [3, 4]) {
+    for (const r of [3, 4, 5, 6]) {
       expect(p).toEqual({ tag: "intro", round: r, step: "typing", auto: true })
       for (const type of ["TYPED", "SEND", "SENT", "DEVELOPED"] as const) p = phase(p, { type }, opts)
     }
-    expect(p).toEqual({ tag: "intro", round: 5, step: "scrolling", auto: true })
+    expect(p).toEqual({ tag: "intro", round: 7, step: "scrolling", auto: true })
     expect(phase(p, { type: "SEND" }, opts)).toBe(p)
-    expect(phase(p, { type: "REVEAL_LAST" }, opts)).toBe(p)
+    expect(phase(p, { type: "FINISH_INTRO" }, opts)).toBe(p)
     p = phase(p, { type: "SCROLLED" }, opts)
+    expect(p).toEqual({ tag: "intro", round: 50, step: "typing", auto: true })
+    for (const type of ["TYPED", "SEND", "SENT", "DEVELOPED"] as const) p = phase(p, { type }, opts)
     expect(p).toEqual({ tag: "intro", round: 50, step: "holding", auto: true })
     expect(phase(p, { type: "DEVELOPED" }, opts)).toBe(p)
-    p = phase(p, { type: "REVEAL_LAST" }, opts)
-    expect(p).toEqual({ tag: "intro", round: 50, step: "developing", auto: true })
-    expect(phase(p, { type: "DEVELOPED" }, opts)).toEqual({ tag: "outro", step: "gathering" })
+    expect(phase(p, { type: "FINISH_INTRO" }, opts)).toEqual({ tag: "outro", step: "gathering" })
   })
 })
 

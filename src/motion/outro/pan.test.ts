@@ -1,6 +1,6 @@
 import { gsap } from "gsap"
 import { DEFAULTS } from "@/settings/file"
-import { hurry, landingOf, scenes, shortPan } from "./camera"
+import { landingOf, scenes } from "./camera"
 import { clusterOf, gridArea, stackOrder, stackSize } from "./gather"
 import { screenOf, type Plane, type Rect } from "./layer"
 import { pan } from "./pan"
@@ -78,28 +78,5 @@ describe("the outro's pan", () => {
     expect(lead.z).toBeGreaterThan(Math.max(...planes.filter((p) => p !== lead).map((p) => p.z)))
     for (const i of order.slice(1)) expect(planes[i], `plane ${i}`).toMatchObject({ x: target.x, y: target.y, opacity: 0 })
     expect(moments).toEqual(["pan"])
-  })
-
-  it("finishes a pan under way within the short pan's time when skipped (OT5)", () => {
-    const camera = { y: 0 }
-    const tl = gsap.timeline({ paused: true }).to(camera, { y: H, duration: DEFAULTS["outro.panMs"] / 1000 })
-    tl.progress(0.2)
-    hurry(tl, DEFAULTS)
-    expect((tl.duration() - tl.time()) / tl.timeScale()).toBeCloseTo(DEFAULTS["outro.skipPanMs"] / 1000, 6)
-    const late = gsap.timeline({ paused: true }).to(camera, { y: H, duration: DEFAULTS["outro.panMs"] / 1000 })
-    late.progress(0.9)
-    hurry(late, DEFAULTS)
-    expect(late.timeScale(), "never slower than it was going").toBe(1)
-  })
-
-  it("runs the short pan in OT5's time on OT3's ease", () => {
-    const camera = { y: 0 }
-    const moved: number[] = []
-    const tween = shortPan({ gsap, settings: DEFAULTS, camera, height: H, move: (y) => moved.push(y) })
-    tween.pause()
-    expect(tween.duration()).toBeCloseTo(DEFAULTS["outro.skipPanMs"] / 1000, 6)
-    tween.progress(1)
-    expect(camera.y).toBe(H)
-    expect(moved.at(-1)).toBe(H)
   })
 })

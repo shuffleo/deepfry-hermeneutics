@@ -19,16 +19,16 @@ async function manualSend(page: Page, info: TestInfo, round: number) {
 test.describe("@intro choreography", () => {
   test.beforeEach(introProjects)
 
-  test("two manual sends, two faster flights, 44 uninterrupted chats, then a held final reveal", async ({ page, settings }, info) => {
+  test("two manual sends, four auto sends, a fast composer and a typed final turn", async ({ page, settings }, info) => {
     test.setTimeout(180_000)
     const rec = await recordIntro(page)
     await pausedClock(page)
-    await settings({ "delight.typing": false }, { intro: true, tools: false })
+    await settings({ "intro.typeCps": 120 }, { intro: true, tools: false })
     const ui = intro(page)
     const thread = ui.root.locator('[data-part="thread"]')
     await manualSend(page, info, 1)
     await manualSend(page, info, 2)
-    for (const r of [3, 4]) {
+    for (const r of [3, 4, 5, 6]) {
       await advance(page, async () => (await ui.root.getAttribute("data-round")) === String(r) && (await ui.root.getAttribute("data-step")) === "sending", { stepMs: 16 })
       await expect(ui.send).toHaveAttribute("aria-disabled", "true")
       await expect(thread).toHaveAttribute("data-scroll", "locked")
@@ -38,24 +38,25 @@ test.describe("@intro choreography", () => {
 
     const fast = thread.locator("[data-fast]")
     await advance(page, async () => (await fast.count()) > 0)
-    expect(await fast.evaluateAll((els) => els.map((el) => Number(el.getAttribute("data-round"))))).toEqual(Array.from({ length: 44 }, (_, i) => i + 5))
-    await expect(ui.reply(50)).toHaveAttribute("data-stage", "thinking")
+    expect(await fast.evaluateAll((els) => els.map((el) => Number(el.getAttribute("data-round"))))).toEqual(Array.from({ length: 43 }, (_, i) => i + 7))
+    await expect(ui.reply(50)).toHaveCount(0)
     const sample = () => thread.evaluate((el) => ({
       y: el.scrollTop,
       t: performance.now(),
       blur: getComputedStyle(el.querySelector('[data-fast] [data-part="reply"]')!).filter,
+      draft: el.closest('[data-part="intro"]')?.querySelector('[data-part="fast-prompt"]')?.textContent?.trim() ?? "",
       flights: [...el.querySelectorAll('[data-fast] [data-part="bubble"]')].some((bubble) => getComputedStyle(bubble).transform !== "none"),
     }))
     const samples = [await sample()]
     await advance(page, async () => {
       samples.push(await sample())
-      return (await ui.root.getAttribute("data-step")) === "holding"
+      return (await ui.root.getAttribute("data-round")) === "50"
     }, { stepMs: 96, maxMs: 12000 })
     const speeds = samples.slice(2, -1).map((sample, i) => (sample.y - samples[i + 1]!.y) / (sample.t - samples[i + 1]!.t))
     const distance = samples.at(-1)!.y - samples[0]!.y
     // Measure traveled pixels per average turn pitch. Main's visible glide capped at 2 turns/s.
     const peak = Math.max(...speeds)
-    const turnsPerSecond = peak * 44 * 1000 / distance
+    const turnsPerSecond = peak * 43 * 1000 / distance
     info.annotations.push({ type: "peak scroll velocity", description: `${turnsPerSecond.toFixed(2)} turns/s (previous cap 2 turns/s)` })
     expect(turnsPerSecond).toBeGreaterThanOrEqual(6)
     expect(speeds.every((v) => v > 0), "there are no stops between turns").toBe(true)
@@ -64,15 +65,21 @@ test.describe("@intro choreography", () => {
     expect(samples.some((s) => s.blur !== "none")).toBe(true)
     expect(samples.some((s) => s.flights)).toBe(false)
 
+    expect(samples.some((s) => /^Try/.test(s.draft))).toBe(true)
+    await expect(ui.root).toHaveAttribute("data-step", "typing")
+    await expect(ui.composer.locator(".intro-char").first()).toBeAttached()
+    await advance(page, async () => (await ui.root.getAttribute("data-step")) === "sending", { stepMs: 16 })
+    await expect(thread.locator('[data-part="turn"][data-round="50"] [data-part="bubble"]')).not.toHaveCSS("transform", "none")
+    await advance(page, async () => (await ui.root.getAttribute("data-step")) === "holding", { stepMs: 16 })
     const holding = await sample()
     await page.clock.runFor(DEFAULTS["intro.finalPauseMs"] - 150)
     expect((await sample()).y).toBe(holding.y)
-    await expect(ui.reply(50)).toHaveAttribute("data-stage", "thinking")
-    await advance(page, async () => (await ui.reply(50).getAttribute("data-stage")) === "revealing")
+    await expect(ui.reply(50)).toHaveAttribute("data-stage", "developed")
+    await advance(page, async () => (await ui.root.getAttribute("data-phase")) === "outro")
 
     const steps = await rec.steps()
     const at = (round: number, step: string) => steps.find((s) => s.round === String(round) && s.step === step)!.t
-    expect([...new Set(steps.filter((s) => s.step === "sending").map((s) => s.round))]).toEqual(["1", "2", "3", "4"])
+    expect([...new Set(steps.filter((s) => s.step === "sending").map((s) => s.round))]).toEqual(["1", "2", "3", "4", "5", "6", "50"])
     expect(at(4, "sending") - at(4, "ready")).toBeLessThan(at(3, "sending") - at(3, "ready"))
     expect(at(4, "developing") - at(4, "sending")).toBeLessThan(at(3, "developing") - at(3, "sending"))
   })
@@ -87,7 +94,6 @@ test.describe("@intro choreography", () => {
     await advance(page, async () => Number(await ui.root.getAttribute("data-round")) === 50)
     await expect(ui.root.locator("[data-fast]")).toHaveCount(0)
     await expect(ui.root.locator("[data-speed-blur]")).toHaveCount(0)
-    await expect(ui.reply(50)).toHaveAttribute("data-stage", "thinking")
     await advance(page, async () => (await ui.reply(50).getAttribute("data-stage")) === "revealing")
     await expect(ui.reply(50).locator('[data-layer="mid"]')).toHaveCSS("transform", "none")
   })
@@ -131,7 +137,7 @@ test.describe("@intro choreography", () => {
     expect(box.height).toBeGreaterThan(image!.height)
     expect(Math.abs(box.x + box.width / 2 - size.width / 2)).toBeLessThan(2)
     expect(Math.abs(box.y + box.height / 2 - 305)).toBeLessThan(2)
-    expect(await dialog.evaluate((el) => getComputedStyle(el, "::backdrop").backgroundColor)).toContain("0.75")
+    expect(await dialog.evaluate((el) => getComputedStyle(el, "::backdrop").backgroundColor)).toContain("0.9")
     await page.keyboard.press("Escape")
     await expect(dialog).toHaveCount(0)
     await expect(opener).toBeFocused()

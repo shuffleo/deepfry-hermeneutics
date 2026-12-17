@@ -5,7 +5,7 @@ import { round, type ViewManifest } from "../src/model/types"
 import { DEFAULTS } from "../src/settings/file"
 import { expect, pressSpace, test, VIEW } from "./fixtures"
 import { engine, manifestOf, timelineFor } from "./probes/engine"
-import { droppedShare, ENDS, lens, loupeKey, magnifier, recordRaf, waitHidden, waitShown } from "./probes/loupe"
+import { droppedShare, ENDS, loupeKey, magnifier, recordRaf } from "./probes/loupe"
 import { panel } from "./probes/panel"
 import { throttle } from "./probes/perf"
 import {
@@ -317,44 +317,15 @@ test.describe("@zoom", () => {
       .toBe(true)
   })
 
-  test("LOUPE shows a fixed loupe at the image's centre, which a tap or a pinch dismisses, and it does not drag", async ({ page, open }) => {
+  test("touch zoom works with the loupe disabled", async ({ page, open }) => {
     await open()
     await engine(page).ready()
-    const { b, c } = await stageBox(page)
-    const key = loupeKey(page)
-    await expect(key).toBeVisible()
-    await key.click()
-    await expect(key).toHaveAttribute("aria-pressed", "true")
-    await waitShown(page, { x: 0.5, y: 0.5 })
-    await expect(magnifier(page)).toHaveAccessibleName("Magnifier at 50% across, 50% down, 2.5 times")
-
-    // A drag that starts on the loupe moves neither it nor the media.
-    const off = { x: c.x + 60, y: c.y + 40 }
-    await touches(page, [...drag(c, off, { lift: false }), 80, finger.up(1, off)])
-    await page.waitForTimeout(300)
-    expect(await lens(page)).toMatchObject({ x: 0.5, y: 0.5 })
-    await waitView(page, FIT, 1e-9)
-
-    await touches(page, tap(c))
-    await waitHidden(page)
-    await expect(key).toHaveAttribute("aria-pressed", "false")
-
-    // Zoomed, it still shows at the centre of what is on screen.
-    const t = onFrame(b, { x: 0.3, y: 0.6 })
-    const v = doubleTapAt(frameAt(b, t, FIT))
-    await touches(page, doubleTap(t))
-    await waitView(page, v, 1e-6)
-    await key.click()
-    await waitShown(page, { x: 0.5 + v.x, y: 0.5 + v.y }, 1e-6)
-    const m = (await magnifier(page).boundingBox())!
-    expect(Math.abs(m.x + m.width / 2 - (b.x + b.width / 2)), "on the stage's centre").toBeLessThanOrEqual(1.5)
-    expect(Math.abs(m.y + m.height / 2 - (b.y + b.height / 2))).toBeLessThanOrEqual(1.5)
-
-    const d = even(b.width * 0.2)
-    await touches(page, pinch(c, d, d + 20, { lift: false, steps: 2 }))
-    await waitHidden(page)
-    await expect(key).toHaveAttribute("aria-pressed", "false")
-    await touches(page, [finger.up(1, { x: c.x - d / 2 - 10, y: c.y }), finger.up(2, { x: c.x + d / 2 + 10, y: c.y })])
+    const { b } = await stageBox(page)
+    await expect(loupeKey(page)).toHaveCount(0)
+    const point = onFrame(b, { x: 0.3, y: 0.6 })
+    await touches(page, doubleTap(point))
+    await waitView(page, doubleTapAt(frameAt(b, point, FIT)), 1e-6)
+    await expect(magnifier(page)).toHaveCount(0)
   })
 })
 

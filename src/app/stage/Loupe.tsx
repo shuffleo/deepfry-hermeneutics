@@ -240,11 +240,14 @@ function Loupe() {
   const inspector = useInspector()
   const shown = useLoupeState(controller, (s) => s.tag === "shown")
   const fine = arrangement.pointer === "fine"
-  useEffect(() => followInspector(controller, inspector), [controller, inspector])
+  useEffect(() => {
+    if (fine) return followInspector(controller, inspector)
+    if (controller.state().tag === "shown") controller.send({ type: "HIDE" })
+  }, [controller, inspector, fine])
   return (
     <>
       {fine && <Surface controller={controller} />}
-      {shown && <Magnifier controller={controller} draggable={fine} />}
+      {fine && shown && <Magnifier controller={controller} draggable />}
     </>
   )
 }

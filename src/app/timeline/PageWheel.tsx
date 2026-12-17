@@ -22,7 +22,7 @@ function keyDir(row: HTMLElement, target: EventTarget): Dir | null {
 // through the HoldGesture the arrow keys use: a tap steps one frame, a hold past hold.ms shuttles until release (TR3)
 // and lands on a still (TR4). A click with no pointer press behind it (Enter, Space, a screen reader) steps once.
 export function PageWheel() {
-  const { manifest, timeline, player } = useEditor()
+  const { manifest, timeline, player, arrangement } = useEditor()
   // The round alone, so playback renders the wheel once a frame rather than on every tick.
   const page = useSyncExternalStore(player.subscribe, () => anchorAt(timeline, player.snapshot().at).round)
   const hold = useMemo(() => transportHold(player, settingsStore()), [player])
@@ -75,6 +75,7 @@ export function PageWheel() {
     >
       <Wheel
         pageCount={manifest.view.V_Rounds}
+        responsive={arrangement.pointer === "coarse"}
         page={page}
         onPageChange={(page) => player.send({ type: "TAP", to: round(page) })}
         label="Frames"

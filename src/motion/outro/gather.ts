@@ -36,7 +36,7 @@ const STACK_EDGE = 12
 const HOLD = 0.2
 // Room for the "Start Analysis" label under the restored pile.
 export const PILE_LABEL = 48
-export const BREATH_SCALE = 1.04
+const FAN_ROOM_SCALE = 1.04
 
 // The cards that show at the top of the stack, and how many frames apart any two of them are.
 export const TOP_CARDS = 6
@@ -141,14 +141,14 @@ export function gridOf(n: number, area: Rect, aspect: number, p: GridParams): Gr
   return grid.map((b) => ({ ...b, ...at(b.x, b.y), w: b.w * k, h: b.h * k, cell: { ...at(b.cell.x, b.cell.y), w: b.cell.w * k, h: b.cell.h * k } }))
 }
 
-// The pile's area leaves room for its label and for breathing about the viewport centre.
+// The pile's area leaves room for its label and the hover spread.
 export function gridArea(thread: Rect, view: View): Rect {
   const room = { ...thread, height: Math.max(thread.height - PILE_LABEL, 0) }
   const cx = view.width / 2
   const cy = view.height / 2
-  const x = cx + (room.x - cx) / BREATH_SCALE
-  const y = cy + (room.y - cy) / BREATH_SCALE
-  return { x, y, width: room.width / BREATH_SCALE, height: room.height / BREATH_SCALE }
+  const x = cx + (room.x - cx) / FAN_ROOM_SCALE
+  const y = cy + (room.y - cy) / FAN_ROOM_SCALE
+  return { x, y, width: room.width / FAN_ROOM_SCALE, height: room.height / FAN_ROOM_SCALE }
 }
 
 export function gatherParams(s: Settings) {
@@ -204,8 +204,17 @@ export function gather(o: Gather): GSAPTimeline {
   return tl
 }
 
-// OT2: the pile breathes like Send while it waits for the tap.
-export function breathe(o: Pick<Gather, "gsap" | "settings" | "group">): GSAPTween {
-  const half = o.settings["outro.breathMs"] / 2000
-  return o.gsap.to(o.group, { scale: BREATH_SCALE, duration: half, ease: "sine.inOut", yoyo: true, repeat: -1 })
+export function fanPile(motion: typeof gsap, planes: Plane[], order: readonly number[], render: () => void): GSAPTimeline {
+  const fan = motion.timeline({ paused: true, onUpdate: render, defaults: { duration: 0.28, ease: "power2.out" } })
+  const lead = planes[order[0]!]
+  if (!lead) return fan
+  for (const frame of order.slice(1)) {
+    const plane = planes[frame]!
+    fan.to(plane, {
+      x: plane.x + (plane.x - lead.x) * 0.28,
+      y: plane.y + (plane.y - lead.y) * 0.28,
+      rot: plane.rot * 1.22,
+    }, 0)
+  }
+  return fan
 }

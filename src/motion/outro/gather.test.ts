@@ -1,7 +1,7 @@
 import { gsap } from "gsap"
 import { DEFAULTS } from "@/settings/file"
 import { registry } from "@/settings/registry"
-import { BREATH_SCALE, clusterOf, gather, gatherParams, gridArea, gridOf, spreadDelays, stackOf, stackOrder, stackSize, TOP_CARDS, TOP_GAP } from "./gather"
+import { clusterOf, gather, gatherParams, gridArea, gridOf, spreadDelays, stackOf, stackOrder, stackSize, TOP_CARDS, TOP_GAP } from "./gather"
 import type { Box, Plane, Rect } from "./layer"
 
 const VIEW = { width: 1440, height: 900 }
@@ -125,14 +125,14 @@ describe("the outro's stack and grid", () => {
       for (const aspect of [9 / 16, 3 / 4, 1, 16 / 9]) {
         for (const seed of [1, 2, 3, 7, 42]) {
           const grid = gridOf(50, gridArea(thread, view), aspect, { ...gridParams, seed })
-          const boxes = grid.map((b) => extent(b, view, BREATH_SCALE))
+          const boxes = grid.map((b) => extent(b, view, 1))
           const at = `${view.width}x${view.height}, aspect ${aspect.toFixed(2)}, seed ${seed}`
           expect(Math.min(...boxes.map((b) => b.left)), at).toBeGreaterThanOrEqual(thread.x)
           expect(Math.max(...boxes.map((b) => b.right)), at).toBeLessThanOrEqual(thread.x + thread.width)
           expect(Math.min(...boxes.map((b) => b.top)), at).toBeGreaterThanOrEqual(thread.y)
           expect(Math.max(...boxes.map((b) => b.bottom)) + LABEL_ROW, at).toBeLessThanOrEqual(thread.y + thread.height)
           const pile = clusterOf(stackOrder(50, seed), gridArea(thread, view), stackSize(view, aspect), seed, gridParams.rotation)
-          const cardBounds = pile.map((b) => extent(b, view, BREATH_SCALE))
+          const cardBounds = pile.map((b) => extent(b, view, 1))
           expect(Math.min(...cardBounds.map((b) => b.left)), at).toBeGreaterThanOrEqual(thread.x)
           expect(Math.max(...cardBounds.map((b) => b.right)), at).toBeLessThanOrEqual(thread.x + thread.width)
           expect(Math.min(...cardBounds.map((b) => b.top)), at).toBeGreaterThanOrEqual(thread.y)

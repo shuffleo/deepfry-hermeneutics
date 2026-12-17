@@ -241,3 +241,6 @@
 [data-part="intro"][data-outro] [data-part="reply"] {
   visibility: hidden;
 }
+[data-part="composer"][data-fast-sent] [aria-label="Send message"] {
+  scale: 0.9;
+}

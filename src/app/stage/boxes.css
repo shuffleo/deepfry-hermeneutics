@@ -65,3 +65,11 @@
 [data-part="chip"] [data-part="label-hant"] {
   font-size: 12px;
 }
+
+[data-device="phone"] [data-part="chip"] {
+  font-size: 9px;
+
+  & [data-part="label-hant"] {
+    font-size: 10px;
+  }
+}

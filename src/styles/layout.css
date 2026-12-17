@@ -77,7 +77,7 @@ html {
 /* The stage, on wide screens, and the metric displays are set into their card's surface: the kit display's rim and
    lip without the shadow it casts. */
 [data-skin="hardware"][data-layout="split"] [data-region="stage"] [data-kit="display-bezel"]:not(#_),
-[data-skin="hardware"] :is([data-part="screen"], [data-part="mini-chart"]) [data-kit="display-bezel"]:not(#_) {
+[data-skin="hardware"] [data-part="screen"] [data-kit="display-bezel"]:not(#_) {
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.12),
     inset 0 -1px 0 rgb(0 0 0 / calc(0.8 * var(--shadow-k))),
@@ -112,10 +112,11 @@ html {
   padding-bottom: 0;
 }
 
-/* The wheel row keeps 8 px above the sheet, peeking or up; where that runs short, the stage gives way. */
+/* The stage leaves room for the wheel, the collapsed view keys and the edge of the sheet. */
 [data-layout="sheet"] [data-part="player-card"] {
   --wheel-h: var(--layout-wheelRowH);
-  --img-h: min((82cqw - 2 * var(--bezel)) * var(--ar-h) / var(--ar-w), 100cqh - 8px - 14px - var(--wheel-h) - 8px - 2 * var(--bezel));
+  --tools-room: 0px;
+  --img-h: min((82cqw - 2 * var(--bezel)) * var(--ar-h) / var(--ar-w), 100cqh - 8px - 14px - var(--wheel-h) - var(--tools-room) - 8px - 2 * var(--bezel));
   --display-w: calc(var(--img-h) * var(--ar-w) / var(--ar-h) + 2 * var(--bezel));
   box-sizing: border-box;
   display: flex;
@@ -125,6 +126,10 @@ html {
   width: 100%;
   min-height: 0;
   padding: 8px 0;
+
+  &:has([data-part="mobile-tools"]) {
+    --tools-room: 62px;
+  }
 }
 
 /* In the sheet arrangement the player is not a card: the stage and the wheel sit on the page. */
@@ -147,6 +152,11 @@ html {
   &[hidden] {
     display: none;
   }
+}
+
+[data-part="mobile-tools"] {
+  flex: none;
+  height: 48px;
 }
 
 /* The stage: the kit's Display at the view's ratio, its caption read by screen readers only. */
@@ -209,6 +219,15 @@ html,
 
 [data-skin="hardware"] [data-region="stage"] [data-kit="display-screen"]:not(#_) {
   border-radius: calc(28px - var(--bezel));
+}
+
+/* Keep accelerated video-like layers inside the same rounded clip as the glass in mobile browsers. */
+[data-skin="hardware"][data-pointer="coarse"] [data-region="stage"] [data-kit="display-screen"]:not(#_) {
+  clip-path: inset(0 round calc(28px - var(--bezel)));
+
+  & > :is(canvas, img, [data-layer="image"]) {
+    border-radius: inherit;
+  }
 }
 
 /* TL1: the page wheel row under the stage: the previous key, the wheel and the next key. */
