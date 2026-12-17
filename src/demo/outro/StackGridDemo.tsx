@@ -4,7 +4,6 @@ import { useMedia } from "@/app/useMedia"
 import { Button } from "@/kit/ui/button"
 import { mediaUrl } from "@/model/media"
 import { gsap } from "@/motion/gsap"
-import { breathe } from "@/motion/outro/gather"
 import { createLayer, prepare, type Layer, type Point, type Rect } from "@/motion/outro/layer"
 import { settingsStore } from "@/settings/store"
 import { demoStore } from "../store"
@@ -98,7 +97,13 @@ export function StackGridDemo() {
       gsap.ticker.add(layer.render)
       setStep("gathering")
       r.tl = stackGrid.gather(context).eventCallback("onComplete", () => {
-        r.breath = breathe({ gsap, settings: settingsStore().get(), group: layer.group })
+        r.breath = gsap.to(layer.group, {
+          scale: 1.04,
+          duration: settingsStore().get()["outro.breathMs"] / 2000,
+          ease: "sine.inOut",
+          yoyo: true,
+          repeat: -1,
+        })
         setStep("resting")
       })
     })()

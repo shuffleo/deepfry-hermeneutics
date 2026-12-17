@@ -27,7 +27,7 @@ test.describe("@perf", () => {
       requestAnimationFrame(tick)
       new MutationObserver(() => {
         if (document.querySelector("[data-fast]")) w.__scroll.from ??= performance.now()
-        if (document.querySelector('[data-part="intro"][data-step="holding"]')) w.__scroll.to ??= performance.now()
+        if (document.querySelector('[data-part="intro"][data-round="50"][data-step="typing"]')) w.__scroll.to ??= performance.now()
       }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-step"] })
     })
     await openIntro()

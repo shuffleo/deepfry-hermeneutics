@@ -54,7 +54,7 @@ export default function Editor({ onReady, covered = false }: { onReady?: () => v
       )
     case "ready":
       return posterReady ? (
-        <EditorView manifest={view.view.manifest} player={player!} covered={covered} tag={tagOf(view.view.registry, view.view.manifest)} />
+        <EditorView manifest={view.view.manifest} registry={view.view.registry} player={player!} covered={covered} tag={tagOf(view.view.registry, view.view.manifest)} />
       ) : (
         <Shell covered={covered} />
       )
@@ -65,12 +65,12 @@ export default function Editor({ onReady, covered = false }: { onReady?: () => v
 
 const tagOf = (registry: Registry, manifest: ViewManifest) => registry.models.find((m) => m.M_Id === manifest.view.V_Model)?.M_Tag
 
-export function EditorView({ manifest, player, covered = false, tag }: { manifest: ViewManifest; player: Player; covered?: boolean; tag?: string }) {
+export function EditorView({ manifest, player, covered = false, tag, registry }: { manifest: ViewManifest; player: Player; covered?: boolean; tag?: string; registry?: Registry }) {
   const root = useRef<HTMLDivElement>(null)
   const arrangement = useArrangement(root)
   // TR7: the player rebuilds the timeline when play.frameMs changes, keeping the playhead on its frame.
   const timeline = useSyncExternalStore(player.subscribe, player.timeline)
-  const context = useMemo(() => ({ manifest, timeline, player, arrangement, tag }), [manifest, timeline, player, arrangement, tag])
+  const context = useMemo(() => ({ manifest, timeline, player, arrangement, tag, registry }), [manifest, timeline, player, arrangement, tag, registry])
   const { V_Key, V_AspectW, V_AspectH } = manifest.view
   return (
     <Shell

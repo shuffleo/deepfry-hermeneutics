@@ -47,7 +47,7 @@ export function Analyzer() {
       </h1>
       {sheet && <TopBar hidden={up} />}
       <main data-part="app">
-        <PlayerCard />
+        <PlayerCard tools={sheet && !up} />
         {!sheet && <PanelCard />}
       </main>
       {sheet ? <PanelSheet up={up} onUpChange={raise} /> : <DevKeySlot place="edge" />}

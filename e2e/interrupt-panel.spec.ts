@@ -60,7 +60,8 @@ test.describe("@interrupt", () => {
 
     const manifest = await manifestOf(page, VIEW)
     const target = findingOrder(manifest.notes)[3]!
-    await drag(page, p.sheet.locator('[data-part="panel-header"]'), 0.04 * PHONE.height, 12)
+    await showPanel(page, "Notes")
+    await drag(page, p.sheet.locator('[data-part="panel-title"]'), 0.04 * PHONE.height, 12)
     await p.finding(target.N_Id).click()
     await settledOn(page, timelineFor(manifest), target.N_At.round, 5_000)
     await sheetSettled(page)

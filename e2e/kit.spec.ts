@@ -53,12 +53,13 @@ test.describe("@kit", () => {
     const p = panel(page)
     const figures = [
       ["a readout", p.tabPanel.locator('[data-part="readout-value"]')],
-      ["the FRAME column", p.findings.locator('[data-part="row-frame"]')],
       ["the wheel's numbers", page.locator('[data-kit="page-wheel-number"]')],
     ] as const
     for (const [what, figure] of figures) await expect(figure.first(), what).toHaveCSS("font-variant-numeric", "tabular-nums")
     await p.tab("Logs").click()
     await expect(p.logRow(1).locator('[data-part="row-frame"]'), "the log's frames").toHaveCSS("font-variant-numeric", "tabular-nums")
+    await showPanel(page, "Notes")
+    await expect(p.findings.locator('[data-part="row-frame"]').first()).toHaveCSS("font-variant-numeric", "tabular-nums")
   })
 
   test("no stylesheet rule transitions all properties", async ({ page, open }) => {

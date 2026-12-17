@@ -6,7 +6,9 @@
   "registry": "registry.json",
   "dest": "src/kit",
   "strip": "registry/hardware/",
-  "rewrite": { "@/registry/hardware/": "@/kit/" },
+  "rewrite": {
+    "@/registry/hardware/": "@/kit/"
+  },
   "items": [
     "hardware",
     "button",
@@ -22,7 +24,8 @@
     "dialog",
     "tooltip",
     "scroll-area",
-    "hover-card"
+    "hover-card",
+    "slide-switch"
   ],
   "patches": [
     {
@@ -72,6 +75,60 @@
       "why": "The drum ticks only on a turn the user makes (a drag, a flick, a scroll, a key or a tap on it). A page change from outside, such as playback or a seek, turns it silently, so playback never calls `navigator.vibrate` or plays the kit's tick.",
       "from": "        const p = clamp(Math.round(motion.current.target))\n        motion.current.target = p\n        run()",
       "to": "        const p = clamp(Math.round(motion.current.target))\n        aim(p)"
+    },
+    {
+      "file": "ui/slide-switch.tsx",
+      "why": "Commit a model change when the lever is released, so dragging over an intermediate model does not navigate away.",
+      "from": "          choose(options[Math.round(pos)])\n",
+      "to": ""
+    },
+    {
+      "file": "ui/page-wheel.tsx",
+      "why": "Fit the cylinder to the phone drum while sharing its geometry with pointer input and preserving the desktop dimensions.",
+      "from": "  label = \"Page\",\n",
+      "to": "  label = \"Page\",\n  responsive = false,\n"
+    },
+    {
+      "file": "ui/page-wheel.tsx",
+      "why": "Fit the cylinder to the phone drum while sharing its geometry with pointer input and preserving the desktop dimensions.",
+      "from": "  label?: string\n",
+      "to": "  label?: string\n  responsive?: boolean\n"
+    },
+    {
+      "file": "ui/page-wheel.tsx",
+      "why": "Fit the cylinder to the phone drum while sharing its geometry with pointer input and preserving the desktop dimensions.",
+      "from": "  const wheel = React.useRef<HTMLDivElement>(null)\n",
+      "to": "  const wheel = React.useRef<HTMLDivElement>(null)\n  const drum = React.useRef({ spacing, radius })\n"
+    },
+    {
+      "file": "ui/page-wheel.tsx",
+      "why": "Fit the cylinder to the phone drum while sharing its geometry with pointer input and preserving the desktop dimensions.",
+      "from": "    const phase = (((pos * spacing) % pitch) + pitch) % pitch\n",
+      "to": "    const { spacing, radius } = drum.current\n    const phase = (((pos * spacing) % pitch) + pitch) % pitch\n"
+    },
+    {
+      "file": "ui/page-wheel.tsx",
+      "why": "Fit the cylinder to the phone drum while sharing its geometry with pointer input and preserving the desktop dimensions.",
+      "from": "      aim(give(m.target + delta / spacing / 1.5))",
+      "to": "      aim(give(m.target + delta / drum.current.spacing / 1.5))"
+    },
+    {
+      "file": "ui/page-wheel.tsx",
+      "why": "Fit the cylinder to the phone drum while sharing its geometry with pointer input and preserving the desktop dimensions.",
+      "from": "  const first = Math.max(1, center - 6)",
+      "to": "  React.useLayoutEffect(() => {\n    const el = wheel.current\n    if (!el || !responsive) {\n      drum.current = { spacing, radius }\n      paint()\n      return\n    }\n    const fit = () => {\n      const fittedRadius = Math.min(radius, Math.max(1, el.clientWidth / 2))\n      drum.current = { radius: fittedRadius, spacing: spacing * fittedRadius / radius }\n      paint()\n    }\n    fit()\n    const observer = new ResizeObserver(fit)\n    observer.observe(el)\n    return () => observer.disconnect()\n  }, [responsive])\n\n  const first = Math.max(1, center - 6)"
+    },
+    {
+      "file": "ui/page-wheel.tsx",
+      "why": "Fit the cylinder to the phone drum while sharing its geometry with pointer input and preserving the desktop dimensions.",
+      "from": "          const target = give(d.target - dx / spacing)",
+      "to": "          const target = give(d.target - dx / drum.current.spacing)"
+    },
+    {
+      "file": "ui/page-wheel.tsx",
+      "why": "Fit the cylinder to the phone drum while sharing its geometry with pointer input and preserving the desktop dimensions.",
+      "from": "            goTo(Math.round(motion.current.target + (event.clientX - box.left - box.width / 2) / spacing))",
+      "to": "            const x = event.clientX - box.left - box.width / 2\n            const offset = responsive\n              ? Math.asin(Math.max(-1, Math.min(1, x / drum.current.radius))) / ((step * Math.PI) / 180)\n              : x / spacing\n            goTo(Math.round((responsive ? motion.current.pos : motion.current.target) + offset))"
     }
   ],
   "skin": {
@@ -84,10 +141,12 @@
       "hardware-dials.css",
       "hardware-dpad.css",
       "hardware-navbar.css",
-      "hardware-slide-switch.css",
       "hardware-menu.css"
     ],
-    "textures": { "file": "ui/hardware/hardware-textures.css", "to": "ui/hardware/textures" }
+    "textures": {
+      "file": "ui/hardware/hardware-textures.css",
+      "to": "ui/hardware/textures"
+    }
   },
   "icon": {
     "item": "icon",

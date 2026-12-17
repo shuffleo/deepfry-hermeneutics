@@ -16,7 +16,7 @@ async function interrupt(page: Page, info: TestInfo, how: "Skip intro" | "Esc") 
   else await press(intro(page).skip, info)
 }
 
-// IN10 and the Interruption section: Skip intro and Esc stop the intro at any point, run the short pan to the editor
+// IN10 and the Interruption section: Skip intro and Esc stop the intro at any point, crossfade to the editor
 // on frame 01 and leave nothing of the outro behind. interrupt-outro.spec.ts stops the outro.
 test.describe("@interrupt", () => {
   test.beforeEach(({ browserName }, info) => {
@@ -33,7 +33,7 @@ test.describe("@interrupt", () => {
         await advance(page, async () => (await ui.root.getAttribute("data-round")) === String(r) && (await ui.root.getAttribute("data-step")) === "ready")
         await press(ui.send, info)
       }
-      await advance(page, async () => (await ui.root.locator("[data-fast]").count()) === 44, { maxMs: 60_000 })
+      await advance(page, async () => (await ui.root.locator("[data-fast]").count()) === 43, { maxMs: 60_000 })
       await interrupt(page, info, how)
       const at = await page.locator('[data-part="reply"]').count()
       await page.clock.runFor(3000)

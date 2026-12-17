@@ -57,8 +57,10 @@ test.describe("@pagewheel", () => {
     for (const pages of [1, 2, -1, 1]) {
       const want = on + pages
       await e.reset()
-      const b = (await wheel.boundingBox())!
-      const x = b.x + b.width / 2 + pages * PAGE_PX
+      const b = touch
+        ? (await wheel.locator(`[data-n="${want}"]`).boundingBox())!
+        : (await wheel.boundingBox())!
+      const x = b.x + b.width / 2 + (touch ? 0 : pages * PAGE_PX)
       const y = b.y + b.height / 2
       if (touch) await page.touchscreen.tap(x, y)
       else await page.mouse.click(x, y)

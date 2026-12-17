@@ -6,8 +6,8 @@ import { outro, scenesOf } from "./probes/outro"
 
 const T0 = new Date("2026-12-14T00:00:00Z")
 const FRAME_MS = 16
-// OT5's short pan, and one frame for the handover.
-const SHORT_PAN_MS = DEFAULTS["outro.skipPanMs"] + 2 * FRAME_MS
+// OT5's crossfade, and one frame for the handover.
+const FADE_MS = DEFAULTS["outro.skipPanMs"] + 2 * FRAME_MS
 
 async function pausedClock(page: Page) {
   await page.clock.install({ time: T0 })
@@ -21,7 +21,7 @@ async function interrupt(page: Page, info: TestInfo, how: "Skip intro" | "Esc") 
 
 const MOMENTS = ["the gather", "the grid spreading", "the grid closing", "the pile at rest", "the pan"] as const
 
-// Skip intro remains usable while visible. Escape can also shorten a pan already under way.
+// Skip intro remains usable while visible. Escape can interrupt a pan already under way.
 // WebKit draws the layer too seldom here to step through it.
 test.describe("@interrupt @outro", () => {
   test.beforeEach(({ browserName }) => {
@@ -32,7 +32,7 @@ test.describe("@interrupt @outro", () => {
     for (const moment of MOMENTS) {
       // Show Analysis fades Skip away; Escape remains available through the pan.
       if (how === "Skip intro" && moment === "the pan") continue
-      test(`${how} during ${moment} runs the short pan to frame 01 with every plane disposed`, async ({ page, settings }, info) => {
+      test(`${how} during ${moment} crossfades to frame 01 with every plane disposed`, async ({ page, settings }, info) => {
         test.setTimeout(120_000)
         await pausedClock(page)
         await settings({ "intro.chromeFadeMs": 5000 }, { intro: true, query: { intro: "outro" } })
@@ -61,11 +61,12 @@ test.describe("@interrupt @outro", () => {
         await interrupt(page, info, how)
         await page.clock.runFor(DEFAULTS["outro.skipPanMs"] / 2)
         const mid = await scenesOf(page)
-        expect(mid.intro!, "half way, the intro is part way up").toBeLessThan(0)
-        expect(mid.intro!).toBeGreaterThan(-mid.height)
-        expect(Math.abs(mid.editor - mid.intro! - mid.height), "the analyzer follows it up with no gap").toBeLessThanOrEqual(0.5)
-        await page.clock.runFor(SHORT_PAN_MS - DEFAULTS["outro.skipPanMs"] / 2)
-        await expect(ui.root, "gone within the short pan").toHaveCount(0)
+        const opacity = Number(await ui.root.evaluate((node) => getComputedStyle(node).opacity))
+        expect(opacity, "the intro is fading").toBeGreaterThan(0)
+        expect(opacity).toBeLessThan(1)
+        expect(mid.editor, "the analyzer is in place").toBe(0)
+        await page.clock.runFor(FADE_MS - DEFAULTS["outro.skipPanMs"] / 2)
+        await expect(ui.root, "gone within the crossfade").toHaveCount(0)
         await expect(layer.canvas).toHaveCount(0)
         const probe = (await layer.probe())!
         expect(probe.disposed).toBe(true)

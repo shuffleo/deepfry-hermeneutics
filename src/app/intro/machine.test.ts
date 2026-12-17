@@ -10,7 +10,7 @@ const EVENTS: PhaseEvent[] = [
   { type: "SENT" },
   { type: "DEVELOPED" },
   { type: "SCROLLED" },
-  { type: "REVEAL_LAST" },
+  { type: "FINISH_INTRO" },
   { type: "OUTRO_DONE" },
   { type: "TAP" },
   { type: "LANDED" },

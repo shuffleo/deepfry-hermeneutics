@@ -8,7 +8,7 @@ import { Bubble } from "./Bubble"
 import { FastReply, Reveal } from "./Reveal"
 import { scrollProgress, scrollVelocity } from "./scroll"
 
-export type Turn = { frame: Frame; state: "sending" | "waiting" | "developing" | "done" | "fast"; final?: boolean }
+export type Turn = { frame: Frame; state: "sending" | "developing" | "done" | "fast" }
 
 type Props = {
   turns: Turn[]
@@ -17,6 +17,7 @@ type Props = {
   still: boolean
   manual: boolean
   rolling: boolean
+  finalReveal: boolean
   restAtEnd: boolean
   roll: { ms: number; count: number; blur: number }
   active: boolean
@@ -27,6 +28,7 @@ type Props = {
   send: { ms: number; rows: boolean; rowScale: number; rowMs: number }
   sentFrom: DOMRect | null
   onSent: () => void
+  onRoll: (progress: number) => void
   onScrolled: () => void
   onDeveloped: () => void
   onPreview?: () => void
@@ -50,7 +52,7 @@ export function Thread(p: Props) {
     if (p.restAtEnd && view) view.scrollTop = view.scrollHeight
   }, [p.restAtEnd, latest?.frame.F_Round])
 
-  // The first four sends take the prompt from the composer into the thread.
+  // Each individually animated send takes the prompt from the composer into the thread.
   useLayoutEffect(() => {
     const view = viewport.current
     const box = content.current
@@ -85,6 +87,19 @@ export function Thread(p: Props) {
     return () => { tl.kill() }
   }, [sending, still, motion, active])
 
+  useLayoutEffect(() => {
+    const view = viewport.current
+    if (!active || !p.finalReveal || !view) return
+    const end = view.scrollHeight - view.clientHeight
+    if (end - view.scrollTop <= 2) return
+    if (still || !motion) {
+      view.scrollTop = end
+      return
+    }
+    const settle = motion.gsap.to(view, { scrollTop: end, duration: 0.24, ease: SETTLE })
+    return () => { settle.kill() }
+  }, [p.finalReveal, active, still, motion])
+
   // A single eased pass across the ready-made turns; no work is timed per message.
   useLayoutEffect(() => {
     const view = viewport.current
@@ -110,7 +125,9 @@ export function Thread(p: Props) {
       onUpdate: () => {
         const speed = scrollVelocity(position.t, count, ms)
         const blend = Math.min(1, Math.max(0, (speed - 0.75) / 1.25))
-        view.scrollTop = start + (end - start) * scrollProgress(position.t)
+        const progress = scrollProgress(position.t)
+        view.scrollTop = start + (end - start) * progress
+        calls.current.onRoll(progress)
         view.toggleAttribute("data-speed-blur", blur > 0 && speed > 1)
         // Blend toward a steady field at speed, even when the optional blur is off.
         shade.style.opacity = String(blend)
@@ -120,6 +137,7 @@ export function Thread(p: Props) {
     return () => {
       roll.kill()
       resize.disconnect()
+      calls.current.onRoll(1)
       view.removeAttribute("data-speed-blur")
       shade.style.opacity = ""
     }
@@ -137,9 +155,9 @@ export function Thread(p: Props) {
         className={`absolute inset-0 isolate overflow-x-hidden overscroll-contain [overflow-anchor:none] [scrollbar-width:none] ${manual ? "overflow-y-auto" : "overflow-y-hidden"}`}
       >
         <div ref={content} className="relative mx-auto flex w-full max-w-[760px] flex-col gap-8 px-4 py-6">
-          {turns.map(({ frame, state, final }) => (
+          {turns.map(({ frame, state }) => (
             <section key={frame.F_Round} data-part="turn" data-round={frame.F_Round} data-fast={state === "fast" ? "" : undefined} className="flex flex-col gap-6">
-              {!final && <Bubble text={frame.F_Prompt} />}
+              <Bubble text={frame.F_Prompt} />
               {state === "fast" ? <FastReply frame={frame} aspect={aspect} /> : (
                 <Reveal
                   frame={frame}
@@ -150,9 +168,9 @@ export function Thread(p: Props) {
                   revealMs={reveal.ms}
                   blurPx={reveal.blurPx}
                   fadeMs={reveal.fadeMs}
-                  loader={{ on: !still || !!final, ms: final ? Math.min(240, p.loaderMs) : p.loaderMs }}
-                  thinkMs={final ? 0 : p.thinkMs}
-                  shimmer={!final && p.shimmer}
+                  loader={{ on: !still, ms: p.loaderMs }}
+                  thinkMs={p.thinkMs}
+                  shimmer={p.shimmer}
                   onPreview={frame.F_Round === 1 ? p.onPreview : undefined}
                   onDeveloped={p.onDeveloped}
                 />

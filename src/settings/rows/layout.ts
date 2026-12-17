@@ -10,5 +10,5 @@ export const rows = defineRows({
   "layout.topBarH": num("L10", "Sheet top bar", px(48, 96), 64),
   "layout.wheelRowH": num("L10", "Page wheel row", px(48, 96), 64),
   "layout.chartMinH": num("L11", "Chart from height", px(320, 1200), 600),
-  "panel.phoneChart": bool("L11", "Mini chart in the sheet", true),
+  "panel.phoneChart": bool("L11", "Chart in the sheet", true),
 })

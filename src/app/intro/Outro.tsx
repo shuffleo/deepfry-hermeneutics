@@ -1,19 +1,25 @@
-import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type RefObject } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Dispatch, type RefObject } from "react"
 import type { Phase } from "@/model/phase"
 import type { Frame } from "@/model/types"
 import type { Motion } from "@/motion/gsap"
-import { hurry, landingOf, scenes, shortPan } from "@/motion/outro/camera"
+import { landingOf, scenes } from "@/motion/outro/camera"
 import type * as GatherModule from "@/motion/outro/gather"
 import type * as LayerModule from "@/motion/outro/layer"
 import type { Layer, Plane, Point, Rect } from "@/motion/outro/layer"
 import type * as PanModule from "@/motion/outro/pan"
 import { useSettings } from "@/settings/store"
 import type { HomeEvent } from "./machine"
+import type * as ShowAnalysisModule from "./ShowAnalysis"
 
 // The layer, three.js, the stack, the grid and the pan, with GSAP, load with the auto rounds rather than in the first
 // chunk.
-let layerLoad: Promise<[typeof LayerModule, typeof GatherModule, typeof PanModule]> | undefined
-const loadLayer = () => (layerLoad ??= Promise.all([import("@/motion/outro/layer"), import("@/motion/outro/gather"), import("@/motion/outro/pan")]))
+let layerLoad: Promise<[typeof LayerModule, typeof GatherModule, typeof PanModule, typeof ShowAnalysisModule]> | undefined
+const loadLayer = () => (layerLoad ??= Promise.all([
+  import("@/motion/outro/layer"),
+  import("@/motion/outro/gather"),
+  import("@/motion/outro/pan"),
+  import("./ShowAnalysis"),
+]))
 
 type Props = {
   phase: Phase
@@ -80,8 +86,7 @@ function bounds(planes: readonly Plane[], scale: number, group: Point, offset: P
   return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }
 }
 
-// Moves the intro and the analyzer where the camera puts them. The pan holds the canvas still over the viewport, so the
-// planes move by the layer's own camera; the short pan carries the canvas up with the intro, planes and all.
+// The pan holds the canvas still over the viewport, so the planes move by the layer's own camera.
 function mover(root: HTMLElement, editor: HTMLElement, height: number, canvas: HTMLElement | null) {
   return (cam: number) => {
     const s = scenes(cam, height)
@@ -103,7 +108,7 @@ type Run = {
   order: readonly number[]
   resize: ResizeObserver | null
   gather: GSAPTimeline | null
-  breath: GSAPTween | null
+  hover: GSAPTimeline | null
   // The tap target: the pile and the label below it, kept aligned as the viewport resizes.
   bounds: (() => Rect) | null
   // Set with the tap; the pan's timeline follows once its code has loaded.
@@ -114,15 +119,15 @@ type Run = {
 }
 
 // The outro (OT1–OT7): one canvas gathers the chat images into a stack, spreads them into a grid, and folds the grid
-// into a pile that breathes until a tap. Then the camera pans down a viewport as the cards trail into the screen.
+// into a pile that fans out under the mouse. A tap pans down a viewport as the cards trail into the screen.
 // On the pan's last frame the stage picture
-// shows, the canvas goes and the phase reaches the editor, in one task. "Skip intro" and Esc run the short pan from wherever the intro is. Under reduced
-// motion it is a crossfade.
+// shows, the canvas goes and the phase reaches the editor, in one task. Skip and Escape fade from the current scene.
 export function Outro({ phase, frames, aspect, root, motion, editorReady, leaving, still, load, prepare, dispatch }: Props) {
   const s = useSettings()
   const [tap, setTap] = useState<Rect | null>(null)
-  const run = useRef<Run>({ gsap: null, layer: null, order: [], resize: null, gather: null, breath: null, bounds: null, panned: false, pan: null, exit: null, landed: false })
-  const tapButton = useRef<HTMLButtonElement>(null)
+  const [ShowAnalysis, setShowAnalysis] = useState<typeof ShowAnalysisModule.default | null>(null)
+  const run = useRef<Run>({ gsap: null, layer: null, order: [], resize: null, gather: null, hover: null, bounds: null, panned: false, pan: null, exit: null, landed: false })
+  const focusAction = useCallback((node: HTMLButtonElement | null) => node?.focus({ preventScroll: true }), [])
   const settings = useRef(s)
   const gone = useRef(leaving)
   useLayoutEffect(() => {
@@ -157,7 +162,7 @@ export function Outro({ phase, frames, aspect, root, motion, editorReady, leavin
     let live = true
     editor.dataset.outro = ""
     void (async () => {
-      const [m, g] = await loadLayer()
+      const [m, g, , action] = await loadLayer()
       const sources = await m.prepare(mids(frames))
       if (!live || gone.current) return
       const view = { width: el.clientWidth, height: el.clientHeight }
@@ -166,6 +171,7 @@ export function Outro({ phase, frames, aspect, root, motion, editorReady, leavin
       r.layer = layer
       await layer.warm()
       if (!live || layer.probe.disposed || gone.current) return
+      setShowAnalysis(() => action.default)
       r.order = g.stackOrder(planes.length, settings.current["outro.seed"])
       const thread = el.querySelector(CHROME)
       const area = thread ? rectOf(thread, el.getBoundingClientRect()) : { x: 0, y: 0, ...view }
@@ -181,9 +187,12 @@ export function Outro({ phase, frames, aspect, root, motion, editorReady, leavin
       r.gather = g.gather({ gsap, settings: settings.current, view, area, aspect, planes, group: layer.group, chrome: [...el.querySelectorAll(CHROME)], moment })
       r.gather.eventCallback("onComplete", () => {
         dispatch({ type: "OUTRO_DONE" })
-        r.breath = g.breathe({ gsap, settings: settings.current, group: layer.group })
+        layer.render()
+        gsap.ticker.remove(layer.render)
+        const resting = planes.map((plane) => ({ ...plane }))
+        r.hover = g.fanPile(gsap, planes, r.order, layer.render)
         r.bounds = () => {
-          const b = bounds(planes, g.BREATH_SCALE, layer.group, layer.offset)
+          const b = bounds(resting, 1, layer.group, layer.offset)
           const center = layer.group.x + layer.offset.x
           const half = Math.max(center - b.x, b.x + b.width - center, 75)
           return { ...b, x: center - half, width: 2 * half, height: b.height + g.PILE_LABEL }
@@ -201,7 +210,7 @@ export function Outro({ phase, frames, aspect, root, motion, editorReady, leavin
     }
   }, [started, still, root, motion, frames, aspect, dispatch])
 
-  // OT3: the pan from the pile at rest. It runs to its end through a skip, which only hurries it.
+  // OT3: the pan from the pile, using the cards' positions at the moment of the tap.
   useEffect(() => {
     const r = run.current
     const el = root.current
@@ -210,8 +219,8 @@ export function Outro({ phase, frames, aspect, root, motion, editorReady, leavin
     const gsap = r.gsap
     if (!panning || !layer || !gsap || !el || !editor || r.panned) return
     r.panned = true
-    r.breath?.kill()
-    r.breath = null
+    r.hover?.kill()
+    r.hover = null
     r.bounds = null
     setTap(null)
     const height = el.clientHeight
@@ -223,7 +232,8 @@ export function Outro({ phase, frames, aspect, root, motion, editorReady, leavin
     uncover(editor)
     move(0)
     void loadLayer().then(([, , p]) => {
-      if (layer.probe.disposed) return
+      if (layer.probe.disposed || gone.current) return
+      gsap.ticker.add(layer.render)
       r.pan = p.pan({
         gsap,
         settings: settings.current,
@@ -247,59 +257,45 @@ export function Outro({ phase, frames, aspect, root, motion, editorReady, leavin
         dispatch({ type: "LANDED" })
         dispatch({ type: "GONE" })
       })
-      if (gone.current) hurry(r.pan, settings.current)
     })
   }, [panning, root, dispatch])
 
-  // OT5: a skip runs the short pan from wherever the intro is, or hurries the pan under way. Under reduced motion, and
-  // without GSAP, the intro fades instead (AX1).
+  // OT5: uncover the ready editor beneath the outgoing scene and fade it in place.
   useEffect(() => {
     const r = run.current
     const el = root.current
     const editor = editorOf()
     if (!leaving || !editorReady || !el || !editor || r.landed || r.exit) return
-    if (r.panned) {
-      if (r.pan) hurry(r.pan, settings.current)
-      return
-    }
-    if (still || !motion) {
-      const fade = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: settings.current["a11y.reducedFadeMs"], fill: "forwards" })
-      fade.finished.then(
-        () => dispatch({ type: "GONE" }),
-        () => {},
-      )
-      return () => fade.cancel()
-    }
     r.gather?.kill()
-    r.breath?.kill()
-    r.breath = null
+    r.hover?.kill()
+    r.pan?.kill()
+    if (r.layer) r.gsap?.ticker.remove(r.layer.render)
     r.bounds = null
     setTap(null)
     delete editor.dataset.outro
+    editor.style.transform = ""
     uncover(editor)
-    const move = mover(el, editor, el.clientHeight, null)
-    move(0)
-    const tween = shortPan({ gsap: motion.gsap, settings: settings.current, camera: { y: 0 }, height: el.clientHeight, move })
-    tween.eventCallback("onComplete", () => {
-      if (r.layer) {
-        motion.gsap.ticker.remove(r.layer.render)
-        r.layer.dispose()
-      }
-      dispatch({ type: "GONE" })
+    const duration = still ? settings.current["a11y.reducedFadeMs"] : settings.current["outro.skipPanMs"]
+    const done = () => dispatch({ type: "GONE" })
+    if (motion) {
+      r.exit = motion.gsap.to(el, { opacity: 0, duration: duration / 1000, ease: "power2.inOut", onComplete: done })
+      return
+    }
+    const fade = el.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration,
+      easing: "cubic-bezier(0.4, 0, 0.2, 1)",
+      fill: "forwards",
     })
-    r.exit = tween
+    r.exit = { kill: () => fade.cancel() }
+    void fade.finished.then(done, () => {})
   }, [leaving, editorReady, still, motion, root, dispatch])
-
-  useEffect(() => {
-    if (tap) tapButton.current?.focus({ preventScroll: true })
-  }, [tap])
 
   // Everything the outro holds goes with the intro, wherever it stopped.
   useEffect(
     () => () => {
       const r = run.current
       r.gather?.kill()
-      r.breath?.kill()
+      r.hover?.kill()
       r.pan?.kill()
       r.exit?.kill()
       r.resize?.disconnect()
@@ -318,20 +314,16 @@ export function Outro({ phase, frames, aspect, root, motion, editorReady, leavin
     [],
   )
 
-  if (!tap || phase.tag !== "outro" || phase.step !== "resting") return null
-  // The whole pile is the button, with its label under it.
+  if (!tap || !ShowAnalysis || phase.tag !== "outro" || phase.step !== "resting") return null
   return (
-    <button
-      ref={tapButton}
-      type="button"
-      data-part="outro-tap"
-      onClick={() => dispatch({ type: "TAP" })}
-      className="focus-visible:outline-ring group absolute z-[2] flex items-end justify-center rounded-3xl text-sm focus-visible:outline-2 focus-visible:outline-offset-4"
-      style={{ left: tap.x, top: tap.y, width: tap.width, height: tap.height }}
-    >
-      <span data-part="outro-label" className="bg-primary text-primary-foreground rounded-full px-5 py-2.5 font-medium transition-transform duration-150 group-active:scale-95">
-        Show Analysis
-      </span>
-    </button>
+    <ShowAnalysis
+      bounds={tap}
+      button={focusAction}
+      onOpen={() => dispatch({ type: "TAP" })}
+      onHover={(hovered) => {
+        if (hovered) run.current.hover?.play()
+        else run.current.hover?.reverse()
+      }}
+    />
   )
 }

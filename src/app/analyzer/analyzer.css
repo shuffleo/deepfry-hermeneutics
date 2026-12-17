@@ -59,7 +59,7 @@
     flex: 1;
     margin: 0;
     font-weight: 500;
-    font-size: calc(8 * var(--type));
+    font-size: calc(8 * var(--type) + var(--sheet-type-add, 0px));
     line-height: 1.2;
     letter-spacing: 0.14em;
     text-transform: uppercase;
@@ -82,15 +82,36 @@
     width: 100%;
   }
 
-  /* The sheet's mini chart sits beside the readouts, so only an inline chart needs extra height. */
-  &[data-chart]:not([data-mini]) {
+  &[data-chart] {
     --panel-content-h: calc(44 * var(--type) + 8px + var(--chart-h));
   }
 }
 
-/* The sheet has room for a wrapped Logs prompt above the fade without squeezing Findings out. */
+[data-part="panel-sheet"] {
+  --sheet-type-add: 2px;
+}
+
 [data-layout="sheet"] [data-part="screen"] {
-  --panel-content-h: 80px;
+  --panel-content-h: clamp(95px, 24dvh, 210px);
+}
+
+[data-part="panel-sheet"] [data-part="screen-tag"] {
+  white-space: nowrap;
+}
+
+[data-part="panel-sheet"] [data-part="screen-head"] {
+  gap: 4px;
+  letter-spacing: 0.06em;
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+[data-part="panel-sheet"] [data-part="screen-tabs"] {
+  flex-wrap: wrap;
+}
+
+[data-part="panel-sheet"] [data-part="screen-tab"] {
+  padding-inline: 5px;
 }
 
 [data-skin="hardware"] [data-part="screen"] [data-kit="display-bezel"]:not(#_) {
@@ -112,7 +133,7 @@
   padding-bottom: 8px;
   border-bottom: 1px dotted rgb(242 242 238 / 0.25);
   font-weight: 500;
-  font-size: calc(8 * var(--type));
+  font-size: calc(8 * var(--type) + var(--sheet-type-add, 0px));
   line-height: 1;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -223,7 +244,7 @@
 
   & dt {
     font-weight: 400;
-    font-size: calc(7 * var(--type));
+    font-size: calc(7 * var(--type) + var(--sheet-type-add, 0px));
     line-height: 1.2;
     letter-spacing: 0.14em;
     text-transform: uppercase;
@@ -234,7 +255,7 @@
     align-self: end;
     margin: 0;
     font-weight: 300;
-    font-size: calc(17 * var(--type));
+    font-size: calc(17 * var(--type) + var(--sheet-type-add, 0px));
     line-height: 1;
     color: var(--screen-ink);
   }
@@ -249,7 +270,7 @@
   & [data-part="label-hant"] {
     margin-bottom: 2px;
     color: var(--screen-ink);
-    font-size: calc(12 * var(--type));
+    font-size: calc(12 * var(--type) + var(--sheet-type-add, 0px));
     letter-spacing: 0.04em;
   }
 
@@ -419,7 +440,7 @@
   border-bottom: 1px dashed rgb(20 20 19 / 0.22);
   color: var(--lcd-head);
   font-weight: 500;
-  font-size: calc(8 * var(--type));
+  font-size: calc(8 * var(--type) + var(--sheet-type-add, 0px));
   line-height: 1;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -538,7 +559,7 @@
 
 [data-part="finding"] {
   color: var(--lcd-ink);
-  font-size: calc(10 * var(--type));
+  font-size: calc(10 * var(--type) + var(--sheet-type-add, 0px));
   line-height: 1.4;
   /* In developer mode a double tap opens a finding (DV7), which the browser must not take for a zoom. */
   touch-action: manipulation;
@@ -611,7 +632,7 @@ button[data-part="finding"] {
   min-height: var(--panel-rowH, 40px);
   padding: 4px 0;
   color: var(--screen-ink);
-  font-size: calc(9.5 * var(--type));
+  font-size: calc(9.5 * var(--type) + var(--sheet-type-add, 0px));
   line-height: 1.35;
 
   @media (hover: hover) and (pointer: fine) {
@@ -661,7 +682,7 @@ button[data-part="finding"] {
   padding: 0 0 8px 10px;
   border-radius: 12px;
   font-weight: 500;
-  font-size: calc(8 * var(--type));
+  font-size: calc(8 * var(--type) + var(--sheet-type-add, 0px));
   line-height: 1;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -771,49 +792,41 @@ button[data-part="finding"] {
   margin-inline-end: -4px;
 }
 
-/* L11, Figma 20:94: in the sheet the chart is a mini chart in a 99 px display of its own, 12 px right of the screen
-   and as tall as it. The readouts keep their longest word, so a narrow phone narrows the mini chart, not them. */
-[data-part="screen"][data-mini] {
+[data-part="panel-sheet"][data-snap="up"] [data-part="panel-header"] {
+  align-items: flex-start;
+
+  & [data-part="panel-title"] {
+    margin-top: 8px;
+  }
+
+  & [data-part="panel-dot"] {
+    margin-top: 11px;
+  }
+}
+
+[data-part="sheet-page"]:not([hidden]) {
   display: flex;
-  gap: 12px;
-
-  & > [data-kit="display"]:not([data-part="mini-chart"]) {
-    flex: 1 1 0;
-    min-width: min-content;
-  }
-
-  & [data-part="readouts"] {
-    grid-template-columns: repeat(3, minmax(min-content, 1fr));
-  }
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
 }
 
-[data-part="mini-chart"][data-kit="display"] {
-  flex: 0 1 99px;
-  min-width: 56px;
-
-  & > [data-kit="display-bezel"],
-  & [data-kit="display-screen"] {
-    display: grid;
-  }
-
-  & [data-part="chart"] {
-    height: auto;
-    margin: 0;
-  }
+[data-part="sheet-page"][hidden] {
+  display: none;
 }
 
-/* Figma 20:125: where the screen's readouts (242 px), the mini chart (99 px), the gap and the Close key's 48 px column
-   fit side by side, the key hangs beside the screen row, which ends 12 px before it. Narrower, or with no mini chart,
-   the screen runs the full width under the key. */
-@container sheet (width >= 401px) {
-  [data-part="sheet-body"]:has([data-part="screen"][data-mini]) > [data-part="panel-header"] > [data-part="sheet-key"] {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    margin: 0;
-  }
+[data-skin="hardware"] [data-part="mobile-tools"] [data-part="key"]:not(#_):not(#_):not(#_),
+[data-skin="hardware"] [data-region="top"] [data-part="key"]:not(#_):not(#_):not(#_) {
+  justify-content: center;
+  padding-inline: 0;
+  border-radius: 20px;
+  corner-shape: round;
+}
 
-  [data-part="sheet-body"] [data-part="screen"][data-mini] {
-    margin-inline-end: 48px;
-  }
+[data-skin="hardware"] [data-region="top"] [data-part="key"]:not(#_):not(#_):not(#_) {
+  width: 48px;
+}
+
+[data-part="panel-sheet"] :is([data-part="findings-head"], [data-part="finding"]) {
+  grid-template-columns: 49px minmax(0, 1fr);
 }

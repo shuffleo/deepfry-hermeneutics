@@ -25,9 +25,7 @@ export function panel(page: Page) {
     tab: (name: TabName) => shown.getByRole("tab", { name, exact: true }),
     tabPanel: shown.getByRole("tabpanel"),
     readout: (id: string) => shown.locator(`[data-part="readout"][data-metric="${id}"]`),
-    chart: shown.locator('[data-part="chart"]'),
-    // The sheet's own display for the chart, beside the screen.
-    mini: shown.locator('[data-part="mini-chart"]'),
+    chart: shown.locator('[data-part="chart"]:visible'),
     screenDisplay: shown.locator('[data-part="screen"] > [data-kit="display"]:not([data-part])'),
     findings: shown.getByRole("list", { name: "Findings" }),
     finding: (id: string) => shown.locator(`[data-part="finding"][data-row="${id}"]`),
@@ -38,13 +36,17 @@ export function panel(page: Page) {
 }
 
 // Raises the sheet in the sheet arrangement and waits for it to land; the split arrangement shows the panel already.
-export async function showPanel(page: Page) {
+export async function showPanel(page: Page, section: "Data" | "Notes" = "Data") {
   const p = panel(page)
   const layout = page.locator("[data-layout]")
   await expect(layout).toBeVisible()
-  if ((await layout.getAttribute("data-layout")) !== "sheet" || (await p.sheet.getAttribute("data-snap")) === "up") return
-  await p.raise.click()
-  await sheetSettled(page)
+  if ((await layout.getAttribute("data-layout")) !== "sheet") return
+  if ((await p.sheet.getAttribute("data-snap")) !== "up") {
+    await p.raise.click()
+    await sheetSettled(page)
+  }
+  const stop = p.sheet.getByRole("radio", { name: section, exact: true })
+  if ((await stop.getAttribute("aria-checked")) !== "true") await stop.click()
 }
 
 // How much of the sheet shows above the window's bottom edge.

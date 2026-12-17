@@ -125,6 +125,7 @@ test.describe("@delight", () => {
     await sheetSettled(page)
     expect(await shownHeight(p.sheet)).toBeCloseTo(H * UP, -1)
     await expect(p.tabs).toBeVisible()
+    await p.sheet.getByRole("radio", { name: "Notes" }).click()
     await expect(p.findings.locator('[data-part="finding"]').first()).toBeVisible()
 
     await p.close.click()

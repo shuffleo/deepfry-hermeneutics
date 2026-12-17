@@ -1,4 +1,6 @@
-import { useId, useRef, type PointerEvent } from "react"
+import { useId, useRef, useState, type PointerEvent } from "react"
+import { Button } from "@/kit/ui/button"
+import { SlideSwitch } from "@/kit/ui/slide-switch"
 import { useSetting } from "@/settings/store"
 import { Icon } from "../icons/Icon"
 import { Findings } from "./Findings"
@@ -14,6 +16,7 @@ const SWIPE_PX = 12
 const THROW_MS = 250
 // Only the pointer's moves in its last this long count towards its speed.
 const SPEED_MS = 100
+const PAGES = ["Notes", "Data"]
 
 type Drag = { id: number; y0: number; from: number; max: number; moving: boolean; trail: { y: number; t: number }[] }
 
@@ -34,6 +37,7 @@ export function PanelSheet({ up, onUpChange }: { up: boolean; onUpChange: (up: b
   const rest = useRef<HTMLDivElement>(null)
   const drag = useRef<Drag | null>(null)
   const dragged = useRef(false)
+  const [page, setPage] = useState("Data")
 
   const move = (next: boolean) => {
     // The rest of the sheet goes inert as it lowers, so focus there moves to the key first.
@@ -55,6 +59,7 @@ export function PanelSheet({ up, onUpChange }: { up: boolean; onUpChange: (up: b
   const onPointerDown = (e: PointerEvent<HTMLElement>) => {
     dragged.current = false
     if (!e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return
+    if ((e.target as Element).closest('[data-kit="slide-switch"]')) return
     // Up, a press on a list scrolls it rather than moving the sheet.
     if (up && (e.target as Element).closest('[data-kit="scroll-area-viewport"]')) return
     drag.current = { id: e.pointerId, y0: e.clientY, from: 0, max: e.currentTarget.offsetHeight - peek, moving: false, trail: [] }
@@ -122,12 +127,16 @@ export function PanelSheet({ up, onUpChange }: { up: boolean; onUpChange: (up: b
       <div data-part="sheet-body">
         <PanelHeader
           id={title}
+          middle={up && (
+            <div data-part="sheet-switch">
+              <SlideSwitch label="Analysis section" options={PAGES} value={page} onValueChange={setPage} />
+            </div>
+          )}
           end={
-            <button
+            <Button
               ref={key}
               type="button"
-              data-kit="button"
-              data-shape="round"
+              round
               data-part="sheet-key"
               aria-label={up ? "Close" : "Show the analysis"}
               aria-expanded={up}
@@ -138,12 +147,16 @@ export function PanelSheet({ up, onUpChange }: { up: boolean; onUpChange: (up: b
               }}
             >
               <Icon name={up ? "close" : "expand_less"} />
-            </button>
+            </Button>
           }
         />
         <div ref={rest} id={restId} data-part="sheet-rest" inert={!up}>
-          <Screen />
-          <Findings />
+          <div data-part="sheet-page" hidden={page !== "Data"}>
+            <Screen />
+          </div>
+          <div data-part="sheet-page" hidden={page !== "Notes"}>
+            <Findings />
+          </div>
         </div>
       </div>
     </section>

@@ -1,9 +1,8 @@
 import type { SettingKey } from "../registry.ts"
 
-// OT1 to OT5: the stack, the grid and its breath, the pan and the short pan.
+// OT1 to OT5: the stack, the grid, the pan and the skip crossfade.
 export const wired = [
   "outro.seed",
-  "outro.breathMs",
   "outro.panMs",
   "outro.panEase",
   "outro.gatherMs",

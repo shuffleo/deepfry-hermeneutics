@@ -21,8 +21,8 @@ export function deviceOf(pointer: Pointer, shortestSide: number): Device {
 }
 
 // L1: the two cards side by side once the app is wide enough and not too tall for its width, else the stage with
-// the panel as a sheet. L11: the chart shows in the split arrangement once the app is tall enough, and in the sheet,
-// as the mini chart beside the screen, with panel.phoneChart.
+// the panel as a sheet. L11: the chart shows in the split arrangement once the app is tall enough and in the sheet
+// with panel.phoneChart.
 export function arrangementOf(app: Size, pointer: Pointer, shortestSide: number, s: ArrangementSettings): Arrangement {
   const split = app.width >= s["layout.splitMinW"] && app.width >= s["layout.splitMinAspect"] * app.height
   const layout: Layout = split ? "split" : "sheet"

@@ -1,5 +1,4 @@
 import type { Page } from "@playwright/test"
-import { DEFAULTS } from "../src/settings/file"
 import { expect, pressSpace, test, VIEW } from "./fixtures"
 import { engine, manifestOf } from "./probes/engine"
 import { advance, ENDS, expectEditorOnFrame01, intro, introProjects, motionEngines, press } from "./probes/intro"
@@ -45,7 +44,7 @@ function near(a: Rect, b: Rect, px: number) {
 test.describe("@outro", () => {
   test.beforeEach(motionEngines)
 
-  test("the pile opens into a grid and closes into a clickable pile", async ({ page, settings }) => {
+  test("the pile opens into a grid and closes into a clickable pile", async ({ page, settings }, info) => {
     test.setTimeout(120_000)
     await pausedClock(page)
     await settings({}, { intro: true, tools: false, query: { intro: "outro" } })
@@ -61,14 +60,24 @@ test.describe("@outro", () => {
     const composer = (await page.locator('[data-part="intro"] [data-part="composer"]').boundingBox())!
     expect(thread.y, "the thread starts under the header").toBeGreaterThanOrEqual(header.y + header.height - 0.5)
     expect(thread.y + thread.height, "and ends over the composer").toBeLessThanOrEqual(composer.y + 0.5)
-    for (let i = 0; i < 4; i++) {
-      const tap = (await layer.tap.boundingBox())!
-      expect(tap.width, "a single pile, not a grid").toBeLessThan(thread.width * 0.8)
-      expect(tap.x, `breath ${i}`).toBeGreaterThanOrEqual(thread.x - 0.5)
-      expect(tap.x + tap.width, `breath ${i}`).toBeLessThanOrEqual(thread.x + thread.width + 0.5)
-      expect(tap.y, `breath ${i}`).toBeGreaterThanOrEqual(thread.y - 0.5)
-      expect(tap.y + tap.height, `breath ${i}: the label too`).toBeLessThanOrEqual(thread.y + thread.height + 0.5)
-      await page.clock.runFor(DEFAULTS["outro.breathMs"] / 4)
+    const tap = (await layer.tap.boundingBox())!
+    expect(tap.width, "a single pile, not a grid").toBeLessThan(thread.width * 0.8)
+    expect(tap.x).toBeGreaterThanOrEqual(thread.x - 0.5)
+    expect(tap.x + tap.width).toBeLessThanOrEqual(thread.x + thread.width + 0.5)
+    expect(tap.y).toBeGreaterThanOrEqual(thread.y - 0.5)
+    expect(tap.y + tap.height).toBeLessThanOrEqual(thread.y + thread.height + 0.5)
+    const card = { x: Math.round(tap.x), y: Math.round(tap.y), width: Math.floor(tap.width), height: Math.floor(tap.height) }
+    const capture = async () => grayOf(await page.screenshot({ clip: card, scale: "css", animations: "allow" }))
+    const idle = await capture()
+    await page.clock.runFor(400)
+    expect(difference(idle, await capture())).toBeLessThan(0.001)
+    if (!info.project.use.hasTouch) {
+      await layer.tap.hover()
+      await page.clock.runFor(330)
+      expect(difference(idle, await capture())).toBeGreaterThan(0.01)
+      await page.mouse.move(1, 1)
+      await page.clock.runFor(330)
+      expect(difference(idle, await capture())).toBeLessThan(0.001)
     }
   })
 
@@ -82,7 +91,7 @@ test.describe("@outro", () => {
     const layer = outro(page)
     await resting(page)
     expect(await layer.probe()).toMatchObject({ planes: m.frames.length, moment: "rest", disposed: false })
-    await expect(layer.tap).toBeFocused()
+    await expect(page.getByRole("button", { name: "Show Analysis", exact: true })).toBeFocused()
     const before = await scenesOf(page)
     expect(before, "the analyzer waits under the intro, laid out and unseen").toMatchObject({ intro: 0, editor: 0, editorOpacity: "0", canvas: 1 })
     const stage = (await targetsOf(page)).find((t) => t.kind === "stage")!.rect

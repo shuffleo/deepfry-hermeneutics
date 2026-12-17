@@ -327,42 +327,15 @@ test.describe("@loupe", () => {
   })
 })
 
-// ZM10: on touch the key shows a fixed loupe at the image's centre with the desktop loupe's look.
-test.describe("@loupe on touch", () => {
-  test("touch profiles find the loupe key, which shows the loupe at the image's centre and hides it again", async ({ page, open }, info) => {
-    test.skip(!info.project.use.hasTouch, "the desktop loupe has the specs above")
-    await open()
-    await engine(page).ready()
-    const key = loupeKey(page)
-    await expect(key).toHaveAttribute("aria-pressed", "false")
-    await key.click()
-    await waitShown(page, { x: 0.5, y: 0.5 })
-    await expect(page.locator('[data-part="loupe"]')).toHaveAttribute("aria-label", "Magnifier at 50% across, 50% down, 2.5 times")
-    expect(await lens(page)).toMatchObject({ r: DEFAULTS["loupe.radius"], zoom: DEFAULTS["loupe.zoom"] })
-    await key.click()
-    await expect(key).toHaveAttribute("aria-pressed", "false")
-    await waitHidden(page)
-  })
-
-  test("a finding with an area still shows its loupe, and a tap on it dismisses it and ends the inspection", async ({ page, open }, info) => {
-    test.skip(!info.project.use.hasTouch, "the desktop loupe has the specs above")
-    await open()
-    // PN11 holds on every device.
-    await engine(page).ready()
-    await showPanel(page)
-    const findings = panel(page)
-    await findings.finding("n003").click()
-    await waitShown(page, { x: 0.5, y: 0.35 })
-    // A raised sheet can hide the rest of the page from assistive tech, so read the label itself.
-    const loupe = page.locator('[data-part="loupe"]')
-    await expect(loupe).toHaveAttribute("aria-label", "Magnifier at 50% across, 35% down, 2.5 times")
-    // LP14, ZM10
-    await loupe.tap()
-    await waitHidden(page)
-    // A tap on the finding being inspected clears it, so this one shows the loupe only if the tap ended the inspection.
-    await findings.finding("n003").click()
-    await waitShown(page, { x: 0.5, y: 0.35 })
-  })
+test("@loupe touch profiles can seek to a finding without exposing the loupe", async ({ page, open }, info) => {
+  test.skip(!info.project.use.hasTouch, "touch loupe is disabled")
+  await open()
+  await engine(page).ready()
+  await expect(loupeKey(page)).toHaveCount(0)
+  await showPanel(page, "Notes")
+  await panel(page).finding("n003").tap()
+  await expect(page.getByRole("slider", { name: "Frames" })).toHaveAttribute("aria-valuenow", "11")
+  await expect(magnifier(page)).toHaveCount(0)
 })
 
 test.describe("@delight", () => {

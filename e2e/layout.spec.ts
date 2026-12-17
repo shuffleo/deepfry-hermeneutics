@@ -20,8 +20,6 @@ const SIZES: Record<string, (device: DeviceName) => Size | null> = {
   "1920 × 1080": (d) => (d.startsWith("desktop") ? { width: 1920, height: 1080 } : null),
 }
 
-const TAB_LABEL = { color: "Color", decay: "Decay", contrast: "Contrast", counts: "Counts", logs: "Logs" } as const
-
 function deviceOf(info: TestInfo): DeviceName {
   return info.project.name as DeviceName
 }
@@ -122,8 +120,8 @@ function measure(page: Page) {
       sheetInert: [...document.querySelectorAll('[data-part="panel-sheet"] :is([data-part="screen"], [data-part="findings"])')].map((el) => !!el.closest("[inert]")),
       // The stage display's outer shadows, without the insets: [x, y, blur, spread] each.
       stageShadows: outer(document.querySelector('[data-region="stage"] [data-kit="display-bezel"]')!),
-      // The same for the metric displays, the screen and the mini chart, whichever are drawn.
-      metricShadows: [...document.querySelectorAll('[data-part="screen"] [data-kit="display-bezel"], [data-part="mini-chart"] [data-kit="display-bezel"]')].map(outer),
+      // The same for the metric display.
+      metricShadows: [...document.querySelectorAll('[data-part="screen"] [data-kit="display-bezel"]')].map(outer),
       radius: { player: radius('[data-part="player-card"]'), card: radius('[data-part="panel-card"]'), bezel: radius('[data-region="stage"] [data-kit="display-bezel"]') },
       bezel: q('[data-region="stage"] [data-kit="display-bezel"]')!,
       image: q('[data-region="stage"] [data-kit="display-screen"]')!,
@@ -137,13 +135,6 @@ function measure(page: Page) {
 }
 
 type Measured = Awaited<ReturnType<typeof measure>>
-
-// An ARIA snapshot template as a tree: a node, or a node with its children.
-type Aria = string | [string, Aria[]]
-const aria = (nodes: Aria[], depth = 0): string =>
-  nodes
-    .map((n) => (typeof n === "string" ? `${"  ".repeat(depth)}- ${n}` : `${"  ".repeat(depth)}- ${n[0]}:\n${aria(n[1], depth + 1)}`))
-    .join("\n")
 
 const right = (b: Box) => b.x + b.width
 const bottom = (b: Box) => b.y + b.height
@@ -189,12 +180,12 @@ function checkSplit(m: Measured) {
   below(screen!, header!, "L7: the screen under the header")
   below(findings!, screen!, "L7: the findings under the screen")
   below(toolbar!, findings!, "L7: the toolbar row last")
-  near(header!.y - card!.y, 14, "L7: padding above")
+  near(header!.y - card!.y, 24, "the maker's plate sits inside the view controls")
   near(header!.x - card!.x, 16, "L7: padding at the sides")
   near(bottom(card!) - bottom(toolbar!), 18, "L7: padding below")
 
   // PN12, LP1, ZM10: LOUPE, BBOX and ABOUT at the end of the toolbar row, 62 × 48.
-  expect(keyNames(m, "end")).toEqual(["Loupe", "Bbox", "About"])
+  expect(keyNames(m, "end")).toEqual(m.pointer === "fine" ? ["Loupe", "Bbox", "About"] : ["Bbox", "About"])
   for (const k of m.keys) {
     expect(k.width, `${k.name} width`).toBeCloseTo(62, 0)
     expect(k.height, `${k.name} height`).toBeCloseTo(48, 0)
@@ -214,9 +205,8 @@ function checkSheet(m: Measured) {
 
   near(top!.y, app.y, "L8: the top bar at the top")
   near(top!.height, DEFAULTS["layout.topBarH"], "L10: topBarH")
-  expect(keyNames(m, "start"), "L8, ZM10: BBOX and LOUPE at the left").toEqual(["Bbox", "Loupe"])
-  expect(keyNames(m, "end"), "L8: ABOUT at the right").toEqual(["About"])
-  if (stage!.width >= app.width * 0.82 - 1) near(Math.min(...m.keys.map((k) => k.x)), stage!.x, "the left key lines up with the stage")
+  expect(m.keys.map((key) => key.name)).toEqual(m.pointer === "fine" ? ["Bbox", "Loupe", "About"] : ["Bbox", "About"])
+  for (const key of m.keys) below(key, timeline!, "the view keys sit below the wheel")
 
   expect(stage!.width, "L8: the stage at most 82% of the width").toBeLessThanOrEqual(app.width * 0.82 + 1)
   near(centerX(stage!), centerX(app), "L8: the stage is centred")
@@ -330,37 +320,15 @@ test.describe("@layout", () => {
     near(close.y - sheet.y, 12, "Close 12 px under the sheet's top edge")
     near(right(sheet) - right(close), 12, "Close 12 px in from the sheet's right edge")
     await expect(p.tabs).toBeVisible()
-    await expect(p.findings).toBeVisible()
-
-    // L11, Figma 20:94: with panel.phoneChart, the tab's lines in a mini chart: a display of its own 99 px wide, as tall
-    // as the screen and 12 px to its right.
-    if (!DEFAULTS["panel.phoneChart"]) return void (await expect(p.chart, "no chart in the sheet").toHaveCount(0))
-    await expect(p.mini.locator('[data-part="chart"]')).toBeVisible()
     const screen = (await p.screenDisplay.boundingBox())!
-    const mini = (await p.mini.boundingBox())!
-    // Figma draws three tabs. PN3's four are wider, and where they and the readouts need the room the mini chart
-    // narrows, to no less than 56 px.
-    if (screenTabs(DEFAULTS["panel.third"]).length === 3) near(mini.width, 99, "the mini chart's width")
-    else expect(mini.width, "the mini chart narrows for four tabs").toBeGreaterThanOrEqual(56 - 0.5)
-    expect(mini.width, "the mini chart's width").toBeLessThanOrEqual(99 + 0.5)
-    const tabSpill = await p.tabs.evaluate((list) => Math.max(...[...list.querySelectorAll('[role="tab"]')].map((tab) => tab.getBoundingClientRect().right - list.getBoundingClientRect().right)))
-    expect(tabSpill, "every tab fits the screen").toBeLessThanOrEqual(0.5)
-    near(mini.y, screen.y, "the mini chart's top")
-    near(mini.height, screen.height, "the mini chart's height")
-    near(mini.x - right(screen), 12, "the gap between the screen and the mini chart")
-    const spill = await p.sheet.locator('[data-part="readout"] :is(dt, dd)').evaluateAll((els) => els.map((el) => el.scrollWidth - el.clientWidth))
-    expect(spill, "every readout fits its column").toEqual(spill.map(() => 0))
+    near(right(sheet) - right(screen), 16, "the display spans the sheet's padding")
+    below(screen, close, "the display starts under Close")
+    if (DEFAULTS["panel.phoneChart"]) await expect(p.screenDisplay.locator('[data-part="chart"]:visible')).toHaveCount(1)
+    else await expect(p.chart).toHaveCount(0)
+    await showPanel(page, "Notes")
+    await expect(p.findings).toBeVisible()
+    await expect(p.screenDisplay).toBeHidden()
 
-    // Figma 20:125: where the screen's readouts, the mini chart and the Close key's column fit side by side, the key
-    // hangs beside the row, which ends 12 px before it. The iPhone's sheet is too narrow, so its row runs the full
-    // width under the key.
-    if (deviceOf(info) === "ipad-pro-11") {
-      near(close.x - right(mini), 12, "the row ends 12 px before Close")
-      expect(screen.y, "the row starts beside Close").toBeLessThan(bottom(close))
-    } else {
-      near(right(sheet) - right(mini), 16, "the row spans the sheet's padding")
-      below(screen, close, "the row starts under Close")
-    }
   })
 
   test("with panel.phoneChart off, the raised sheet has no chart and its screen runs the full width under Close", async ({ page, settings }, info) => {
@@ -370,7 +338,6 @@ test.describe("@layout", () => {
     await showPanel(page)
     await expect(p.tabs).toBeVisible()
     await expect(p.chart).toHaveCount(0)
-    await expect(p.mini).toHaveCount(0)
     const sheet = (await p.sheet.boundingBox())!
     const close = (await p.close.boundingBox())!
     const screen = (await p.screenDisplay.boundingBox())!
@@ -382,48 +349,24 @@ test.describe("@layout", () => {
   test("the analyzer's accessibility tree", async ({ page, open }) => {
     const { registry, manifest } = await viewOf(page, VIEW)
     const tag = registry.models.find((m) => m.M_Id === manifest.view.V_Model)!.M_Tag!
-    const tabs = screenTabs(DEFAULTS["panel.third"]).map((t) => `tab "${TAB_LABEL[t]}"${t === "color" ? " [selected]" : ""}`)
-    const loupe = ['button "Loupe"']
-    const viewer: Aria = [
-      'region "Viewer"',
-      [`figure ${JSON.stringify(`Round 1 of ${manifest.view.V_Rounds}.${manifest.frames[0]?.F_Alt ? ` ${manifest.frames[0].F_Alt}` : ""}`)}`, ['navigation "Frames"', ['button "Previous page"', 'slider "Frames"', 'button "Next page"']]],
-    ]
-    // Leo: five tabs take the model's tag's room.
-    const screen: Aria[] = [['tablist "Measures"', tabs], ...(tabs.length < 5 ? [`text: ${tag}`] : []), 'tabpanel "Color"', 'list "Findings"']
+    const tabs = screenTabs(DEFAULTS["panel.third"])
     await open()
     const editor = page.locator("[data-layout]")
     await expect(editor).toBeVisible()
-
-    if ((await editor.getAttribute("data-layout")) === "split") {
-      await expect(editor).toMatchAriaSnapshot(
-        aria([
-          'heading "HK-Maxxing" [level=1]',
-          [
-            "main",
-            [
-              viewer,
-              ['region "AI-50 Hermeneutics"', ['heading "AI-50 Hermeneutics" [level=2]', ...screen, ['toolbar "View"', [...loupe, 'button "Bbox"', 'button "About"']]]],
-            ],
-          ],
-        ]),
-      )
-    } else {
-      await expect(editor).toMatchAriaSnapshot(
-        aria([
-          'heading "HK-Maxxing" [level=1]',
-          ["banner", [['toolbar "View"', ['button "Bbox"', ...loupe]], ['toolbar "Tools"', ['button "About"']]]],
-          ["main", [viewer]],
-          ['region "AI-50 Hermeneutics"', ['heading "AI-50 Hermeneutics" [level=2]', 'button "Show the analysis" [expanded=false]']],
-        ]),
-      )
-      await showPanel(page)
-      await expect(editor).toMatchAriaSnapshot(
-        aria([
-          ["main", [viewer]],
-          ['region "AI-50 Hermeneutics"', ['heading "AI-50 Hermeneutics" [level=2]', 'button "Close" [expanded]', ...screen]],
-        ]),
-      )
+    await expect(editor.getByRole("heading", { name: "HK-Maxxing" })).toBeAttached()
+    await expect(editor.getByRole("combobox", { name: "City" })).toBeVisible()
+    await expect(editor.getByRole("radiogroup", { name: "Image model" })).toBeVisible()
+    await expect(editor.getByRole("navigation", { name: "Frames" })).toBeVisible()
+    await expect(editor.getByRole("region", { name: "AI-50 Hermeneutics" })).toBeAttached()
+    const split = (await editor.getAttribute("data-layout")) === "split"
+    if (!split) await showPanel(page)
+    await expect(panel(page).tab("Color")).toHaveAttribute("aria-selected", "true")
+    if (tabs.length < 5) await expect(editor.getByText(tag, { exact: true })).toBeVisible()
+    if (!split) {
+      await expect(editor.getByRole("radiogroup", { name: "Analysis section" })).toBeVisible()
+      await showPanel(page, "Notes")
     }
+    await expect(panel(page).findings).toBeVisible()
     await expect(page.getByRole("slider", { name: "Frames" })).toHaveAttribute("aria-valuemax", String(manifest.view.V_Rounds))
     await expect(page.getByRole("button", { name: /^(Play|Previous frame|Next frame)$/ })).toHaveCount(0)
   })

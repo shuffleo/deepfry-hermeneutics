@@ -22,13 +22,14 @@ type Props = {
   press: { armed: boolean; count: number; ms: number }
   // The composer as the thread's speed leans and stretches it (IN21).
   rootRef: RefObject<HTMLDivElement | null>
+  fastText?: RefObject<HTMLSpanElement | null>
   onTyped: () => void
   // With where the prompt's text was, for the bubble to move from.
   onSend: (from: DOMRect | null) => void
 }
 
 // prompt-kit's PromptInput, read-only: the prompt types in, and Send turns active and breathes once it has (IN4).
-export function Composer({ round, text, mode, ready, canSend, caret, config, budgetMs, motion, glow, press, rootRef, onTyped, onSend }: Props) {
+export function Composer({ round, text, mode, ready, canSend, caret, config, budgetMs, motion, glow, press, rootRef, fastText, onTyped, onSend }: Props) {
   const textRef = useRef<HTMLSpanElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   const { count, ms } = press
@@ -53,7 +54,7 @@ export function Composer({ round, text, mode, ready, canSend, caret, config, bud
       style={{ "--caret-ms": `${caret.ms}ms` } as CSSProperties}
     >
       <PromptInput data-part="prompt-input">
-        <TypedPrompt key={round} text={text} mode={mode} blink={ready} config={config} budgetMs={budgetMs} motion={motion} onTyped={onTyped} textRef={textRef} />
+        <TypedPrompt key={round} text={text} mode={mode} blink={ready} config={config} budgetMs={budgetMs} motion={motion} onTyped={onTyped} textRef={textRef} fastText={fastText} />
         <PromptInputActions className="justify-end">
           <PromptInputAction>
             <Glow motion={motion} on={canSend} {...glow} />

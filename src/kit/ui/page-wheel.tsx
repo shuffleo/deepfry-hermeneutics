@@ -78,17 +78,20 @@ function PageWheel({
   defaultPage = 1,
   onPageChange,
   label = "Page",
+  responsive = false,
 }: {
   pageCount: number
   page?: number
   defaultPage?: number
   onPageChange?: (page: number) => void
   label?: string
+  responsive?: boolean
 }) {
   const [stored, setStored] = React.useState(defaultPage)
   const page = controlled ?? stored
   const [center, setCenter] = React.useState(page)
   const wheel = React.useRef<HTMLDivElement>(null)
+  const drum = React.useRef({ spacing, radius })
   // `center` is the page last at the center, for the tick as each one passes,
   // and `felt` whether the user sent the drum on its way: only their turns tick.
   const motion = React.useRef({ pos: page, target: page, frame: 0, last: 0, center: page, felt: false })
@@ -123,6 +126,7 @@ function PageWheel({
     const { pos } = motion.current
     // The teeth sit around the drum's curve, so they crowd and narrow toward
     // its ends as the surface turns away.
+    const { spacing, radius } = drum.current
     const phase = (((pos * spacing) % pitch) + pitch) % pitch
     const half = teeth.length / 2
     for (const tooth of teethEls.current) {
@@ -212,7 +216,7 @@ function PageWheel({
       if (!delta) return
       event.preventDefault()
       const m = motion.current
-      aim(give(m.target + delta / spacing / 1.5))
+      aim(give(m.target + delta / drum.current.spacing / 1.5))
       clearTimeout(settle.current)
       settle.current = window.setTimeout(() => {
         const p = clamp(Math.round(motion.current.target))
@@ -227,6 +231,24 @@ function PageWheel({
       cancelAnimationFrame(motion.current.frame)
     }
   }, [])
+
+  React.useLayoutEffect(() => {
+    const el = wheel.current
+    if (!el || !responsive) {
+      drum.current = { spacing, radius }
+      paint()
+      return
+    }
+    const fit = () => {
+      const fittedRadius = Math.min(radius, Math.max(1, el.clientWidth / 2))
+      drum.current = { radius: fittedRadius, spacing: spacing * fittedRadius / radius }
+      paint()
+    }
+    fit()
+    const observer = new ResizeObserver(fit)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [responsive])
 
   const first = Math.max(1, center - 6)
   const last = Math.min(pageCount, center + 6)
@@ -274,7 +296,7 @@ function PageWheel({
           if (!d.moved && Math.abs(dx) < 3) return
           if (!d.moved) event.currentTarget.dataset.dragging = ""
           d.moved = true
-          const target = give(d.target - dx / spacing)
+          const target = give(d.target - dx / drum.current.spacing)
           d.samples = [...d.samples.slice(-4), [performance.now(), target]]
           aim(target)
         }}
@@ -285,7 +307,11 @@ function PageWheel({
           if (!d) return
           if (!d.moved) {
             const box = event.currentTarget.getBoundingClientRect()
-            goTo(Math.round(motion.current.target + (event.clientX - box.left - box.width / 2) / spacing))
+            const x = event.clientX - box.left - box.width / 2
+            const offset = responsive
+              ? Math.asin(Math.max(-1, Math.min(1, x / drum.current.radius))) / ((step * Math.PI) / 180)
+              : x / spacing
+            goTo(Math.round((responsive ? motion.current.pos : motion.current.target) + offset))
             return
           }
           // A flick carries on in the direction it was going, by how fast.

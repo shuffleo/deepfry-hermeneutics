@@ -4,6 +4,7 @@ import { usePlaying } from "../play"
 import { Findings } from "./Findings"
 import { Screen } from "./Screen"
 import { ToolbarRow } from "./Toolbar"
+import { ViewControls } from "./ViewControls"
 
 type Heading = (props: { id?: string; children: ReactNode }) => ReactNode
 
@@ -16,7 +17,7 @@ const H2: Heading = ({ id, children }) => (
 // PN1: the panel's header: the dot, AI-50 and HERMENEUTICS, and in the sheet arrangement the key that raises or
 // closes it. A sheet passes its own title part as `Heading`. A div, since a header outside a section is a banner.
 // Leo: the dot is spec-01's maker's plate power LED, lit while the stills play, however play was started.
-export function PanelHeader({ id, end, Heading = H2 }: { id?: string; end?: ReactNode; Heading?: Heading }) {
+export function PanelHeader({ id, middle, end, Heading = H2 }: { id?: string; middle?: ReactNode; end?: ReactNode; Heading?: Heading }) {
   const { player } = useEditor()
   const playing = usePlaying(player)
   return (
@@ -25,6 +26,7 @@ export function PanelHeader({ id, end, Heading = H2 }: { id?: string; end?: Reac
       <Heading id={id}>
         <span translate="no">AI-50</span> <span>Hermeneutics</span>
       </Heading>
+      {middle}
       {end}
     </div>
   )
@@ -35,7 +37,7 @@ export function PanelCard() {
   const title = useId()
   return (
     <section data-part="panel-card" data-kit="card" aria-labelledby={title}>
-      <PanelHeader id={title} />
+      <ViewControls heading={<PanelHeader id={title} />} />
       <Screen />
       <Findings />
       <ToolbarRow />

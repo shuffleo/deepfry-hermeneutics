@@ -78,7 +78,7 @@ test.describe("@annotate", () => {
     await page.waitForLoadState("networkidle")
     await expect(annotate(page).record).toHaveCount(0)
     await annotate(page).devKey.click()
-    await showPanel(page)
+    await showPanel(page, "Notes")
     const row = panel(page).finding("n002")
     await row.tap()
     await row.tap()
@@ -385,18 +385,23 @@ test.describe("@annotate", () => {
     })
   }
 
-  // What viewers see: a finding with an area opens the loupe there at its size and zoom, on every device, and play
+  // What viewers see: a finding with an area opens the loupe there at its size and zoom, on fine pointers, and play
   // takes it away. No area icon marks it.
   test("a viewer's tap on a finding with an area shows the loupe there, and play takes it away", async ({ page, open }, info) => {
     const n003 = await noteOf("n003")
     const area = n003.N_Area!
     await open()
     await engine(page).ready()
-    await showPanel(page)
+    await showPanel(page, "Notes")
     const row = panel(page).finding("n003")
     await expect(row.locator("svg")).toHaveCount(0)
-    if (info.project.use.hasTouch) await row.tap()
-    else await row.click()
+    if (info.project.use.hasTouch) {
+      await row.tap()
+      await expect(page.getByRole("slider", { name: "Frames" })).toHaveAttribute("aria-valuenow", "11")
+      await expect(page.locator('[data-part="loupe"]')).toHaveCount(0)
+      return
+    }
+    await row.click()
     await waitShown(page, { x: area.x, y: area.y })
     const l = (await lens(page))!
     expect(l.r).toBeCloseTo(area.r, 6)

@@ -18,7 +18,7 @@ export type PhaseEvent =
   | { type: "SENT" }
   | { type: "DEVELOPED" }
   | { type: "SCROLLED" }
-  | { type: "REVEAL_LAST" }
+  | { type: "FINISH_INTRO" }
   | { type: "OUTRO_DONE" }
   | { type: "TAP" }
   | { type: "LANDED" }
@@ -30,8 +30,7 @@ export type PhaseEvent =
 export type PhaseOptions = { rounds: number }
 
 const MANUAL_ROUNDS = 2
-export const FIRST_FAST_ROUND = 5
-export const FAST_CHATS = 44
+export const FIRST_FAST_ROUND = 7
 
 export const INTRO_START: Phase = { tag: "intro", round: round(1), step: "typing", auto: false }
 export const OUTRO_START: Phase = { tag: "outro", step: "gathering" }
@@ -50,14 +49,14 @@ export function phase(p: Phase, e: PhaseEvent, opts: PhaseOptions): Phase {
       return p.tag === "intro" && p.step === "sending" ? { ...p, step: "developing" } : p
     case "DEVELOPED": {
       if (p.tag !== "intro" || p.step !== "developing") return p
-      if (p.round >= opts.rounds) return OUTRO_START
+      if (p.round >= opts.rounds) return { ...p, step: "holding" }
       const next = round(p.round + 1)
-      return { tag: "intro", round: next, step: next === FIRST_FAST_ROUND ? "scrolling" : "typing", auto: next > MANUAL_ROUNDS }
+      return { tag: "intro", round: next, step: next === FIRST_FAST_ROUND && next < opts.rounds ? "scrolling" : "typing", auto: next > MANUAL_ROUNDS }
     }
     case "SCROLLED":
-      return p.tag === "intro" && p.step === "scrolling" ? { ...p, round: round(opts.rounds), step: "holding" } : p
-    case "REVEAL_LAST":
-      return p.tag === "intro" && p.step === "holding" ? { ...p, step: "developing" } : p
+      return p.tag === "intro" && p.step === "scrolling" ? { ...p, round: round(opts.rounds), step: "typing" } : p
+    case "FINISH_INTRO":
+      return p.tag === "intro" && p.step === "holding" ? OUTRO_START : p
     case "OUTRO_DONE":
       return p.tag === "outro" && p.step === "gathering" ? { ...p, step: "resting" } : p
     case "TAP":
