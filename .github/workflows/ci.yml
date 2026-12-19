@@ -40,7 +40,8 @@ jobs:
       - run: pnpm build:production
       - run: pnpm size
       - run: pnpm media:verify
-      - run: tar -cf browser-builds.tar dist dist-production
+      # Playwright also reads these reports to check which modules each build ships.
+      - run: tar -cf browser-builds.tar dist dist-production node_modules/.tmp/chunks.json node_modules/.tmp/chunks.dist-production.json
       - uses: actions/upload-artifact@v7
         with:
           name: browser-builds
