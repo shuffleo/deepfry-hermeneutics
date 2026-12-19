@@ -4,6 +4,8 @@ What does an image model reach for when asked to make a place look more like its
 
 Anyplace Maxxing is an interactive artwork and a series of image experiments by Leo Lau. Each series begins with a generated image of a place. The model is then asked, repeatedly, to make the image feel more like that place. The previous image becomes the starting point for the next round. Play the sequence in order and you can see the model return to certain motifs, drop others, and transform details that initially looked incidental.
 
+Hong Kong is the first series, with 50 rounds. Future series can explore other places and use different numbers of rounds.
+
 ## First series · Hong Kong
 
 The Hong Kong series began with the following prompt to Gemini’s Nano Banana Pro.

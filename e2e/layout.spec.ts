@@ -354,7 +354,7 @@ test.describe("@layout", () => {
     await open()
     const editor = page.locator("[data-layout]")
     await expect(editor).toBeVisible()
-    await expect(editor.getByRole("heading", { name: "HK-Maxxing" })).toBeAttached()
+    await expect(editor.getByRole("heading", { name: "Anyplace Maxxing" })).toBeAttached()
     const city = editor.getByRole("combobox", { name: "City" })
     await expect(city).toHaveValue("Hong Kong")
     await editor.getByRole("button", { name: "Show city" }).click()

@@ -49,8 +49,8 @@ test.describe("@smoke", () => {
 
   test("the editor shows its title", async ({ page, open }) => {
     await open()
-    await expect(page).toHaveTitle("HK-Maxxing")
-    await expect(page.getByRole("heading", { level: 1, name: "HK-Maxxing" })).toBeVisible()
+    await expect(page).toHaveTitle("Anyplace Maxxing")
+    await expect(page.getByRole("heading", { level: 1, name: "Anyplace Maxxing" })).toBeVisible()
   })
 
   test("nothing overflows sideways", async ({ page, open }) => {

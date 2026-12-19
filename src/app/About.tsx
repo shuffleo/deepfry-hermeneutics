@@ -11,13 +11,14 @@ import { canMorph, morphIn } from "./delight/AboutMorph"
 import { type Scramble, scrambleIn, ScrambleText } from "./delight/ScrambleIn"
 import { about, useAboutPhase, useOpenAbout } from "./aboutStore"
 
-const TITLE = "About HK-Maxxing"
-const LEAD = "Rome erased its enemies by chiselling their names off monuments. HK-Maxxing erases a city by adding to it."
+const TITLE = "About Anyplace Maxxing"
+const LEAD = "What does an image model reach for when asked to make a place look more like itself?"
 const BODY = [
-  "Leo gave Gemini’s Nano Banana Pro one prompt: “A maximalist kitsch of Hong Kong aesthetics and symbolism. 極致港風. HK-maxxing.” Then he asked it 49 more times to try harder and add more Hong Kong. Fifty rounds answer 五十年不變, the promise that Hong Kong would stay unchanged for fifty years.",
+  "Anyplace Maxxing is a series of image experiments. Each round asks a model to make the previous image feel more like the place it depicts.",
+  "For the first series, Leo gave Gemini’s Nano Banana Pro one prompt: “A maximalist kitsch of Hong Kong aesthetics and symbolism. 極致港風. HK-maxxing.” Then he asked it 49 more times to try harder and add more Hong Kong. Fifty rounds answer 五十年不變, the promise that Hong Kong would stay unchanged for fifty years.",
   "The first image is already the likeliest Hong Kong: neon, red, crowds. Each round copies the last, like a drawing passed down a telephone game, and sinks deeper into cliché. The night sky fills with signs, the colours bake red, the noise climbs and the street breaks into glitter. By round 50 almost nothing of the first frame is left, yet it still reads as Hong Kong.",
   "The city’s symbols multiply as its streets lose them. Nothing is erased; the place is overwritten by its own caricature.",
-  "This is an analyzer for slop. Scrub the fifty rounds, look closely at any corner, count the neon signs, the characters and the lion dancers, and read what each frame shows and what it has lost.",
+  "This is an analyzer for slop. Scrub through the rounds, look closely at any corner, and read what each frame shows and what it has lost.",
   "Concept, prompts and notes by Leo.",
 ]
 

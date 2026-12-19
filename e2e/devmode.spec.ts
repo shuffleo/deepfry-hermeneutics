@@ -20,7 +20,7 @@ test.describe("@devmode", () => {
     const requested: string[] = []
     page.on("request", (r) => requested.push(new URL(r.url()).pathname))
     await open()
-    await expect(page.getByRole("heading", { level: 1, name: "HK-Maxxing" })).toBeVisible()
+    await expect(page.getByRole("heading", { level: 1, name: "Anyplace Maxxing" })).toBeVisible()
     await page.waitForLoadState("networkidle")
     await expect(page.getByRole("button", { name: "Developer mode" })).toHaveCount(0)
     expect(requested.filter((p) => DEV_FILES.includes(p))).toEqual([])
@@ -28,7 +28,7 @@ test.describe("@devmode", () => {
 
   test("without the flag a saved value is ignored", async ({ page, settings }) => {
     await settings({ "look.keyL": 0.5 }, { devmode: false })
-    await expect(page.getByRole("heading", { level: 1, name: "HK-Maxxing" })).toBeVisible()
+    await expect(page.getByRole("heading", { level: 1, name: "Anyplace Maxxing" })).toBeVisible()
     expect(await themeL(page)).toBe(DEFAULTS["look.keyL"])
     await expect(page.getByRole("button", { name: "Developer mode" })).toHaveCount(0)
   })

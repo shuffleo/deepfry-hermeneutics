@@ -16,7 +16,7 @@ test.describe("@about", () => {
     await press(aboutKey(page), info)
     const dialog = aboutDialog(page)
     await expect(dialog).toBeVisible()
-    await expect(dialog.getByRole("heading", { name: "About HK-Maxxing" })).toBeVisible()
+    await expect(dialog.getByRole("heading", { name: "About Anyplace Maxxing" })).toBeVisible()
     await page.keyboard.press("Escape")
     await expect(dialog).toBeHidden(ENDS)
     await expect(aboutKey(page)).toBeFocused()

@@ -131,10 +131,10 @@ test.describe("@panel", () => {
 
     await expect(about).not.toHaveAttribute("aria-pressed")
     await press(about, info)
-    await expect(page.getByRole("dialog", { name: "About HK-Maxxing" })).toBeVisible()
+    await expect(page.getByRole("dialog", { name: "About Anyplace Maxxing" })).toBeVisible()
     await expect(about).not.toHaveAttribute("aria-pressed")
     await page.keyboard.press("Escape")
-    await expect(page.getByRole("dialog", { name: "About HK-Maxxing" })).toBeHidden({ timeout: 10_000 })
+    await expect(page.getByRole("dialog", { name: "About Anyplace Maxxing" })).toBeHidden({ timeout: 10_000 })
     expect(await led(about)).toBe(off)
   })
 })
