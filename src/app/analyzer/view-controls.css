@@ -28,61 +28,53 @@
   padding-block: 10px;
 }
 
-[data-part="city-trigger"] {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 3px;
-  width: min(100%, 157px);
-  min-width: 0;
-  min-height: 42px;
-  box-sizing: border-box;
-  padding: 0 11px 0 12px;
-  border: 2px solid #1a1918;
-  border-radius: 24px;
-  corner-shape: round;
-  background: radial-gradient(ellipse at center, #090908 52%, #141413 78%, #22211f);
-  color: #f4f4f0;
-  box-shadow: inset 0 0 10px 2px #ffffff12, 0 1px 0 #fff, 0 2px 6px -2px #00000038;
-  font-family: inherit;
-  font-size: 14px;
-  text-align: left;
-  text-shadow: none;
-  cursor: pointer;
+/* Landscape phones have a split panel with too little height for the vertical switch. */
+[data-layout="split"][data-device="phone"] [data-part="view-controls"] {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: end;
+  gap: 8px;
 
-  & > :first-child {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  & img {
-    flex: none;
+  & [data-part="city-control"] {
+    gap: 2px;
+    padding-block: 0;
   }
 }
 
-[data-part="city-options"] {
-  z-index: 6;
-  min-width: 132px;
-  max-height: 32dvh;
-  overflow: auto;
-  padding: 4px;
-  border: 1px solid #53504624;
-  border-radius: 14px;
-  background: #f4f4f0;
-  color: var(--ink);
-  box-shadow: 0 5px 16px #0003;
-  font-size: 13px;
+[data-part="city-control"] [data-kit="input"] {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  font-family: var(--mono, monospace);
+  text-transform: none;
 
-  & [role="option"] {
-    min-height: 34px;
-    padding: 8px;
-    border-radius: 9px;
-    cursor: pointer;
+  @media (pointer: coarse) {
+    font-size: 16px;
   }
+}
 
-  & [role="option"]:is([aria-selected="true"], [data-highlighted]) {
-    background: #deded7;
+[data-part="city-control"] [data-kit="input-addon"] {
+  inset-inline-end: 1px;
+  width: 40px;
+  height: 40px;
+}
+
+[data-part="combobox-popup"][data-screen][data-kit="popup"]:not(#_):not(#_):not(#_) {
+  box-sizing: border-box;
+  width: var(--anchor-width);
+  min-width: 0;
+  max-width: var(--available-width, 100dvw);
+  max-height: var(--available-height, 40dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+
+  & [data-kit="option"] {
+    white-space: normal;
+
+    &[aria-disabled="true"] {
+      opacity: 0.55;
+      cursor: default;
+    }
   }
 }
 
@@ -111,17 +103,18 @@
   flex: 0 0 min(33%, 128px);
 }
 
+[data-part="city-control"] [data-kit="label"],
+:is([data-part="sheet-switch"], [data-part="model-control"]) [data-kit="label"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 [data-part="sheet-switch"],
 [data-part="model-control"] {
-  & [data-kit="label"] {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
   & [data-kit="slide-switch-lever"] {
     border-radius: 10px;
     corner-shape: round;

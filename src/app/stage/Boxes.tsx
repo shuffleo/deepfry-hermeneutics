@@ -207,11 +207,10 @@ function useLensHole(layer: RefObject<HTMLDivElement | null>) {
   )
 }
 
-// ST1 to ST4, ST6: with BBOX on, every box of the labels bbox.show picks over the confidence floor, on the frame the
-// playhead rests on, each in its label's color with a chip naming it. Boxes belong to frames, so none show between
-// them. Larger boxes paint first, so a box inside another, and its chip, show over it, and chips keep apart. The box the pointer means
-// paints over all the others with its chip, and the rest dim. All of it stays under the loupe. The layer is decorative;
-// a polite status line says what it shows.
+// ST1 to ST4, ST6: with BBOX on, boxes for the current frame follow the playhead and use the chosen labels and confidence floor.
+// Each box has its label's color and a chip naming it. Larger boxes paint first so inner boxes and chips stay visible.
+// The box the pointer means paints over the others with its chip, and the rest dim. All of it stays under the loupe.
+// The decorative layer has a separate status line for assistive technology.
 function Boxes() {
   const { manifest } = useEditor()
   const on = useBbox()

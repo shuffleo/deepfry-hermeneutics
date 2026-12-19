@@ -209,7 +209,8 @@
   transition: opacity var(--intro-chrome-fade) ease-in-out, visibility 0s var(--intro-chrome-fade);
 }
 
-[data-chrome-faded] [data-intro-chrome] {
+[data-chrome-faded] [data-intro-chrome]:not([data-part="skip"]),
+[data-chrome-faded]:not([data-step="gathering"]) [data-part="skip"] {
   opacity: 0;
   visibility: hidden;
 }

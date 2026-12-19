@@ -36,7 +36,7 @@ import {
   type ZoomProbeStep,
 } from "./probes/zoom"
 
-const PUBLIC = path.resolve(import.meta.dirname, "../public")
+const PREVIEW = path.resolve(import.meta.dirname, "../dist")
 // The plan's bar for a picture against its source.
 const DHASH_MAX = 4
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
@@ -253,7 +253,7 @@ test.describe("@zoom", () => {
     expect(isNear(v, zoomed, 1e-9), "the zoom held through the tap").toBe(true)
     await page.waitForTimeout(300)
     const shot = await page.screenshot({ clip: { x: b.x, y: b.y, width: b.width, height: b.height } })
-    const d = await zoomedDistance(shot, path.join(PUBLIC, "media", frame.F_Src.zoom), { w: frame.F_NatW, h: frame.F_NatH }, v)
+    const d = await zoomedDistance(shot, path.join(PREVIEW, "media", frame.F_Src.zoom), { w: frame.F_NatW, h: frame.F_NatH }, v)
     expect(d, "dHash of the stage against the zoom tier").toBeLessThanOrEqual(DHASH_MAX)
     const zoomFetches = await page.evaluate(() => performance.getEntriesByType("resource").filter((e) => e.name.includes(".zoom.")).map((e) => e.name))
     expect(zoomFetches.map((u) => u.replace(/^.*\/frames\//, ""))).toEqual([frame.F_Src.zoom.replace(/^.*\/frames\//, "")])

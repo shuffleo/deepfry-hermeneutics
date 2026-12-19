@@ -89,6 +89,7 @@ function measure(page: Page) {
     }))
     return {
       layout: root.dataset.layout,
+      device: root.dataset.device,
       pointer: root.dataset.pointer,
       scroll: {
         x: document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -180,7 +181,7 @@ function checkSplit(m: Measured) {
   below(screen!, header!, "L7: the screen under the header")
   below(findings!, screen!, "L7: the findings under the screen")
   below(toolbar!, findings!, "L7: the toolbar row last")
-  near(header!.y - card!.y, 24, "the maker's plate sits inside the view controls")
+  near(header!.y - card!.y, m.device === "phone" ? 14 : 24, "the maker's plate sits inside the view controls")
   near(header!.x - card!.x, 16, "L7: padding at the sides")
   near(bottom(card!) - bottom(toolbar!), 18, "L7: padding below")
 
@@ -301,7 +302,7 @@ test.describe("@layout", () => {
     await sheetSettled(page)
     expect(await p.sheet.evaluate((el) => (el as HTMLElement & { peeked?: true }).peeked), "the same sheet").toBe(true)
     expect(await page.locator('[data-part="panel-sheet"], [data-part="sheet-peek"], [data-vaul-drawer]').count(), "and no other").toBe(1)
-    await expect(page.getByRole("dialog", { name: "AI-50 Hermeneutics" }), "no sheet as a dialog over it").toHaveCount(0)
+    await expect(page.getByRole("dialog", { name: "DEEP-FRY HERMENUTICS" }), "no sheet as a dialog over it").toHaveCount(0)
 
     const H = page.viewportSize()!.height
     expect(await shownHeight(p.sheet), "vaulUp of the height").toBeCloseTo((H * DEFAULTS["delight.vaulUp"]) / 100, -1)
@@ -354,10 +355,21 @@ test.describe("@layout", () => {
     const editor = page.locator("[data-layout]")
     await expect(editor).toBeVisible()
     await expect(editor.getByRole("heading", { name: "HK-Maxxing" })).toBeAttached()
-    await expect(editor.getByRole("combobox", { name: "City" })).toBeVisible()
+    const city = editor.getByRole("combobox", { name: "City" })
+    await expect(city).toHaveValue("Hong Kong")
+    await editor.getByRole("button", { name: "Show city" }).click()
+    const listbox = page.getByRole("listbox")
+    await expect(listbox).toBeVisible()
+    await expect(page.getByRole("option", { name: "More coming soon...", exact: true })).toBeDisabled()
+    await expect(page.locator('[data-part="combobox-popup"][data-screen]')).toHaveCSS("background-image", /radial-gradient/)
+    await city.fill("zz")
+    await expect(page.getByText("No matches.", { exact: true })).toBeVisible()
+    await city.press("Escape")
+    await expect(listbox).toBeHidden()
+    await expect(city).toHaveValue("Hong Kong")
     await expect(editor.getByRole("radiogroup", { name: "Image model" })).toBeVisible()
     await expect(editor.getByRole("navigation", { name: "Frames" })).toBeVisible()
-    await expect(editor.getByRole("region", { name: "AI-50 Hermeneutics" })).toBeAttached()
+    await expect(editor.getByRole("region", { name: "DEEP-FRY HERMENUTICS" })).toBeAttached()
     const split = (await editor.getAttribute("data-layout")) === "split"
     if (!split) await showPanel(page)
     await expect(panel(page).tab("Color")).toHaveAttribute("aria-selected", "true")

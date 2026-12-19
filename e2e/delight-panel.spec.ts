@@ -3,7 +3,7 @@ import { findingOrder } from "../src/model/notes"
 import { DEFAULTS } from "../src/settings/file"
 import { expect, test, VIEW } from "./fixtures"
 import { engine, manifestOf, timelineFor } from "./probes/engine"
-import { deviceOf, isPhone, panel, sheetSettled, shownHeight, type TabName } from "./probes/panel"
+import { deviceOf, isPhone, panel, sheetSettled, showPanel, shownHeight, type TabName } from "./probes/panel"
 import { PERF_PROJECTS, recordDroppedFrames, throttle } from "./probes/perf"
 import { SETTLE_MS, settledOn } from "./probes/timeline"
 
@@ -77,6 +77,7 @@ test.describe("@delight", () => {
     expect(hit, "the stage's centre is not under the sheet").toBe(true)
     const manifest = await manifestOf(page, VIEW)
     const target = findingOrder(manifest.notes)[2]!
+    await showPanel(page, "Notes")
     await p.finding(target.N_Id).click()
     await settledOn(page, timelineFor(manifest), target.N_At.round, timeout)
     await expect(p.finding(target.N_Id)).toHaveAttribute("aria-current", "true")

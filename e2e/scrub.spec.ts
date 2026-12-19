@@ -6,7 +6,7 @@ import { engine, manifestOf } from "./probes/engine"
 import { stillDistance } from "./probes/still"
 import { randomRounds, SETTLE_MS, settledOn, timeline, timelineOf } from "./probes/timeline"
 
-const PUBLIC = path.resolve(import.meta.dirname, "../public")
+const PREVIEW = path.resolve(import.meta.dirname, "../dist")
 // The plan's bar for a settled frame against its still.
 const DHASH_MAX = 4
 
@@ -41,7 +41,7 @@ test.describe("@demo @scrub", () => {
       }
       await settledOn(page, tl, r, settle)
       const { tier } = (await e.stage())!
-      const still = path.join(PUBLIC, "media", manifest.frames[r - 1]!.F_Src[tier])
+      const still = path.join(PREVIEW, "media", manifest.frames[r - 1]!.F_Src[tier])
       expect(await stillDistance(await canvas.screenshot(), still), `tap ${i + 1}, R${r}: dHash distance from the ${tier} still`).toBeLessThanOrEqual(DHASH_MAX)
     }
   })

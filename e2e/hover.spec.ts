@@ -31,7 +31,9 @@ test.describe("@hover", () => {
   })
 
   test("it runs while the picture plays", async ({ page, settings }) => {
-    await settings({ "hover.enabled": true }, { tools: false })
+    // The trail's decay is covered above and in the hover field unit tests. Keep displacement observable
+    // between pointer steps even when a software-rendered frame takes a second.
+    await settings({ "hover.enabled": true, "hover.trail": 0.99 }, { tools: false })
     const e = engine(page)
     await e.ready()
     await pressSpace(page)

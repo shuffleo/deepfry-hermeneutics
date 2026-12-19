@@ -59,6 +59,7 @@ test.describe("@counts", () => {
     await showPanel(page)
     const p = panel(page)
     await press(p.tab("Counts"), info)
+    const sheet = await page.locator('[data-layout="sheet"]').count() > 0
     for (const [id, chinese, name] of [
       ["neon-sign", "霓虹燈招牌", "neon sign"],
       ["delivery-worker", "外賣員", "Delivery rider"],
@@ -69,8 +70,8 @@ test.describe("@counts", () => {
       const english = label.locator('[data-part="label-name"][lang="en"]')
       await expect(han).toHaveText(chinese)
       await expect(english).toHaveText(name)
-      await expect(han).toHaveCSS("font-size", "12px")
-      await expect(english).toHaveCSS("font-size", "7px")
+      await expect(han).toHaveCSS("font-size", sheet ? "14px" : "12px")
+      await expect(english).toHaveCSS("font-size", sheet ? "9px" : "7px")
       const [top, bottom] = [(await han.boundingBox())!, (await english.boundingBox())!]
       expect(bottom.y).toBeGreaterThanOrEqual(top.y + top.height)
       await expect(label.locator("dd")).toHaveCSS("padding-bottom", "8px")

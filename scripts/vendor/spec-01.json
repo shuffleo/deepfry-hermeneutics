@@ -25,7 +25,8 @@
     "tooltip",
     "scroll-area",
     "hover-card",
-    "slide-switch"
+    "slide-switch",
+    "combobox"
   ],
   "patches": [
     {
@@ -129,6 +130,30 @@
       "why": "Fit the cylinder to the phone drum while sharing its geometry with pointer input and preserving the desktop dimensions.",
       "from": "            goTo(Math.round(motion.current.target + (event.clientX - box.left - box.width / 2) / spacing))",
       "to": "            const x = event.clientX - box.left - box.width / 2\n            const offset = responsive\n              ? Math.asin(Math.max(-1, Math.min(1, x / drum.current.radius))) / ((step * Math.PI) / 180)\n              : x / spacing\n            goTo(Math.round((responsive ? motion.current.pos : motion.current.target) + offset))"
+    },
+    {
+      "file": "ui/combobox.tsx",
+      "why": "Keep the upstream combobox and screen styling while allowing controlled values and disabled city options.",
+      "from": "function Combobox({ label, options }: { label: string; options: string[] }) {",
+      "to": "type ComboboxOption = { value: string; label: string; disabled?: boolean }\n\nfunction Combobox({ label, options, value, onValueChange }: {\n  label: string\n  options: ComboboxOption[]\n  value: string | null\n  onValueChange: (value: string | null) => void\n}) {"
+    },
+    {
+      "file": "ui/combobox.tsx",
+      "why": "Keep the upstream combobox and screen styling while allowing controlled values and disabled city options.",
+      "from": "<SdkCombobox data-kit=\"field\">",
+      "to": "<SdkCombobox data-kit=\"field\" items={options} value={value} onValueChange={onValueChange} itemToLabel={(key) => options.find((option) => option.value === key)?.label ?? key}>"
+    },
+    {
+      "file": "ui/combobox.tsx",
+      "why": "Keep the upstream combobox and screen styling while allowing controlled values and disabled city options.",
+      "from": "<ComboboxContent data-kit=\"popup\" data-screen align=\"start\">",
+      "to": "<ComboboxContent data-kit=\"popup\" data-part=\"combobox-popup\" data-screen align=\"start\">"
+    },
+    {
+      "file": "ui/combobox.tsx",
+      "why": "Keep the upstream combobox and screen styling while allowing controlled values and disabled city options.",
+      "from": "          {options.map((option) => (\n            <ComboboxItem key={option} value={option} label={option} data-kit=\"option\">\n              {option}\n            </ComboboxItem>\n          ))}",
+      "to": "          {(state) => (state.items as ComboboxOption[]).map((option) => (\n            <ComboboxItem key={option.value} value={option.value} label={option.label} disabled={option.disabled} data-kit=\"option\">\n              {option.label}\n            </ComboboxItem>\n          ))}"
     }
   ],
   "skin": {

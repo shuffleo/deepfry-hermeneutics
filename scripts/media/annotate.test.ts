@@ -148,17 +148,17 @@ describe("pnpm notes:import", () => {
 
   it("runs from the command line, exiting 1 on a bad file", async () => {
     const run = promisify(execFile)
-    const tsx = path.join(ROOT, "node_modules/.bin/tsx")
     const script = path.join(ROOT, "scripts/notes-import.ts")
+    const args = ["--import", "tsx", script]
     const env = { ...process.env, HK_CONTENT_DIR: root }
     const good = path.join(root, "good.json")
     await writeFile(good, await exported((notes, labels) => [notes.slice(1), labels]))
-    const { stdout } = await run(tsx, [script, good], { env })
+    const { stdout } = await run(process.execPath, [...args, good], { env })
     expect(stdout).toBe(`content/${VIEW}/notes.json:\n- removed finding n001\ncontent/${VIEW}/stats.json already matches.\n`)
 
     const bad = path.join(root, "bad.json")
     await writeFile(bad, "{}")
-    const err = await run(tsx, [script, bad], { env }).then(() => null, (e: { code: number; stderr: string }) => e)
+    const err = await run(process.execPath, [...args, bad], { env }).then(() => null, (e: { code: number; stderr: string }) => e)
     expect(err?.code).toBe(1)
     expect(err?.stderr).toMatch(/nothing changed/)
   }, 30_000)

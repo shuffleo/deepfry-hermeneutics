@@ -9,7 +9,7 @@ const led = (target: Locator) => target.evaluate((el) => getComputedStyle(el, ":
 
 test.describe("@panel", () => {
   // PN1, from Figma.
-  test("the header: a 5 px dot, then AI-50 in #1d1d1c and HERMENEUTICS in #8f8d87, 8 px Medium uppercase", async ({ page, open }, info) => {
+  test("the header: a 5 px dot, then DEEP-FRY in #1d1d1c and HERMENUTICS in #8f8d87, with the title sized for the layout", async ({ page, open }, info) => {
     test.skip(deviceOf(info) === "desktop-webkit", WEBKIT_DUPLICATE)
     await open()
     const header = page.locator('[data-part="panel-header"]').filter({ visible: true }).first()
@@ -17,8 +17,9 @@ test.describe("@panel", () => {
     const dot = (await header.locator('[data-part="panel-dot"]').boundingBox())!
     expect([dot.width, dot.height]).toEqual([5, 5])
     const title = header.locator('[data-part="panel-title"]')
-    await expect(title).toHaveText("AI-50 HERMENEUTICS", { useInnerText: true })
-    await expect(title).toHaveCSS("font-size", "8px")
+    await expect(title).toHaveText("DEEP-FRY HERMENUTICS", { useInnerText: true })
+    const sheet = await page.locator('[data-layout="sheet"]').count() > 0
+    await expect(title).toHaveCSS("font-size", sheet ? "10px" : "8px")
     await expect(title).toHaveCSS("font-weight", "500")
     await expect(title.locator("span").first()).toHaveCSS("color", rgb("#1d1d1c"))
     await expect(title.locator("span").last()).toHaveCSS("color", rgb("#8f8d87"))
