@@ -96,6 +96,10 @@ html {
   padding: 14px 16px 18px;
 }
 
+[data-layout="split"][data-device="phone"] [data-part="panel-card"] {
+  gap: 6px;
+}
+
 /* L8 to L10: the sheet arrangement. The top bar, then the stage at most 82% of the width over the wheel row, all above
    the peeking sheet. Raised, the sheet takes vaulUp of the height, the top bar goes and the stage shrinks above it. */
 [data-layout="sheet"] [data-part="analyzer"] > main {

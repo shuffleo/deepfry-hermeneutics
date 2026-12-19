@@ -848,7 +848,7 @@ Every decision the build makes about layout, interaction, motion and look, group
 |---|---|---|---|
 | ST1 | BBOX draws boxes on the frame under the playhead ("show or hide bounding boxes when user tap this"), each with its label chip | fixed, Figma | |
 | ST2 | Which boxes, and the confidence floor. Default for Leo to confirm. | Leo's labels, 0.35 | `bbox.show` (labels, tags, all), `bbox.minConf` |
-| ST3 | Boxes belong to the frame the stage shows whole. Playing, a frame's boxes show once the crossfade into it has run (`image.fadeMs`, or `a11y.reducedFadeMs` under reduced motion). Paused or ended, they show for the frame at the playhead, wherever it stopped. While a scrub, settle or shuttle carries the playhead, they show only on a frame it stands exactly on | fixed | |
+| ST3 | BBOX follows the frame under the playhead during playback, crossfades and shuttling, and stays visible while paused or ended. While a scrub or settle carries the playhead, boxes show at exact frame anchors | fixed | |
 | ST4 | Box style | 2 px stroke, 12% fill, label chip on | `overlay.strokePx`, `overlay.fill`, `overlay.chips` |
 | ST5 | The count labels are data in `stats.json`, seeded with neon 招牌, Chinese characters, food delivery worker and 舞獅, each with its Grounding DINO phrase. Leo edits them in developer mode's Labels folder. | fixed, Leo's spec | |
 | ST6 | A polite status line names what BBOX shows, such as "6 boxes on frame 7: 3 neon signs, 2 Chinese characters, 1 food delivery worker" | fixed | |
@@ -992,7 +992,7 @@ The filmstrip, the reel, the hover skimmer, the tiles and the stack-grid outro l
 
 - One SVG layer sits inside the display above the canvas, sized to the image. With BBOX on it draws the frame's boxes from frame units through `frameToStage`, so the same boxes fit every tier, arrangement and zoom.
 - At most one inspection shows at a time (`Inspect`): a finding's loupe, or BBOX narrowed to one label. Showing one clears the other.
-- Boxes belong to the frame the stage shows whole, so they come with each frame through playback once its crossfade has run, stay while paused, and hide during a crossfade or while a scrub carries the playhead across frames (ST3). Each box carries its label chip in the label's color, and the layer is `aria-hidden`. The polite status line says what is shown (ST6).
+- Boxes follow the playhead during playback and shuttling, including crossfades, and stay while paused (ST3). Each box carries its label chip in the label's color, and the layer is `aria-hidden`. The polite status line says what is shown (ST6).
 
 ### Input map
 

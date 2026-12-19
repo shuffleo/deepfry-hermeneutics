@@ -43,7 +43,7 @@ test.describe("@launch production build", () => {
     const requested: string[] = []
     page.on("request", (r) => requested.push(new URL(r.url()).pathname))
     await settings({ "look.keyL": 0.5, "dev.paneOpen": true }, { devmode: true, tools: true })
-    await expect(page.getByRole("heading", { level: 1, name: "HK-Maxxing" })).toBeVisible()
+    await expect(page.getByRole("heading", { level: 1, name: "Anyplace Maxxing" })).toBeVisible()
     await page.waitForLoadState("networkidle")
     await expect(page.getByRole("button", { name: "Developer mode" })).toHaveCount(0)
     await expect(page.locator("[data-dev]")).toHaveCount(0)
@@ -67,7 +67,7 @@ test.describe("@launch production build", () => {
         expect(res.status()).toBe(200)
         expect(await res.text()).toBe(await (await request.get("/")).text())
         await page.goto(`${at}?intro=skip`)
-        await expect(page.getByRole("heading", { level: 1, name: "HK-Maxxing" })).toBeVisible()
+        await expect(page.getByRole("heading", { level: 1, name: "Anyplace Maxxing" })).toBeVisible()
         await expect(page.locator("[data-view]")).toBeVisible()
       }
     })
@@ -85,7 +85,7 @@ test.describe("@launch production build", () => {
 test.describe("@launch preview build", () => {
   test("?devmode=true finds the key", async ({ page, open }) => {
     await open({ devmode: "true" })
-    await expect(page.getByRole("heading", { level: 1, name: "HK-Maxxing" })).toBeVisible()
+    await expect(page.getByRole("heading", { level: 1, name: "Anyplace Maxxing" })).toBeVisible()
     await expect(page.getByRole("button", { name: "Developer mode" })).toBeVisible()
   })
 

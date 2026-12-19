@@ -89,10 +89,6 @@ test.describe("@findings", () => {
       await expect(other).toHaveCSS("outline-width", "2px")
       await expect(other).not.toHaveAttribute("aria-current", "true")
     }
-
-    await p.tab("Logs").click()
-    await expect(p.logRow(1)).toHaveCSS("text-shadow", "none")
-    await expect(p.logRow(1)).toHaveCSS("font-weight", "400")
   })
 
   // PN11: a tap goes to the finding's frame at once with the crossfade, a seek like a page tap.

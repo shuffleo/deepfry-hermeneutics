@@ -1,7 +1,8 @@
+import { vi } from "vitest"
 import { gsap } from "gsap"
 import { DEFAULTS } from "@/settings/file"
 import { registry } from "@/settings/registry"
-import { clusterOf, gather, gatherParams, gridArea, gridOf, spreadDelays, stackOf, stackOrder, stackSize, TOP_CARDS, TOP_GAP } from "./gather"
+import { clusterOf, fanPile, gather, gatherParams, gridArea, gridOf, spreadDelays, stackOf, stackOrder, stackSize, TOP_CARDS, TOP_GAP } from "./gather"
 import type { Box, Plane, Rect } from "./layer"
 
 const VIEW = { width: 1440, height: 900 }
@@ -157,6 +158,27 @@ describe("the outro's stack and grid", () => {
         }
       }
     }
+  })
+
+  it("loosens the top print and the prints underneath, then returns to the resting pile", () => {
+    const order = stackOrder(8, 1)
+    const area = gridArea(THREAD, VIEW)
+    const pile = clusterOf(order, area, stackSize(VIEW, ASPECT), 1, 10)
+    const planes: Plane[] = pile.map((card) => ({ ...card, opacity: 1, blur: 0, radius: 10 }))
+    const render = vi.fn()
+    const fan = fanPile(gsap, planes, order, render)
+    const lead = order[0]!
+    expect(pile[lead]!.rot).not.toBe(0)
+    fan.progress(1)
+    expect(planes[lead]!.x).not.toBe(pile[lead]!.x)
+    expect(planes[lead]!.rot).not.toBe(pile[lead]!.rot)
+    expect(planes[order[1]!]!.y).not.toBe(pile[order[1]!]!.y)
+    fan.progress(0)
+    for (const key of ["x", "y", "rot"] as const) {
+      expect(planes[lead]![key]).toBeCloseTo(pile[lead]![key], 5)
+    }
+    expect(render).toHaveBeenCalled()
+    fan.kill()
   })
 
   it("gathers every plane into the stack, spreads into the grid, and folds back into the pile (OT4)", () => {

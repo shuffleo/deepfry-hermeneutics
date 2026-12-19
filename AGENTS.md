@@ -4,7 +4,7 @@ The plan is `planning/hk-maxxing-plan-2026-12.md`. Each PR builds one box of its
 
 ## Commands
 
-- Run the checks relevant to the change before pushing, e.g. `pnpm test path/to/file.test.ts` or `pnpm e2e path/to/spec.spec.ts --project=desktop-chromium`. Use `pnpm check` for a full local run when needed; it runs TypeScript, Vitest, both builds, the size check and Playwright.
+- Run the checks relevant to the change before pushing, e.g. `pnpm test path/to/file.test.ts` or `pnpm e2e path/to/spec.spec.ts --project=desktop-chromium`. Use `pnpm check` for a full local run when needed; it runs TypeScript, Vitest, both builds, size and media verification, and Playwright.
 - `pnpm dev` serves the editor with "Save as defaults" in the pane. `pnpm build && pnpm preview` serves what a Workers preview serves, on port 4173. `pnpm preview:production` builds and serves what `main` deploys, with developer mode compiled out, on port 4174; `@launch` runs against it.
 - Test deployed routing and cache headers with `node --test scripts/worker-routing.test.mjs` against `HKM_PRODUCTION=1 pnpm dlx wrangler@4.173.1 dev --local` (or set `WORKER_URL` to a Workers deployment). Vite preview does not exercise Workers routing.
 - `PW_TAGS=@perf pnpm e2e --grep @perf` opts into performance tests. Flash tests opt in separately with `PW_TAGS=@flash`; `PW_SHARD=1/3` selects one shard.
@@ -13,7 +13,7 @@ The plan is `planning/hk-maxxing-plan-2026-12.md`. Each PR builds one box of its
 
 ## CI
 
-- Pull requests run desktop Chromium and iPhone 16 (WebKit). Pushes to `main` and manual runs run all five device projects. Both paths keep the sharded checks, including both builds, bundle size and media verification, plus the separate `@flash` job. `@perf` is opt-in.
+- Pull requests run the desktop Chromium suite and focused iPhone 16 coverage (WebKit). Pushes to `main` and manual runs add desktop WebKit, Firefox and iPad coverage. TypeScript, unit tests, both builds, bundle size and media verification run once, and the Playwright shards and separate `@flash` job use those builds. Select `full_matrix` when starting a manual run to run all tests across all five device projects. `@perf` is opt-in.
 - Record the targeted local checks in the PR. After pushing and opening it, subscribe to GitHub CI on the PR's head branch and to PR events, then end the turn. On notification, read the failed check or review and address it as needed; don't poll for results.
 
 ## Libraries

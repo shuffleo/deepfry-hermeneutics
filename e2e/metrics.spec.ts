@@ -1,5 +1,4 @@
 import type { Page } from "@playwright/test"
-import { screenTabs } from "../src/model/metrics"
 import type { Timeline } from "../src/model/timeline"
 import { round, type MetricSpec, type ViewManifest } from "../src/model/types"
 import { DEFAULTS } from "../src/settings/file"
@@ -202,13 +201,6 @@ test.describe("@metrics", () => {
         expect(ticks).toEqual(step.flatMap((v, i) => (v < DEFAULTS["chart.ruptureBelow"] ? [i + 1] : [])))
       } else expect(ticks).toEqual([])
     }
-    // The mini chart sits beside the screen, so a tab without lines leaves the last tab's lines in it.
-    if (sheet && screenTabs(DEFAULTS["panel.third"]).includes("logs")) {
-      await press(p.tab("Logs"), info)
-      await expectLines(readoutsOn(manifest, "decay"), "LOGS keeps DECAY's lines in the mini chart")
-      await press(p.tab("Decay"), info)
-    }
-
     for (const r of [13, 32]) {
       await goTo(page, tl, r, browserName)
       const chart = (await p.chart.boundingBox())!

@@ -94,7 +94,9 @@ test.describe("@intro choreography", () => {
     await advance(page, async () => Number(await ui.root.getAttribute("data-round")) === 50)
     await expect(ui.root.locator("[data-fast]")).toHaveCount(0)
     await expect(ui.root.locator("[data-speed-blur]")).toHaveCount(0)
-    await advance(page, async () => (await ui.reply(50).getAttribute("data-stage")) === "revealing")
+    // Inspect only the mounted reply while the clock is paused.
+    const reply = ui.reply(50)
+    await advance(page, async () => (await reply.count()) === 1 && (await reply.getAttribute("data-stage")) === "revealing", { stepMs: 16 })
     await expect(ui.reply(50).locator('[data-layer="mid"]')).toHaveCSS("transform", "none")
   })
 

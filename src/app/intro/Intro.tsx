@@ -107,8 +107,6 @@ export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
   if (phase.tag === "intro" && phase !== shown) setShown(phase)
   const [outroSeen, setOutroSeen] = useState(false)
   if (phase.tag === "outro" && !outroSeen) setOutroSeen(true)
-  const [fadeChrome, setFadeChrome] = useState(false)
-  if (phase.tag === "outro" && phase.step === "resting" && !fadeChrome) setFadeChrome(true)
   const p = phase.tag === "intro" ? phase : shown
   const frames = view?.manifest.frames ?? NO_FRAMES
   const last = frames.length
@@ -203,7 +201,7 @@ export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
       data-step={phase.tag === "outro" ? phase.step : p.step}
       data-round={p.round}
       data-auto={p.auto ? "" : undefined}
-      data-chrome-faded={fadeChrome ? "" : undefined}
+      data-chrome-faded={outroSeen ? "" : undefined}
       inert={leaving}
       className="text-foreground font-gemini fixed inset-0 z-[100] grid grid-cols-[minmax(6.5rem,1fr)_minmax(0,760px)_minmax(6.5rem,1fr)] grid-rows-[auto_minmax(0,1fr)_auto_auto] antialiased"
       style={

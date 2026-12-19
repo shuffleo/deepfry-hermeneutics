@@ -124,6 +124,14 @@ describe("readouts", () => {
     expect(frameText(hk, ms(6000))).toBe("Frame 7 of 50, 0:06.0")
     expect(frameText(hk, ms(6500))).toBe("Frame 7 of 50, 0:06.5")
   })
+
+  it("can step and seek through a series with more than 99 rounds", () => {
+    const tl = buildTimeline(120, 1000)
+    expect(nextFrame(tl, ms(98_000))).toBe(100)
+    expect(msOf(tl, parseAnchor("R120"))).toBe(119_000)
+    expect(anchorAt(tl, tl.total)).toEqual(at(120))
+    expect(frameText(tl, tl.total)).toBe("Frame 120 of 120, 1:59.0")
+  })
 })
 
 describe("scrubDuration", () => {

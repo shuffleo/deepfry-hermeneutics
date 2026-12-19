@@ -187,9 +187,7 @@ test.describe("@bbox", () => {
     await expect(status).toHaveText("")
   })
 
-  // Leo: Space, then BBOX, showed no boxes, playing or paused. BBOX draws the frame the stage shows whole while the
-  // stills play, never pauses them, stays on through a pause, follows a step, and goes when toggled off, by its key or
-  // by B alike.
+  // BBOX can be switched on during playback and stays on through a pause and a step.
   for (const via of ["the BBOX key", "B"] as const) {
     test(`Space plays, ${via} shows each frame's boxes as play reaches it, Space pauses with them on, a step moves them, and off hides them`, async ({ page, open }, info) => {
       test.skip(!!info.project.use.hasTouch, "Space and B are a keyboard's")
@@ -246,6 +244,66 @@ test.describe("@bbox", () => {
       expect(await now(), "off says nothing and leaves the transport paused").toMatchObject({ status: "", tag: "paused" })
     })
   }
+
+  test("boxes stay mounted across Space playback and held arrow keys until BBOX is switched off", async ({ page, open, browserName }, info) => {
+    test.skip(!!info.project.use.hasTouch, "covers keyboard shortcuts")
+    const manifest = await manifestOf(page, VIEW)
+    const timeline = timelineFor(manifest)
+    const e = engine(page)
+    const bbox = key(page, "Bbox")
+    const status = page.locator('[data-part="box-layer"] [role="status"]')
+    await open()
+    await e.ready()
+    await goTo(page, timeline, 7, browserName)
+    await bbox.click()
+    await expect(status).toHaveText(statusFor(manifest, 7))
+    const overlay = await page.locator('[data-part="box-layer"]').evaluateHandle((layer) => {
+      let gaps = 0
+      const selector = '[data-part="boxes"]'
+      const observer = new MutationObserver((records) => {
+        for (const record of records) {
+          for (const node of record.removedNodes) {
+            if (node instanceof Element && node.matches(selector)) gaps++
+          }
+        }
+      })
+      observer.observe(layer, { childList: true })
+      return { gaps: () => gaps, stop: () => observer.disconnect() }
+    })
+    try {
+      await pressSpace(page)
+      await expect.poll(async () => (await e.position()).tag).toBe("playing")
+      await expect(status).toHaveText(statusFor(manifest, 8))
+      await pressSpace(page)
+      await expect.poll(async () => (await e.position()).tag).toBe("paused")
+
+      for (const [arrow, direction] of [["ArrowRight", 1], ["ArrowLeft", -1]] as const) {
+        const before = anchorAt(timeline, (await e.position()).at).round
+        await page.keyboard.down(arrow)
+        try {
+          await expect.poll(async () => {
+            const { at, tag } = await e.position()
+            const frame = anchorAt(timeline, at).round
+            return tag === "shuttling" && Math.sign(frame - before) === direction && (await status.textContent()) === statusFor(manifest, frame)
+          }).toBe(true)
+        } finally {
+          await page.keyboard.up(arrow)
+        }
+        await expect.poll(async () => (await e.position()).tag).toBe("paused")
+      }
+      expect(await overlay.evaluate(({ gaps }) => gaps())).toBe(0)
+
+      await pressSpace(page)
+      await expect.poll(async () => (await e.position()).tag).toBe("playing")
+      await page.keyboard.press("b")
+      await expect(bbox).toHaveAttribute("aria-pressed", "false")
+      await expect(panel(page).boxes).toHaveCount(0)
+      await expect.poll(async () => (await e.position()).tag).toBe("playing")
+    } finally {
+      await overlay.evaluate(({ stop }) => stop())
+      await overlay.dispose()
+    }
+  })
 
   // Every frame has boxes at the default floor, so the highest floor finds one that has none.
   test("a frame with none of the shown labels' boxes over bbox.minConf says so", async ({ page, settings, browserName }, info) => {
@@ -524,6 +582,8 @@ test.describe("@bbox", () => {
     expect(meant.x, "inside the image").toBeGreaterThanOrEqual(canvas.x - 0.5)
     expect(meant.x + meant.width, "inside the image").toBeLessThanOrEqual(canvas.x + canvas.width + 0.5)
     expect(meant.y, "where it rests").toBe(rider!.y)
-    expect(await hot.locator('[lang="zh-Hant-HK"]').evaluate((el) => parseFloat(getComputedStyle(el).fontSize)), "its Han no smaller than its English").toBeGreaterThanOrEqual(11)
+    const phone = await page.locator('[data-device="phone"]').count() > 0
+    await expect(hot.locator('[lang="zh-Hant-HK"]')).toHaveCSS("font-size", phone ? "10px" : "12px")
+    await expect(hot.locator('[lang="en"]')).toHaveCSS("font-size", phone ? "9px" : "11px")
   })
 })

@@ -9,7 +9,7 @@ import { longPress } from "./probes/press"
 import { stillDistance } from "./probes/still"
 import { SETTLE_MS, settledOn, timelineOf } from "./probes/timeline"
 
-const PUBLIC = path.resolve(import.meta.dirname, "../public")
+const PREVIEW = path.resolve(import.meta.dirname, "../dist")
 // The plan's bar for a settled frame against its still.
 const DHASH_MAX = 4
 const HOLD_MS = 2000
@@ -53,7 +53,7 @@ test.describe("@shuttle", () => {
       expect(Math.sign(at - from), `moved ${dir > 0 ? "forward" : "back"} from ${from} to ${at}`).toBe(dir)
       await settledOn(page, tl, landed.round, settle)
       const { tier } = (await e.stage())!
-      const still = path.join(PUBLIC, "media", manifest.frames[landed.round - 1]!.F_Src[tier])
+      const still = path.join(PREVIEW, "media", manifest.frames[landed.round - 1]!.F_Src[tier])
       expect(await stillDistance(await canvas.screenshot(), still), `R${landed.round}: dHash distance from the ${tier} still`).toBeLessThanOrEqual(DHASH_MAX)
     }
   })

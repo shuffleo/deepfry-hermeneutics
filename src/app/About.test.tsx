@@ -10,7 +10,7 @@ import { settingsStore } from "@/settings/store"
 import { EditorView } from "./Editor"
 
 const agent = createAgent()
-const TITLE = "About HK-Maxxing"
+const TITLE = "About Anyplace Maxxing"
 
 const held = { state: { tag: "paused", at: ms(0) }, at: ms(0) } as const
 

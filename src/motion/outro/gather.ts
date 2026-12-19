@@ -87,7 +87,7 @@ export function stackOf(order: readonly number[], view: View, size: Size, seed: 
   return boxes
 }
 
-// The compact, slightly fanned pile from #15's stack-grid. Fit the rotated cards and the label even in short viewports.
+// A loose pile with the top print askew and the other prints spilling down below it.
 export function clusterOf(order: readonly number[], area: Rect, size: Size, seed: number, rotation: number): Box[] {
   const { width, height } = area
   const aspect = size.w / size.h
@@ -97,14 +97,18 @@ export function clusterOf(order: readonly number[], area: Rect, size: Size, seed
   const y = area.y + height / 2
   const random = seeded(seed + 1)
   const boxes: Box[] = []
+  const lean = random() < 0.5 ? -1 : 1
+  const tilt = Math.min(rotation, 20)
   order.forEach((frame, i) => {
     const angle = random() * Math.PI * 2
-    const reach = i === 0 ? 0 : Math.sqrt(random()) * 0.22
+    const reach = Math.sqrt(random()) * 0.24
+    const dx = i === 0 ? lean * 0.075 : Math.cos(angle) * reach - lean * 0.025
+    const dy = i === 0 ? -0.065 : Math.sin(angle) * reach + 0.035
     boxes[frame] = {
-      x: x + Math.cos(angle) * reach * w,
-      y: y + Math.sin(angle) * reach * h,
+      x: x + dx * w,
+      y: y + dy * h,
       w, h,
-      rot: i === 0 ? 0 : (random() * 2 - 1) * rotation * 0.6,
+      rot: i === 0 ? lean * tilt * 0.55 : (random() * 2 - 1) * tilt * 1.05,
       z: order.length - i,
     }
   })
@@ -208,6 +212,8 @@ export function fanPile(motion: typeof gsap, planes: Plane[], order: readonly nu
   const fan = motion.timeline({ paused: true, onUpdate: render, defaults: { duration: 0.28, ease: "power2.out" } })
   const lead = planes[order[0]!]
   if (!lead) return fan
+  const lean = Math.sign(lead.rot) || -1
+  fan.to(lead, { x: lead.x + lean * lead.w * 0.09, y: lead.y - lead.h * 0.05, rot: lead.rot + lean * 4 }, 0)
   for (const frame of order.slice(1)) {
     const plane = planes[frame]!
     fan.to(plane, {

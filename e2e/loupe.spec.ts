@@ -23,7 +23,7 @@ import {
   waitShown,
 } from "./probes/loupe"
 
-const PUBLIC = path.resolve(import.meta.dirname, "../public")
+const PREVIEW = path.resolve(import.meta.dirname, "../dist")
 // The plan's bar for a picture against its source.
 const DHASH_MAX = 4
 const ASPECT = 56 / 75
@@ -268,7 +268,7 @@ test.describe("@loupe", () => {
     await expect.poll(async () => (await e.last())?.source, ENDS).toBe("still")
     await expect.poll(async () => (await lens(page))?.source, ENDS).toBe("zoom")
     const l = (await lens(page))!
-    const d = await lensDistance(page, l, path.join(PUBLIC, "media", frame.F_Src.zoom), { w: frame.F_NatW, h: frame.F_NatH })
+    const d = await lensDistance(page, l, path.join(PREVIEW, "media", frame.F_Src.zoom), { w: frame.F_NatW, h: frame.F_NatH })
     expect(d, "dHash of the lens against the zoom tier").toBeLessThanOrEqual(DHASH_MAX)
     const zoomFetches = await page.evaluate(() => performance.getEntriesByType("resource").filter((e) => e.name.includes(".zoom.")).map((e) => e.name))
     expect(zoomFetches.map((u) => u.replace(/^.*\/frames\//, ""))).toEqual([frame.F_Src.zoom.replace(/^.*\/frames\//, "")])

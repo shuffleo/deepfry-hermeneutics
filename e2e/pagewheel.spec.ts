@@ -8,7 +8,7 @@ import { longPress } from "./probes/press"
 import { stillDistance } from "./probes/still"
 import { SETTLE_MS, settledOn, timelineOf } from "./probes/timeline"
 
-const PUBLIC = path.resolve(import.meta.dirname, "../public")
+const PREVIEW = path.resolve(import.meta.dirname, "../dist")
 // The plan's bar for a settled frame against its still.
 const DHASH_MAX = 4
 // The drum's numbers sit 46 px apart.
@@ -80,7 +80,7 @@ test.describe("@pagewheel", () => {
       expect(presented.some((f) => f.source === "thumb"), "no thumb drawn for a page tap").toBe(false)
 
       const { tier } = (await e.stage())!
-      const file = path.join(PUBLIC, "media", manifest.frames[want - 1]!.F_Src[tier])
+      const file = path.join(PREVIEW, "media", manifest.frames[want - 1]!.F_Src[tier])
       expect(await stillDistance(await canvas.screenshot(), file), `R${want}: dHash distance from the ${tier} still`).toBeLessThanOrEqual(DHASH_MAX)
       on = want
     }

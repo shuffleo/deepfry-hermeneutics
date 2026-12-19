@@ -1,6 +1,6 @@
 import { labelText } from "./labels.ts"
 import type { PlayerState } from "./player.ts"
-import { anchorAt, startOf, type Timeline } from "./timeline.ts"
+import { anchorAt, type Timeline } from "./timeline.ts"
 import { unreachable } from "./unreachable.ts"
 import type { Box, Ms, Round, StatEvent, StatLabel } from "./types.ts"
 
@@ -88,21 +88,17 @@ export function bboxStatus(drawn: readonly Drawn[], at: Round): string {
   return `${drawn.length} ${drawn.length === 1 ? "box" : "boxes"} on frame ${at}: ${parts.join(", ")}.`
 }
 
-// ST3, after Leo: the frame whose boxes BBOX draws, the one the stage shows whole, or 0 while it shows none whole.
-// Playing, that is the frame under the playhead once the crossfade to it has run, fadeMs after its start; at rest, the
-// frame under the playhead wherever it stopped; while a scrub, settle or shuttle carries the playhead, only a frame it
-// stands exactly on.
-export function boxedRound(tl: Timeline, state: PlayerState["tag"], at: Ms, fadeMs: number): number {
+// ST3: boxes follow the playhead during playback, a shuttle and at rest. A scrub or settle shows them at frame anchors.
+export function boxedRound(tl: Timeline, state: PlayerState["tag"], at: Ms): number {
   const a = anchorAt(tl, at)
   switch (state) {
     case "playing":
-      return at - startOf(tl, a.round) >= fadeMs ? a.round : 0
+    case "shuttling":
     case "paused":
     case "ended":
       return a.round
     case "scrubbing":
     case "settling":
-    case "shuttling":
       return a.pos === 0 ? a.round : 0
     case "loading":
       return 0

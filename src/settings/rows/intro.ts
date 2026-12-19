@@ -33,5 +33,5 @@ export const rows = defineRows({
   "intro.finalPauseMs": num("IN21", "Hold on final image", ms(3000, 10, 100), 960),
   "intro.thinkMs": num("IN22", "Thinking, rounds 1 and 2", ms(4000), 1300),
   "intro.thinkAutoMs": num("IN22", "Thinking, auto rounds", ms(1000), 200),
-  "intro.chromeFadeMs": num("IN23", "Chrome fade on Show Analysis", ms(5000, 50, 300), 1800),
+  "intro.chromeFadeMs": num("IN23", "Chrome fade as outro starts", ms(5000, 50, 300), 450),
 })

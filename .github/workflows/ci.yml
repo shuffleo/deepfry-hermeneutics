@@ -5,20 +5,21 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      full_matrix:
+        description: Run every browser project against the full suite
+        type: boolean
+        default: false
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  check:
-    name: pnpm check (shard ${{ matrix.shard }})
+  build:
+    name: Unit tests, builds and media checks
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: ["1/3", "2/3", "3/3"]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -33,16 +34,57 @@ jobs:
           path: node_modules/.cache/hk-media
           key: hk-media-${{ hashFiles('stills/*.jpeg', 'content/**/view.json', 'content/registry.json', 'scripts/media/*.ts', 'scripts/*.ts', 'pnpm-lock.yaml') }}
           restore-keys: hk-media-
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm build:production
+      - run: pnpm size
+      - run: pnpm media:verify
+      # Playwright reads both chunk reports, and the annotation tests run `vite dev`, which serves public/media.
+      - run: >-
+          tar -cf browser-builds.tar dist dist-production public/media
+          node_modules/.tmp/chunks.json node_modules/.tmp/chunks.dist-production.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: browser-builds
+          path: browser-builds.tar
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+
+  check:
+    # Keep the existing status check names for repositories with branch protection.
+    name: pnpm check (shard ${{ matrix.shard }})
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ["1/3", "2/3", "3/3"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v8
+        with:
+          name: browser-builds
+      - run: tar -xf browser-builds.tar
       - run: pnpm exec playwright install --with-deps chromium webkit ${{ github.event_name != 'pull_request' && 'firefox' || '' }}
       # Headless Firefox still needs an X display for a GL context, and so for WebGL2, which three.js needs.
       - run: >-
-          xvfb-run -a pnpm check
+          xvfb-run -a pnpm e2e
           --project=desktop-chromium --project=iphone-16
           ${{ github.event_name != 'pull_request' && '--project=desktop-webkit --project=desktop-firefox --project=ipad-pro-11' || '' }}
         env:
           PW_SHARD: ${{ matrix.shard }}
-      - run: pnpm media:verify
-      - if: failure()
+          PW_COVERAGE: ${{ inputs.full_matrix && 'full' || 'focused' }}
+          PW_BUILD_READY: "1"
+      - if: always()
         uses: actions/upload-artifact@v7
         with:
           name: playwright-${{ strategy.job-index }}
@@ -55,6 +97,7 @@ jobs:
   # general flash and red flash thresholds. Chromium only: it draws every captured frame on this runner.
   flash:
     name: flash check (@flash)
+    needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -65,16 +108,15 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - uses: actions/cache/restore@v6
+      - uses: actions/download-artifact@v8
         with:
-          path: node_modules/.cache/hk-media
-          key: hk-media-${{ hashFiles('stills/*.jpeg', 'content/**/view.json', 'content/registry.json', 'scripts/media/*.ts', 'scripts/*.ts', 'pnpm-lock.yaml') }}
-          restore-keys: hk-media-
+          name: browser-builds
+      - run: tar -xf browser-builds.tar
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm build
       - run: xvfb-run -a pnpm exec playwright test --project=desktop-chromium --grep @flash
         env:
           PW_TAGS: "@flash"
+          PW_BUILD_READY: "1"
       - if: always()
         uses: actions/upload-artifact@v7
         with:

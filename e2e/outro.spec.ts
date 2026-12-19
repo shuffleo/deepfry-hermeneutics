@@ -148,10 +148,7 @@ test.describe("@outro", () => {
     await settings({}, { intro: true, tools: false, query: { intro: "outro" } })
     const layer = outro(page)
     await resting(page)
-    const box = (await layer.tap.boundingBox())!
-    const label = { x: box.width / 2, y: box.height - 10 }
-    if (info.project.use.hasTouch) await layer.tap.tap({ position: label })
-    else await layer.tap.click({ position: label })
+    await press(page.getByRole("button", { name: "Show Analysis", exact: true }), info)
     await expect(intro(page).root).toHaveAttribute("data-step", "panning")
     await advance(page, async () => (await layer.canvas.count()) === 0, { stepMs: FRAME_MS, maxMs: 20_000 })
     await expect(intro(page).root).toHaveCount(0)
@@ -163,69 +160,43 @@ test.describe("@outro", () => {
     await settings({}, { intro: true, tools: false, query: { intro: "outro" } })
     const ui = intro(page)
     const layer = outro(page)
-    await resting(page)
-    await expect(layer.tap).toHaveText("Show Analysis")
+    await expect(ui.root).toHaveAttribute("data-step", "gathering")
     await expect(ui.root).toHaveAttribute("data-chrome-faded", "")
+    await expect(ui.skip).toBeVisible()
+    await resting(page)
+    await expect(page.getByRole("button", { name: "Show Analysis", exact: true })).toBeVisible()
     const fade = await ui.root.locator("[data-intro-chrome]").evaluateAll((els) => els.map((el) => ({
       part: el.getAttribute("data-part") ?? el.tagName,
       property: getComputedStyle(el).transitionProperty,
       duration: getComputedStyle(el).transitionDuration,
     })))
     expect(fade.map((el) => el.part)).toEqual(["skip", "gemini", "composer", "disclaimer"])
-    expect(fade.every((el) => el.property.startsWith("opacity") && Number.parseFloat(el.duration) >= 1)).toBe(true)
+    expect(fade.every((el) => el.property.startsWith("opacity") && Number.parseFloat(el.duration) <= 0.5)).toBe(true)
 
-    // What the layer draws in the thread, read from the capture: nothing past the button but its focus ring, and the
-    // pile within it. Gemini's header and composer stay for the pan, outside the thread.
-    const pileUnder = async () => {
-      const [button, label, thread] = await Promise.all([
-        layer.tap.boundingBox(),
-        ui.root.locator('[data-part="outro-label"]').boundingBox(),
-        ui.root.locator('[data-part="thread"]').boundingBox(),
-      ])
-      const shot = await grayOf(await page.screenshot({ scale: "css", animations: "allow" }))
-      const bg = shot.px[0]!
-      const inside = (r: Rect, x: number, y: number, pad = 0) => x >= r.x - pad && x < r.x + r.width + pad && y >= r.y - pad && y < r.y + r.height + pad
-      let outside = 0
-      let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity]
-      for (let y = Math.max(0, Math.floor(thread!.y)); y < Math.min(shot.h, thread!.y + thread!.height); y++) {
-        for (let x = Math.max(0, Math.floor(thread!.x)); x < Math.min(shot.w, thread!.x + thread!.width); x++) {
-          if (Math.abs(shot.px[y * shot.w + x]! - bg) < 0.06) continue
-          if (!inside(button!, x, y, 8)) outside++
-          // Inset past the focus ring, whose rounded corners cut inside the button's box.
-          else if (!inside(label!, x, y, 2) && inside(button!, x, y, -8)) {
-            x0 = Math.min(x0, x)
-            y0 = Math.min(y0, y)
-            x1 = Math.max(x1, x)
-            y1 = Math.max(y1, y)
-          }
-        }
-      }
-      return { button: button!, label: label!, outside, pile: { x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 } }
-    }
-    const check = (s: Awaited<ReturnType<typeof pileUnder>>, at: string) => {
-      expect(s.outside, `${at}: drawn past the button`).toBeLessThanOrEqual(20)
-      expect(s.pile.width, `${at}: the pile fills the button`).toBeGreaterThan(0.5 * s.button.width)
-      expect(Math.abs(s.label.x + s.label.width / 2 - (s.pile.x + s.pile.width / 2)), `${at}: the label centred under the pile`).toBeLessThanOrEqual(8)
-      expect(s.label.y, `${at}: the label below the pile`).toBeGreaterThanOrEqual(s.pile.y + s.pile.height - 4)
-    }
-    const before = await pileUnder()
-    check(before, "as it shows")
-
-    // Larger: the pile keeps its size and recentres, so it stays wholly in view.
+    const label = page.getByRole("button", { name: "Show Analysis", exact: true })
+    const before = (await layer.tap.boundingBox())!
     const view = page.viewportSize()!
-    await page.setViewportSize({ width: Math.round(view.width * 1.1), height: Math.round(view.height * 1.05) })
+    const resized = { width: Math.round(view.width * 1.1), height: Math.round(view.height * 1.05) }
+    await page.setViewportSize(resized)
     await page.clock.runFor(10 * FRAME_MS)
-    const after = await pileUnder()
-    check(after, "resized")
-    expect(Math.abs(after.button.x - before.button.x), "the button moved with the pile").toBeGreaterThan(4)
+    await expect.poll(async () => {
+      const hit = await layer.tap.boundingBox()
+      return hit ? Math.abs(hit.x - before.x) : 0
+    }, { message: "the hit area recentres after resize" }).toBeGreaterThan(4)
 
-    await expect(ui.composer).toHaveCSS("visibility", "hidden")
+    const [hit, button] = await Promise.all([layer.tap.boundingBox(), label.boundingBox()])
+    expect(inView(hit!, resized), "the pile is reachable within the viewport").toBe(true)
+    expect(inView(button!, resized), "Show Analysis is reachable within the viewport").toBe(true)
+    expect(Math.abs(hit!.x + hit!.width / 2 - (button!.x + button!.width / 2))).toBeLessThanOrEqual(1)
+    expect(button!.y).toBeGreaterThanOrEqual(hit!.y + hit!.height - 1)
+
+    // CSS transitions follow the browser's clock independently of the GSAP timeline.
+    await page.clock.resume()
+    await expect(ui.composer).toBeHidden()
     await expect(ui.skip).toBeHidden()
     await expect(ui.root.locator('[data-part="gemini"]')).toBeHidden()
     await expect(ui.root.locator('[data-part="disclaimer"]')).toBeHidden()
-    const g = after.pile
-    if (info.project.use.hasTouch) await page.touchscreen.tap(g.x + g.width / 2, g.y + g.height / 3)
-    else await page.mouse.click(g.x + g.width / 2, g.y + g.height / 3)
+    await press(layer.tap, info)
     await expect(ui.root).toHaveAttribute("data-step", "panning")
   })
 

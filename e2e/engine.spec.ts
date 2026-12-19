@@ -9,7 +9,7 @@ import { screencast, type RegionFrame } from "./probes/screencast"
 import { stillDistance } from "./probes/still"
 import { SETTLE_MS } from "./probes/timeline"
 
-const PUBLIC = path.resolve(import.meta.dirname, "../public")
+const PREVIEW = path.resolve(import.meta.dirname, "../dist")
 // The plan's bar for a settled frame against its still.
 const DHASH_MAX = 4
 
@@ -43,7 +43,7 @@ test.describe("@engine", () => {
         .poll(() => e.last(), { message: `R${r} settles on its still`, timeout: webkit ? SETTLE_MS.webkit : SETTLE_MS.default })
         .toMatchObject({ source: "still", shown: startOf(tl, r) })
       const { tier } = (await e.stage())!
-      const still = path.join(PUBLIC, "media", manifest.frames[r - 1]!.F_Src[tier])
+      const still = path.join(PREVIEW, "media", manifest.frames[r - 1]!.F_Src[tier])
       const d = await stillDistance(await canvas.screenshot(), still)
       expect(d, `R${r}: dHash distance from the ${tier} still`).toBeLessThanOrEqual(DHASH_MAX)
     }
@@ -106,7 +106,7 @@ test.describe("@engine", () => {
     await expect.poll(async () => (await e.presented()).length, { timeout: settle }).toBeGreaterThan(before)
 
     const { tier } = (await e.stage())!
-    const still = path.join(PUBLIC, "media", manifest.frames[6]!.F_Src[tier])
+    const still = path.join(PREVIEW, "media", manifest.frames[6]!.F_Src[tier])
     await expect
       .poll(async () => stillDistance(await canvas.screenshot(), still), { message: "R07 after the restore", timeout: settle })
       .toBeLessThanOrEqual(DHASH_MAX)
