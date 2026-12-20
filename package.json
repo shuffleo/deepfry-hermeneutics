@@ -31,7 +31,8 @@
     "analysis:setup": "bash analysis/setup.sh",
     "analysis:measure": "analysis/.venv/bin/python analysis/measure.py",
     "analysis:ground": "analysis/ground/.venv/bin/python analysis/ground/run.py",
-    "analysis": "analysis/ground/.venv/bin/python analysis/analyze.py"
+    "analysis": "analysis/ground/.venv/bin/python analysis/analyze.py",
+    "loop": "node --import tsx scripts/loop/cli.ts"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
