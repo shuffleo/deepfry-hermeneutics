@@ -9,6 +9,7 @@ blob-report/
 .wrangler/
 .DS_Store
 *.local
+.env
 *.tsbuildinfo
 
 # Media build output (pnpm media:*, run by prebuild).

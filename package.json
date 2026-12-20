@@ -31,7 +31,8 @@
     "analysis:setup": "bash analysis/setup.sh",
     "analysis:measure": "analysis/.venv/bin/python analysis/measure.py --view hk.nano-banana-pro",
     "analysis:ground": "analysis/ground/.venv/bin/python analysis/ground/run.py --view hk.nano-banana-pro",
-    "analysis": "pnpm analysis:measure && pnpm analysis:ground && pnpm media:stills && pnpm media:verify"
+    "analysis": "pnpm analysis:measure && pnpm analysis:ground && pnpm media:stills && pnpm media:verify",
+    "loop": "node --import tsx scripts/loop/cli.ts"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
