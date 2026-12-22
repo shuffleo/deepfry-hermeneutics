@@ -53,6 +53,15 @@ test.describe("@smoke", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Anyplace Maxxing" })).toBeVisible()
   })
 
+  test("the model selector uses the three project display names", async ({ page, open }) => {
+    await open()
+    const models = page.locator('[data-part="model-control"]')
+    await expect(models.getByRole("radio", { name: /^Nano Banana$/i })).toBeVisible()
+    await expect(models.getByRole("radio", { name: /^GPT Image$/i })).toBeVisible()
+    await expect(models.getByRole("radio", { name: /^Krea$/i })).toBeVisible()
+    await expect(models.getByRole("radio")).toHaveCount(3)
+  })
+
   test("nothing overflows sideways", async ({ page, open }) => {
     await open()
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible()

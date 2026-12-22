@@ -64,8 +64,8 @@ describe("bboxesOn", () => {
     }
   })
 
-  it("by Leo's default, draws his labels and the RAM++ tags together", () => {
-    for (const r of [1, 7, 13, 34, 50]) expect(on(r, DEFAULTS["bbox.show"])).toHaveLength(inFile(statsJson, r) + inFile(tagsJson, r))
+  it("by default draws reviewed count labels; historic RAM++ is diagnostic only", () => {
+    for (const r of [1, 7, 13, 34, 50]) expect(on(r, DEFAULTS["bbox.show"])).toHaveLength(inFile(statsJson, r))
   })
 
   it("keeps only boxes at or above the floor", () => {

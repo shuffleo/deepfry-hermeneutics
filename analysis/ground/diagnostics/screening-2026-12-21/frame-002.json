@@ -1,0 +1,77 @@
+{
+  "hash": "34075044c8772ffa14c7233c88bd578285ee451b39ec78a8f97de1e409036bc1",
+  "boxes": [
+    {
+      "S_Label": "tram",
+      "S_At": "R02",
+      "S_Box": {
+        "x": 0.537,
+        "y": 0.57,
+        "w": 0.156,
+        "h": 0.143
+      },
+      "S_Conf": 0.631,
+      "S_Src": "gdino"
+    },
+    {
+      "S_Label": "car",
+      "S_At": "R02",
+      "S_Box": {
+        "x": 0.245,
+        "y": 0.678,
+        "w": 0.318,
+        "h": 0.101
+      },
+      "S_Conf": 0.603,
+      "S_Src": "gdino"
+    },
+    {
+      "S_Label": "double-decker-bus",
+      "S_At": "R02",
+      "S_Box": {
+        "x": 0.337,
+        "y": 0.488,
+        "w": 0.145,
+        "h": 0.198
+      },
+      "S_Conf": 0.542,
+      "S_Src": "gdino"
+    },
+    {
+      "S_Label": "schoolgirl-in-uniform",
+      "S_At": "R02",
+      "S_Box": {
+        "x": 0.394,
+        "y": 0.799,
+        "w": 0.077,
+        "h": 0.153
+      },
+      "S_Conf": 0.465,
+      "S_Src": "gdino"
+    },
+    {
+      "S_Label": "laundry",
+      "S_At": "R02",
+      "S_Box": {
+        "x": 0.065,
+        "y": 0.53,
+        "w": 0.174,
+        "h": 0.098
+      },
+      "S_Conf": 0.414,
+      "S_Src": "gdino"
+    },
+    {
+      "S_Label": "minibus",
+      "S_At": "R02",
+      "S_Box": {
+        "x": 0.245,
+        "y": 0.679,
+        "w": 0.318,
+        "h": 0.099
+      },
+      "S_Conf": 0.378,
+      "S_Src": "gdino"
+    }
+  ]
+}

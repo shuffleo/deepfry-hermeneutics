@@ -1,0 +1,53 @@
+{
+  "hash": "cb9a25112297663cc75b2f87db369b91a98a582dadb4ddac118b2c8dc2ba62bb",
+  "boxes": [
+    {
+      "S_Label": "tram",
+      "S_At": "R05",
+      "S_Box": {
+        "x": 0.535,
+        "y": 0.55,
+        "w": 0.159,
+        "h": 0.16
+      },
+      "S_Conf": 0.604,
+      "S_Src": "gdino"
+    },
+    {
+      "S_Label": "double-decker-bus",
+      "S_At": "R05",
+      "S_Box": {
+        "x": 0.334,
+        "y": 0.487,
+        "w": 0.151,
+        "h": 0.202
+      },
+      "S_Conf": 0.565,
+      "S_Src": "gdino"
+    },
+    {
+      "S_Label": "laundry",
+      "S_At": "R05",
+      "S_Box": {
+        "x": 0.003,
+        "y": 0.527,
+        "w": 0.252,
+        "h": 0.112
+      },
+      "S_Conf": 0.511,
+      "S_Src": "gdino"
+    },
+    {
+      "S_Label": "pawnshop-sign-with-a-bat-motif",
+      "S_At": "R05",
+      "S_Box": {
+        "x": 0.628,
+        "y": 0.461,
+        "w": 0.202,
+        "h": 0.072
+      },
+      "S_Conf": 0.352,
+      "S_Src": "gdino"
+    }
+  ]
+}

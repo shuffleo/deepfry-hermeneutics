@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type PointerEvent } from "react"
+import { useId, useRef, type PointerEvent } from "react"
 import { Button } from "@/kit/ui/button"
 import { SlideSwitch } from "@/kit/ui/slide-switch"
 import { useSetting } from "@/settings/store"
@@ -6,6 +6,7 @@ import { Icon } from "../icons/Icon"
 import { Findings } from "./Findings"
 import { PanelHeader } from "./Panel"
 import { Screen } from "./Screen"
+import { TagAnalysis } from "./TagAnalysis"
 
 // A press that moves further than this is a drag rather than a tap.
 const SLOP_PX = 6
@@ -16,7 +17,7 @@ const SWIPE_PX = 12
 const THROW_MS = 250
 // Only the pointer's moves in its last this long count towards its speed.
 const SPEED_MS = 100
-const PAGES = ["Notes", "Data"]
+const PAGES = ["Data", "Tags", "Notes"]
 
 type Drag = { id: number; y0: number; from: number; max: number; moving: boolean; trail: { y: number; t: number }[] }
 
@@ -27,7 +28,7 @@ const offset = (el: HTMLElement) => el.getBoundingClientRect().top - el.offsetPa
 // the bottom, and up over the shrinking stage. A tap on the peek, a swipe or its key moves it, and Esc inside it
 // lowers it; with DL3 on it follows the finger and lands where the release would carry it. It is never modal, so the
 // stage stays live above it, and below its header it is inert while it peeks.
-export function PanelSheet({ up, onUpChange }: { up: boolean; onUpChange: (up: boolean) => void }) {
+export function PanelSheet({ up, onUpChange, page, onPageChange }: { up: boolean; onUpChange: (up: boolean) => void; page: string; onPageChange: (page: string) => void }) {
   const follow = useSetting("delight.vaul")
   const peek = useSetting("delight.vaulPeek")
   const title = useId()
@@ -37,7 +38,6 @@ export function PanelSheet({ up, onUpChange }: { up: boolean; onUpChange: (up: b
   const rest = useRef<HTMLDivElement>(null)
   const drag = useRef<Drag | null>(null)
   const dragged = useRef(false)
-  const [page, setPage] = useState("Data")
 
   const move = (next: boolean) => {
     // The rest of the sheet goes inert as it lowers, so focus there moves to the key first.
@@ -129,7 +129,7 @@ export function PanelSheet({ up, onUpChange }: { up: boolean; onUpChange: (up: b
           id={title}
           middle={up && (
             <div data-part="sheet-switch">
-              <SlideSwitch label="Analysis section" options={PAGES} value={page} onValueChange={setPage} />
+              <SlideSwitch label="Analysis section" options={PAGES} value={page} onValueChange={onPageChange} />
             </div>
           )}
           end={
@@ -153,6 +153,9 @@ export function PanelSheet({ up, onUpChange }: { up: boolean; onUpChange: (up: b
         <div ref={rest} id={restId} data-part="sheet-rest" inert={!up}>
           <div data-part="sheet-page" hidden={page !== "Data"}>
             <Screen />
+          </div>
+          <div data-part="sheet-page" hidden={page !== "Tags"}>
+            {up && page === "Tags" && <TagAnalysis />}
           </div>
           <div data-part="sheet-page" hidden={page !== "Notes"}>
             <Findings />

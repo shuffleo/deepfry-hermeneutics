@@ -23,7 +23,7 @@ export function ScrollList({
   const on = useSetting("delight.blur")
   const height = useSetting("delight.blurHeight")
   return (
-    <ScrollArea type="scroll" data-part={part} data-blur={on && end !== "none" ? end : undefined} style={{ "--blur-height": height } as CSSProperties}>
+    <ScrollArea type="scroll" scrollHideDelay={700} data-scroll-fade data-part={part} data-blur={on && end !== "none" ? end : undefined} style={{ "--blur-height": height } as CSSProperties}>
       <ScrollAreaViewport ref={viewport} data-kit="scroll-area-viewport" tabIndex={focusable ? 0 : undefined}>
         <ScrollAreaContent data-kit="scroll-area-content">{children}</ScrollAreaContent>
       </ScrollAreaViewport>

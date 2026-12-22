@@ -1,0 +1,41 @@
+{
+  "hash": "32f3f957d320adc3d89ec1c11b4968a3cd7778e8fcdae02f56376b3d77b2c90b",
+  "boxes": [
+    {
+      "S_Label": "tram",
+      "S_At": "R03",
+      "S_Box": {
+        "x": 0.536,
+        "y": 0.564,
+        "w": 0.158,
+        "h": 0.151
+      },
+      "S_Conf": 0.627,
+      "S_Src": "gdino"
+    },
+    {
+      "S_Label": "double-decker-bus",
+      "S_At": "R03",
+      "S_Box": {
+        "x": 0.335,
+        "y": 0.486,
+        "w": 0.149,
+        "h": 0.199
+      },
+      "S_Conf": 0.593,
+      "S_Src": "gdino"
+    },
+    {
+      "S_Label": "laundry",
+      "S_At": "R03",
+      "S_Box": {
+        "x": 0.066,
+        "y": 0.53,
+        "w": 0.176,
+        "h": 0.098
+      },
+      "S_Conf": 0.401,
+      "S_Src": "gdino"
+    }
+  ]
+}

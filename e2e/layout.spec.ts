@@ -1,6 +1,5 @@
 import { devices, type Page, type TestInfo } from "@playwright/test"
 import AxeBuilder from "@axe-core/playwright"
-import { screenTabs } from "../src/model/metrics"
 import { parseManifest, parseRegistry } from "../src/model/schema"
 import type { Registry, ViewManifest } from "../src/model/types"
 import { DEFAULTS } from "../src/settings/file"
@@ -154,7 +153,7 @@ const keyNames = (m: Measured, side: string) => m.keys.filter((k) => k.side === 
 // L3 to L7, L11, PN12: the two cards side by side.
 function checkSplit(m: Measured) {
   const { app, player, card, stage, timeline, header, screen, findings, toolbar } = m
-  for (const [what, b] of Object.entries({ player, card, stage, timeline, header, screen, findings, toolbar })) expect(b, what).not.toBeNull()
+  for (const [what, b] of Object.entries({ player, card, stage, timeline, header, screen, toolbar })) expect(b, what).not.toBeNull()
   expect(m.top, "no top bar").toBeNull()
   expect(m.sheet, "no sheet").toBeNull()
 
@@ -179,8 +178,14 @@ function checkSplit(m: Measured) {
   near(card!.width, DEFAULTS["layout.panelW"], "L6")
 
   below(screen!, header!, "L7: the screen under the header")
-  below(findings!, screen!, "L7: the findings under the screen")
-  below(toolbar!, findings!, "L7: the toolbar row last")
+  if (m.device === "desktop") {
+    expect(findings).not.toBeNull()
+    below(findings!, screen!, "L7: the findings under the screen")
+    below(toolbar!, findings!, "L7: the toolbar row last")
+  } else {
+    expect(findings, "mobile Notes is a separate page").toBeNull()
+    below(toolbar!, screen!, "L7: the toolbar row last")
+  }
   near(header!.y - card!.y, m.device === "phone" ? 14 : 24, "the maker's plate sits inside the view controls")
   near(header!.x - card!.x, 16, "L7: padding at the sides")
   near(bottom(card!) - bottom(toolbar!), 18, "L7: padding below")
@@ -302,7 +307,7 @@ test.describe("@layout", () => {
     await sheetSettled(page)
     expect(await p.sheet.evaluate((el) => (el as HTMLElement & { peeked?: true }).peeked), "the same sheet").toBe(true)
     expect(await page.locator('[data-part="panel-sheet"], [data-part="sheet-peek"], [data-vaul-drawer]').count(), "and no other").toBe(1)
-    await expect(page.getByRole("dialog", { name: "DEEP-FRY HERMENUTICS" }), "no sheet as a dialog over it").toHaveCount(0)
+    await expect(page.getByRole("dialog", { name: "MAXX-365 HERMENUTICS" }), "no sheet as a dialog over it").toHaveCount(0)
 
     const H = page.viewportSize()!.height
     expect(await shownHeight(p.sheet), "vaulUp of the height").toBeCloseTo((H * DEFAULTS["delight.vaulUp"]) / 100, -1)
@@ -348,9 +353,7 @@ test.describe("@layout", () => {
   })
 
   test("the analyzer's accessibility tree", async ({ page, open }) => {
-    const { registry, manifest } = await viewOf(page, VIEW)
-    const tag = registry.models.find((m) => m.M_Id === manifest.view.V_Model)!.M_Tag!
-    const tabs = screenTabs(DEFAULTS["panel.third"])
+    const { manifest } = await viewOf(page, VIEW)
     await open()
     const editor = page.locator("[data-layout]")
     await expect(editor).toBeVisible()
@@ -369,12 +372,12 @@ test.describe("@layout", () => {
     await expect(city).toHaveValue("Hong Kong")
     await expect(editor.getByRole("radiogroup", { name: "Image model" })).toBeVisible()
     await expect(editor.getByRole("navigation", { name: "Frames" })).toBeVisible()
-    await expect(editor.getByRole("region", { name: "DEEP-FRY HERMENUTICS" })).toBeAttached()
+    await expect(editor.getByRole("region", { name: "MAXX-365 HERMENUTICS" })).toBeAttached()
     const split = (await editor.getAttribute("data-layout")) === "split"
     if (!split) await showPanel(page)
     await expect(panel(page).tab("Color")).toHaveAttribute("aria-selected", "true")
-    if (tabs.length < 5) await expect(editor.getByText(tag, { exact: true })).toBeVisible()
-    if (!split) {
+    await expect(editor.locator('[data-part="screen-tag"]')).toHaveCount(0)
+    if (!split || (await editor.getAttribute("data-device")) !== "desktop") {
       await expect(editor.getByRole("radiogroup", { name: "Analysis section" })).toBeVisible()
       await showPanel(page, "Notes")
     }

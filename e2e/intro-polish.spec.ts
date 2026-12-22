@@ -145,15 +145,15 @@ test.describe("@intro polish", () => {
     expect(end.row.transform).toBe("none")
   })
 
-  test("IN19 and IN20: the composer says 問 Gemini while it holds no prompt, and shares one radius with the bubbles and images", async ({ page, openIntro }, info) => {
+  test("IN19 and IN20: the composer says 問 Nano Banana while it holds no prompt, and shares one radius with the bubbles and images", async ({ page, openIntro }, info) => {
     await pausedClock(page)
     await openIntro()
     const ui = intro(page)
     await ready(page, 1)
-    await expect(ui.composer.getByText("問 Gemini")).toHaveCount(0)
+    await expect(ui.composer.getByText("問 Nano Banana")).toHaveCount(0)
     await press(ui.send, info)
-    await expect(ui.composer.getByText("問 Gemini")).toBeVisible()
-    await expect(ui.prompt).toHaveAttribute("placeholder", "問 Gemini")
+    await expect(ui.composer.getByText("問 Nano Banana")).toBeVisible()
+    await expect(ui.prompt).toHaveAttribute("placeholder", "問 Nano Banana")
     await advance(page, async () => (await ui.reply(1).getAttribute("data-developed")) !== null, { stepMs: FRAME_MS })
 
     const corners = await page.evaluate(() => {

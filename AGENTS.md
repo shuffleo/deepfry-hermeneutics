@@ -8,7 +8,7 @@ The plan is `planning/hk-maxxing-plan-2026-12.md`. Each PR builds one box of its
 - `pnpm dev` serves the editor with "Save as defaults" in the pane. `pnpm build && pnpm preview` serves what a Workers preview serves, on port 4173. `pnpm preview:production` builds and serves what `main` deploys, with developer mode compiled out, on port 4174; `@launch` runs against it.
 - Test deployed routing and cache headers with `node --test scripts/worker-routing.test.mjs` against `HKM_PRODUCTION=1 pnpm dlx wrangler@4.173.1 dev --local` (or set `WORKER_URL` to a Workers deployment). Vite preview does not exercise Workers routing.
 - `PW_TAGS=@perf pnpm e2e --grep @perf` opts into performance tests. Flash tests opt in separately with `PW_TAGS=@flash`; `PW_SHARD=1/3` selects one shard.
-- `pnpm analysis:setup` builds the two Python environments in `analysis/`; `pnpm analysis` reruns the metrics, RAM++ and Grounding DINO on the stills and rebuilds the manifests. The build fails when a still changed after the analysis ran.
+- `pnpm analysis:setup` builds the two Python environments in `analysis/`. `pnpm analysis` runs the metrics and keyword analysis for all source views. `pnpm analysis --view <key>` selects one source. Review and apply the proposals before rebuilding the manifests with `pnpm media:stills`.
 - `pnpm vendor`, `pnpm icons` and `pnpm fonts` regenerate vendored files from their pinned sources. `pnpm settings:import <file>` lands a settings file exported from the pane.
 
 ## CI
@@ -37,6 +37,8 @@ Parallel PRs add files instead of editing shared lists. Each collector validates
 
 ## Rules
 
+- `content/keyword-taxonomy.json` is the source of truth for all future image-analysis runs across Nano Banana, GPT Image and Krea. It mirrors Leo’s edited spreadsheet, with one category per target. Run the whole taxonomy on every still, keep the reviewed evidence for prior runs, and never use RAM++ vocabulary or proposal counts as substitutes for the curated labels and reviewed boxes.
+- Keep model display labels in the registry or view controls. Never render a model badge in the Data display; optional legacy `M_Tag` is not a display field. Compact/mobile Tags uses one full-height current-frame tag list (no scope tabs, chart, category controls or invisible line filters). Its visible Tags page automatically reveals BBOX without modifying the manual BBOX switch; leaving Tags or closing the sheet releases that override. Desktop split mode still uses only the manual switch. Use Nano Banana, GPT Image and Krea in the UI and docs. Preserve existing stable model IDs and view paths. Add only real source views to the registry when their images are supplied.
 - `src/model` and `src/settings` run in Node too (the dev server, scripts, Playwright), so they import each other by relative path with the `.ts` extension, never through `@/`.
 - The film strip, the reel, their motion and the stack-grid outro live in `src/demo/`, served at `/demo/`, `/demo/reel/` and `/demo/outro/` on dev and preview builds with their own rows in `src/demo/settings.ts`. Nothing outside `src/demo/` imports it; `src/demo/boundary.test.ts` fails otherwise.
 - `src/dev/flag.ts` is the only developer mode file in the first chunk. Everything else in `src/dev` loads lazily behind `?devmode=true`; `pnpm size` and `@devmode` fail otherwise.

@@ -25,11 +25,11 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 from rows import lines
+from taxonomy import load_taxonomy, masters_for
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 RUBRIC = HERE / "rubric.json"
-MASTERS = {"hk.nano-banana-pro": ROOT / "stills"}
 VERDICTS = ("accept", "reject", "uncertain")
 # A relabel and a box on the same frame for its target label, or relabelled to it, are a pair to look at when they
 # overlap this much. Overlap alone never merges them.
@@ -54,11 +54,16 @@ def box_id(e: dict) -> str:
 
 
 def load(view: str) -> tuple[dict, dict, Path]:
+    masters_for(ROOT, view)
     view_dir = ROOT / "content" / view
     proposals = view_dir / "proposals"
     stats = json.loads((proposals / "stats.json").read_text())
     tags = json.loads((proposals / "tags.json").read_text())
     return stats, tags, view_dir
+
+
+def rubric_path(view_dir: Path, tags: dict) -> Path:
+    return view_dir / "proposals" / "rubric.json" if tags["run"].get("D_Taxonomy") else RUBRIC
 
 
 def proposals_of(stats: dict, tags: dict) -> list[dict]:
@@ -125,8 +130,8 @@ def header(label: dict, rule: str, part: str) -> Image.Image:
 
 
 def sheets(view: str, out: Path, per: int) -> None:
-    stats, tags, _ = load(view)
-    rubric = json.loads(RUBRIC.read_text())
+    stats, tags, view_dir = load(view)
+    rubric = json.loads(rubric_path(view_dir, tags).read_text())
     labels = {label["L_Id"]: label for label in stats["statLabels"] + tags["statLabels"]}
     events = proposals_of(stats, tags)
     missing = sorted({e["S_Label"] for e in events} - set(rubric["labels"]))
@@ -152,7 +157,7 @@ def sheets(view: str, out: Path, per: int) -> None:
             for i, (tile, e) in enumerate(chunk):
                 at = e["S_At"]
                 if at not in stills:
-                    stills[at] = Image.open(MASTERS[view] / f"{at[1:]}.jpeg").convert("RGB")
+                    stills[at] = Image.open(masters_for(ROOT, view) / f"{at[1:]}.jpeg").convert("RGB")
                 c = crop(stills[at], e["S_Box"])
                 x, y = (i % COLS) * cell_w + PAD, (i // COLS) * (TILE[1] + CAPTION + PAD)
                 grid.paste(c, (x, y))
@@ -313,7 +318,7 @@ def record(view: str, index_path: Path, passes_dir: Path, adjudication: Path, re
             row["A_Why"] = why[t]
         rows.append(row)
     review = {
-        "W_Rubric": sha256(RUBRIC),
+        "W_Rubric": sha256(rubric_path(view_dir, tags)),
         "W_Stats": sha256(view_dir / "proposals" / "stats.json"),
         "W_Tags": sha256(view_dir / "proposals" / "tags.json"),
         "W_Reviewer": reviewer,
@@ -331,7 +336,8 @@ def record(view: str, index_path: Path, passes_dir: Path, adjudication: Path, re
 def reviewed(view: str) -> tuple[str, str]:
     """The site's stats.json and tags.json: accepted boxes as proposed, relabels as review boxes, hand boxes kept."""
     stats, tags, view_dir = load(view)
-    site = json.loads((view_dir / "stats.json").read_text())
+    site_path = view_dir / "stats.json"
+    site = json.loads(site_path.read_text()) if site_path.exists() else {"statLabels": [], "stats": []}
     rows = {r["A_Box"]: r for r in json.loads((view_dir / "review.json").read_text())["boxes"]}
 
     def relabelled(e: dict, r: dict) -> dict:
@@ -347,8 +353,12 @@ def reviewed(view: str) -> tuple[str, str]:
                 boxes.append(relabelled(e, r))
     boxes.sort(key=lambda e: int(e["S_At"][1:]))
     hand = [e for e in site["stats"] if e["S_Src"] == "hand"]
+    labels = stats["statLabels"] if tags["run"].get("D_Taxonomy") else site["statLabels"]
+    orphaned = {e["S_Label"] for e in hand} - {l["L_Id"] for l in labels}
+    if orphaned:
+        raise ValueError(f"Assign existing hand boxes to active taxonomy labels before applying: {', '.join(sorted(orphaned))}")
     return (
-        lines({"statLabels": site["statLabels"], "stats": hand + boxes}, ("stats",)),
+        lines({"statLabels": labels, "stats": hand + boxes}, ("stats",)),
         lines({**tags, "stats": tag_boxes}, ("statLabels", "stats", "frameTags")),
     )
 
@@ -360,7 +370,10 @@ def problems(view: str) -> list[str]:
         return [f"{path.relative_to(ROOT)} is missing; review the proposals"]
     review = json.loads(path.read_text())
     out = []
-    pins = {"W_Rubric": RUBRIC, "W_Stats": view_dir / "proposals" / "stats.json", "W_Tags": view_dir / "proposals" / "tags.json"}
+    taxonomy_hash = tags["run"].get("D_Taxonomy")
+    if taxonomy_hash and taxonomy_hash != load_taxonomy()[1]:
+        out.append("The keyword taxonomy changed after these proposals. Run analysis again and review the new proposals.")
+    pins = {"W_Rubric": rubric_path(view_dir, tags), "W_Stats": view_dir / "proposals" / "stats.json", "W_Tags": view_dir / "proposals" / "tags.json"}
     for key, file in pins.items():
         if review["review"][key] != sha256(file):
             out.append(f"review.json {key}: {file.relative_to(ROOT)} changed since the review; review it again")
@@ -371,7 +384,7 @@ def problems(view: str) -> list[str]:
     if out:
         return out
     for name, text in zip(("stats.json", "tags.json"), reviewed(view)):
-        if (view_dir / name).read_text() != text:
+        if not (view_dir / name).exists() or (view_dir / name).read_text() != text:
             out.append(f"{name} is not the reviewed proposals; run review.py apply")
     return out
 

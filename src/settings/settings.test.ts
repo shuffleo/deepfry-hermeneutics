@@ -167,7 +167,7 @@ describe("applySettingsFile", () => {
   })
 
   it("holds Leo's saved choices for HV3, PN3 and ST2, as the file the pane's export of them imports to", () => {
-    const leo = { "panel.third": "five", "bbox.show": "all", "bbox.minConf": 0.25, "hover.grid": 30, "hover.radius": 2.5, "hover.strength": 0.3, "hover.aberration": 0.3, "hover.trail": 0.7 } as const
+    const leo = { "panel.third": "four", "bbox.show": "labels", "bbox.minConf": 0.25, "hover.grid": 30, "hover.radius": 2.5, "hover.strength": 0.3, "hover.aberration": 0.3, "hover.trail": 0.7 } as const
     const r = applySettingsFile(ROW_DEFAULTS, { schema: 1, exportedAt: "2026-12-15T03:40:00.000Z", values: leo })
     expect(r.ok && r.changes.map(formatChange)).toEqual([
       "HV3 Blocks per axis (hover.grid): 22 → 30",
@@ -175,8 +175,7 @@ describe("applySettingsFile", () => {
       "HV3 Strength (hover.strength): 0.6 → 0.3",
       "HV3 RGB split (hover.aberration): 0.12 → 0.3",
       "HV3 Trail (hover.trail): 0.93 → 0.7",
-      'PN3 Third tab (panel.third): "logs" → "five"',
-      'ST2 Boxes shown (bbox.show): "labels" → "all"',
+      'PN3 Third tab (panel.third): "logs" → "four"',
       "ST2 Box confidence floor (bbox.minConf): 0.35 → 0.25",
     ])
     expect(r.ok && r.text).toBe(defaultsText)

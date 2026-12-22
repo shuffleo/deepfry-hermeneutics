@@ -2,6 +2,8 @@ import { useLayoutEffect, useRef, useState, type CSSProperties } from "react"
 import { useSetting } from "@/settings/store"
 import { AboutDialog } from "../aboutStore"
 import { useEditor } from "../context"
+import { AutomaticBbox } from "../bbox"
+import { usesCompactAnalysis } from "../arrangement"
 import { DevKeySlot } from "./DevKeySlot"
 import { boxesIn, glide, type Boxes } from "./glide"
 import { PanelCard } from "./Panel"
@@ -20,10 +22,14 @@ export function Analyzer() {
   const slide = useSetting("delight.vaulMs")
   const font = useSetting("look.font")
   const [raised, setRaised] = useState(false)
+  const [page, setPage] = useState("Data")
   const root = useRef<HTMLDivElement>(null)
   const before = useRef<Boxes | null>(null)
   const sheet = arrangement.layout === "sheet"
   const up = sheet && raised
+  // Closing the sheet or leaving Tags removes only this display-local
+  // override. The user's BBOX button and keyboard shortcut remain independent.
+  const automaticBbox = usesCompactAnalysis(arrangement) && page === "Tags" && (!sheet || up)
   const raise = (next: boolean) => {
     before.current = boxesIn(root.current)
     setRaised(next)
@@ -35,23 +41,25 @@ export function Analyzer() {
     // Only a move of the sheet glides; a change of arrangement or of the slide's time does not.
   }, [up])
   return (
-    <div
-      ref={root}
-      data-part="analyzer"
-      data-sheet={sheet ? (up ? "up" : "peek") : undefined}
-      data-font={font}
-      style={{ "--sheet-peek": `${peek}px`, "--sheet-up": share / 100, "--sheet-ms": `${slide}ms` } as CSSProperties}
-    >
-      <h1 className="sr-only" translate="no">
-        Anyplace Maxxing
-      </h1>
-      {sheet && <TopBar hidden={up} />}
-      <main data-part="app">
-        <PlayerCard tools={sheet && !up} />
-        {!sheet && <PanelCard />}
-      </main>
-      {sheet ? <PanelSheet up={up} onUpChange={raise} /> : <DevKeySlot place="edge" />}
-      <AboutDialog />
-    </div>
+    <AutomaticBbox value={automaticBbox}>
+      <div
+        ref={root}
+        data-part="analyzer"
+        data-sheet={sheet ? (up ? "up" : "peek") : undefined}
+        data-font={font}
+        style={{ "--sheet-peek": `${peek}px`, "--sheet-up": share / 100, "--sheet-ms": `${slide}ms` } as CSSProperties}
+      >
+        <h1 className="sr-only" translate="no">
+          Anyplace Maxxing
+        </h1>
+        {sheet && <TopBar hidden={up} />}
+        <main data-part="app">
+          <PlayerCard tools={sheet && !up} />
+          {!sheet && <PanelCard page={page} onPageChange={setPage} />}
+        </main>
+        {sheet ? <PanelSheet up={up} onUpChange={raise} page={page} onPageChange={setPage} /> : <DevKeySlot place="edge" />}
+        <AboutDialog />
+      </div>
+    </AutomaticBbox>
   )
 }

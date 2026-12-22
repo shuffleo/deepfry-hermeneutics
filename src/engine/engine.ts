@@ -139,6 +139,7 @@ export function createPlayer(
   const api: Player = {
     mount(canvas) {
       let mounted: MountedStage
+      delete canvas.dataset.stageFallback
       try {
         mounted = mountStage(canvas, {
           manifest,
@@ -150,9 +151,11 @@ export function createPlayer(
           invalidate: schedule,
         })
       } catch (e) {
-        // No WebGL context (Lockdown Mode, a blocked driver): the stage keeps its poster and the rest of the editor runs.
-        console.warn("stage: no WebGL context, the stage keeps its poster", e)
-        return () => {}
+        // No WebGL context (Lockdown Mode, a blocked driver): Stage uses its
+        // image renderer and DOM lens. Keep the canvas size for gesture/box math.
+        canvas.dataset.stageFallback = ""
+        console.warn("stage: no WebGL context, using image and lens fallback", e)
+        return () => { delete canvas.dataset.stageFallback }
       }
       stage = mounted
       mounted.input(overlay)

@@ -54,7 +54,7 @@ export default function Editor({ onReady, covered = false }: { onReady?: () => v
       )
     case "ready":
       return posterReady ? (
-        <EditorView manifest={view.view.manifest} registry={view.view.registry} player={player!} covered={covered} tag={tagOf(view.view.registry, view.view.manifest)} />
+        <EditorView manifest={view.view.manifest} registry={view.view.registry} player={player!} covered={covered} />
       ) : (
         <Shell covered={covered} />
       )
@@ -63,14 +63,12 @@ export default function Editor({ onReady, covered = false }: { onReady?: () => v
   }
 }
 
-const tagOf = (registry: Registry, manifest: ViewManifest) => registry.models.find((m) => m.M_Id === manifest.view.V_Model)?.M_Tag
-
-export function EditorView({ manifest, player, covered = false, tag, registry }: { manifest: ViewManifest; player: Player; covered?: boolean; tag?: string; registry?: Registry }) {
+export function EditorView({ manifest, player, covered = false, registry }: { manifest: ViewManifest; player: Player; covered?: boolean; registry?: Registry }) {
   const root = useRef<HTMLDivElement>(null)
   const arrangement = useArrangement(root)
   // TR7: the player rebuilds the timeline when play.frameMs changes, keeping the playhead on its frame.
   const timeline = useSyncExternalStore(player.subscribe, player.timeline)
-  const context = useMemo(() => ({ manifest, timeline, player, arrangement, tag, registry }), [manifest, timeline, player, arrangement, tag, registry])
+  const context = useMemo(() => ({ manifest, timeline, player, arrangement, registry }), [manifest, timeline, player, arrangement, registry])
   const { V_Key, V_AspectW, V_AspectH } = manifest.view
   return (
     <Shell
@@ -105,7 +103,7 @@ export function Shell({ root, covered = false, children, style, ...data }: Shell
       data-kit="sheet"
       data-part="editor"
       keyColor={{ l: s["look.keyL"], c: s["look.keyC"], h: s["look.keyH"] }}
-      style={style}
+      style={{ ...style, "--tag-peer-opacity": s["overlay.focusDim"], "--tag-chip-opacity": s["overlay.focusChipDim"], "--tag-filtered-opacity": s["overlay.filterDim"], "--tag-focus-ms": `${s["overlay.focusMs"]}ms`, "--tag-focus-stroke": `${s["overlay.focusStroke"]}px` } as CSSProperties}
       data-covered={covered ? "" : undefined}
       inert={covered}
       {...data}

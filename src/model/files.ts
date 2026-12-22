@@ -40,6 +40,7 @@ export function labelRow(l: StatLabel): StatLabel {
     L_Name: l.L_Name,
     ...(l.L_NameHant ? { L_NameHant: l.L_NameHant } : {}),
     ...(l.L_NameZh ? { L_NameZh: l.L_NameZh } : {}),
+    ...(l.L_Category ? { L_Category: l.L_Category } : {}),
     L_Kind: l.L_Kind,
     L_Src: l.L_Src,
     ...(l.L_Prompt ? { L_Prompt: l.L_Prompt } : {}),

@@ -1,0 +1,11 @@
+{
+  "view": "hk.nano-banana-pro",
+  "taxonomy_sha256": "fef90d78db5b73561c7c1fc04beff8e8b3d160493f0713a84ada86bdb8d2afa8",
+  "targets": 132,
+  "groups": 2,
+  "detector": "IDEA-Research/grounding-dino-base@12bdfa3120f3e7ec7b434d90674b3396eccf88eb",
+  "threshold": 0.35,
+  "text_threshold": 0.2,
+  "mode": "grouped-screening-proposals-only",
+  "frames": 50
+}

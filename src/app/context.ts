@@ -4,8 +4,7 @@ import type { Timeline } from "@/model/timeline"
 import type { Registry, ViewManifest } from "@/model/types"
 import type { Arrangement } from "./arrangement"
 
-// `tag` is the model's M_Tag from the registry, which the screen prints at its top right.
-export type EditorContext = { manifest: ViewManifest; timeline: Timeline; player: Player; arrangement: Arrangement; tag?: string; registry?: Registry }
+export type EditorContext = { manifest: ViewManifest; timeline: Timeline; player: Player; arrangement: Arrangement; registry?: Registry }
 
 export const Editor = createContext<EditorContext | null>(null)
 

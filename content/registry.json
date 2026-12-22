@@ -9,10 +9,9 @@
   "models": [
     {
       "M_Id": "nano-banana-pro",
-      "M_Label": "Nano Banana Pro",
+      "M_Label": "Nano Banana",
       "M_Vendor": "Google",
-      "M_Order": 1,
-      "M_Tag": "NANO-BANANA"
+      "M_Order": 1
     }
   ]
 }

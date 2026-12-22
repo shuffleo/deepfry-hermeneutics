@@ -1,3 +1,4 @@
+import { isReviewedTag } from "@/model/labels"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react"
 import { pickBox, type BoxTarget } from "@/model/boxPick"
 import { frameToStage, type Point, type Rect, type View2D } from "@/model/geometry"
@@ -8,7 +9,8 @@ import { useLabels } from "../annotate"
 import { useEditor } from "../context"
 import { LabelName } from "../LabelName"
 import { useBoxedRound } from "../analyzer/playhead"
-import { useBbox } from "../bbox"
+import { useBboxVisible } from "../bbox"
+import { useTagInteraction, tagKey } from "../tagInteraction"
 import { lensAt, useLoupeController } from "../loupe"
 import { stageViewOf, useStageView } from "../StageGestures"
 import type { Overlay } from "./overlays"
@@ -213,7 +215,8 @@ function useLensHole(layer: RefObject<HTMLDivElement | null>) {
 // The decorative layer has a separate status line for assistive technology.
 function Boxes() {
   const { manifest } = useEditor()
-  const on = useBbox()
+  const { controller, focus } = useTagInteraction()
+  const on = useBboxVisible()
   const show = useSetting("bbox.show")
   const minConf = useSetting("bbox.minConf")
   const strokePx = useSetting("overlay.strokePx")
@@ -227,7 +230,11 @@ function Boxes() {
   const view = useStageView()
   const inLens = useLensHole(layer)
 
-  const listed = on && onFrame > 0 ? bboxesOn(labels, manifest.stats, round(onFrame), show, minConf, manifest.run.D_BoxThr) : []
+  // The normal public overlay shows the same reviewed count labels as the
+  // research panel. RAM++ boxes remain available only via the diagnostic
+  // "tags"/"all" developer settings.
+  const shownLabels = show === "labels" ? labels.filter(isReviewedTag) : labels
+  const listed = on && onFrame > 0 ? bboxesOn(shownLabels, manifest.stats, round(onFrame), show, minConf, manifest.run.D_BoxThr) : []
   const status = on && onFrame > 0 ? bboxStatus(listed, round(onFrame)) : ""
   const drawn = listed.toSorted((a, b) => b.box.w * b.box.h - a.box.w * a.box.h)
   const rects = drawn.map(({ box }) => toStage(box, frame, view))
@@ -235,13 +242,20 @@ function Boxes() {
   targets.current = rects
   const scene = `${on}|${onFrame}|${show}|${minConf}|${chips}|${labels.map((l) => l.L_Id).join(",")}`
   const hot = useHotBox(layer, scene, targets, inLens)
+  const hotTag = hot === null ? null : drawn[hot]?.label.L_Id ?? null
+  // A stage hover keeps the individual box's original paint priority; the
+  // same semantic label links every surface. No pointer interception.
+  useLayoutEffect(() => { controller.preview("stage", hotTag) }, [controller, hotTag, scene])
+  useEffect(() => () => controller.clear("stage"), [controller])
   useChipsApart(layer, rects, frame)
-  const order = hot === null ? drawn.map((_, i) => i) : [...drawn.keys()].filter((i) => i !== hot).concat(hot)
+  const activeHot = focus?.source === "stage" ? hot : null
+  const related = (i: number) => !!focus && tagKey(drawn[i]!.label.L_Id) === focus.id
+  const order = [...drawn.keys()].sort((a, b) => Number(related(a)) - Number(related(b)) || Number(a === activeHot) - Number(b === activeHot))
 
   return (
     <div ref={layer} data-part="box-layer">
       {drawn.length > 0 && (
-        <div data-part="boxes" data-hot={hot === null ? undefined : ""} aria-hidden style={{ "--box-stroke": `${strokePx}px` } as CSSProperties}>
+        <div data-part="boxes" data-hot={activeHot === null ? undefined : ""} data-tag-focus={!!focus || undefined} aria-hidden style={{ "--box-stroke": `${strokePx}px` } as CSSProperties}>
           <svg>
             {order.map((i) => {
               const { label } = drawn[i]!
@@ -252,7 +266,8 @@ function Boxes() {
                   data-part="box"
                   data-label={label.L_Id}
                   data-i={i}
-                  data-hot={i === hot ? "" : undefined}
+                  data-hot={i === activeHot ? "" : undefined}
+                  data-tag-active={related(i) || undefined}
                   x={b.x}
                   y={b.y}
                   width={b.w}
@@ -274,15 +289,17 @@ function Boxes() {
                 <span
                   key={i}
                   data-part="chip"
+                  data-label={label.L_Id}
                   data-i={i}
-                  data-hot={i === hot ? "" : undefined}
+                  data-hot={i === activeHot ? "" : undefined}
+                  data-tag-active={related(i) || undefined}
                   style={
                     {
                       "--box": label.L_Color,
                       "--box-ink": inkOn(label.L_Color),
                       left: Math.min(Math.max(b.x, frame.x), frame.x + frame.w),
                       top: Math.min(Math.max(b.y, frame.y), frame.y + frame.h - CHIP_H),
-                      maxWidth: i === hot ? frame.w : Math.max(0, frame.x + frame.w - Math.max(b.x, frame.x)),
+                      maxWidth: i === activeHot ? frame.w : Math.max(0, frame.x + frame.w - Math.max(b.x, frame.x)),
                     } as CSSProperties
                   }
                 >

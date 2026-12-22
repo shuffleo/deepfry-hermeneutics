@@ -1,5 +1,15 @@
 # Tags and boxes: RAM++ and Grounding DINO
 
+## Current keyword taxonomy
+
+Every new analysis uses the bilingual tags and categories in `content/keyword-taxonomy.json`. This is the checked-in copy of Leo’s edited first worksheet, with 132 targets in 11 categories. Each still is evaluated against every target, with optional comparison terms that do not count as a hit. RAM++ can supply frame tags only when their English name matches a target in the taxonomy. Review crop sheets use the rubric generated alongside each run. The run records the taxonomy’s digest, and the web build verifies it before accepting the reviewed results.
+
+For new independent views, put the numbered JPEG masters in `stills/<view-key>/` and the view’s content in `content/<view-key>/`. The original Hong Kong source still uses `stills/01.jpeg` onward. Views that borrow stills reuse the source view’s analysis. Run `pnpm analysis` for all source views or `pnpm analysis --view <key>` for one. After recording both review passes and adjudication, apply the reviewed results with `review.py apply --view <key>` and rebuild the manifests with `pnpm media:stills`.
+
+For a conservative exploratory GPU-free screening pass, `screen.py --out <directory>` batches the complete taxonomy into token-budget groups, uses the pinned Grounding DINO weights and records proposals per frame (default floor 0.35). This is not the isolated-prompt run, does not use RAM++, and never replaces the reviewed production manifests. Grouping can suppress true positives and high-confidence false positives still require visual review.
+
+The rest of this document describes the original Hong Kong run and the review workflow. The published original run remains identifiable by its pinned evidence until it is reviewed under the current taxonomy.
+
 `run.py` tags every still of a view with RAM++ and boxes the tags and Leo's count labels with Grounding DINO. Those
 boxes are proposals: it writes them to `content/<view>/proposals/tags.json` and `proposals/stats.json`, never to the
 files the UI reads. Two review passes then judge every proposal by eye, and `review.py` writes what they keep to

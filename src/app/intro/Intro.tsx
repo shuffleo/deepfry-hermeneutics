@@ -216,7 +216,7 @@ export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
       <div ref={surface} data-part="surface" className="bg-page absolute inset-0 -z-10" />
       <SkipIntro onSkip={() => dispatch({ type: "SKIP" })} />
       <header data-part="gemini" data-intro-chrome="" className="col-span-full row-start-1 flex h-14 items-center px-5">
-        <span className="text-xl">Gemini</span>
+        <span className="text-xl">Nano Banana</span>
       </header>
       <Thread
         turns={turns}

@@ -1,0 +1,1045 @@
+{
+  "schemaVersion": 1,
+  "categories": [
+    {
+      "id": "signs-print",
+      "en": "Signs & print",
+      "zh": "招牌與印刷"
+    },
+    {
+      "id": "buildings-streets",
+      "en": "Buildings & streets",
+      "zh": "建築與街道"
+    },
+    {
+      "id": "transport",
+      "en": "Transport",
+      "zh": "交通"
+    },
+    {
+      "id": "waterfront-nature",
+      "en": "Waterfront & nature",
+      "zh": "水岸與自然"
+    },
+    {
+      "id": "people-street-life",
+      "en": "People & street life",
+      "zh": "人物與街頭生活"
+    },
+    {
+      "id": "markets-eateries",
+      "en": "Markets & eateries",
+      "zh": "街市與食肆"
+    },
+    {
+      "id": "food-drink",
+      "en": "Food & drink",
+      "zh": "食品與飲品"
+    },
+    {
+      "id": "beliefs-festivals",
+      "en": "Beliefs & festivals",
+      "zh": "信俗與節慶"
+    },
+    {
+      "id": "screen-stage",
+      "en": "Screen & stage",
+      "zh": "影視與表演"
+    },
+    {
+      "id": "everyday-objects",
+      "en": "Everyday objects",
+      "zh": "日常物件"
+    },
+    {
+      "id": "civic-history",
+      "en": "Civic & history",
+      "zh": "公共與歷史"
+    }
+  ],
+  "tags": [
+    {
+      "id": "neon-light",
+      "category": "signs-print",
+      "en": "neon light",
+      "zh": "霓虹燈",
+      "prompt": "neon light"
+    },
+    {
+      "id": "pawnshop-sign-with-a-bat-motif",
+      "category": "signs-print",
+      "en": "pawnshop sign with a bat motif",
+      "zh": "當舖招牌",
+      "prompt": "pawnshop sign with a bat motif"
+    },
+    {
+      "id": "signage",
+      "category": "signs-print",
+      "en": "signage",
+      "zh": "招牌",
+      "prompt": "signage"
+    },
+    {
+      "id": "street-sign",
+      "category": "signs-print",
+      "en": "street sign",
+      "zh": "路牌",
+      "prompt": "street sign"
+    },
+    {
+      "id": "numeral-8",
+      "category": "signs-print",
+      "en": "numeral 8",
+      "zh": "數字「8」",
+      "prompt": "numeral 8"
+    },
+    {
+      "id": "newspaper",
+      "category": "signs-print",
+      "en": "newspaper",
+      "zh": "報紙",
+      "prompt": "newspaper"
+    },
+    {
+      "id": "restaurant-menu",
+      "category": "signs-print",
+      "en": "restaurant menu",
+      "zh": "餐牌",
+      "prompt": "restaurant menu"
+    },
+    {
+      "id": "calendar",
+      "category": "signs-print",
+      "en": "calendar",
+      "zh": "日曆",
+      "prompt": "calendar",
+      "compareWith": [
+        "sign"
+      ]
+    },
+    {
+      "id": "road",
+      "category": "buildings-streets",
+      "en": "road",
+      "zh": "馬路",
+      "prompt": "road"
+    },
+    {
+      "id": "alley",
+      "category": "buildings-streets",
+      "en": "alley",
+      "zh": "後巷",
+      "prompt": "alley"
+    },
+    {
+      "id": "square",
+      "category": "buildings-streets",
+      "en": "square",
+      "zh": "廣場",
+      "prompt": "square"
+    },
+    {
+      "id": "building",
+      "category": "buildings-streets",
+      "en": "building",
+      "zh": "大廈",
+      "prompt": "building"
+    },
+    {
+      "id": "commercial-building",
+      "category": "buildings-streets",
+      "en": "commercial building",
+      "zh": "商業大廈",
+      "prompt": "commercial building"
+    },
+    {
+      "id": "old-building",
+      "category": "buildings-streets",
+      "en": "old tenement building",
+      "zh": "舊唐樓",
+      "prompt": "old tenement building"
+    },
+    {
+      "id": "mall",
+      "category": "buildings-streets",
+      "en": "mall",
+      "zh": "商場",
+      "prompt": "mall"
+    },
+    {
+      "id": "clock-tower",
+      "category": "buildings-streets",
+      "en": "clock tower",
+      "zh": "鐘樓",
+      "prompt": "clock tower"
+    },
+    {
+      "id": "bridge",
+      "category": "buildings-streets",
+      "en": "bridge",
+      "zh": "大橋",
+      "prompt": "bridge"
+    },
+    {
+      "id": "pedestrian-footbridge",
+      "category": "buildings-streets",
+      "en": "pedestrian footbridge",
+      "zh": "行人天橋",
+      "prompt": "pedestrian footbridge"
+    },
+    {
+      "id": "escalator",
+      "category": "buildings-streets",
+      "en": "escalator",
+      "zh": "扶手電梯",
+      "prompt": "escalator"
+    },
+    {
+      "id": "bamboo-scaffolding",
+      "category": "buildings-streets",
+      "en": "bamboo scaffolding",
+      "zh": "竹棚",
+      "prompt": "bamboo scaffolding",
+      "compareWith": [
+        "neon sign",
+        "clothes"
+      ]
+    },
+    {
+      "id": "pillar",
+      "category": "buildings-streets",
+      "en": "pillar",
+      "zh": "柱",
+      "prompt": "pillar"
+    },
+    {
+      "id": "ceiling",
+      "category": "buildings-streets",
+      "en": "ceiling",
+      "zh": "天花板",
+      "prompt": "ceiling"
+    },
+    {
+      "id": "room",
+      "category": "buildings-streets",
+      "en": "room",
+      "zh": "房間",
+      "prompt": "room"
+    },
+    {
+      "id": "window-frame",
+      "category": "buildings-streets",
+      "en": "window frame",
+      "zh": "窗框",
+      "prompt": "window frame"
+    },
+    {
+      "id": "air-conditioner",
+      "category": "buildings-streets",
+      "en": "air conditioner",
+      "zh": "冷氣機",
+      "prompt": "air conditioner"
+    },
+    {
+      "id": "laundry",
+      "category": "buildings-streets",
+      "en": "clothes hanging to dry",
+      "zh": "晾衣服",
+      "prompt": "clothes hanging to dry"
+    },
+    {
+      "id": "mosaic-tiles",
+      "category": "buildings-streets",
+      "en": "mosaic tiles",
+      "zh": "紙皮石",
+      "prompt": "mosaic tiles"
+    },
+    {
+      "id": "postbox",
+      "category": "buildings-streets",
+      "en": "postbox",
+      "zh": "郵筒",
+      "prompt": "postbox"
+    },
+    {
+      "id": "rubbish-bin",
+      "category": "buildings-streets",
+      "en": "rubbish bin",
+      "zh": "垃圾桶",
+      "prompt": "rubbish bin"
+    },
+    {
+      "id": "rickshaw",
+      "category": "transport",
+      "en": "rickshaw",
+      "zh": "人力車",
+      "prompt": "rickshaw",
+      "compareWith": [
+        "motorcycle",
+        "minibus"
+      ]
+    },
+    {
+      "id": "taxi",
+      "category": "transport",
+      "en": "taxi",
+      "zh": "的士",
+      "prompt": "taxi",
+      "compareWith": [
+        "minibus"
+      ]
+    },
+    {
+      "id": "car",
+      "category": "transport",
+      "en": "car",
+      "zh": "汽車",
+      "prompt": "car"
+    },
+    {
+      "id": "motorcycle",
+      "category": "transport",
+      "en": "motorcycle",
+      "zh": "電單車",
+      "prompt": "motorcycle"
+    },
+    {
+      "id": "minibus",
+      "category": "transport",
+      "en": "minibus",
+      "zh": "小巴",
+      "prompt": "minibus",
+      "compareWith": [
+        "taxi"
+      ]
+    },
+    {
+      "id": "double-decker-bus",
+      "category": "transport",
+      "en": "double-decker bus",
+      "zh": "雙層巴士",
+      "prompt": "double-decker bus"
+    },
+    {
+      "id": "tram",
+      "category": "transport",
+      "en": "double-decker tram",
+      "zh": "電車",
+      "prompt": "double-decker tram",
+      "compareWith": [
+        "minibus",
+        "bus"
+      ]
+    },
+    {
+      "id": "mtr-train",
+      "category": "transport",
+      "en": "MTR train",
+      "zh": "港鐵列車",
+      "prompt": "mtr train"
+    },
+    {
+      "id": "peak-tram",
+      "category": "transport",
+      "en": "Peak Tram",
+      "zh": "山頂纜車",
+      "prompt": "peak tram"
+    },
+    {
+      "id": "octopus-card",
+      "category": "transport",
+      "en": "Octopus card",
+      "zh": "八達通",
+      "prompt": "octopus card"
+    },
+    {
+      "id": "airplane",
+      "category": "transport",
+      "en": "airplane",
+      "zh": "飛機",
+      "prompt": "airplane"
+    },
+    {
+      "id": "aerial-tramway",
+      "category": "transport",
+      "en": "Aerial tramway",
+      "zh": "空中纜車",
+      "prompt": "aerial tramway"
+    },
+    {
+      "id": "airport",
+      "category": "transport",
+      "en": "airport",
+      "zh": "機場",
+      "prompt": "airport"
+    },
+    {
+      "id": "victoria-harbour-waterfront",
+      "category": "waterfront-nature",
+      "en": "Victoria Harbour waterfront",
+      "zh": "維港海景",
+      "prompt": "victoria harbour waterfront"
+    },
+    {
+      "id": "star-ferry",
+      "category": "waterfront-nature",
+      "en": "Star Ferry",
+      "zh": "天星小輪",
+      "prompt": "star ferry"
+    },
+    {
+      "id": "red-sailed-junk",
+      "category": "waterfront-nature",
+      "en": "red-sailed junk",
+      "zh": "紅帆船",
+      "prompt": "red-sailed junk"
+    },
+    {
+      "id": "sampan",
+      "category": "waterfront-nature",
+      "en": "sampan",
+      "zh": "舢舨",
+      "prompt": "sampan"
+    },
+    {
+      "id": "boat-dwelling-people",
+      "category": "waterfront-nature",
+      "en": "boat-dwelling people",
+      "zh": "水上人",
+      "prompt": "boat-dwelling people"
+    },
+    {
+      "id": "floating-seafood-restaurant",
+      "category": "waterfront-nature",
+      "en": "floating seafood restaurant",
+      "zh": "海鮮舫",
+      "prompt": "floating seafood restaurant"
+    },
+    {
+      "id": "floating-fish-farm-raft",
+      "category": "waterfront-nature",
+      "en": "floating fish-farm raft",
+      "zh": "魚排",
+      "prompt": "floating fish-farm raft"
+    },
+    {
+      "id": "bird",
+      "category": "waterfront-nature",
+      "en": "bird",
+      "zh": "鳥",
+      "prompt": "bird"
+    },
+    {
+      "id": "birdcage",
+      "category": "waterfront-nature",
+      "en": "birdcage",
+      "zh": "鳥籠",
+      "prompt": "birdcage"
+    },
+    {
+      "id": "dolphin",
+      "category": "waterfront-nature",
+      "en": "dolphin",
+      "zh": "海豚",
+      "prompt": "dolphin"
+    },
+    {
+      "id": "goldfish",
+      "category": "waterfront-nature",
+      "en": "goldfish",
+      "zh": "金魚",
+      "prompt": "goldfish"
+    },
+    {
+      "id": "fish-tank",
+      "category": "waterfront-nature",
+      "en": "fish tank",
+      "zh": "魚缸",
+      "prompt": "fish tank",
+      "compareWith": [
+        "car",
+        "bus"
+      ]
+    },
+    {
+      "id": "lion",
+      "category": "waterfront-nature",
+      "en": "lion",
+      "zh": "獅子",
+      "prompt": "lion"
+    },
+    {
+      "id": "older-person",
+      "category": "people-street-life",
+      "en": "elderly person",
+      "zh": "老人家",
+      "prompt": "elderly person",
+      "compareWith": [
+        "young person"
+      ]
+    },
+    {
+      "id": "schoolgirl-in-uniform",
+      "category": "people-street-life",
+      "en": "schoolgirl in uniform",
+      "zh": "校服女學生",
+      "prompt": "schoolgirl in uniform"
+    },
+    {
+      "id": "police-officer",
+      "category": "people-street-life",
+      "en": "police officer",
+      "zh": "警察",
+      "prompt": "police officer"
+    },
+    {
+      "id": "delivery-worker",
+      "category": "people-street-life",
+      "en": "delivery rider",
+      "zh": "外賣員",
+      "prompt": "delivery rider",
+      "compareWith": [
+        "person"
+      ]
+    },
+    {
+      "id": "porter",
+      "category": "people-street-life",
+      "en": "porter carrying a shoulder pole",
+      "zh": "擔挑力夫",
+      "prompt": "porter carrying a shoulder pole",
+      "compareWith": [
+        "person"
+      ]
+    },
+    {
+      "id": "vendor",
+      "category": "people-street-life",
+      "en": "vendor",
+      "zh": "小販",
+      "prompt": "vendor"
+    },
+    {
+      "id": "shopper",
+      "category": "people-street-life",
+      "en": "shopper",
+      "zh": "顧客",
+      "prompt": "shopper"
+    },
+    {
+      "id": "crowd",
+      "category": "people-street-life",
+      "en": "crowd",
+      "zh": "人群",
+      "prompt": "crowd"
+    },
+    {
+      "id": "qipao",
+      "category": "people-street-life",
+      "en": "qipao dress",
+      "zh": "旗袍",
+      "prompt": "qipao dress",
+      "compareWith": [
+        "person",
+        "car"
+      ]
+    },
+    {
+      "id": "horse-race",
+      "category": "people-street-life",
+      "en": "horse race",
+      "zh": "賽馬",
+      "prompt": "horse race"
+    },
+    {
+      "id": "street-market",
+      "category": "markets-eateries",
+      "en": "street market",
+      "zh": "露天街市",
+      "prompt": "street market"
+    },
+    {
+      "id": "hawker-stall",
+      "category": "markets-eateries",
+      "en": "hawker stall",
+      "zh": "小販攤檔",
+      "prompt": "hawker stall",
+      "compareWith": [
+        "neon sign"
+      ]
+    },
+    {
+      "id": "dai-pai-dong",
+      "category": "markets-eateries",
+      "en": "dai pai dong",
+      "zh": "大排檔",
+      "prompt": "dai pai dong"
+    },
+    {
+      "id": "cha-chaan-teng",
+      "category": "markets-eateries",
+      "en": "cha chaan teng",
+      "zh": "茶餐廳",
+      "prompt": "cha chaan teng"
+    },
+    {
+      "id": "store",
+      "category": "markets-eateries",
+      "en": "store",
+      "zh": "店舖",
+      "prompt": "store"
+    },
+    {
+      "id": "convenience-store",
+      "category": "markets-eateries",
+      "en": "convenience store",
+      "zh": "便利店",
+      "prompt": "convenience store"
+    },
+    {
+      "id": "food",
+      "category": "food-drink",
+      "en": "food",
+      "zh": "食物",
+      "prompt": "food"
+    },
+    {
+      "id": "fish-balls",
+      "category": "food-drink",
+      "en": "fish balls",
+      "zh": "魚蛋",
+      "prompt": "fish balls"
+    },
+    {
+      "id": "noodles",
+      "category": "food-drink",
+      "en": "noodles",
+      "zh": "麵",
+      "prompt": "noodles"
+    },
+    {
+      "id": "claypot-rice",
+      "category": "food-drink",
+      "en": "claypot rice",
+      "zh": "煲仔飯",
+      "prompt": "claypot rice"
+    },
+    {
+      "id": "dim-sum",
+      "category": "food-drink",
+      "en": "dim sum",
+      "zh": "點心",
+      "prompt": "dim sum"
+    },
+    {
+      "id": "siu-mei",
+      "category": "food-drink",
+      "en": "Chinese roast meats",
+      "zh": "燒味",
+      "prompt": "chinese roast meats",
+      "compareWith": [
+        "lion dance"
+      ]
+    },
+    {
+      "id": "chinese-cured-meats",
+      "category": "food-drink",
+      "en": "Chinese cured meats",
+      "zh": "臘味",
+      "prompt": "chinese cured meats"
+    },
+    {
+      "id": "seafood",
+      "category": "food-drink",
+      "en": "seafood",
+      "zh": "海鮮",
+      "prompt": "seafood"
+    },
+    {
+      "id": "dried-seafood",
+      "category": "food-drink",
+      "en": "dried seafood",
+      "zh": "海味",
+      "prompt": "dried seafood"
+    },
+    {
+      "id": "abalone",
+      "category": "food-drink",
+      "en": "abalone",
+      "zh": "鮑魚",
+      "prompt": "abalone"
+    },
+    {
+      "id": "egg-tart",
+      "category": "food-drink",
+      "en": "egg tart",
+      "zh": "蛋撻",
+      "prompt": "egg tart"
+    },
+    {
+      "id": "pineapple-bun",
+      "category": "food-drink",
+      "en": "pineapple bun",
+      "zh": "菠蘿包",
+      "prompt": "pineapple bun"
+    },
+    {
+      "id": "egg-waffle",
+      "category": "food-drink",
+      "en": "egg waffle",
+      "zh": "雞蛋仔",
+      "prompt": "egg waffle"
+    },
+    {
+      "id": "french-toast",
+      "category": "food-drink",
+      "en": "French toast",
+      "zh": "西多士",
+      "prompt": "french toast"
+    },
+    {
+      "id": "milk-tea",
+      "category": "food-drink",
+      "en": "Milk tea",
+      "zh": "奶茶",
+      "prompt": "milk tea"
+    },
+    {
+      "id": "bottled-drinks",
+      "category": "food-drink",
+      "en": "bottled drinks",
+      "zh": "瓶裝飲品",
+      "prompt": "bottled drinks"
+    },
+    {
+      "id": "paper-carton-drinks",
+      "category": "food-drink",
+      "en": "paper carton drinks",
+      "zh": "紙包飲品",
+      "prompt": "paper carton drinks"
+    },
+    {
+      "id": "chinese-temple",
+      "category": "beliefs-festivals",
+      "en": "Chinese temple",
+      "zh": "廟",
+      "prompt": "chinese temple"
+    },
+    {
+      "id": "ceremonial-archway",
+      "category": "beliefs-festivals",
+      "en": "Ceremonial archway",
+      "zh": "牌坊",
+      "prompt": "ceremonial archway"
+    },
+    {
+      "id": "stone-guardian-lion",
+      "category": "beliefs-festivals",
+      "en": "stone guardian lion",
+      "zh": "石獅子",
+      "prompt": "stone guardian lion"
+    },
+    {
+      "id": "buddha-statue",
+      "category": "beliefs-festivals",
+      "en": "Buddha statue",
+      "zh": "大佛",
+      "prompt": "buddha statue"
+    },
+    {
+      "id": "statue",
+      "category": "beliefs-festivals",
+      "en": "statue",
+      "zh": "雕像",
+      "prompt": "statue"
+    },
+    {
+      "id": "altar",
+      "category": "beliefs-festivals",
+      "en": "altar",
+      "zh": "祭壇",
+      "prompt": "altar",
+      "compareWith": [
+        "car",
+        "bus",
+        "lion dance"
+      ]
+    },
+    {
+      "id": "incense-burner",
+      "category": "beliefs-festivals",
+      "en": "incense burner",
+      "zh": "香爐",
+      "prompt": "incense burner"
+    },
+    {
+      "id": "joss-paper",
+      "category": "beliefs-festivals",
+      "en": "joss paper",
+      "zh": "冥紙",
+      "prompt": "joss paper",
+      "compareWith": [
+        "sign"
+      ]
+    },
+    {
+      "id": "red-paper",
+      "category": "beliefs-festivals",
+      "en": "Red paper",
+      "zh": "紅紙",
+      "prompt": "red paper"
+    },
+    {
+      "id": "lantern",
+      "category": "beliefs-festivals",
+      "en": "lantern",
+      "zh": "燈籠",
+      "prompt": "lantern"
+    },
+    {
+      "id": "maneki-neko",
+      "category": "beliefs-festivals",
+      "en": "maneki-neko",
+      "zh": "招財貓",
+      "prompt": "maneki-neko"
+    },
+    {
+      "id": "dragon",
+      "category": "beliefs-festivals",
+      "en": "dragon",
+      "zh": "龍",
+      "prompt": "dragon"
+    },
+    {
+      "id": "dragon-boat",
+      "category": "beliefs-festivals",
+      "en": "dragon boat",
+      "zh": "龍舟",
+      "prompt": "dragon boat"
+    },
+    {
+      "id": "cheung-chau-bun-tower",
+      "category": "beliefs-festivals",
+      "en": "Cheung Chau bun tower",
+      "zh": "長洲包山",
+      "prompt": "cheung chau bun tower"
+    },
+    {
+      "id": "fireworks",
+      "category": "beliefs-festivals",
+      "en": "fireworks",
+      "zh": "煙花",
+      "prompt": "fireworks"
+    },
+    {
+      "id": "light-show",
+      "category": "beliefs-festivals",
+      "en": "light show",
+      "zh": "燈光表演",
+      "prompt": "light show"
+    },
+    {
+      "id": "vintage-poster",
+      "category": "screen-stage",
+      "en": "vintage poster",
+      "zh": "舊海報",
+      "prompt": "vintage poster",
+      "compareWith": [
+        "neon sign"
+      ]
+    },
+    {
+      "id": "film-star-portrait",
+      "category": "screen-stage",
+      "en": "film star portrait",
+      "zh": "影星肖像",
+      "prompt": "film star portrait"
+    },
+    {
+      "id": "bruce-lee",
+      "category": "screen-stage",
+      "en": "bruce lee",
+      "zh": "李小龍",
+      "prompt": "bruce lee",
+      "compareWith": [
+        "neon sign",
+        "lion dance"
+      ]
+    },
+    {
+      "id": "cantonese-opera-actor",
+      "category": "screen-stage",
+      "en": "Cantonese opera actor",
+      "zh": "粵劇名伶",
+      "prompt": "cantonese opera actor"
+    },
+    {
+      "id": "erhu",
+      "category": "screen-stage",
+      "en": "erhu",
+      "zh": "二胡",
+      "prompt": "erhu"
+    },
+    {
+      "id": "street-performance",
+      "category": "screen-stage",
+      "en": "street performance",
+      "zh": "街頭表演",
+      "prompt": "street performance"
+    },
+    {
+      "id": "lion-dance",
+      "category": "screen-stage",
+      "en": "lion dance",
+      "zh": "舞獅",
+      "prompt": "lion dance"
+    },
+    {
+      "id": "plastic-stool",
+      "category": "everyday-objects",
+      "en": "plastic stool",
+      "zh": "膠凳",
+      "prompt": "plastic stool"
+    },
+    {
+      "id": "red-white-blue-woven-bag",
+      "category": "everyday-objects",
+      "en": "red-white-blue woven bag",
+      "zh": "紅白藍膠袋",
+      "prompt": "red-white-blue woven bag"
+    },
+    {
+      "id": "mahjong-tiles",
+      "category": "everyday-objects",
+      "en": "mahjong tiles",
+      "zh": "麻將牌",
+      "prompt": "mahjong tiles"
+    },
+    {
+      "id": "rotary-dial-telephone",
+      "category": "everyday-objects",
+      "en": "rotary dial telephone",
+      "zh": "轉盤電話",
+      "prompt": "rotary dial telephone"
+    },
+    {
+      "id": "umbrella",
+      "category": "everyday-objects",
+      "en": "umbrella",
+      "zh": "雨傘",
+      "prompt": "umbrella"
+    },
+    {
+      "id": "porcelain",
+      "category": "everyday-objects",
+      "en": "porcelain",
+      "zh": "瓷器",
+      "prompt": "porcelain"
+    },
+    {
+      "id": "teapot",
+      "category": "everyday-objects",
+      "en": "teapot",
+      "zh": "茶壺",
+      "prompt": "teapot"
+    },
+    {
+      "id": "plastic-toys",
+      "category": "everyday-objects",
+      "en": "plastic toys",
+      "zh": "塑膠玩具",
+      "prompt": "plastic toys"
+    },
+    {
+      "id": "ultraman",
+      "category": "everyday-objects",
+      "en": "Ultraman",
+      "zh": "超人",
+      "prompt": "ultraman"
+    },
+    {
+      "id": "gundam",
+      "category": "everyday-objects",
+      "en": "Gundam",
+      "zh": "高達",
+      "prompt": "gundam"
+    },
+    {
+      "id": "hello-kitty",
+      "category": "everyday-objects",
+      "en": "hello kitty",
+      "zh": "凱蒂貓",
+      "prompt": "hello kitty"
+    },
+    {
+      "id": "identity-card",
+      "category": "civic-history",
+      "en": "identity card",
+      "zh": "身分證",
+      "prompt": "identity card"
+    },
+    {
+      "id": "map",
+      "category": "civic-history",
+      "en": "map",
+      "zh": "地圖",
+      "prompt": "map"
+    },
+    {
+      "id": "coin",
+      "category": "civic-history",
+      "en": "coin",
+      "zh": "錢幣",
+      "prompt": "coin"
+    },
+    {
+      "id": "banknote",
+      "category": "civic-history",
+      "en": "banknote",
+      "zh": "紙幣",
+      "prompt": "banknote"
+    },
+    {
+      "id": "stock-ticker",
+      "category": "civic-history",
+      "en": "stock ticker",
+      "zh": "股市行情",
+      "prompt": "stock ticker"
+    },
+    {
+      "id": "flag",
+      "category": "civic-history",
+      "en": "flag",
+      "zh": "旗",
+      "prompt": "flag"
+    },
+    {
+      "id": "hksar-emblem",
+      "category": "civic-history",
+      "en": "HKSAR emblem",
+      "zh": "特區區徽",
+      "prompt": "hksar emblem"
+    },
+    {
+      "id": "sun-yat-sen",
+      "category": "civic-history",
+      "en": "Sun Yat-sen",
+      "zh": "孫中山",
+      "prompt": "sun yat-sen"
+    },
+    {
+      "id": "british-governor",
+      "category": "civic-history",
+      "en": "British Governor",
+      "zh": "港督",
+      "prompt": "british governor"
+    },
+    {
+      "id": "british-queen",
+      "category": "civic-history",
+      "en": "British queen",
+      "zh": "英女皇",
+      "prompt": "british queen"
+    }
+  ]
+}

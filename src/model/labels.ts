@@ -12,6 +12,12 @@ export function isPublicLabel({ L_Id }: Pick<StatLabel, "L_Id">): boolean {
   return L_Id !== "chinese-chars"
 }
 
+// The public research surfaces share reviewed count labels. RAM++ frame
+// vocabulary (and historic supplementary boxes) never enters research totals.
+export function isReviewedTag(label: StatLabel): boolean {
+  return label.L_Kind === "count" && label.L_Src !== "ram" && isPublicLabel(label)
+}
+
 // Public names are independent of detector prompts and RAM++'s raw L_NameZh.
 export function labelName(l: DisplayLabel): LabelName {
   const display = displayNames.get(l.L_Id)

@@ -18,7 +18,7 @@ type Props = {
 }
 
 // IN19: what the composer shows while a reply loads and no prompt is in it.
-export const PLACEHOLDER = "問 Gemini"
+export const PLACEHOLDER = "問 Nano Banana"
 
 // The composer's read-only prompt. A screen reader gets the whole prompt at once from a hidden read-only field; the
 // shown copy types out under a caret (IN3), each character taking its place in the layout from the start so the

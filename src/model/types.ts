@@ -24,7 +24,7 @@ export interface Model {
   M_Label: string
   M_Vendor: string
   M_Order: number
-  // The model's name as the metrics screen prints it, like NANO-BANANA.
+  // Legacy registry metadata, accepted for older datasets but never rendered.
   M_Tag?: string
 }
 
@@ -99,6 +99,7 @@ export interface StatLabel {
   L_NameZh?: string
   // Hong Kong Traditional Chinese as Leo wrote it, on his labels only; never converted from L_NameZh.
   L_NameHant?: string
+  L_Category?: string
   L_Kind: "count" | "tag"
   L_Src: "hand" | "ram"
   // Grounding DINO's phrase, English and lowercase. Every count has one.
@@ -167,6 +168,8 @@ export interface DetectRun {
   D_Distract: Record<string, string[]>
   // The phrase the run boxed for each count label, so a label with no boxes is known to have run.
   D_Prompts: Record<string, string>
+  // SHA-256 of content/keyword-taxonomy.json, present on taxonomy-based runs.
+  D_Taxonomy?: string
   D_Libs: Record<string, string>
   D_Device: "cpu" | "cuda" | "mps"
   D_At: string

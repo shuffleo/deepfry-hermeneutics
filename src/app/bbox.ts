@@ -1,6 +1,6 @@
-import { useSyncExternalStore } from "react"
+import { createContext, useContext, useSyncExternalStore } from "react"
 
-// ST1: whether BBOX draws the frame's boxes. It starts off on every load and is not saved.
+// ST1: the explicit BBOX preference, independent of temporary mobile overlays. It starts off on every load and is not saved.
 function createBbox() {
   let on = false
   const listeners = new Set<() => void>()
@@ -25,4 +25,14 @@ export const bbox = createBbox()
 
 export function useBbox(): boolean {
   return useSyncExternalStore(bbox.subscribe, bbox.on, bbox.on)
+}
+
+// The analyzer requests temporary visibility only while its compact Tags
+// view is open. Neither the toolbar nor the desktop panel reads this override.
+export const AutomaticBbox = createContext(false)
+
+export function useBboxVisible(): boolean {
+  const manual = useBbox()
+  const automatic = useContext(AutomaticBbox)
+  return manual || automatic
 }

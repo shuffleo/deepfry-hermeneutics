@@ -32,12 +32,11 @@ from PIL import Image
 from skimage.color import rgb2gray, rgb2hsv, rgb2lab
 from skimage.metrics import structural_similarity
 from skimage.restoration import estimate_sigma
+from ground.taxonomy import masters_for
 
 ROOT = Path(__file__).resolve().parent.parent
 WEIGHTS = Path(__file__).resolve().parent / "weights.lock.json"
 SIZE = (896, 1200)
-# Where each view's JPEG masters live, as in scripts/media/content.ts.
-MASTERS = {"hk.nano-banana-pro": ROOT / "stills"}
 
 
 # ---------- reading ----------
@@ -423,10 +422,11 @@ def stored_values(path: Path) -> dict[str, list[float]]:
 
 def stills_of(view: str) -> list[Path]:
     view_dir = ROOT / "content" / view
-    rounds = json.loads((view_dir / "view.json").read_text())["V_Rounds"]
-    masters = MASTERS.get(view)
-    if masters is None:
-        raise SystemExit(f"no masters are known for {view}; add its folder to MASTERS in analysis/measure.py")
+    masters = masters_for(ROOT, view)
+    data = json.loads((view_dir / "view.json").read_text())
+    if data.get("V_From"):
+        raise SystemExit(f"{view} uses shared stills; analyze {data['V_From']} instead")
+    rounds = data["V_Rounds"]
     paths = [masters / f"{r:02d}.jpeg" for r in range(1, rounds + 1)]
     missing = [str(p.relative_to(ROOT)) for p in paths if not p.exists()]
     if missing:

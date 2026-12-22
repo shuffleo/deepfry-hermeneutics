@@ -38,7 +38,7 @@ test.describe("@metrics", () => {
     const p = panel(page)
     await press(p.tab("Logs"), info)
     const height = (await p.screenDisplay.boundingBox())!.height
-    for (const tab of ["Counts", "Color", "Decay", "Contrast"] as const) {
+    for (const tab of ["Color", "Decay", "Contrast"] as const) {
       await press(p.tab(tab), info)
       expect((await p.screenDisplay.boundingBox())!.height, `${tab} keeps the Logs display height`).toBeCloseTo(height, 0)
       const chart = p.tabPanel.locator('[data-part="chart"]')
@@ -61,7 +61,7 @@ test.describe("@metrics", () => {
     const p = panel(page)
     await press(p.tab("Logs"), info)
     const height = (await p.screenDisplay.boundingBox())!.height
-    for (const tab of ["Counts", "Color", "Decay", "Contrast"] as const) {
+    for (const tab of ["Color", "Decay", "Contrast"] as const) {
       await press(p.tab(tab), info)
       expect((await p.screenDisplay.boundingBox())!.height, `${tab} keeps the Logs display height`).toBeCloseTo(height, 0)
     }

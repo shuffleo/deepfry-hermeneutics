@@ -8,7 +8,7 @@ Hong Kong is the first series, with 50 rounds. Future series can explore other p
 
 ## First series · Hong Kong
 
-The Hong Kong series began with the following prompt to Gemini’s Nano Banana Pro.
+The Hong Kong series began with the following prompt to Google’s Nano Banana Pro.
 
 > A maximalist kitsch of Hong Kong aesthetics and symbolism. 極致港風. HK-maxxing.
 
@@ -24,7 +24,23 @@ The neon signs, crowds, and compressed street already make the first image legib
 
 1. Watch the chat replay to see the initial prompt and the repeated instruction. The images were generated beforehand.
 2. Open **Show Analysis** or choose **Skip intro** to go straight to the analyzer. Use the page wheel to move one frame at a time. On a keyboard, **Space** plays or pauses, and holding **←** or **→** moves quickly through the sequence.
-3. Turn on **Bbox** to see the locations of labelled details. The boxes follow the playhead while you play the sequence or hold either arrow key. Read the findings and charts alongside the images to see where they agree and where they diverge.
+3. Turn on **Bbox** to see the locations of labelled details. The boxes follow the playhead while you play the sequence or hold either arrow key. On desktop, Bbox swaps the measurement and findings displays for tag analysis; turn it off to restore Data and Notes. On mobile, use **Tags** in the Data / Tags / Notes switch independently of Bbox. An open Tags view temporarily reveals boxes even if the Bbox key is off; changing sections or closing the sheet hides the temporary overlay. A manually enabled Bbox stays on throughout.
+
+The instrument is **MAXX-365 HERMENEUTICS**. On a browser without WebGL, it uses the current still and a DOM magnifier instead of a static first-frame thumbnail.
+
+The model selector uses **Nano Banana**, **GPT Image**, and **Krea**. The original Hong Kong series appears under Nano Banana. A model becomes selectable for a city when its image series is available.
+
+### Tag analysis
+
+On desktop, the upper display uses the same tabs as the original instrument, with a separate three-column bilingual count display beneath it. Mobile and narrow sheet layouts show only the full-height current-frame tag list; the chart, category controls, scope tabs and chart-line filters are desktop-only. The regular Data display shows no model badge (the image model selector identifies the model) and only Color, Decay, Contrast and Logs; the legacy Counts tab is available only through the developer panel settings.
+
+- **Current frame** shows a shared-scale cumulative detection chart across the sequence. Each line uses its bounding-box label colour. At the playhead, the five highest accumulated counts are fully opaque and the rest fall progressively to 30% opacity. Hover or tap a line to identify its bilingual tag name. Tap a tag figure to exclude or restore its line without changing the counts. The y-axis automatically rescales to the highest remaining cumulative total across the full timeline, staying steady during playback; Reset restores all lines and the original scale. The figures below count the objects in the current frame, not the cumulative total.
+- **All frames** counts reviewed boxes across the selected model's frames, with monochrome segmented category meters. Select a category to drill into its tags; select it again to clear the filter.
+- **All models** combines counts for the selected city, with a meter for each available model on the same scale. Only reviewed runs using the same taxonomy are combined. Missing or incompatible models are omitted, never treated as zero counts. Raw totals are most directly comparable when models have the same number of frames.
+
+Hovering a line, tag figure or BBOX links the same tag across the three surfaces. A stage hover retains the exact box emphasis; a chart or figure hover emphasizes all matching boxes. Pinned chart selections yield to temporary hover. These are independent of chart visibility filters. Dev mode → Boxes has shared linked-focus opacity, chip opacity, transition duration, extra stroke and excluded-tag opacity controls.
+
+The 132-tag taxonomy in `content/keyword-taxonomy.json` governs new runs. The original Hong Kong analysis retains its earlier reviewed labels; untested categories are not reported as zero. Public BBOX, tag figures, category totals and chart lines use the same curated count labels and confidence rules. The historic RAM++ boxes (including 路人/person) are preserved for developer diagnostics via Boxes shown → tags/all, but do not enter the research counts. Generic person is not a target in the new taxonomy; untested targets are not fabricated, and reviewed zero-count tags remain readable without a chart line. Counts represent detections across the generated images, not unique real-world objects.
 
 ## What the measurements describe
 
@@ -60,7 +76,7 @@ The analyzer follows changes in colour, structure, and recurring details. Measur
 
 ## Credits
 
-Concept, prompts, and findings by **Leo Lau**. The Hong Kong images were generated with Gemini’s Nano Banana Pro. The interface uses Shu Ding’s [spec-01](https://github.com/shuding/spec-01) and [Vercel UI SDK](https://github.com/vercel-labs/ui). The project’s measurement methods draw on published work on [SSIM](https://ece.uwaterloo.ca/~z70wang/publications/ssim.pdf), [LPIPS](https://arxiv.org/abs/1801.03924), [CLIP-IQA](https://arxiv.org/abs/2207.12396), [colorfulness](https://doi.org/10.1117/12.477378), and [colour harmony](https://igl.ethz.ch/projects/color-harmonization/harmonization.pdf).
+Concept, prompts, and findings by **Leo Lau**. The original Hong Kong images were generated with Google’s Nano Banana Pro. The interface uses Shu Ding’s [spec-01](https://github.com/shuding/spec-01) and [Vercel UI SDK](https://github.com/vercel-labs/ui). The project’s measurement methods draw on published work on [SSIM](https://ece.uwaterloo.ca/~z70wang/publications/ssim.pdf), [LPIPS](https://arxiv.org/abs/1801.03924), [CLIP-IQA](https://arxiv.org/abs/2207.12396), [colorfulness](https://doi.org/10.1117/12.477378), and [colour harmony](https://igl.ethz.ch/projects/color-harmonization/harmonization.pdf).
 
 ## Appendix · Theory and reading
 
