@@ -479,11 +479,12 @@ test.describe("@bbox", () => {
     await expect(boxes.locator("[data-hot]")).toHaveCount(0)
   })
 
-  test("on the densest frame the chips of boxes that share a corner both show whole", async ({ page, open, browserName }, info) => {
+  test("on the densest frame the chips of boxes that share a corner both show whole", async ({ page, settings, browserName }, info) => {
     test.skip(info.project.name !== "desktop-chromium", "layout, once")
     const manifest = await manifestOf(page, VIEW)
-    const r = densest(manifest)
-    await open()
+    const allBoxes = (r: number) => manifest.stats.filter((s) => s.S_At.round === r && s.S_Box && shows(s, DEFAULTS["bbox.minConf"], manifest.run.D_BoxThr) && s.S_Label !== "chinese-chars").length
+    const r = manifest.frames.map((f) => f.F_Round).reduce((a, b) => allBoxes(b) > allBoxes(a) ? b : a)
+    await settings({ "bbox.show": "all" }, { tools: false })
     await engine(page).ready()
     await goTo(page, timelineFor(manifest), r, browserName)
     await press(key(page, "Bbox"), info)
@@ -503,7 +504,7 @@ test.describe("@bbox", () => {
 
   test("model tags and custom boxes share the same Chinese-first chip and status format", async ({ page, settings, browserName }, info) => {
     const manifest = await manifestOf(page, VIEW)
-    await settings({ "bbox.minConf": 0.36 }, { tools: false })
+    await settings({ "bbox.minConf": 0.36, "bbox.show": "all" }, { tools: false })
     await engine(page).ready()
     await goTo(page, timelineFor(manifest), 23, browserName)
     await press(key(page, "Bbox"), info)

@@ -1,0 +1,65 @@
+{
+  "hash": "359a65529ef9a6b80ef4fde0c284f1b7025f26d7bb89318de4f4bca327f4c0ff",
+  "boxes": [
+    {
+      "S_Label": "tram",
+      "S_At": "R08",
+      "S_Box": {
+        "x": 0.537,
+        "y": 0.55,
+        "w": 0.157,
+        "h": 0.157
+      },
+      "S_Conf": 0.612,
+      "S_Src": "gdino"
+    },
+    {
+      "S_Label": "double-decker-bus",
+      "S_At": "R08",
+      "S_Box": {
+        "x": 0.335,
+        "y": 0.487,
+        "w": 0.151,
+        "h": 0.209
+      },
+      "S_Conf": 0.566,
+      "S_Src": "gdino"
+    },
+    {
+      "S_Label": "schoolgirl-in-uniform",
+      "S_At": "R08",
+      "S_Box": {
+        "x": 0.25,
+        "y": 0.815,
+        "w": 0.058,
+        "h": 0.125
+      },
+      "S_Conf": 0.383,
+      "S_Src": "gdino"
+    },
+    {
+      "S_Label": "pawnshop-sign-with-a-bat-motif",
+      "S_At": "R08",
+      "S_Box": {
+        "x": 0.628,
+        "y": 0.46,
+        "w": 0.203,
+        "h": 0.074
+      },
+      "S_Conf": 0.382,
+      "S_Src": "gdino"
+    },
+    {
+      "S_Label": "laundry",
+      "S_At": "R08",
+      "S_Box": {
+        "x": 0.002,
+        "y": 0.528,
+        "w": 0.255,
+        "h": 0.111
+      },
+      "S_Conf": 0.353,
+      "S_Src": "gdino"
+    }
+  ]
+}

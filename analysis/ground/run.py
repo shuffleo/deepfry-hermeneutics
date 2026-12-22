@@ -1,10 +1,8 @@
-"""RAM++ tags and Grounding DINO boxes for every still of a view: the proposals in content/<view>/proposals/.
+"""Analyze each still against the shared taxonomy and write proposals for review.
 
 Every weight downloads from Hugging Face at the revision in models.lock.json, and both weight files are checked
-against their size and sha256 before they load. Per still, in round order: RAM++ tags it, then Grounding DINO boxes
-its tags in one prompt and each count label's phrase in a prompt of its own, next to that label's distractors from
-config.json. Boxes on tags go to tags.json, boxes on count labels to stats.json; boxes on distractors and boxes over
-maxBoxArea of the frame go nowhere.
+against their size and sha256 before they load. Grounding DINO runs every taxonomy prompt on every still.
+RAM++ supplies optional frame tags from the same vocabulary. Comparison terms and overlarge boxes are dropped.
 
 These are proposals, not the site's boxes: review.py turns them into content/<view>/tags.json and stats.json once
 every box has been judged by eye, and its check fails until a rerun's proposals are reviewed.
@@ -36,14 +34,13 @@ from PIL import Image
 import grounder
 import tagger
 from rows import lines
+from taxonomy import load_taxonomy, masters_for, prompts_for, review_rubric
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 
 LOCK = HERE / "models.lock.json"
 CONFIG = HERE / "config.json"
-# Where each view's JPEG masters live, as in scripts/media/content.ts.
-MASTERS = {"hk.nano-banana-pro": ROOT / "stills"}
 ZONE = ZoneInfo("Asia/Hong_Kong")
 
 
@@ -77,7 +74,7 @@ def fetch(part: dict) -> dict[str, Path]:
     return paths
 
 
-def run_block(lock: dict, config: dict, count_phrases: dict[str, str]) -> dict:
+def run_block(lock: dict, config: dict, count_phrases: dict[str, str], taxonomy_hash: str) -> dict:
     t, c, k, d = lock["tagger"], lock["tagCode"], lock["tagTokenizer"], lock["detector"]
     return {
         "D_Tagger": f"{t['repo']}@{t['revision']}:{t['weights']}",
@@ -91,6 +88,7 @@ def run_block(lock: dict, config: dict, count_phrases: dict[str, str]) -> dict:
         "D_MaxArea": config["maxBoxArea"],
         "D_Distract": config["distractors"],
         "D_Prompts": count_phrases,
+        "D_Taxonomy": taxonomy_hash,
         "D_Libs": {
             "python": platform.python_version(),
             "torch": torch.__version__,
@@ -114,30 +112,28 @@ def main() -> None:
     lock = json.loads(LOCK.read_text())
     config = json.loads(CONFIG.read_text())
     view_dir = ROOT / "content" / args.view
-    rounds = json.loads((view_dir / "view.json").read_text())["V_Rounds"]
-    masters = MASTERS.get(args.view)
-    if masters is None:
-        raise SystemExit(f"no masters are known for {args.view}; add its folder to MASTERS in analysis/ground/run.py")
+    masters = masters_for(ROOT, args.view)
+    view = json.loads((view_dir / "view.json").read_text())
+    if view.get("V_From"):
+        raise SystemExit(f"{args.view} uses shared stills; analyze {view['V_From']} instead")
+    rounds = view["V_Rounds"]
     stills = [masters / f"{r:02d}.jpeg" for r in range(1, rounds + 1)]
     missing = [str(p.relative_to(ROOT)) for p in stills if not p.exists()]
     if missing:
         raise SystemExit(f"missing stills: {', '.join(missing)}")
 
-    stats_path = view_dir / "stats.json"
-    stats = json.loads(stats_path.read_text())
-    counts = [label for label in stats["statLabels"] if label["L_Kind"] == "count"]
-    unphrased = [label["L_Id"] for label in counts if not label.get("L_Prompt")]
-    if unphrased:
-        raise SystemExit(f"stats.json: count labels without an L_Prompt: {', '.join(unphrased)}")
-    unclean = [label["L_Id"] for label in counts if grounder.clean(label["L_Prompt"]) != label["L_Prompt"]]
-    if unclean:
-        raise SystemExit(f"stats.json: write L_Prompt lowercase, without periods or extra spaces: {', '.join(unclean)}")
-    count_phrases = {label["L_Id"]: label["L_Prompt"] for label in counts}
-    distractors = config["distractors"]
-    stray = sorted(set(distractors) - set(count_phrases))
-    if stray:
-        raise SystemExit(f"config.json: distractors for labels stats.json does not count: {', '.join(stray)}")
-    hidden = set(config["hide"])
+    taxonomy, taxonomy_hash = load_taxonomy()
+    targets = {t["prompt"]: t for t in taxonomy}
+    plan = prompts_for(taxonomy)
+    count_phrases = {label_id: phrases[0] for label_id, phrases in plan}
+    config["distractors"] = {label_id: phrases[1:] for label_id, phrases in plan if len(phrases) > 1}
+    count_labels = [
+        {
+            "L_Id": t["id"], "L_Name": t["en"], "L_NameHant": t["zh"], "L_Category": t["category"],
+            "L_Kind": "count", "L_Src": "hand", "L_Prompt": t["prompt"], "L_Color": color_of(t["id"], config["palette"]),
+        }
+        for t in taxonomy
+    ]
 
     print("checking weights against models.lock.json", flush=True)
     tag_files = fetch(lock["tagger"])
@@ -149,7 +145,7 @@ def main() -> None:
     frames = []
     for r, path in enumerate(stills, start=1):
         image = Image.open(path).convert("RGB")
-        tags = [t for t in tagger.tag_image(model, image, config["tagSize"]) if tagger.tag_id(t.name) not in hidden]
+        tags = [t for t in tagger.tag_image(model, image, config["tagSize"]) if grounder.clean(t.name) in targets]
         frames.append({"round": r, "hash": sha256(path), "size": image.size, "tags": tags})
         print(f"  {anchor(r)} {len(tags)} tags", flush=True)
     del model
@@ -158,7 +154,7 @@ def main() -> None:
     d = lock["detector"]
     processor, detector = grounder.load(d["repo"], d["revision"])
     tag_labels: dict[str, dict] = {}
-    tag_events, count_events, frame_tags = [], [], []
+    count_events, frame_tags = [], []
     for f in frames:
         r = f["round"]
         image = Image.open(stills[r - 1]).convert("RGB")
@@ -183,29 +179,27 @@ def main() -> None:
                 out.append((det.phrase, {"S_At": anchor(r), "S_Box": box, "S_Conf": round(det.score, 3), "S_Src": "gdino"}))
             return out
 
-        tag_phrases = {grounder.clean(t.name): tagger.tag_id(t.name) for t in f["tags"]}
-        # A phrase that is both a tag and a count label is grounded only in the count label's pass.
-        shared = [p for p in tag_phrases if p not in count_phrases.values()]
-        before = len(tag_events) + len(count_events)
-        for i, event in boxes(shared) if shared else []:
-            tag_events.append({"S_Label": tag_phrases[shared[i]], **event})
-        # With the frame's 6 to 29 tags in the same prompt, the tags took nearly every box a count label should get.
-        for label_id, phrase in count_phrases.items():
-            for i, event in boxes([phrase, *distractors.get(label_id, [])]):
+        before = len(count_events)
+        for label_id, phrases in plan:
+            for i, event in boxes(phrases):
                 if i == 0:
                     count_events.append({"S_Label": label_id, **event})
-        boxed = len(tag_events) + len(count_events) - before
+        boxed = len(count_events) - before
+        frame_matches: dict[str, float] = {}
         for t in f["tags"]:
-            tid = tagger.tag_id(t.name)
+            target = targets[grounder.clean(t.name)]
+            tid = f"tag:{target['id']}"
+            frame_matches[tid] = max(frame_matches.get(tid, 0), round(t.score, 3))
             tag_labels.setdefault(
                 tid,
                 {
                     "L_Id": tid,
-                    "L_Name": t.name,
+                    "L_Name": target["en"],
+                    "L_Category": target["category"],
                     "L_NameZh": t.name_zh.strip(),
                     "L_Kind": "tag",
                     "L_Src": "ram",
-                    "L_Prompt": grounder.clean(t.name),
+                    "L_Prompt": target["prompt"],
                     "L_Color": color_of(tid, config["palette"]),
                 },
             )
@@ -213,27 +207,29 @@ def main() -> None:
             {
                 "E_At": anchor(r),
                 "E_Hash": f["hash"],
-                "E_Tags": [{"id": tagger.tag_id(t.name), "score": round(t.score, 3)} for t in f["tags"]],
+                "E_Tags": [{"id": tid, "score": score} for tid, score in frame_matches.items()],
             }
         )
-        print(f"  {anchor(r)} {boxed} boxes over {len(shared)} tags and {len(count_phrases)} labels", flush=True)
+        print(f"  {anchor(r)} {boxed} boxes over {len(plan)} taxonomy targets", flush=True)
 
     tags_out = {
-        "run": run_block(lock, config, count_phrases),
+        "run": run_block(lock, config, count_phrases, taxonomy_hash),
         "statLabels": sorted(tag_labels.values(), key=lambda label: label["L_Id"]),
-        "stats": tag_events,
+        "stats": [],
         "frameTags": frame_tags,
     }
     proposals = view_dir / "proposals"
     proposals.mkdir(exist_ok=True)
     (proposals / "tags.json").write_text(lines(tags_out, ("statLabels", "stats", "frameTags")))
-    stats_out = {"statLabels": stats["statLabels"], "stats": count_events}
+    stats_out = {"statLabels": count_labels, "stats": count_events}
     (proposals / "stats.json").write_text(lines(stats_out, ("stats",)))
+
+    (proposals / "rubric.json").write_text(lines(review_rubric(taxonomy), ()))
 
     secs = time.time() - started
     peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
     print(
-        f"{len(tag_labels)} tag labels, {len(tag_events)} tag boxes, {len(count_events)} label boxes, "
+        f"{len(tag_labels)} RAM++ tags, {len(count_events)} taxonomy boxes, "
         f"{sum(len(f['tags']) for f in frames)} frame tags over {rounds} frames "
         f"in {secs:.0f} s, peak {peak:.0f} MB, {args.threads} CPU threads"
     )

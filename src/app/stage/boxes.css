@@ -24,24 +24,24 @@
 
   & rect,
   & [data-part="chip"] {
-    transition: opacity 120ms var(--ease-settle);
+    transition: opacity var(--tag-focus-ms, 120ms) var(--ease-settle);
   }
 
   /* The box the pointer means stands out over the others, which step back. */
-  &[data-hot] rect:not([data-hot]) {
-    opacity: 0.35;
+  &[data-hot] rect:not([data-hot]), &[data-tag-focus]:not([data-hot]) rect:not([data-tag-active]) {
+    opacity: var(--tag-peer-opacity, 0.35);
   }
 
-  &[data-hot] [data-part="chip"]:not([data-hot]) {
-    opacity: 0.45;
+  &[data-hot] [data-part="chip"]:not([data-hot]), &[data-tag-focus]:not([data-hot]) [data-part="chip"]:not([data-tag-active]) {
+    opacity: var(--tag-chip-opacity, 0.45);
   }
 
-  & rect[data-hot] {
-    stroke-width: calc(var(--box-stroke) + 1px);
+  & rect[data-hot], &[data-tag-focus]:not([data-hot]) rect[data-tag-active] {
+    stroke-width: calc(var(--box-stroke) + var(--tag-focus-stroke, 1px));
     filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.6));
   }
 
-  & [data-part="chip"][data-hot] {
+  & [data-part="chip"][data-hot], &[data-tag-focus]:not([data-hot]) [data-part="chip"][data-tag-active] {
     box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35);
   }
 }

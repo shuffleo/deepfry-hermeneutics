@@ -313,7 +313,7 @@ describe("parseRegistry", () => {
     expect(() => parseRegistry({ places, models, views: [{ ...view, V_Mode: "video" }] })).toThrow(`views.0.V_Mode: V_Mode ${GONE}`)
   })
 
-  it("takes an optional M_Tag, the name the metrics screen prints (PN2)", () => {
+  it("accepts optional legacy M_Tag metadata for old registries", () => {
     const places = [{ P_Id: "hk", P_Label: "Hong Kong", P_Order: 1 }]
     const model = { M_Id: "nano-banana-pro", M_Label: "Nano Banana Pro", M_Vendor: "Google", M_Order: 1 }
     const views = [{ V_Key: "hk.nano-banana-pro", V_Label: "HK", V_Manifest: "hk.nano-banana-pro/manifest.1.json" }]

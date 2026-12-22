@@ -154,9 +154,9 @@ test.describe("@interrupt", () => {
         }),
     )
     await p.tab("Logs").click()
-    await p.tab("Counts").click()
+    await p.tab("Contrast").click()
     expect(await most, "panels on the screen at once").toBe(1)
-    await expect(p.tab("Counts")).toHaveAttribute("aria-selected", "true")
+    await expect(p.tab("Contrast")).toHaveAttribute("aria-selected", "true")
   })
 
   test.describe("hover cards", () => {
@@ -312,9 +312,9 @@ test.describe("@interrupt", () => {
     const manifest = await manifestOf(page, VIEW)
     const target = findingOrder(manifest.notes).at(-1)!
     const bbox = key(page, "Bbox")
+    await panel(page).finding(target.N_Id).click()
     await bbox.click()
     await expect(panel(page).boxes).toBeVisible()
-    await panel(page).finding(target.N_Id).click()
     await bbox.click()
     await settledOn(page, timelineFor(manifest), target.N_At.round, 5_000)
     await expect(bbox).toHaveAttribute("aria-pressed", "false")

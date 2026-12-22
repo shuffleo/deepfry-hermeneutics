@@ -87,7 +87,7 @@ measures from the stills, and fails if `measures.json` no longer holds them.
 | deepest step, SSIM to the round before at R37 | 0.46 | 0.4606 |
 | the cluster after it, R22, R49, R24, R36 | 0.56, 0.57, 0.59, 0.59 | 0.5594, 0.5703, 0.5859, 0.5874 |
 
-The next lowest round is R31 at 0.6000. Round 13, where Gemini starts returning 1792 × 2400 frames, is a plateau break
+The next lowest round is R31 at 0.6000. Round 13, where Nano Banana starts returning 1792 × 2400 frames, is a plateau break
 rather than a dip: its 0.677 sits level with rounds 14 to 21.
 
 ## The committed run

@@ -1,0 +1,445 @@
+/* Tag analysis uses two displays on desktop and one full-height list on compact layouts.
+   Each contains at most one scroll area, without nested scrolls. */
+[data-part="tag-analysis"] {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  text-align: left;
+
+  & > [data-part="screen"] {
+    flex: 1;
+    min-height: 0;
+
+    &[data-tag-figures] {
+      flex: 1.15;
+    }
+
+    & :is([data-kit="display"], [data-kit="display-bezel"], [data-kit="display-screen"]) {
+      box-sizing: border-box;
+      height: 100%;
+      min-height: 0;
+    }
+
+    & [data-kit="display-screen"] {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+  }
+}
+
+[data-part="tag-tabs"] {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+
+  & [data-part="screen-head"] {
+    flex: none;
+  }
+
+  & [data-part="screen-tabs"] {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+  }
+
+  & [data-part="screen-tab"] {
+    white-space: nowrap;
+  }
+
+  & [data-part="screen-panel"]:not([hidden], [data-ending-style]) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    box-sizing: border-box;
+    min-height: 0;
+    height: auto;
+  }
+}
+
+/* Existing screen tabs are kept as words, with their original selected
+   accent and optional sliding highlight. At the narrowest width, just
+   reduce the spacing rather than turning them into a new control. */
+@container (max-width: 320px) {
+  [data-part="tag-tabs"] [data-part="screen-tab"] {
+    padding-inline: 2px;
+    letter-spacing: 0.06em;
+
+    &:first-child { padding-inline-start: 0; }
+  }
+}
+
+[data-part="tag-category-head"],
+[data-part="tag-chart-caption"] {
+  flex: none;
+  padding-bottom: 5px;
+  color: var(--screen-ink);
+  font-size: calc(8 * var(--type) + var(--sheet-type-add, 0px));
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+[data-part="tag-unavailable"], [data-part="tag-empty"] {
+  flex: none;
+  padding-block: 4px;
+  color: var(--screen-dim);
+  font-size: calc(8.5 * var(--type) + var(--sheet-type-add, 0px));
+  line-height: 1.3;
+}
+
+[data-part="tag-categories"], [data-part="tag-figures-scroll"] {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+
+  & [data-kit="scroll-area-viewport"] {
+    overscroll-behavior: contain;
+  }
+
+}
+
+[data-part="tag-categories"] [data-kit="scroll-area-content"] {
+  padding-inline-end: 8px;
+}
+[data-part="tag-figures-scroll"] [data-kit="scroll-area-content"] {
+  padding-inline-end: 12px;
+}
+
+[data-part="tag-category-list"] {
+  display: grid;
+  gap: 3px;
+}
+
+[data-part="tag-category"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(36px, 5ch);
+  align-items: start;
+  gap: 3px 6px;
+  width: 100%;
+  border: 0;
+  border-radius: 4px;
+  padding: 5px 0;
+  background: none;
+  color: var(--screen-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: color 120ms, background-color 120ms;
+  touch-action: manipulation;
+
+  /* Same hover background as Logs, same active ink as the screen tabs. */
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background: color-mix(in srgb, currentColor 8%, transparent);
+    }
+  }
+
+  &[aria-pressed="true"] {
+    color: var(--look-accent);
+    background: color-mix(in srgb, var(--look-accent) 16%, transparent);
+  }
+
+  &:focus-visible {
+    outline: 1px solid var(--look-accent);
+    outline-offset: -1px;
+  }
+}
+
+[data-part="tag-category-name"] {
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+  font-size: calc(9.5 * var(--type) + var(--sheet-type-add, 0px));
+  line-height: 1.2;
+
+  & [lang="zh-Hant-HK"] {
+    color: var(--screen-ink);
+    font-size: calc(12 * var(--type) + var(--sheet-type-add, 0px));
+    letter-spacing: 0.04em;
+  }
+
+  & [lang="en"] {
+    color: var(--screen-dim);
+    font-size: calc(7 * var(--type) + var(--sheet-type-add, 0px));
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+}
+
+[data-part="tag-category-total"] {
+  align-self: start;
+  font-size: calc(15 * var(--type) + var(--sheet-type-add, 0px));
+  font-weight: 300;
+  line-height: 1;
+  text-align: left;
+}
+
+[data-part="tag-category-meter"] {
+  grid-column: 1 / -1;
+  justify-self: start;
+  width: 100%;
+}
+
+[data-part="tag-model-meters"] {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 3px;
+  padding-top: 2px;
+}
+
+[data-part="tag-model-meter"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 27px minmax(26px, 5ch);
+  align-items: center;
+  gap: 5px;
+  color: var(--screen-dim);
+  font-size: calc(7.5 * var(--type) + var(--sheet-type-add, 0px));
+  line-height: 1.1;
+
+  & > :last-child {
+    color: var(--screen-ink);
+    text-align: left;
+  }
+}
+
+/* Horizontal adaptation of the vendored Spec-01 bar graph: ghost cells
+   and two haloes, uniform screen ink rather than category colours. */
+[data-part="tag-battery"] {
+  display: grid;
+  grid-template-columns: repeat(26, minmax(0, 1fr));
+  gap: 2px;
+  height: 5px;
+
+  & > span {
+    background: rgb(242 242 238 / 0.07);
+
+    &[data-lit] {
+      background: var(--screen-ink);
+      filter: drop-shadow(0 0 1.5px rgb(242 242 238 / 0.8)) drop-shadow(0 0 5px rgb(242 242 238 / 0.45));
+    }
+  }
+}
+
+[data-part="tag-cumulative"] {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  column-gap: 7px;
+  flex: 1;
+  min-height: 0;
+  padding-top: 3px;
+}
+
+/* The axis occupies its own narrow column. Plot paths and the playhead
+   cannot overlap its numbers. The caption still aligns to the display. */
+[data-part="tag-chart-axis"] {
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  color: var(--screen-dim);
+  font-size: calc(8 * var(--type) + var(--sheet-type-add, 0px));
+  line-height: 1;
+  text-align: left;
+  pointer-events: none;
+
+}
+
+[data-part="tag-chart-footer"] {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 22px;
+  gap: 8px;
+}
+
+[data-part="tag-chart-reset"] {
+  border: 0;
+  background: none;
+  min-height: 22px;
+  padding: 4px 0 1px 12px;
+  color: var(--look-accent);
+  font: inherit;
+  font-size: calc(8 * var(--type) + var(--sheet-type-add, 0px));
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  &:focus-visible { outline: 1px solid var(--look-accent); outline-offset: 2px; }
+}
+
+[data-part="tag-chart-caption"] {
+  line-height: 1.2;
+  text-align: left;
+  padding: 0;
+}
+
+[data-part="chart"][data-tag-chart] {
+  grid-column: 2;
+  grid-row: 1;
+  height: auto;
+  min-height: 0;
+  margin-top: 0;
+  cursor: crosshair;
+
+  &:focus-visible {
+    outline: 1px solid var(--look-accent);
+    outline-offset: 2px;
+  }
+
+  & path {
+    stroke-width: 1.2;
+    transition: stroke-opacity var(--tag-focus-ms, 120ms) var(--ease-settle), opacity var(--tag-focus-ms, 120ms) var(--ease-settle), stroke-width var(--tag-focus-ms, 120ms) var(--ease-settle);
+    &[data-tag-muted] { opacity: var(--tag-peer-opacity, 0.35); }
+    &[data-tag-active] { stroke-opacity: 1; stroke-width: calc(1.2px + var(--tag-focus-stroke, 1px)); }
+  }
+
+  & [data-part="tag-chart-grid"] {
+    stroke: rgb(242 242 238 / 0.14);
+    stroke-width: 0.6;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    & path { transition: none; }
+  }
+}
+
+/* Compact chart tooltip: preserve the LCD's ink and use only the
+   corresponding BBOX colour for its swatch. Position it inside the plot. */
+[data-part="tag-chart-tooltip"] {
+  position: absolute;
+  z-index: 2;
+  inset-inline-start: calc(var(--tag-x) + 7px);
+  inset-block-start: min(calc(var(--tag-y) + 5px), max(0px, calc(100% - 32px)));
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  width: max-content;
+  max-width: calc(50% - 7px);
+  box-sizing: border-box;
+  padding: 5px 6px;
+  border: 1px solid rgb(242 242 238 / 0.18);
+  border-radius: 4px;
+  background: #121211;
+  color: var(--screen-ink);
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.45);
+  font-size: calc(8 * var(--type) + var(--sheet-type-add, 0px));
+  line-height: 1.2;
+  text-align: left;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+
+  &[data-side="left"] {
+    inset-inline-start: auto;
+    inset-inline-end: calc(100% - var(--tag-x) + 7px);
+  }
+
+  &[data-above] {
+    inset-block-start: auto;
+    inset-block-end: min(calc(100% - var(--tag-y) + 5px), max(0px, calc(100% - 32px)));
+  }
+
+  & [data-part="label-name"], & [data-part="label-hant"] { display: block; }
+}
+
+[data-part="tag-tooltip-color"] {
+  flex: none;
+  width: 7px;
+  height: 2px;
+  margin-top: 4px;
+  border-radius: 1px;
+  background: var(--metric);
+}
+
+[data-part="tag-chart-frames"] {
+  grid-column: 2;
+  grid-row: 2;
+  position: relative;
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  padding-top: 4px;
+  height: 15px;
+  color: var(--screen-faint);
+  font-size: calc(7 * var(--type) + var(--sheet-type-add, 0px));
+
+  & > [data-current] { color: var(--screen-ink); }
+  & > :not(:first-child, :last-child) {
+    position: absolute;
+    translate: -50% 0;
+  }
+}
+
+[data-part="tag-figures-scroll"] [data-part="readout"] {
+  grid-template-rows: auto 1fr auto;
+  overflow-wrap: anywhere;
+
+  transition: opacity var(--tag-focus-ms, 120ms) var(--ease-settle), background-color var(--tag-focus-ms, 120ms) var(--ease-settle);
+  & dd { margin-top: 3px; }
+  &[data-tag-muted] { opacity: var(--tag-peer-opacity, 0.35); }
+  &[data-tag-hidden] { opacity: var(--tag-filtered-opacity, 0.3); }
+  &[data-tag-active] { background: color-mix(in srgb, var(--metric) 12%, transparent); border-radius: 4px; }
+  &[data-tag-active]:not([data-tag-hidden]) { opacity: 1; }
+  &[data-tag-active]::before { box-shadow: 0 0 5px var(--metric); }
+}
+
+[data-part="tag-figure-toggle"] {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  &::after { content: ""; position: absolute; inset: 0; }
+  &:focus-visible { outline: none; }
+  &:focus-visible::after { outline: 1px solid var(--look-accent); border-radius: 4px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-part="tag-figures-scroll"] [data-part="readout"] { transition: none; }
+}
+
+/* Mobile keeps Tags as an independent page in the physical switch,
+   regardless of the BBOX overlay. Give the three stops enough room. */
+[data-part="panel-sheet"] [data-part="sheet-switch"] {
+  flex-basis: min(48%, 180px);
+}
+[data-part="panel-mobile-switch"] {
+  flex: none;
+  display: flex;
+  justify-content: center;
+}
+[data-part="tag-analysis"][data-compact] > [data-tag-figures] {
+  flex: 1;
+}
+
+[data-part="regular-analysis"]:not([hidden]) {
+  display: contents;
+}
+[data-part="regular-analysis"][hidden] {
+  display: none;
+}
+
+[data-part="tag-category"][aria-pressed="true"] [data-part="tag-category-name"] [lang="zh-Hant-HK"] {
+  color: var(--look-accent);
+}
+
+/* With Notes on another mobile page the shorter Data display no longer
+   fills the card; the existing physical toolbar remains at its foot. */
+[data-part="panel-card"] > [data-part="toolbar"] {
+  margin-top: auto;
+}
+[data-part="tag-category"] {
+  min-height: var(--look-minTarget, 40px);
+}

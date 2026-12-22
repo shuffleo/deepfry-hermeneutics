@@ -24,7 +24,7 @@
   border-radius: 32px;
 }
 
-/* PN1: a dot, DEEP-FRY in ink and HERMENUTICS dimmed, 8 px Medium uppercase. */
+/* PN1: a dot, MAXX-365 in ink and HERMENUTICS dimmed, 8 px Medium uppercase. */
 [data-part="panel-header"] {
   display: flex;
   flex: none;
@@ -93,10 +93,6 @@
 
 [data-layout="sheet"] [data-part="screen"] {
   --panel-content-h: clamp(95px, 24dvh, 210px);
-}
-
-[data-part="panel-sheet"] [data-part="screen-tag"] {
-  white-space: nowrap;
 }
 
 [data-part="panel-sheet"] [data-part="screen-head"] {
@@ -191,10 +187,6 @@
   border-radius: 4px;
   background: rgb(255 45 0 / 0.16);
   pointer-events: none;
-}
-
-[data-part="screen-tag"] {
-  color: var(--screen-dim);
 }
 
 /* A panel with nothing focusable inside, such as COUNTS, is a tab stop itself, so its focus shows like a tab's. */
@@ -461,16 +453,26 @@
     overscroll-behavior: contain;
   }
 
-  /* Leo: the scrollbar shows only while the list scrolls, and fades once it stops. */
-  & [data-kit="scroll-area-scrollbar"] {
-    opacity: 0;
-    transition: opacity 240ms var(--ease-settle);
+}
 
-    &[data-visible] {
-      opacity: 1;
-      transition-duration: 120ms;
-    }
+/* A single easing policy for every analyzer ScrollList, including both tag
+   displays. The SDK keeps the overflowing track mounted while scrolling
+   stops; only its data-visible state changes. */
+[data-scroll-fade] [data-kit="scroll-area-scrollbar"] {
+  opacity: 0;
+  transition: opacity 480ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  &[data-visible] {
+    opacity: 1;
+    transition-duration: 220ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
+
+  @starting-style { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-scroll-fade] [data-kit="scroll-area-scrollbar"] { transition: none; }
 }
 
 /* Each list keeps its text out of the scrollbar's 16 px, with 4 px to spare. */

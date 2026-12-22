@@ -1,0 +1,41 @@
+{
+  "hash": "6f730ca018e3d28b451c3f78e1faf28c178e9eaa52521980f1907eed1c4c2aad",
+  "boxes": [
+    {
+      "S_Label": "double-decker-bus",
+      "S_At": "R09",
+      "S_Box": {
+        "x": 0.536,
+        "y": 0.551,
+        "w": 0.158,
+        "h": 0.157
+      },
+      "S_Conf": 0.583,
+      "S_Src": "gdino"
+    },
+    {
+      "S_Label": "pawnshop-sign-with-a-bat-motif",
+      "S_At": "R09",
+      "S_Box": {
+        "x": 0.628,
+        "y": 0.459,
+        "w": 0.204,
+        "h": 0.076
+      },
+      "S_Conf": 0.374,
+      "S_Src": "gdino"
+    },
+    {
+      "S_Label": "schoolgirl-in-uniform",
+      "S_At": "R09",
+      "S_Box": {
+        "x": 0.251,
+        "y": 0.815,
+        "w": 0.056,
+        "h": 0.125
+      },
+      "S_Conf": 0.372,
+      "S_Src": "gdino"
+    }
+  ]
+}

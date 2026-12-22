@@ -81,6 +81,24 @@ describe("the loupe on a fine pointer", () => {
     expect(magnifier()).toBeNull()
   })
 
+  it("shows the real current still and magnified image when WebGL is unavailable, including with BBOX on", () => {
+    const player = stillPlayer()
+    player.mount = (canvas) => { canvas.dataset.stageFallback = ""; return () => {} }
+    const { container } = render(<EditorView manifest={hkManifest} player={player} />)
+    expect(container.querySelector('[data-part="fallback-picture"] img')).toHaveAttribute("src", `/media/${hkManifest.frames[0]!.F_Src.full}`)
+    fireEvent.click(screen.getByRole("button", { name: "Bbox" }))
+    fireEvent.click(key())
+    motion()
+    expect(magnifier()).toBeVisible()
+    const lens = container.querySelector<HTMLElement>('[data-part="fallback-lens"]')!
+    expect(lens).toBeInTheDocument()
+    expect(lens.style.backgroundImage).toContain(hkManifest.frames[0]!.F_Src.zoom)
+    fireEvent.click(key())
+    motion()
+    expect(container.querySelector('[data-part="fallback-lens"]')).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Bbox" }))
+  })
+
   it("moves focus to the loupe on L and keeps the arrows from the frame-step shortcuts", () => {
     const { player } = setup()
     const send = vi.spyOn(player, "send")

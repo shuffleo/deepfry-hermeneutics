@@ -9,7 +9,7 @@ const led = (target: Locator) => target.evaluate((el) => getComputedStyle(el, ":
 
 test.describe("@panel", () => {
   // PN1, from Figma.
-  test("the header: a 5 px dot, then DEEP-FRY in #1d1d1c and HERMENUTICS in #8f8d87, with the title sized for the layout", async ({ page, open }, info) => {
+  test("the header: a 5 px dot, then MAXX-365 in #1d1d1c and HERMENUTICS in #8f8d87, with the title sized for the layout", async ({ page, open }, info) => {
     test.skip(deviceOf(info) === "desktop-webkit", WEBKIT_DUPLICATE)
     await open()
     const header = page.locator('[data-part="panel-header"]').filter({ visible: true }).first()
@@ -17,7 +17,7 @@ test.describe("@panel", () => {
     const dot = (await header.locator('[data-part="panel-dot"]').boundingBox())!
     expect([dot.width, dot.height]).toEqual([5, 5])
     const title = header.locator('[data-part="panel-title"]')
-    await expect(title).toHaveText("DEEP-FRY HERMENUTICS", { useInnerText: true })
+    await expect(title).toHaveText("MAXX-365 HERMENUTICS", { useInnerText: true })
     const sheet = await page.locator('[data-layout="sheet"]').count() > 0
     await expect(title).toHaveCSS("font-size", sheet ? "10px" : "8px")
     await expect(title).toHaveCSS("font-weight", "500")
@@ -57,8 +57,8 @@ test.describe("@panel", () => {
     await expect(dot).toHaveCSS("box-shadow", "none")
   })
 
-  // PN3: COLOR and DECAY, then LOGS, CONTRAST, COUNTS, both CONTRAST and LOGS, or all three. Leo: five tabs take the
-  // model's tag's room.
+  // PN3: COLOR and DECAY, then LOGS, CONTRAST, COUNTS, both CONTRAST and LOGS, or all three.
+  // The deprecated model badge must never appear, regardless of tab count.
   for (const [third, tabs] of [
     ["logs", ["Color", "Decay", "Logs"]],
     ["contrast", ["Color", "Decay", "Contrast"]],
@@ -73,7 +73,7 @@ test.describe("@panel", () => {
       await showPanel(page)
       const p = panel(page)
       await expect(p.tabs.getByRole("tab")).toHaveText([...tabs])
-      await expect(page.locator('[data-part="screen-tag"]'), "the model's tag").toHaveCount(tabs.length < 5 ? 1 : 0)
+      await expect(page.locator('[data-part="screen-tag"]'), "no redundant model badge").toHaveCount(0)
       if (tabs.includes("Contrast" as never)) {
         // The contrast measures lead the hidden ones in metrics.json's G_Order.
         const hidden = manifest.metrics.filter((m) => m.G_Tab === "hidden").toSorted((a, b) => a.G_Order - b.G_Order).slice(0, 3)

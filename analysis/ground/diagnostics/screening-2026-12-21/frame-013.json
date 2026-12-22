@@ -1,0 +1,29 @@
+{
+  "hash": "d4d5a32409347e2a2bec08b50b1b4f27fe2c6987d1eecef72ea946d22455b010",
+  "boxes": [
+    {
+      "S_Label": "schoolgirl-in-uniform",
+      "S_At": "R13",
+      "S_Box": {
+        "x": 0.248,
+        "y": 0.815,
+        "w": 0.058,
+        "h": 0.125
+      },
+      "S_Conf": 0.388,
+      "S_Src": "gdino"
+    },
+    {
+      "S_Label": "pawnshop-sign-with-a-bat-motif",
+      "S_At": "R13",
+      "S_Box": {
+        "x": 0.158,
+        "y": 0.239,
+        "w": 0.309,
+        "h": 0.079
+      },
+      "S_Conf": 0.358,
+      "S_Src": "gdino"
+    }
+  ]
+}

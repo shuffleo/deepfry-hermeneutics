@@ -37,8 +37,8 @@ describe("screenTabs", () => {
     expect(screenTabs("counts")).toEqual(["color", "decay", "counts"])
     expect(screenTabs("four")).toEqual(["color", "decay", "contrast", "logs"])
     expect(screenTabs("five")).toEqual(["color", "decay", "contrast", "logs", "counts"])
-    // Leo chose five for PN3.
-    expect(screenTabs(DEFAULTS["panel.third"])).toEqual(["color", "decay", "contrast", "logs", "counts"])
+    // The public display uses the four measurement tabs; tags have their own display.
+    expect(screenTabs(DEFAULTS["panel.third"])).toEqual(["color", "decay", "contrast", "logs"])
   })
 })
 

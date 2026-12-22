@@ -1,11 +1,14 @@
+import { createHash } from "node:crypto"
 import { readdir, readFile } from "node:fs/promises"
 import path from "node:path"
 import { parseContent, parseContentRegistry, type ContentRegistry, type ViewContent } from "../../src/model/schema"
 import { exists } from "./derive"
 import { CONTENT_DIR, ROOT, STILLS_DIR } from "./paths"
 
-// Where each source view's JPEG masters live. Views with V_From borrow their source's masters.
-const MASTERS: Record<string, string> = { "hk.nano-banana-pro": STILLS_DIR }
+const ORIGINAL_VIEW = "hk.nano-banana-pro"
+const ORIGINAL_REVIEWED_TAGS = "9fd2dd41a2f540cc74166d8db8517a403142ec7a669613a6231d934da492eeac"
+const KEYWORD_TAXONOMY = path.join(CONTENT_DIR, "keyword-taxonomy.json")
+const digest = (data: string) => createHash("sha256").update(data).digest("hex")
 
 // The model revisions analysis/ground/run.py downloads; every tags.json run block must name them.
 const MODELS_LOCK = path.join(ROOT, "analysis/ground/models.lock.json")
@@ -32,18 +35,41 @@ export async function loadContent(key: string): Promise<ViewContent> {
     throw new Error(`${key} borrows from ${from}, which borrows in turn; V_From must name a view with its own content`)
   }
   const dir = path.join(CONTENT_DIR, from)
-  return parseContent(
+  const [tagText, taxonomyText] = await Promise.all([
+    readFile(path.join(dir, "tags.json"), "utf8"),
+    readFile(KEYWORD_TAXONOMY, "utf8"),
+  ])
+  const content = parseContent(
     {
       view,
       frames: await readJson(path.join(dir, "frames.json")),
       notes: await readJson(path.join(dir, "notes.json")),
       stats: await readJson(path.join(dir, "stats.json")),
-      tags: await readJson(path.join(dir, "tags.json")),
+      tags: JSON.parse(tagText),
       measures: await readJson(path.join(dir, "measures.json")),
       metrics: await readJson(path.join(CONTENT_DIR, "metrics.json")),
     },
     { lock: await readJson(MODELS_LOCK) },
   )
+  // Only this exact published result may keep its older vocabulary. parseContent and media verification also check still hashes.
+  if (from === ORIGINAL_VIEW && digest(tagText) === ORIGINAL_REVIEWED_TAGS) return content
+  requireCurrentTaxonomy(content, taxonomyText)
+  return content
+}
+
+export function requireCurrentTaxonomy(content: ViewContent, taxonomyText: string): void {
+  const key = content.view.V_From ?? content.view.V_Key
+  const stale = () => new Error(`${key}: run the current keyword taxonomy on every still and apply the reviewed proposals before building`)
+  if (content.run.D_Taxonomy !== digest(taxonomyText)) throw stale()
+  const taxonomy = JSON.parse(taxonomyText) as { tags: { id: string; category: string; en: string; zh: string; prompt: string }[] }
+  const expected = new Map(taxonomy.tags.map(tag => [tag.id, tag]))
+  const labels = content.statLabels.filter(label => label.L_Kind === "count")
+  if (labels.length !== expected.size) throw stale()
+  for (const label of content.statLabels) {
+    const target = expected.get(label.L_Kind === "tag" ? label.L_Id.replace(/^tag:/, "") : label.L_Id)
+    if (!target || label.L_Prompt !== target.prompt || label.L_Category !== target.category || label.L_Name !== target.en ||
+      (label.L_Kind === "count" && label.L_NameHant !== target.zh)) throw stale()
+  }
 }
 
 export function sourceKey(content: ViewContent): string {
@@ -51,8 +77,8 @@ export function sourceKey(content: ViewContent): string {
 }
 
 export function masterPaths(content: ViewContent): string[] {
-  const dir = MASTERS[sourceKey(content)]
-  if (!dir) throw new Error(`no masters are known for ${sourceKey(content)}; add its folder to MASTERS in scripts/media/content.ts`)
+  const key = sourceKey(content)
+  const dir = key === ORIGINAL_VIEW ? STILLS_DIR : path.join(STILLS_DIR, key)
   return Array.from({ length: content.view.V_Rounds }, (_, i) => path.join(dir, `${String(i + 1).padStart(2, "0")}.jpeg`))
 }
 

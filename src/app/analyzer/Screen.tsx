@@ -12,10 +12,10 @@ import { Readouts } from "./Readouts"
 
 const LABEL: Record<ScreenTab, string> = { color: "Color", decay: "Decay", contrast: "Contrast", counts: "Counts", logs: "Logs" }
 
-// PN2 to PN4, PN7, PN8: the dark screen: its tabs, with the model's tag at the right unless there are five, over a dotted rule, then the tab's
-// readouts and chart, or the prompts. The chart shares the display with the readouts in both arrangements.
+// PN2 to PN4, PN7, PN8: the dark screen's tabs above a dotted rule, then the
+// readouts and chart, or the prompts. The model name belongs to ViewControls.
 export function Screen() {
-  const { arrangement, tag } = useEditor()
+  const { arrangement } = useEditor()
   const tabs = screenTabs(useSetting("panel.third"))
   const highlight = useSetting("delight.tabHighlight")
   const chartH = useSetting("chart.h")
@@ -42,12 +42,6 @@ export function Screen() {
                     </TabsTab>
                   ))}
                 </TabsList>
-                {/* Leo: five tabs take the tag's room. */}
-                {tag && tabs.length < 5 && (
-                  <span data-part="screen-tag" translate="no">
-                    {tag}
-                  </span>
-                )}
               </div>
               {tabs.map((t) => (
                 <TabsPanel key={t} value={t} data-part="screen-panel" data-tab={t}>

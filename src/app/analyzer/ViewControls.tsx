@@ -1,22 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Combobox } from "@/kit/ui/combobox"
 import { SlideSwitch } from "@/kit/ui/slide-switch"
-import type { Model, ViewKey } from "@/model/types"
+import type { ViewKey } from "@/model/types"
 import { useEditor } from "../context"
 import "./view-controls.css"
 
-const MODEL_NAMES = ["Gemini", "ChatGPT", "Qwen"]
+export const MODEL_NAMES = ["Nano Banana", "GPT Image", "Krea"] as const
 const BOUNCE_MS = 230
 const UPCOMING_CITIES = { value: "__upcoming-cities", label: "More coming soon...", disabled: true }
-
-function modelName(model: Model) {
-  switch (model.M_Vendor.toLowerCase()) {
-    case "google": return "Gemini"
-    case "openai": return "ChatGPT"
-    case "alibaba": return "Qwen"
-    default: return model.M_Label
-  }
-}
 
 function openView(key: ViewKey) {
   const url = new URL(location.href)
@@ -34,13 +25,13 @@ export function ViewControls({ heading, tools }: { heading?: ReactNode; tools?: 
   if (!registry) return <>{heading}{tools}</>
 
   const currentModel = registry.models.find((m) => m.M_Id === view.V_Model)
-  const selected = currentModel ? modelName(currentModel) : "Gemini"
+  const selected = currentModel?.M_Label ?? MODEL_NAMES[0]
   const verticalModel = arrangement.layout === "split" && arrangement.device !== "phone"
   const cities = registry.places.filter((p) => registry.views.some((v) => v.V_Key.startsWith(`${p.P_Id}.`)))
   const cityOptions = [...cities.map((p) => ({ value: p.P_Id, label: p.P_Label, disabled: false })), UPCOMING_CITIES]
   const models = registry.models.flatMap((model) => {
     const available = registry.views.find((v) => v.V_Key === `${view.V_Place}.${model.M_Id}`)
-    return available ? [{ name: modelName(model), key: available.V_Key }] : []
+    return available ? [{ name: model.M_Label, key: available.V_Key }] : []
   })
   const stops = [...new Set([...MODEL_NAMES, ...models.map((m) => m.name)])]
 

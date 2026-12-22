@@ -12,6 +12,9 @@ export type Size = { width: number; height: number }
 // The pointer and the screen's shortest side say which device this is; the app's box says how the cards sit.
 export type Arrangement = { layout: Layout; device: Device; pointer: Pointer; chart: boolean }
 
+// The compact Tags experience also applies to narrow windows using the sheet.
+export const usesCompactAnalysis = (arrangement: Arrangement) => arrangement.device !== "desktop" || arrangement.layout === "sheet"
+
 type ArrangementSettings = Pick<Settings, "layout.splitMinW" | "layout.splitMinAspect" | "layout.chartMinH" | "panel.phoneChart">
 
 // L2: a fine pointer is a desktop; a coarse one is a tablet when the screen's shortest side is 600 px or more.

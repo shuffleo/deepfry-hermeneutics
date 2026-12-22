@@ -279,7 +279,7 @@ interface Place { P_Id: PlaceId; P_Label: string; P_Order: number }
 interface Model {
 	M_Id: ModelId
 	M_Label: string          // "Nano Banana Pro"
-	M_Tag: string            // "NANO-BANANA", the right label on the panel's screen
+	M_Tag?: string           // optional legacy metadata; never rendered
 	M_Vendor: string
 	M_Order: number
 }
@@ -830,7 +830,7 @@ Every decision the build makes about layout, interaction, motion and look, group
 | Id | Decision | Default | Setting |
 |---|---|---|---|
 | PN1 | The panel header: a 5 px dot, "AI-50" in `#1d1d1c` and "HERMENEUTICS" in `#8f8d87`, 8 px Medium uppercase | fixed, Figma | |
-| PN2 | The metrics screen: a kit display with radius 22 and 8 px padding. Its tab row holds COLOR, DECAY and the third tab as kit `Tabs` on ui-sdk, the active one in the accent, with the view's `M_Tag` ("NANO-BANANA") at the right, over a dotted rule. | fixed, Figma | |
+| PN2 | The metrics screen: a kit display with radius 22 and 8 px padding. Its tab row holds COLOR, DECAY and the third tab as kit `Tabs` on ui-sdk, the active one in the accent, over a dotted rule. No model badge; the image model selector is the only model identifier. On mobile or narrow sheet layouts, Tags shows only the full-height current-frame list, without charts or scope tabs. | fixed, Figma | |
 | PN3 | The third tab. Default for Leo to confirm. | LOGS | `panel.third` (logs, contrast, counts, four) |
 | PN4 | Readouts: three per tab as a definition list, in Figma's on-screen order. COLOR shows Colorfulness, Color Harmony and COLOR Entropy; DECAY shows Drift, Similarity and Visual Quality. Each value is the frame under the playhead. | fixed, Figma | |
 | PN5 | Each readout's label and value open a kit hover card (ui-sdk `HoverCard`) on hover or focus, and on a tap on touch, saying what it measures, its formula, and what higher and lower mean, from `content/metrics.json` | fixed, Figma | |
@@ -949,7 +949,7 @@ Every Figma part names its kit component, as Leo's annotations do. pr-26 builds 
 ### Copy from Figma
 
 - Panel header: "AI-50" and "HERMENEUTICS".
-- Tabs: "COLOR", "DECAY", "LOGS" (decision 1). The screen's right label is the view's `M_Tag`, "NANO-BANANA" for HK.
+- Tabs: "COLOR", "DECAY", "LOGS" (decision 1). The legacy right label (`M_Tag`) was removed on 23 December 2026 and must never be displayed again.
 - Readout labels, stored in `G_Name` with Figma's casing and drawn uppercase: "Colorfulness", "Color Harmony", "COLOR Entropy", "Drift", "Similarity", "Visual Quality".
 - Hover cards: `G_What`, `G_Formula`, `G_High`, `G_Low` and `G_Cite` restate Figma's metric annotations in the site's voice, with Hasler and Süsstrunk's formula, Shannon entropy, Cohen-Or's templates, LPIPS, SSIM and CLIP-IQA's prompt pair ([Metrics on the panel](#metrics-on-the-panel)).
 - Findings: column heads "FRAME" and "FINDING".

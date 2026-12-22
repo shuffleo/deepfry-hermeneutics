@@ -1,0 +1,95 @@
+import { expect, test } from "./fixtures"
+import { key, panel, sheetSettled, showPanel } from "./probes/panel"
+
+test.describe("@tag-analysis", () => {
+  for (const manual of [false, true]) {
+    test(`mobile Tags temporarily reveals boxes, preserving manual BBOX ${manual ? "on" : "off"}`, async ({ page, open }) => {
+      await open()
+      const editor = page.locator('[data-part="editor"]')
+      await expect(editor).toBeVisible()
+      test.skip(await editor.getAttribute("data-layout") !== "sheet", "bottom sheet only")
+      const boxes = page.locator('[data-part="box"]')
+      const expectBoxes = async (visible: boolean) => {
+        if (visible) await expect(boxes.first()).toBeAttached()
+        else await expect(boxes).toHaveCount(0)
+      }
+      if (manual) await key(page, "Bbox").click()
+      await expectBoxes(manual)
+      await showPanel(page, "Tags")
+      await expectBoxes(true)
+      await showPanel(page, "Notes")
+      await expectBoxes(manual)
+      await showPanel(page, "Tags")
+      await expectBoxes(true)
+      await showPanel(page, "Data")
+      await expectBoxes(manual)
+      await showPanel(page, "Tags")
+      await panel(page).close.click()
+      await sheetSettled(page)
+      await expectBoxes(manual)
+      await expect(key(page, "Bbox")).toHaveAttribute("aria-pressed", String(manual))
+      await showPanel(page, "Tags")
+      await expectBoxes(true)
+    })
+  }
+
+  test("separates the visualisation and figures, and filters counts by category", async ({ page, open }) => {
+    await open()
+    const editor = page.locator('[data-part="editor"]')
+    await expect(editor).toBeVisible()
+    const split = await editor.getAttribute("data-layout") === "split"
+    const desktop = split && await editor.getAttribute("data-device") === "desktop"
+    if (desktop) {
+      await key(page, "Bbox").click()
+    } else {
+      await showPanel(page, "Tags")
+    }
+    const analysis = page.getByRole("region", { name: "Tag analysis" })
+    const chartDisplay = analysis.locator('[data-tag-visualization]')
+    const figuresDisplay = analysis.locator('[data-tag-figures]')
+    await expect(figuresDisplay).toBeVisible()
+    if (!desktop) {
+      // One LCD fills the sheet/card's entire Tags page. No invisible scope,
+      // category filter, line buttons or second scroll area should survive.
+      await expect(chartDisplay).toHaveCount(0)
+      await expect(analysis.locator('[data-kit="display"]')).toHaveCount(1)
+      await expect(analysis.locator('[data-kit="scroll-area-viewport"]')).toHaveCount(1)
+      await expect(analysis.getByLabel("Current frame tag counts")).toBeVisible()
+      await expect(figuresDisplay.locator('[data-part="tag-figure-toggle"]')).toHaveCount(0)
+      const [bounds, figures] = await Promise.all([analysis.boundingBox(), figuresDisplay.boundingBox()])
+      expect(figures!.height).toBeCloseTo(bounds!.height, 0)
+      expect(figures!.y).toBeCloseTo(bounds!.y, 0)
+      const viewport = figuresDisplay.locator('[data-kit="scroll-area-viewport"]')
+      await expect(viewport).toBeVisible()
+      await viewport.evaluate(el => el.scrollTo({ top: el.scrollHeight }))
+      const last = figuresDisplay.locator('[data-part="readout"]').last()
+      await expect(last).toBeInViewport()
+      await showPanel(page, "Notes")
+      await expect(analysis).toBeHidden()
+      await expect(page.getByRole("list", { name: "Findings" })).toBeVisible()
+      return
+    }
+    await expect(chartDisplay).toBeVisible()
+    expect((await chartDisplay.boundingBox())!.y + (await chartDisplay.boundingBox())!.height).toBeLessThan((await figuresDisplay.boundingBox())!.y)
+    await expect(chartDisplay.getByRole("tab", { name: "Current frame" })).toHaveAttribute("aria-selected", "true")
+    await expect(chartDisplay.locator('[data-part="tag-line"]').first()).toBeAttached()
+    await expect(chartDisplay.locator('[data-part="tag-categories"]')).toHaveCount(0)
+    await chartDisplay.getByRole("tab", { name: "All frames" }).click()
+    await expect(chartDisplay.locator('[data-part="tag-line"]')).toHaveCount(0)
+    await expect(chartDisplay.locator('[data-kit="scroll-area-viewport"]')).toHaveCount(1)
+    await expect(figuresDisplay.locator('[data-kit="scroll-area-viewport"]')).toHaveCount(1)
+    const first = chartDisplay.locator('[data-part="tag-category"]').first()
+    const all = await figuresDisplay.locator('[data-part="readout"]').count()
+    await first.click()
+    await expect(first).toHaveAttribute("aria-pressed", "true")
+    expect(await figuresDisplay.locator('[data-part="readout"]').count()).toBeLessThan(all)
+    await first.click()
+    await expect(first).toHaveAttribute("aria-pressed", "false")
+    await expect(figuresDisplay.locator('[data-part="readout"]')).toHaveCount(all)
+    await chartDisplay.getByRole("tab", { name: "All models" }).click()
+    await expect(chartDisplay.locator('[data-part="tag-model-meter"]').first()).toBeVisible()
+    await key(page, "Bbox").click()
+    await expect(analysis).toBeHidden()
+    await expect(page.getByRole("tablist", { name: "Measures" })).toBeVisible()
+  })
+})

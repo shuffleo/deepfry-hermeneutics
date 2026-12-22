@@ -1,5 +1,8 @@
 import { useId, type ReactNode } from "react"
 import { useEditor } from "../context"
+import { useBbox } from "../bbox"
+import { SlideSwitch } from "@/kit/ui/slide-switch"
+import { TagAnalysis } from "./TagAnalysis"
 import { usePlaying } from "../play"
 import { Findings } from "./Findings"
 import { Screen } from "./Screen"
@@ -14,7 +17,7 @@ const H2: Heading = ({ id, children }) => (
   </h2>
 )
 
-// PN1: the panel's header: the dot, DEEP-FRY and HERMENUTICS, and in the sheet arrangement the key that raises or
+// PN1: the panel's header: the dot, MAXX-365 and HERMENUTICS, and in the sheet arrangement the key that raises or
 // closes it. A sheet passes its own title part as `Heading`. A div, since a header outside a section is a banner.
 // Leo: the dot is spec-01's maker's plate power LED, lit while the stills play, however play was started.
 export function PanelHeader({ id, middle, end, Heading = H2 }: { id?: string; middle?: ReactNode; end?: ReactNode; Heading?: Heading }) {
@@ -24,7 +27,7 @@ export function PanelHeader({ id, middle, end, Heading = H2 }: { id?: string; mi
     <div data-part="panel-header">
       <span data-part="panel-dot" data-device-power data-on={playing || undefined} aria-hidden />
       <Heading id={id}>
-        <span translate="no">DEEP-FRY</span> <span>HERMENUTICS</span>
+        <span translate="no">MAXX-365</span> <span>HERMENUTICS</span>
       </Heading>
       {middle}
       {end}
@@ -33,13 +36,27 @@ export function PanelHeader({ id, middle, end, Heading = H2 }: { id?: string; mi
 }
 
 // L4: the split arrangement's panel card: header, screen, findings and the toolbar row.
-export function PanelCard() {
+export function PanelCard({ page, onPageChange }: { page: string; onPageChange: (page: string) => void }) {
   const title = useId()
+  const { arrangement } = useEditor()
+  const bboxOn = useBbox()
+  const mobile = arrangement.device !== "desktop"
+  const tags = mobile ? page === "Tags" : bboxOn
   return (
     <section data-part="panel-card" data-kit="card" aria-labelledby={title}>
       <ViewControls heading={<PanelHeader id={title} />} />
-      <Screen />
-      <Findings />
+      {mobile && (
+        <div data-part="panel-mobile-switch">
+          <SlideSwitch label="Analysis section" options={["Data", "Tags", "Notes"]} value={page} onValueChange={onPageChange} />
+        </div>
+      )}
+      <div data-part="regular-analysis" hidden={tags || (mobile && page !== "Data")}>
+        <Screen />
+      </div>
+      <div data-part="regular-analysis" hidden={tags || (mobile && page !== "Notes")}>
+        <Findings />
+      </div>
+      {tags && <TagAnalysis />}
       <ToolbarRow />
     </section>
   )

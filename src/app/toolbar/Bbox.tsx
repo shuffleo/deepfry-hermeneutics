@@ -3,7 +3,7 @@ import { Tooltip, TooltipContent, TooltipShortcut, TooltipTrigger } from "@ui-sd
 import { bbox, useBbox } from "../bbox"
 import type { ToolbarPart } from "./parts"
 
-// ST1: draws the frame's boxes on the stage; B is bound in keys/bbox.ts.
+// ST1: records the explicit BBOX preference; automatic mobile Tags visibility does not latch the key. B is bound in keys/bbox.ts.
 function BboxKey() {
   const on = useBbox()
   return (

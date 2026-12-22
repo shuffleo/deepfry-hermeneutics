@@ -36,11 +36,21 @@ export function panel(page: Page) {
 }
 
 // Raises the sheet in the sheet arrangement and waits for it to land; the split arrangement shows the panel already.
-export async function showPanel(page: Page, section: "Data" | "Notes" = "Data") {
+export async function showPanel(page: Page, section: "Data" | "Tags" | "Notes" = "Data") {
   const p = panel(page)
   const layout = page.locator("[data-layout]")
   await expect(layout).toBeVisible()
-  if ((await layout.getAttribute("data-layout")) !== "sheet") return
+  if ((await layout.getAttribute("data-layout")) !== "sheet") {
+    const mobile = (await layout.getAttribute("data-device")) !== "desktop"
+    if (mobile) {
+      const stop = p.card.getByRole("radio", { name: section, exact: true })
+      if ((await stop.getAttribute("aria-checked")) !== "true") await stop.click()
+    } else if (section === "Tags") {
+      const bbox = key(page, "Bbox")
+      if ((await bbox.getAttribute("aria-pressed")) !== "true") await bbox.click()
+    }
+    return
+  }
   if ((await p.sheet.getAttribute("data-snap")) !== "up") {
     await p.raise.click()
     await sheetSettled(page)

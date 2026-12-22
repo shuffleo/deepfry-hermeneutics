@@ -6,8 +6,7 @@
     "hover.strength": 0.3,
     "hover.aberration": 0.3,
     "hover.trail": 0.7,
-    "panel.third": "five",
-    "bbox.show": "all",
+    "panel.third": "four",
     "bbox.minConf": 0.25
   }
 }

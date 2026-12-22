@@ -36,13 +36,13 @@ test.describe("@counts", () => {
     test.skip(deviceOf(info) === "desktop-webkit", WEBKIT_DUPLICATE)
   })
 
-  test("ranks labels by the reached frame, including zero counts and stable ties", async ({ page, open, browserName }, info) => {
+  test("ranks labels by the reached frame, including zero counts and stable ties", async ({ page, settings, browserName }, info) => {
     const manifest = await manifestOf(page, VIEW)
     const ranking = (frame: number) => expectedCounts(manifest, frame, DEFAULTS["bbox.minConf"])
     const first = ranking(1)
     const second = manifest.frames.find((f) => ranking(f.F_Round)[0]![0] !== first[0]![0])?.F_Round
     expect(second, "a frame with a different leader").toBeDefined()
-    await open()
+    await settings({ "panel.third": "five" }, { tools: false })
     await engine(page).ready()
     await showPanel(page)
     const p = panel(page)
@@ -54,8 +54,8 @@ test.describe("@counts", () => {
     await expect.poll(() => countsIn(p.tabPanel)).toEqual(first)
   })
 
-  test("prints Chinese above its English footnote and leaves 8 px under the number", async ({ page, open }, info) => {
-    await open()
+  test("prints Chinese above its English footnote and leaves 8 px under the number", async ({ page, settings }, info) => {
+    await settings({ "panel.third": "five" }, { tools: false })
     await showPanel(page)
     const p = panel(page)
     await press(p.tab("Counts"), info)
@@ -104,9 +104,8 @@ test.describe("@counts", () => {
       const want = expectedCounts(manifest, frame, floor)
       await expect(boxes).toHaveCount(want.reduce((sum, [, n]) => sum + n, 0))
       const drawn = await boxes.evaluateAll((els) => els.map((el) => el.getAttribute("data-label")))
-      await showPanel(page)
-      await press(p.tab("Counts"), info)
-      await expect.poll(() => countsIn(p.tabPanel)).toEqual(want)
+      await showPanel(page, "Tags")
+      await expect.poll(() => countsIn(page.locator('[data-part="tag-figures-scroll"]'))).toEqual(want)
       expect(want.map(([id]) => drawn.filter((label) => label === id).length)).toEqual(want.map(([, n]) => n))
     })
   }
