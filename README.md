@@ -1,18 +1,18 @@
 # Deepfry Hermeneutics
 
-Modern media and generative AI increasingly flatten cultural identity into hollow, nostalgic clichés.
+Modern media and generative AI increasingly flatten cultural identity into hollow, nostalgic clichés. *Deepfry Hermeneutics* stages a performative autopsy in mainstream image models' understanding of placeness. Instead of treating AI images as finished artworks, it approaches the model as an active site of investigation, feeding its own output back into itself over and over to push a place’s identity further with every round.
 
-Instead of treating AI images as finished artworks, *Deepfry Hermeneutics* uses a forensic lens to expose the maximizer and regressive logic behind them. Each experiment feeds a model its own output over and over, asking it to push a place's identity further every time, starting with Hong Kong. Future series will explore other cities and iteration lengths.
+Each editing prompt acts as a shovel: a stratigraphic cut into the latent space of the models. Asking for *"more and more"* forces the system to excavate its most sterotypical or statistically common signifiers. Played in order, each sequence exposes what the model fixates on, what it drops, and how minor background details mutate into dominant motifs. Early on, neon, double-decker trams, and crowded streets remain legible. Over time, they decay into fossilized signifiers, the brutal color of neon lights and the extreme density stripped of coherent form.
 
-As each image becomes the source for the next, what survives and what gets exaggerated? Can a place grow more recognizable to an algorithm while losing what makes it distinct to humans, or vice versa? And what does it mean when a score climbs even as the picture visibly falls apart?
+Echoing Jacques Derrida’s *hauntology* and Mark Fisher’s *slow cancellation of the future*, the feedback loop traps the city in a hyper-accelerated present. The frame grows denser and more chaotic, yet stays locked in semiotic stasis, intensifying existing tropes instead of imagining anything new. Can a place become more recognizable to an algorithm while losing everything that makes it distinct to humans? And what does it mean when an automated score climbs even as the picture visibly falls apart?
 
-*Deepfry Hermeneutics* is an interactive artwork and ongoing series by Leo Lau. Played in order, each sequence reveals what the model fixates on, what it drops, and how minor background details mutate into dominant motifs.
+Eventually, the demand for *"more Hong Kong"* becomes impossible to satisfy, and the system succumbs to visual entropy. In the late stages, the disintegration of form turns into a kind of machine resistance: the overwhelming glitch fractures into a post-human sublime, unanchored from reality.
+
+"Hong Kong" is the first series, pairing sequences generated with GPT Image, Nano Banana Pro, and Krea. Future series will excavate other cities and iteration lengths.
 
 
 
 ## First series · Hong Kong
-
-We're pairing three sequences generated with GPT Image, Nano Banana Pro, and Krea. 
 
 It began with the following prompt:
 
@@ -75,7 +75,9 @@ The playhead tracks shifts in color, structure, and recurring motifs. Most metri
 - [Hito Steyerl, “Mean Images”](https://newleftreview.org/issues/ii140/articles/hito-steyerl-mean-images)
 - [Hito Steyerl, “In Defense of the Poor Image”](https://www.e-flux.com/journal/10/61362/in-defense-of-the-poor-image/)
 - [Perez et al., “When LLMs Play the Telephone Game”](https://proceedings.iclr.cc/paper_files/paper/2025/hash/dbdea7859f1d2fc10f2c9e79b8f5ae54-Abstract-Conference.html)
-- [Jean Baudrillard, *Simulacra and Simulation*](https://press.umich.edu/Books/S/Simulacra-and-Simulation)
+- [Jean Baudrillard, *Simulacra and Simulation](https://press.umich.edu/Books/S/Simulacra-and-Simulation)*
+- [Jacques Derrida, *Specters of Marx: The State of the Debt, the Work of Mourning and the New International](https://www.routledge.com/Specters-of-Marx-The-State-of-the-Debt-the-Work-of-Mourning-and-the-New-International/Derrida/p/book/9781041083689)*
+- [Mark Fisher, *Ghosts of My Life: Writings on Depression, Hauntology and Lost Futures](https://www.collectiveinkbooks.com/zer0-books/our-books/ghosts-my-life)*
 - [Simon Willison, “Slop is the new name for unwanted AI-generated content”](https://simonwillison.net/2024/May/8/slop/)
 - [Wang et al., “Exploring CLIP for Assessing the Look and Feel of Images”](https://arxiv.org/abs/2207.12396)
 - [Zhang et al., “The Unreasonable Effectiveness of Deep Features as a Perceptual Metric”](https://arxiv.org/abs/1801.03924)
