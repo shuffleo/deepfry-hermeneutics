@@ -39,13 +39,13 @@ test.describe("@pagewheel", () => {
     await expect(page.locator('[data-part="strip"], [data-part="reel"], [data-part="skimmer"], [data-tile]')).toHaveCount(0)
   })
 
-  test("a tap on a page seeks there and the stage holds its still by image.fadeMs + 50 ms", async ({ page, open, browserName }, info) => {
+  test("a tap on a page seeks there and the stage holds its still by image.fadeMs + 50 ms", async ({ page, settings, browserName }, info) => {
     const touch = !!info.project.use.hasTouch
     const webkit = browserName === "webkit"
     const settle = webkit ? SETTLE_MS.webkit : SETTLE_MS.default
     test.setTimeout(webkit ? 300_000 : 90_000)
     const e = engine(page)
-    await open()
+    await settings({ "vcr.enabled": false }, { tools: false })
     await e.ready()
     const { tl } = await timelineOf(page)
     const manifest = await manifestOf(page, VIEW)

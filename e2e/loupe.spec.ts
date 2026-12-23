@@ -291,8 +291,8 @@ test.describe("@loupe", () => {
     await expect.poll(async () => (await lens(page))?.source, ENDS).toBe("zoom")
 
     // The strip's first pixel skims to R01's start: a settled frame no larger than the stage tier.
-    const p = await timeline(page).stripPoint(0, manifest.frames.length)
-    await page.mouse.move(p.x, p.y, { steps: 4 })
+    const strip = await timeline(page).stripBox()
+    await page.mouse.move(Math.ceil(strip.x), strip.y + strip.height / 2, { steps: 4 })
     await expect.poll(async () => (await e.last())?.requested, ENDS).toBe(0)
     await expect.poll(async () => (await e.last())?.source, { message: "the skim settles on R01's still", ...ENDS }).toBe("still")
     await expect.poll(async () => (await lens(page))?.source, ENDS).toBe("stage")

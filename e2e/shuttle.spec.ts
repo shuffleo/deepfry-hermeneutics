@@ -17,12 +17,12 @@ const FROM = 20
 
 test.describe("@shuttle", () => {
   // TL4, TR3, TR4: a long press on either page wheel key shuttles until release and lands on a still, on every profile.
-  test("a 2 s hold on each page wheel key shuttles in its direction and lands on a frame's still", async ({ page, open, browserName }, info) => {
+  test("a 2 s hold on each page wheel key shuttles in its direction and lands on a frame's still", async ({ page, settings, browserName }, info) => {
     const touch = !!info.project.use.hasTouch
     const settle = browserName === "webkit" ? SETTLE_MS.webkit : SETTLE_MS.default
     test.setTimeout(browserName === "webkit" ? 300_000 : 90_000)
     const e = engine(page)
-    await open()
+    await settings({ "vcr.enabled": false }, { tools: false })
     await e.ready()
     const { tl } = await timelineOf(page)
     const manifest = await manifestOf(page, VIEW)

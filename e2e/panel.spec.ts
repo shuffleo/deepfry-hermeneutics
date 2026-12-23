@@ -57,14 +57,14 @@ test.describe("@panel", () => {
     await expect(dot).toHaveCSS("box-shadow", "none")
   })
 
-  // PN3: COLOR and DECAY, then LOGS, CONTRAST, COUNTS, both CONTRAST and LOGS, or all three.
+  // Counts now live in Tags; the legacy presets still select the remaining measure tabs.
   // The deprecated model badge must never appear, regardless of tab count.
   for (const [third, tabs] of [
     ["logs", ["Color", "Decay", "Logs"]],
     ["contrast", ["Color", "Decay", "Contrast"]],
-    ["counts", ["Color", "Decay", "Counts"]],
+    ["counts", ["Color", "Decay"]],
     ["four", ["Color", "Decay", "Contrast", "Logs"]],
-    ["five", ["Color", "Decay", "Contrast", "Logs", "Counts"]],
+    ["five", ["Color", "Decay", "Contrast", "Logs"]],
   ] as const) {
     test(`panel.third on ${third} gives the tabs ${tabs.join(", ")}`, async ({ page, settings }, info) => {
       test.skip(deviceOf(info) === "desktop-webkit", WEBKIT_DUPLICATE)
@@ -79,19 +79,6 @@ test.describe("@panel", () => {
         const hidden = manifest.metrics.filter((m) => m.G_Tab === "hidden").toSorted((a, b) => a.G_Order - b.G_Order).slice(0, 3)
         await press(p.tab("Contrast"), info)
         expect(await p.tabPanel.locator('[data-part="readout"]').evaluateAll((els) => els.map((el) => el.getAttribute("data-metric")))).toEqual(hidden.map((m) => m.G_Id))
-      }
-      if (tabs.includes("Counts" as never)) {
-        const labels = manifest.statLabels.filter((l) => l.L_Src !== "ram" && l.L_Id !== "chinese-chars")
-        await press(p.tab("Counts"), info)
-        await expect(p.tabPanel.locator('[data-part="readout"]')).toHaveCount(labels.length)
-        if (!info.project.use.hasTouch) {
-          // With nothing focusable inside, the list itself is the next tab stop, so a keyboard scrolls it where it overflows,
-          // and its focus shows.
-          await page.keyboard.press("Tab")
-          const stop = p.tabPanel.locator('[data-kit="scroll-area-viewport"]')
-          await expect(stop).toBeFocused()
-          await expect(stop).toHaveCSS("outline-style", "solid")
-        }
       }
     })
   }
