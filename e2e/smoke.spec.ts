@@ -65,6 +65,24 @@ test.describe("@smoke", () => {
     await expect(models.getByRole("radio")).toHaveCount(3)
   })
 
+  test("model labels fit their stops on a narrow phone", async ({ page, open }) => {
+    await page.setViewportSize({ width: 320, height: 720 })
+    await open()
+    const models = page.locator('[data-part="model-control"]').getByRole("radio")
+    await expect(models).toHaveCount(3)
+    await page.evaluate(() => document.fonts.ready.then(() => undefined))
+    for (const { name, left, right } of await models.evaluateAll((stops) => stops.map((stop) => {
+      const text = document.createRange()
+      text.selectNodeContents(stop)
+      const label = text.getBoundingClientRect()
+      const hit = stop.getBoundingClientRect()
+      return { name: stop.textContent, left: label.left - hit.left, right: hit.right - label.right }
+    }))) {
+      expect(left, `${name} fits on the left`).toBeGreaterThanOrEqual(-1)
+      expect(right, `${name} fits on the right`).toBeGreaterThanOrEqual(-1)
+    }
+  })
+
   test("nothing overflows sideways", async ({ page, open }) => {
     await open()
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
