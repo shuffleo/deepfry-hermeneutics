@@ -257,12 +257,32 @@ test.describe("@layout", () => {
       await expect(editor).toHaveCSS("opacity", "1")
       await expect(stage).toHaveAttribute("data-vcr-mode", "idle")
       await expect(stage).toHaveAttribute("data-source-blend", "false")
+      await stage.evaluate(el => {
+        const samples: number[] = []
+        const snow = el.querySelector('[data-part="vcr-snow"]')!
+        let frame = 0
+        const sample = () => {
+          if (el.getAttribute("data-vcr-mode") === "switch") samples.push(Number(getComputedStyle(snow).opacity))
+          frame = requestAnimationFrame(sample)
+        }
+        el.addEventListener("report-snow", () => {
+          cancelAnimationFrame(frame)
+          el.setAttribute("data-snow-samples", JSON.stringify(samples))
+        }, { once: true })
+        frame = requestAnimationFrame(sample)
+      })
     } finally {
       release()
     }
     await expect(editor).toHaveAttribute("data-view", "hk.gpt-image")
     await expect(stage).toHaveAttribute("data-vcr-mode", "idle")
     await expect(stage).toHaveAttribute("data-source-blend", "false")
+    const snow = await stage.evaluate(el => {
+      el.dispatchEvent(new Event("report-snow"))
+      return JSON.parse(el.getAttribute("data-snow-samples")!) as number[]
+    })
+    expect(snow.length).toBeGreaterThan(0)
+    expect(Math.max(...snow)).toBeLessThanOrEqual(0.25)
     expect(await original!.evaluate(el => el === document.querySelector('[data-part="editor"]'))).toBe(true)
     await expect(editor).toHaveCSS("opacity", "1")
   })

@@ -65,6 +65,71 @@ test.describe("@smoke", () => {
     await expect(models.getByRole("radio")).toHaveCount(3)
   })
 
+  test("Notes is hidden by default for every model, including after switching", async ({ page, open }) => {
+    await open({ devmode: "false" })
+    const models = page.locator('[data-part="model-control"]')
+    const editor = page.locator('[data-part="editor"]')
+    for (const [name, key] of [["Nano Banana", VIEW], ["GPT Image", "hk.gpt-image"], ["Krea", "hk.krea"]]) {
+      if (key !== VIEW) await models.getByRole("radio", { name, exact: true }).click()
+      await expect(editor).toHaveAttribute("data-view", key!)
+      const raise = page.getByRole("button", { name: "Show the analysis" })
+      if (await raise.isVisible()) await raise.click()
+      await expect(page.getByRole("radio", { name: "Notes", exact: true })).toHaveCount(0)
+      await expect(page.getByRole("list", { name: "Findings", includeHidden: true })).toHaveCount(0)
+      const close = page.locator('[data-part="sheet-key"][aria-expanded="true"]')
+      if (await close.isVisible()) await close.click()
+    }
+  })
+
+  test("Logs show the shared prompt sequence for GPT Image and Krea", async ({ page, open, request }) => {
+    const registry = parseRegistry(await (await request.get("/media/registry.json")).json())
+    const nano = registry.views.find(v => v.V_Key === VIEW)!
+    const source = parseManifest(await (await request.get(`/media/${nano.V_Manifest}`)).json())
+    for (const [view, count] of [["hk.gpt-image", 177], ["hk.krea", 365]] as const) {
+      await open({ v: view })
+      const raise = page.getByRole("button", { name: "Show the analysis" })
+      await expect(raise.or(page.locator('[data-part="panel-card"]'))).toBeVisible()
+      if (await raise.isVisible()) await raise.click()
+      const data = page.getByRole("radio", { name: "Data", exact: true })
+      if (await data.isVisible()) await data.click()
+      await page.getByRole("tab", { name: "Logs" }).click()
+      await expect(page.getByRole("list", { name: "Prompts" }).locator('[data-part="row-text"]'))
+        .toHaveText(source.frames.slice(0, count).map(f => f.F_Prompt))
+    }
+  })
+
+  test("turning on developer mode reveals Notes without opting the public in", async ({ page, open }) => {
+    await open({ devmode: "true", v: "hk.krea" })
+    const key = page.getByRole("button", { name: "Developer mode", exact: true })
+      .and(page.locator("button[aria-pressed]"))
+    await expect(key).toHaveAttribute("aria-pressed", "false")
+    await expect(page.getByRole("list", { name: "Findings" })).toHaveCount(0)
+    const sheet = await page.locator('[data-part="panel-sheet"]').count() > 0
+    await key.click()
+    if (sheet) await page.getByRole("button", { name: "Hide settings" }).click()
+    const raise = page.getByRole("button", { name: "Show the analysis" })
+    if (await raise.isVisible()) await raise.click()
+    const notes = page.getByRole("radio", { name: "Notes", exact: true })
+    if (await page.getByRole("radio", { name: "Data", exact: true }).isVisible()) {
+      await notes.click()
+      await expect(notes).toBeChecked()
+      await expect(page.getByRole("list", { name: "Findings" })).toHaveCount(1)
+    } else {
+      await page.getByRole("button", { name: "Bbox" }).click()
+      await page.getByRole("button", { name: "Record a finding" }).click()
+      const field = page.locator('[data-part="finding-field"]')
+      await field.fill("A private Krea finding")
+      await field.press("Enter")
+      await expect(field).toHaveCount(0)
+      await page.getByRole("button", { name: "Bbox" }).click()
+      await expect(page.getByRole("list", { name: "Findings" })).toContainText("A private Krea finding")
+    }
+    const close = page.locator('[data-part="sheet-key"][aria-expanded="true"]')
+    if (await close.isVisible()) await close.click()
+    await key.click()
+    await expect(page.getByRole("list", { name: "Findings", includeHidden: true })).toHaveCount(0)
+  })
+
   test("model labels fit their stops on a narrow phone", async ({ page, open }) => {
     await page.setViewportSize({ width: 320, height: 720 })
     for (const devmode of ["false", "true"]) {

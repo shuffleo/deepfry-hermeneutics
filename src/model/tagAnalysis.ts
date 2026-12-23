@@ -31,8 +31,9 @@ export type TagDataset = {
 // cannot stand in for reviewed taxonomy evidence. Reuse BBOX's confidence rules.
 export function tagDataset(manifest: ViewManifest, labels: readonly StatLabel[], floor: number): TagDataset {
   const boxes = manifest.stats.filter((s) => s.S_Box !== undefined)
+  const reviewed = manifest.view.V_ReviewedRounds ?? manifest.view.V_Rounds
   const tags = labels.filter(isReviewedTag).map((label) => {
-    const counts = seriesOf(boxes, label.L_Id, manifest.view.V_Rounds, floor, manifest.run?.D_BoxThr ?? floor)
+    const counts = seriesOf(boxes, label.L_Id, reviewed, floor, manifest.run?.D_BoxThr ?? floor)
     let total = 0
     const cumulative = counts.map((n) => (total += n))
     return { label, category: categoryOf(label), counts, cumulative, total }

@@ -203,6 +203,10 @@ describe("semantic analysis displays", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Data" }))
     expect(screen.getByRole("tablist", { name: "Measures" })).toBeVisible()
     expect(container.querySelector('[data-part="box"]')).toBeNull()
+    act(() => bbox.set(true))
+    expect(screen.getByRole("radio", { name: "Tags" })).toHaveAttribute("aria-checked", "true")
+    expect(screen.queryByRole("tablist", { name: "Measures" })).toBeNull()
+    expect(screen.queryByRole("tablist", { name: "Tag scope" })).toBeNull()
   })
 
   it("switches opt-in desktop Data and Notes to Tags with BBOX, then restores them", () => {

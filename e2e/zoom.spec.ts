@@ -228,8 +228,13 @@ test.describe("@zoom", () => {
     await waitView(page, there, 1e-6, "kept through play and a step")
   })
 
-  test("zoomed on a settled frame the stage shows the zoom tier's own pixels, and never loads it for a frame the stage tier covers", async ({ page, open }) => {
-    await open()
+  test("zoomed on a settled frame the stage shows the zoom tier's own pixels, and never loads it for a frame the stage tier covers", async ({ page, settings }) => {
+    const zoomFetches: string[] = []
+    page.on("request", (request) => {
+      const { pathname } = new URL(request.url())
+      if (pathname.includes(".zoom.")) zoomFetches.push(pathname.replace(/^.*\/frames\//, ""))
+    })
+    await settings({ "vcr.enabled": false }, { tools: false })
     const e = engine(page)
     await e.ready()
     const manifest = await manifestOf(page, VIEW)
@@ -253,10 +258,10 @@ test.describe("@zoom", () => {
     expect(isNear(v, zoomed, 1e-9), "the zoom held through the tap").toBe(true)
     await page.waitForTimeout(300)
     const shot = await page.screenshot({ clip: { x: b.x, y: b.y, width: b.width, height: b.height } })
-    const d = await zoomedDistance(shot, path.join(PREVIEW, "media", frame.F_Src.zoom), { w: frame.F_NatW, h: frame.F_NatH }, v)
+    const aspect = manifest.view.V_AspectW / manifest.view.V_AspectH
+    const d = await zoomedDistance(shot, path.join(PREVIEW, "media", frame.F_Src.zoom), { w: frame.F_NatW, h: frame.F_NatH }, aspect, v)
     expect(d, "dHash of the stage against the zoom tier").toBeLessThanOrEqual(DHASH_MAX)
-    const zoomFetches = await page.evaluate(() => performance.getEntriesByType("resource").filter((e) => e.name.includes(".zoom.")).map((e) => e.name))
-    expect(zoomFetches.map((u) => u.replace(/^.*\/frames\//, ""))).toEqual([frame.F_Src.zoom.replace(/^.*\/frames\//, "")])
+    expect(zoomFetches).toEqual([frame.F_Src.zoom.replace(/^.*\/frames\//, "")])
   })
 
   test("under the fingers the stage keeps its own tier, shows the zoom tier once they lift, and keeps it through the next pinch", async ({ page, open }) => {
@@ -270,11 +275,12 @@ test.describe("@zoom", () => {
     const file = manifest.frames[r - 1]!.F_Src.zoom.replace(/^.*\//, "")
     await e.send({ type: "TAP", to: r })
     await expect.poll(async () => (await e.position()).at, ENDS).toBe(startOf(tl, r))
-    await expect.poll(async () => (await e.last())?.source, ENDS).toBe("still")
+    await expect.poll(() => e.last(), ENDS).toMatchObject({ source: "still", shown: startOf(tl, r) })
 
-    await touches(page, pinch(c, 60, 150, { lift: false }))
-    const arrived = () => page.evaluate((file) => performance.getEntriesByType("resource").some((x) => x.name.endsWith(file)), file)
-    await expect.poll(arrived, { ...ENDS, message: "the zoom tier loads while the fingers hold the pinch" }).toBe(true)
+    await Promise.all([
+      page.waitForEvent("requestfinished", { predicate: (request) => new URL(request.url()).pathname.endsWith(`/${file}`), timeout: ENDS.timeout }),
+      touches(page, pinch(c, 60, 150, { lift: false })),
+    ])
     await page.waitForTimeout(500)
     expect((await view(page)).source, "held by fingers").toBe("stage")
     await touches(page, pinch(c, 150, 150, { steps: 0, down: false }))

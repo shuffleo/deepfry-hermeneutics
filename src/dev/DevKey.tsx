@@ -20,9 +20,11 @@ export default function DevKey({ metrics, place }: { metrics?: () => DevMetrics;
   useAnnotationSession()
   const [root, setRoot] = useState<Element | null>(null)
   const [paneMounted, setPaneMounted] = useState(pressed)
+  const [drawerDismissed, setDrawerDismissed] = useState(false)
   const findRoot = useCallback((el: HTMLElement | null) => setRoot(el?.closest('[data-skin="hardware"]') ?? null), [])
   useEffect(() => {
     if (pressed) setPaneMounted(true)
+    else setDrawerDismissed(false)
   }, [pressed])
 
   return (
@@ -42,7 +44,7 @@ export default function DevKey({ metrics, place }: { metrics?: () => DevMetrics;
           <Suspense fallback={null}>
             {pressed && <StatsPanels metrics={metrics} />}
             {/* Mounted from the first press on, so a second press mid-entrance reverses the slide from where it is. */}
-            {paneMounted && <Pane open={pressed} sheet={place === "bar"} onClose={() => devMode.set(false)} />}
+            {paneMounted && <Pane open={pressed && !drawerDismissed} sheet={place === "bar"} onClose={() => setDrawerDismissed(true)} />}
           </Suspense>,
           root,
         )}

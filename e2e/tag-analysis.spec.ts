@@ -77,11 +77,22 @@ test.describe("@tag-analysis", () => {
       return
     }
     if (reviewed < manifest.view.V_Rounds) {
-      await expect(chartDisplay).toHaveCount(0)
+      await expect(chartDisplay).toBeVisible()
+      await expect(page.getByRole("tablist", { name: "Measures" })).toBeHidden()
+      await expect(chartDisplay.getByRole("tab", { name: "Current frame" })).toHaveAttribute("aria-selected", "true")
+      if (reviewed > 0) {
+        await expect(chartDisplay.locator('[data-part="tag-line"]').first()).toBeAttached()
+        await expect(chartDisplay.locator('[data-part="tag-chart-frames"] span').last()).toHaveText(String(reviewed))
+      }
       const status = reviewed > 0
         ? `Legacy reviewed tags · frames 1–${reviewed}. New taxonomy pending.`
         : "Tag analysis pending · no reviewed detections for this frame."
       await expect(analysis.getByRole("status")).toHaveText(status)
+      for (const scope of ["All frames", "All models"]) {
+        await chartDisplay.getByRole("tab", { name: scope }).click()
+        await expect(chartDisplay.getByRole("status")).toHaveText("Available after tag review is complete.")
+        await expect(chartDisplay.locator('[data-part="tag-category"]')).toHaveCount(0)
+      }
       await key(page, "Bbox").click()
       await expect(analysis).toBeVisible()
       await expect(page.getByRole("tablist", { name: "Measures" })).toBeVisible()

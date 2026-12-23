@@ -1,8 +1,9 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from "react"
+import { lazy, Suspense, useLayoutEffect, useRef, useState, type CSSProperties } from "react"
+import { devFlag } from "@/dev/flag"
 import { useSetting } from "@/settings/store"
 import { AboutDialog } from "../aboutStore"
 import { useEditor } from "../context"
-import { AutomaticBbox } from "../bbox"
+import { AutomaticBbox, bbox } from "../bbox"
 import { usesCompactAnalysis } from "../arrangement"
 import { DevKeySlot } from "./DevKeySlot"
 import { boxesIn, glide, type Boxes } from "./glide"
@@ -11,6 +12,8 @@ import { PanelSheet } from "./PanelSheet"
 import { PlayerCard } from "./PlayerCard"
 import { TopBar } from "./Toolbar"
 import "./analyzer.css"
+
+const NotesVisibility = lazy(() => import("@/dev/NotesVisibility"))
 
 // L1: the split arrangement puts the player card beside the panel card; the sheet arrangement has the top bar over
 // the stage and wheel, and the panel as a sheet. The player card keeps its place in the tree in both, so a change of
@@ -21,17 +24,27 @@ export function Analyzer() {
   const share = useSetting("delight.vaulUp")
   const slide = useSetting("delight.vaulMs")
   const font = useSetting("look.font")
-  const notes = useSetting("panel.notes")
+  const publicNotes = useSetting("panel.notes")
+  const [developerNotes, setDeveloperNotes] = useState(false)
+  const dev = devFlag(location.search)
+  const notes = publicNotes || (dev && developerNotes)
   const [raised, setRaised] = useState(false)
   const [selectedPage, setPage] = useState<string>()
   const page = !selectedPage || (!notes && selectedPage === "Notes") ? (notes ? "Data" : "Tags") : selectedPage
   const root = useRef<HTMLDivElement>(null)
   const before = useRef<Boxes | null>(null)
   const sheet = arrangement.layout === "sheet"
+  const compact = usesCompactAnalysis(arrangement)
   const up = sheet && raised
   // Closing the sheet or leaving Tags removes only this display-local
   // override. The user's BBOX button and keyboard shortcut remain independent.
-  const automaticBbox = usesCompactAnalysis(arrangement) && page === "Tags" && (!sheet || up)
+  const automaticBbox = compact && page === "Tags" && (!sheet || up)
+  useLayoutEffect(() => {
+    if (!compact || notes) return
+    return bbox.subscribe(() => {
+      if (bbox.on()) setPage("Tags")
+    })
+  }, [compact, notes])
   const raise = (next: boolean) => {
     before.current = boxesIn(root.current)
     setRaised(next)
@@ -44,6 +57,7 @@ export function Analyzer() {
   }, [up])
   return (
     <AutomaticBbox value={automaticBbox}>
+      {dev && <Suspense fallback={null}><NotesVisibility onChange={setDeveloperNotes} /></Suspense>}
       <div
         ref={root}
         data-part="analyzer"

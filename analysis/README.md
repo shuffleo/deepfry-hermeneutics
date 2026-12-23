@@ -168,3 +168,28 @@ No new box proposals or low-confidence audit have been produced. The two indepen
 passes and adjudication described in `ground/README.md` are mandatory. The notebook stops after
 generating proposal files and blinded crop sheets. Uncertain, rejected and duplicate detections
 must not enter the site. The legacy 50-frame run remains explicitly marked partial.
+
+## Runpod handoff
+
+On the connected CUDA pod, keep the checkout under the persistent `/workspace` mount.
+Copy the original `stills/` tree there, or restore from the original ZIPs using
+`analysis/import_drive_archives.py --help`. For already-expanded archives, use
+`python3 analysis/colab_restore.py --root "$PWD" --nano NANO_DIR --gpt GPT_DIR --krea KREA_DIR`
+from the checkout. The WebP media tiers are not detector inputs.
+
+```sh
+bash analysis/runpod.sh verify
+bash analysis/runpod.sh setup
+bash analysis/runpod.sh run
+```
+
+Run inside a persistent terminal session such as `tmux` so an SSH disconnect does not
+kill the process. After a pod interruption, re-run the same command with the same
+checkout and persistent state. Optionally add one view key after `run` to process only
+that model. If Colab checkpoints are available, copy their per-view directories into
+`/workspace/deepfry-analysis/checkpoints/`; the detector only reuses matching signatures.
+
+Retrieve `results/<view>/proposals/` and `results/<view>/sheets/`, including each
+`index.json`, from `/workspace/deepfry-analysis`. Logs and checkpoint state stay on
+the volume. The runner does not remeasure the 12 completed metrics or publish boxes.
+Continue with the two blind reviews and adjudication in [the review workflow](ground/README.md#reviewing-the-boxes).

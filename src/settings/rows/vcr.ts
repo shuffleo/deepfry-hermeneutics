@@ -29,7 +29,7 @@ export const rows = defineRows({
   "vcr.switch.age": num("VC3", "Tape age", { ...{ min: 0, max: 100, step: 1 }, sub: "Switching source" }, 60),
   "vcr.switch.wobble": { ...bool("VC3", "Wobble", true), sub: "Switching source" },
   "vcr.switch.snow": { ...bool("VC3", "Snow", true), sub: "Switching source" },
-  "vcr.switch.snowOpacity": num("VC3", "Snow opacity", { ...share(), sub: "Switching source" }, 1),
+  "vcr.switch.snowOpacity": num("VC3", "Snow opacity", { ...share(), sub: "Switching source" }, 0.22),
   "vcr.switch.blur": num("VC3", "Image blur", { ...px(0, 30, 0.25), sub: "Switching source" }, 12),
   "vcr.shuttle.roll": { ...bool("VC4", "Roll", false), sub: "Held arrow" },
   "vcr.shuttle.rollMs": num("VC4", "Roll period", { ...ms(5000, 50, 100), sub: "Held arrow" }, 1000),

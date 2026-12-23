@@ -48,8 +48,9 @@ function useOtherViews(enabled: boolean): OtherViews {
 // The standalone current-frame list shares the desktop Data panel or fills a compact page.
 export function TagAnalysis({ figuresOnly = false }: { figuresOnly?: boolean }) {
   const { manifest, registry, arrangement } = useEditor()
-  const pending = (manifest.view.V_ReviewedRounds ?? manifest.view.V_Rounds) < manifest.view.V_Rounds
-  const compact = figuresOnly || usesCompactAnalysis(arrangement) || pending
+  const reviewed = manifest.view.V_ReviewedRounds ?? manifest.view.V_Rounds
+  const pending = reviewed < manifest.view.V_Rounds
+  const compact = figuresOnly || usesCompactAnalysis(arrangement)
   const labels = useLabels()
   const floor = useSetting("bbox.minConf")
   const highlight = useSetting("delight.tabHighlight")
@@ -58,7 +59,8 @@ export function TagAnalysis({ figuresOnly = false }: { figuresOnly?: boolean }) 
   const scope = compact ? "current" : chosenScope
   const [category, setCategory] = useState<string | null>(null)
   const [root, setRoot] = useState<HTMLElement | null>(null)
-  const other = useOtherViews(scope === "models")
+  const aggregatePending = pending && scope !== "current"
+  const other = useOtherViews(scope === "models" && !pending)
   const current = useMemo(() => tagDataset(manifest, labels, floor), [manifest, labels, floor])
   const datasets = useMemo(() => {
     if (scope !== "models") return [current]
@@ -69,8 +71,8 @@ export function TagAnalysis({ figuresOnly = false }: { figuresOnly?: boolean }) 
   const categoryData = useMemo(() => categoryFigures(datasets), [datasets])
   const selected = scope !== "current" && categoryData.some((row) => row.category.id === category) ? category : null
   const figureRound = scope === "current" ? reached : 0
-  const reviewed = manifest.view.V_ReviewedRounds ?? manifest.view.V_Rounds
-  const figures = useMemo(() => pending && reached > reviewed ? [] : tagFigures(datasets, scope, figureRound, selected), [datasets, scope, figureRound, selected, pending, reached, reviewed])
+  const figures = useMemo(() => aggregatePending || (scope === "current" && reached > reviewed)
+    ? [] : tagFigures(datasets, scope, figureRound, selected), [datasets, scope, figureRound, selected, aggregatePending, reached, reviewed])
   const nameOf = (d: TagDataset) => registry?.models.find((m) => m.M_Id === d.manifest.view.V_Model)?.M_Label ?? d.manifest.view.V_Label
   const modelNames = datasets.map(nameOf)
   const changeScope = (next: unknown) => {
@@ -91,7 +93,10 @@ export function TagAnalysis({ figuresOnly = false }: { figuresOnly?: boolean }) 
                   </div>
                   {SCOPES.map((s) => (
                     <TabsPanel key={s} value={s} data-part="screen-panel" data-tab={s}>
-                      {s === scope && (s === "current" ? <CumulativeChart dataset={current} reached={reached} /> : (
+                      {s === scope && (s === "current" ? (reviewed > 0
+                        ? <CumulativeChart dataset={current} reached={reached} reviewed={reviewed} />
+                        : <div data-part="tag-unavailable">No reviewed frames to chart yet.</div>)
+                        : aggregatePending ? <div data-part="tag-unavailable" role="status">Available after tag review is complete.</div> : (
                         <>
                           <div data-part="tag-category-head">Categories</div>
                           {s === "models" && other.pending && <div data-part="tag-unavailable" role="status">Loading reviewed models…</div>}
@@ -112,7 +117,7 @@ export function TagAnalysis({ figuresOnly = false }: { figuresOnly?: boolean }) 
           <div data-kit="display-bezel">
             <div data-kit="display-screen">
               {pending && <div data-part="tag-unavailable" role="status">{reviewed > 0 && reached <= reviewed ? `Legacy reviewed tags · frames 1–${reviewed}. New taxonomy pending.` : "Tag analysis pending · no reviewed detections for this frame."}</div>}
-              {(!pending || (reviewed > 0 && reached <= reviewed)) && <TagFigures key={`${scope}:${selected ?? ""}`} figures={figures} scope={scope} lineIds={lineIds} chartControls={!compact} />}
+              {!aggregatePending && <TagFigures key={`${scope}:${selected ?? ""}`} figures={figures} scope={scope} lineIds={lineIds} chartControls={!compact} />}
             </div>
           </div>
         </div>
@@ -154,11 +159,11 @@ function TagFigures({ figures, scope, lineIds, chartControls }: { figures: reado
 const W = 300
 const H = 100
 type LinePoint = { id: string; x: number }
-function CumulativeChart({ dataset, reached }: { dataset: TagDataset; reached: number }) {
+function CumulativeChart({ dataset, reached, reviewed }: { dataset: TagDataset; reached: number; reviewed: number }) {
   const { player, timeline } = useEditor()
   const { controller, state, focus } = useTagInteraction()
   const track = useRef<HTMLSpanElement>(null)
-  const total = dataset.manifest.view.V_Rounds
+  const total = reviewed
   const visibleTags = useMemo(() => dataset.tags.filter((tag) => !state.hidden.has(tagKey(tag.label.L_Id))), [dataset, state.hidden])
   const max = chartMaximum(visibleTags)
   const paths = useMemo(() => new Map(visibleTags.map((tag) => [tag.label.L_Id, cumulativePath(tag.cumulative, W, H, max)])), [visibleTags, max])
@@ -194,11 +199,14 @@ function CumulativeChart({ dataset, reached }: { dataset: TagDataset; reached: n
     const next = index < 0 ? (event.key === "ArrowDown" ? 0 : ranked.length - 1) : (index + (event.key === "ArrowDown" ? 1 : -1) + ranked.length) % ranked.length
     const tag = ranked[next]!.tag
     preview(null)
-    pin({ id: tag.label.L_Id, x: Math.max(0, reached - 1) / Math.max(1, total - 1) })
+    pin({ id: tag.label.L_Id, x: Math.max(0, Math.min(reached, total) - 1) / Math.max(1, total - 1) })
   }
   useEffect(() => {
     const move = () => {
-      if (track.current) track.current.style.translate = `${markerAt(anchorAt(timeline, player.snapshot().at), total) * 100}% 0`
+      if (!track.current) return
+      const anchor = anchorAt(timeline, player.snapshot().at)
+      track.current.style.visibility = anchor.round > total ? "hidden" : ""
+      track.current.style.translate = `${Math.min(1, markerAt(anchor, total)) * 100}% 0`
     }
     move()
     return player.subscribe(move)

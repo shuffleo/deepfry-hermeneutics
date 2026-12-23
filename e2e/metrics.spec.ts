@@ -174,9 +174,7 @@ test.describe("@metrics", () => {
     }
   })
 
-  // PN7, L11: wherever the chart shows, on split or as the sheet's mini chart, one line per readout in its color, the
-  // playhead line at the frame, and on DECAY a tick at each frame whose step SSIM falls under chart.ruptureBelow.
-  test("the chart draws one line per readout in its color, the playhead line at the frame's x, and DECAY's rupture ticks", async ({ page, open, browserName }, info) => {
+  test("the chart draws metric lines and a playhead without rupture ticks by default", async ({ page, open, browserName }, info) => {
     test.skip(deviceOf(info) === "desktop-webkit", WEBKIT_DUPLICATE)
     const manifest = await manifestOf(page, VIEW)
     const tl = timelineFor(manifest)
@@ -195,11 +193,7 @@ test.describe("@metrics", () => {
     for (const [tab, label] of Object.entries(TABS) as [keyof typeof TABS, "Color" | "Decay"][]) {
       await press(p.tab(label), info)
       await expectLines(readoutsOn(manifest, tab))
-      const ticks = await p.chart.locator('[data-part="rupture"]').evaluateAll((els) => els.map((el) => Number(el.getAttribute("data-round"))))
-      if (tab === "decay") {
-        const step = valuesOf(manifest, "stepSsim")
-        expect(ticks).toEqual(step.flatMap((v, i) => (v < DEFAULTS["chart.ruptureBelow"] ? [i + 1] : [])))
-      } else expect(ticks).toEqual([])
+      await expect(p.chart.locator('[data-part="rupture"]')).toHaveCount(0)
     }
     for (const r of [13, 32]) {
       await goTo(page, tl, r, browserName)

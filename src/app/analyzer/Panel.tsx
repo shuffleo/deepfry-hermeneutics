@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from "react"
+import { useAnnotate } from "../annotate"
 import { useEditor } from "../context"
 import { useBbox } from "../bbox"
 import { SlideSwitch } from "@/kit/ui/slide-switch"
@@ -42,8 +43,9 @@ export function PanelCard({ page, notes, onPageChange }: { page: string; notes: 
   const title = useId()
   const { arrangement } = useEditor()
   const bboxOn = useBbox()
+  const { editing } = useAnnotate()
   const mobile = arrangement.device !== "desktop"
-  const tags = mobile ? page === "Tags" : bboxOn
+  const tags = mobile ? page === "Tags" : bboxOn && !(notes && editing)
   return (
     <section data-part="panel-card" data-kit="card" aria-labelledby={title}>
       <ViewControls heading={<PanelHeader id={title} />} />

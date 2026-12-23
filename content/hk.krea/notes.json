@@ -1,4 +1,7 @@
 {
-  "noteKinds": [],
+  "noteKinds": [
+    { "K_Id": "shown", "K_Label": "Shown", "K_Color": "#30a46c" },
+    { "K_Id": "absent", "K_Label": "Absent", "K_Color": "#f76b15" }
+  ],
   "notes": []
 }

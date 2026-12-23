@@ -13,8 +13,8 @@ function Record() {
   const { arrangement } = useEditor()
   const open = useSetting("record.public")
   const notes = useSetting("panel.notes")
-  if (!notes || arrangement.pointer !== "fine" || arrangement.layout !== "split") return null
-  if (!devFlag(location.search) && !(__HK_DEVMODE__ && open)) return null
+  if (arrangement.pointer !== "fine" || arrangement.layout !== "split") return null
+  if (!devFlag(location.search) && !(__HK_DEVMODE__ && open && notes)) return null
   return (
     <Suspense fallback={null}>
       <RecordKey />
