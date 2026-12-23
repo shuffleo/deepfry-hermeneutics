@@ -44,13 +44,14 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: node --test scripts/worker-media.test.mjs
-      - run: pnpm build
-      - run: pnpm build:production
+      - run: pnpm build && node scripts/link-ci-frames.mjs dist
+      - run: pnpm build:production && node scripts/link-ci-frames.mjs dist-production
       - run: pnpm size
       - run: pnpm media:verify
-      # Playwright reads both chunk reports, and the annotation tests run `vite dev`, which serves public/media.
+      # Store the public frame bytes once; tar preserves the hard links used by the two preview builds.
+      # Playwright reads both chunk reports, and annotation tests under `vite dev` also use public/media.
       - run: >-
-          tar -cf browser-builds.tar dist dist-production public/media
+          tar -cf browser-builds.tar public/media dist dist-production
           node_modules/.tmp/chunks.json node_modules/.tmp/chunks.dist-production.json
       - uses: actions/upload-artifact@v7
         with:
