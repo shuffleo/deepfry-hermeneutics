@@ -3,8 +3,11 @@ main = "./worker.js"
 compatibility_date = "2026-12-14"
 workers_dev = true
 preview_urls = true
-# `wrangler preview` (Workers Builds' command for non-production branches) refuses to run without this block.
-previews = {}
+
+# Branch previews can read published frames without binding the bucket of originals.
+[[previews.services]]
+binding = "PREVIEW_MEDIA"
+service = "deepfry-hermeneutics-release-check"
 
 [build]
 command = """pnpm install --frozen-lockfile && \

@@ -25,9 +25,13 @@ export default {
     const url = new URL(request.url)
     const isStaticPath = /^\/(?:assets|media|fonts)(?:\/|$)/.test(url.pathname)
     const canServeHtml = request.method === "GET" || request.method === "HEAD"
-    if (env.MEDIA && canServeHtml && framePath.test(url.pathname)) {
-      const frame = await mediaResponse(request, env.MEDIA, url.pathname.slice(1))
-      if (frame) return frame
+    if (canServeHtml && framePath.test(url.pathname)) {
+      if (env.MEDIA) {
+        const frame = await mediaResponse(request, env.MEDIA, url.pathname.slice(1))
+        if (frame) return frame
+      } else if (env.PREVIEW_MEDIA) {
+        return env.PREVIEW_MEDIA.fetch(request)
+      }
     }
     if (!isStaticPath && canServeHtml && isNavigation(request)) {
       const shell = await env.ASSETS.fetch(new Request(new URL("/", url), request))

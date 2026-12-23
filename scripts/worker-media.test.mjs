@@ -37,3 +37,24 @@ test("does not cache a missing R2 frame", async () => {
   assert.equal(response.status, 404)
   assert.equal(response.headers.get("cache-control"), "no-store")
 })
+
+test("branch previews forward only published image GETs and HEADs", async () => {
+  const reads = []
+  const env = {
+    PREVIEW_MEDIA: {
+      async fetch(request) {
+        reads.push([request.method, new URL(request.url).pathname])
+        return new Response(request.method === "HEAD" ? null : "webp bytes", {
+          headers: { "Content-Type": "image/webp", "Cache-Control": "public, max-age=31536000, immutable" },
+        })
+      },
+    },
+  }
+  const get = await worker.fetch(request(key), env)
+  assert.equal(await get.text(), "webp bytes")
+  assert.equal(get.headers.get("cache-control"), "public, max-age=31536000, immutable")
+  assert.equal((await worker.fetch(request(key, { method: "HEAD" }), env)).status, 200)
+  assert.equal((await worker.fetch(request(key, { method: "PUT" }), env)).status, 404)
+  assert.equal((await worker.fetch(request("originals/hk.krea/private/01.png"), env)).status, 404)
+  assert.deepEqual(reads, [["GET", `/${key}`], ["HEAD", `/${key}`]])
+})
