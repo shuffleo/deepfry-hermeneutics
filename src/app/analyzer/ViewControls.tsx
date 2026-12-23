@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Combobox } from "@/kit/ui/combobox"
 import { SlideSwitch } from "@/kit/ui/slide-switch"
-import type { ViewKey } from "@/model/types"
 import { useEditor } from "../context"
 import "./view-controls.css"
 
@@ -9,18 +8,12 @@ export const MODEL_NAMES = ["Nano Banana", "GPT Image", "Krea"] as const
 const BOUNCE_MS = 230
 const UPCOMING_CITIES = { value: "__upcoming-cities", label: "More coming soon...", disabled: true }
 
-function openView(key: ViewKey) {
-  const url = new URL(location.href)
-  url.searchParams.set("v", key)
-  url.searchParams.set("intro", "skip")
-  location.assign(url)
-}
-
 export function ViewControls({ heading, tools }: { heading?: ReactNode; tools?: ReactNode }) {
-  const { registry, manifest: { view }, arrangement } = useEditor()
+  const { registry, manifest: { view }, arrangement, switchView } = useEditor()
   const [attempt, setAttempt] = useState<string | null>(null)
   const [notice, setNotice] = useState("")
   const reset = useRef<number>(undefined)
+  const operation = useRef(0)
   useEffect(() => () => window.clearTimeout(reset.current), [])
   if (!registry) return <>{heading}{tools}</>
 
@@ -38,19 +31,24 @@ export function ViewControls({ heading, tools }: { heading?: ReactNode; tools?: 
   const changeCity = (id: string | null) => {
     if (!id || id === view.V_Place) return
     const next = registry.views.find((v) => v.V_Key === `${id}.${view.V_Model}`) ?? registry.views.find((v) => v.V_Key.startsWith(`${id}.`))
-    if (next) openView(next.V_Key)
+    if (next) void switchView?.(next.V_Key).catch(() => setNotice("Could not load this city."))
   }
 
   const changeModel = (name: string) => {
     window.clearTimeout(reset.current)
     setNotice("")
-    if (name === selected) {
-      setAttempt(null)
-      return
-    }
+    const token = ++operation.current
+    if (name === selected && !attempt) return
     const next = models.find((m) => m.name === name)
     if (next) {
-      openView(next.key)
+      setAttempt(name)
+      void switchView?.(next.key).then(() => {
+        if (operation.current === token) setAttempt(null)
+      }, () => {
+        if (operation.current !== token) return
+        setAttempt(null)
+        setNotice(`Could not load ${name}.`)
+      })
       return
     }
     setAttempt(name)

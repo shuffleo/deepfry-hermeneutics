@@ -21,6 +21,7 @@ import resource
 import sys
 import time
 from datetime import datetime
+from dataclasses import asdict
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -104,10 +105,14 @@ def run_block(lock: dict, config: dict, count_phrases: dict[str, str], taxonomy_
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("--view", default="hk.nano-banana-pro")
+    parser.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
+    parser.add_argument("--checkpoint-dir", type=Path, help="Persistent directory for hash-verified frame checkpoints")
     parser.add_argument("--threads", type=int, default=os.cpu_count() or 4)
     args = parser.parse_args()
 
     torch.set_num_threads(args.threads)
+    if args.device == "cuda" and not torch.cuda.is_available():
+        parser.error("CUDA is unavailable; select a GPU runtime or use --device cpu")
     started = time.time()
     lock = json.loads(LOCK.read_text())
     config = json.loads(CONFIG.read_text())
@@ -117,7 +122,7 @@ def main() -> None:
     if view.get("V_From"):
         raise SystemExit(f"{args.view} uses shared stills; analyze {view['V_From']} instead")
     rounds = view["V_Rounds"]
-    stills = [masters / f"{r:02d}.jpeg" for r in range(1, rounds + 1)]
+    stills = [masters / f"{r:02d}.{view.get('V_MasterExt', 'jpeg')}" for r in range(1, rounds + 1)]
     missing = [str(p.relative_to(ROOT)) for p in stills if not p.exists()]
     if missing:
         raise SystemExit(f"missing stills: {', '.join(missing)}")
@@ -135,24 +140,52 @@ def main() -> None:
         for t in taxonomy
     ]
 
+    # A new taxonomy, configuration, weights, code, runtime or source hash gets
+    # a different checkpoint namespace; never reuse stale proposals.
+    signature = hashlib.sha256(json.dumps({"taxonomy": taxonomy_hash, "lock": lock, "config": config,
+        "device": args.device, "torch": torch.__version__, "transformers": transformers.__version__,
+        "code": [sha256(HERE / f) for f in ("run.py", "grounder.py", "tagger.py")]}, sort_keys=True).encode()).hexdigest()
+    checkpoint = args.checkpoint_dir / args.view / signature if args.checkpoint_dir else None
+    if checkpoint:
+        checkpoint.mkdir(parents=True, exist_ok=True)
+
+    def cached(kind: str, r: int, digest: str, compute):
+        if not checkpoint:
+            return compute()
+        path = checkpoint / f"{kind}-{r:03d}.json"
+        if path.exists():
+            prior = json.loads(path.read_text())
+            if prior.get("hash") == digest:
+                return prior["value"]
+        value = compute()
+        temp = path.with_suffix(".tmp")
+        temp.write_text(json.dumps({"hash": digest, "value": value}))
+        temp.replace(path)
+        return value
+
     print("checking weights against models.lock.json", flush=True)
     tag_files = fetch(lock["tagger"])
     tok_files = fetch(lock["tagTokenizer"])
     fetch(lock["detector"])
 
     print("RAM++ tags", flush=True)
-    model = tagger.load(tag_files[lock["tagger"]["weights"]], tok_files["vocab.txt"].parent, config["tagSize"])
+    model = tagger.load(tag_files[lock["tagger"]["weights"]], tok_files["vocab.txt"].parent, config["tagSize"]).to(args.device)
     frames = []
     for r, path in enumerate(stills, start=1):
         image = Image.open(path).convert("RGB")
-        tags = [t for t in tagger.tag_image(model, image, config["tagSize"]) if grounder.clean(t.name) in targets]
-        frames.append({"round": r, "hash": sha256(path), "size": image.size, "tags": tags})
+        digest = sha256(path)
+        tags = [tagger.Tag(**t) for t in cached("ram", r, digest, lambda: [
+            asdict(t) for t in tagger.tag_image(model, image, config["tagSize"]) if grounder.clean(t.name) in targets
+        ])]
+        frames.append({"round": r, "hash": digest, "size": image.size, "tags": tags})
         print(f"  {anchor(r)} {len(tags)} tags", flush=True)
     del model
+    if args.device == "cuda": torch.cuda.empty_cache()
 
     print("Grounding DINO boxes", flush=True)
     d = lock["detector"]
     processor, detector = grounder.load(d["repo"], d["revision"])
+    detector.to(args.device)
     tag_labels: dict[str, dict] = {}
     count_events, frame_tags = [], []
     for f in frames:
@@ -179,12 +212,16 @@ def main() -> None:
                 out.append((det.phrase, {"S_At": anchor(r), "S_Box": box, "S_Conf": round(det.score, 3), "S_Src": "gdino"}))
             return out
 
-        before = len(count_events)
-        for label_id, phrases in plan:
-            for i, event in boxes(phrases):
-                if i == 0:
-                    count_events.append({"S_Label": label_id, **event})
-        boxed = len(count_events) - before
+        def detect_frame():
+            events = []
+            for label_id, phrases in plan:
+                for i, event in boxes(phrases):
+                    if i == 0:
+                        events.append({"S_Label": label_id, **event})
+            return events
+        found = cached("boxes", r, f["hash"], detect_frame)
+        count_events.extend(found)
+        boxed = len(found)
         frame_matches: dict[str, float] = {}
         for t in f["tags"]:
             target = targets[grounder.clean(t.name)]
@@ -218,6 +255,7 @@ def main() -> None:
         "stats": [],
         "frameTags": frame_tags,
     }
+    tags_out["run"]["D_Device"] = args.device
     proposals = view_dir / "proposals"
     proposals.mkdir(exist_ok=True)
     (proposals / "tags.json").write_text(lines(tags_out, ("statLabels", "stats", "frameTags")))

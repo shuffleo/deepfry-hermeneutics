@@ -134,6 +134,10 @@ export function createMediaStore<B extends Bitmap>(o: Options<B>): MediaStore<B>
         stage.delete(r)
       }
       for (const r of rounds) decodeStage(r)
+      // Move the current and neighbouring stills ahead of the background sequence.
+      // Caller orders the window by distance from the playhead.
+      for (const r of [...rounds].reverse()) queue.jump(r)
+      pump()
     },
     jump(round) {
       queue.jump(round)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import measuresJson from "../../content/hk.nano-banana-pro/measures.json"
+import measuresJson from "../../analysis/baselines/nano-banana-50/measures.json"
 import metricsJson from "../../content/metrics.json"
 import { DEFAULTS } from "../settings/file.ts"
 import { registry } from "../settings/registry.ts"

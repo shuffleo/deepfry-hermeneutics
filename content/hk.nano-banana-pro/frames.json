@@ -1,54 +1,1514 @@
 {
   "frames": [
-    {"F_Round":1,"F_Prompt":"A maximalist kitsch of Hong Kong aesthetics and symbolism. 極致港風. HK-maxxing.","F_Alt":"Night view down a narrow Hong Kong tenement street under a dark open sky, hung with Temple Street claypot rice and Yue Hwa neon signs. A double-decker tram, green-top minibus, red taxi, market stalls and masked pedestrians fill the road."},
-    {"F_Round":2,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"Neon-lit Hong Kong tenement street at night under a dark sky, with a double-decker tram, minibus and red taxi in the center lane. A woman in a red floral cheongsam and a pedestrian holding folding fans walk past Bruce Lee and Hello Kitty posters."},
-    {"F_Round":3,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"Night tenement street under a dark sky, with bamboo scaffolding rising on the upper-left wall above a tram and green-top minibus. A green hand-pulled rickshaw and three older men carrying bamboo poles cross the road beside glass seafood tanks and market posters."},
-    {"F_Round":4,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"Crowded neon-lit tenement street at night with bamboo scaffolding on both facades and a teal-framed Kee Wah Bakery sign above Yue Hwa under the dark sky. A tram, minibus, green rickshaw, bamboo-pole walkers and seafood stalls pack the street."},
-    {"F_Round":5,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"Night market street between scaffolded tenements under a dark sky, with red string lights draped across the left wall beneath glowing neon signs. Framed prints and joss-paper stalls line the bottom left as a cyan-backpack delivery courier walks past the rickshaw and tram."},
-    {"F_Round":6,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"Warm, saturated night view down the neon-hung tenement street under a dark sky, with red string lights, flanking bamboo scaffolding and a small blue-framed sign on the left. The tram, minibus, rickshaw, cyan delivery courier, cheongsam walker and seafood stalls fill the road."},
-    {"F_Round":7,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"Richly saturated view of the neon-lit tenement street under an open dark sky, with faint magenta and cyan sheen on the walls and minibus roof. Small market banners soften slightly above the tram, minibus, rickshaw, bamboo-yoke walker and cyan delivery courier."},
-    {"F_Round":8,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"Crowded neon tenement street at night with bamboo scaffolding reaching further along the upper-left windows and pedestrians pressed tightly before the double-decker tram. Bright neon glow and slightly smeared Chinese calligraphy cover the hanging signs above the minibus, rickshaw and cyan courier."},
-    {"F_Round":9,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"Oversaturated tenement street under a dark sky, where magenta, cyan and yellow halos bloom along balconies, hanging laundry, tram windows and the minibus roof. Pedestrian faces and lower shop signs soften into painterly smudges around the rickshaw and cyan delivery courier."},
-    {"F_Round":10,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"Dense, color-saturated night street beneath a dark sky, with a walking cyan delivery courier on the left and a cyan Deliveroo cyclist entering on the right. Glowing Chinese neon characters thicken and fray above the haloed tram, minibus, rickshaw and blurred crowd."},
-    {"F_Round":11,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"Prismatic night street under a dark sky, with a small vintage three-portrait billboard on the upper-right tenement above the glowing neon canopy. Rainbow fringing halos the scaffolding, laundry, double-decker tram and minibus roof above the rickshaw and two cyan delivery couriers."},
-    {"F_Round":12,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"Smeared neon tenement street under a dark sky, where thick chromatic fringing turns the balconies, hanging laundry and awnings into oil-painted blur. Temple Street claypot rice and Yue Hwa neon strokes fray above the mottled tram, minibus, rickshaw and two cyan couriers."},
-    {"F_Round":13,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"Brightly flared night street under a dark slate sky, with iridescent rainbow streaks washing across awnings, clothing stalls, right bamboo scaffolding and vehicle roofs. Shadows lift into vivid midtones while the blurred neon canopy, tram, minibus, rickshaw and two cyan couriers hold."},
-    {"F_Round":14,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"Hazy, iridescent tenement street beneath a dark sky wedge, with rainbow glare washing over neon boards, awnings, tram and minibus between densely scaffolded walls. Market goods, lettering and pedestrian faces melt into oversaturated smudges around the rickshaw and two cyan couriers."},
-    {"F_Round":15,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"Glitch-flecked night street under a dark sky, with red fairy lights tracing the upper-right bamboo scaffolding to match the left wall. Early rectangular rainbow patches break across the mid-level awnings around garbled neon signs, blurred vehicles, the rickshaw and two cyan couriers."},
-    {"F_Round":16,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"Iridescent rectangular artifacts mottle the tenement walls, neon signs, tram and minibus under a dark sky, pierced by crisp new details. A yellow Yee Shun sign with a calendar and vintage portrait posters stand sharp on the right, opposite a red shrine on the left."},
-    {"F_Round":17,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"A sharp neon Macau Restaurant sign hangs at upper left beside a grid-shattered Yue Hwa sign under the dark sky. Square rainbow glitch patches cover the tenements, tram and minibus while Yee Shun, right-side posters, the left shrine and two cyan couriers stay legible."},
-    {"F_Round":18,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"A crisp green double-decker Hong Kong tram stands on the right while square rainbow glitch tiles swallow the pink left tram and climb the tenements. Beneath the dark sky wedge, Macau Restaurant, Yee Shun, vintage posters and blurred bottom walkers remain visible."},
-    {"F_Round":19,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"Fresh bamboo scaffolding climbs the upper-right building beside the dark sky wedge as a prismatic mosaic of square glitch tiles overtakes the stalls and older neon boards. Macau Restaurant, the green double-decker tram, Yee Shun, lower-right posters and foreground couriers stand clear."},
-    {"F_Round":20,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"Multicolored square glitch tiles consume the Yue Hwa sign, left tram, rickshaw and nearly all mid-level market stalls under the dark sky wedge. Macau Restaurant, the green double-decker tram, Yee Shun, right-edge portrait posters, scaffolding and a blurred cyan delivery cyclist float inside the grid."},
-    {"F_Round":21,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"An iridescent checkerboard of square glitch tiles blankets almost the entire center street beneath a narrow dark sky wedge, eroding the awnings and lower green tram. Macau Restaurant, Yee Shun, right-side posters, scaffolding and the bottom walkers with a cyan cyclist survive."},
-    {"F_Round":22,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"A towering wall of grey and pink Hong Kong apartment blocks seals off the dark night sky at top center above a glitch-tiled street. A bright yellow-and-red lion dance head and crisp green fish tanks burst from the left mosaic beside Macau Restaurant and the green tram."},
-    {"F_Round":23,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"Grey and pink high-rise apartments wall off the sky above a thickening mosaic of multicolored glitch tiles that blurs the roadway and Yee Shun sign. Macau Restaurant, the left yellow lion dance head, green fish tanks, right scaffolding and foreground walkers remain legible."},
-    {"F_Round":24,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"Grey and pink high-rise apartment towers wall off the top center beside right-side bamboo scaffolding above a dense mosaic of rainbow glitch squares. Glowing Macau Restaurant and Hui Lau Shan signs hang over a left yellow lion head, fish tanks, green rickshaw, right portrait posters and a cyan delivery cyclist."},
-    {"F_Round":25,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"High-rise apartment blocks and right bamboo scaffolding crown a glittering mosaic of multicolored glitch tiles around glowing Macau Restaurant and Hui Lau Shan signs. Bright tile highlights catch the mid-right yellow Yee Shun sign beside the left lion head, green fish tanks, center-right rickshaw and single cyan cyclist."},
-    {"F_Round":26,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"Rainbow square glitch tiles encroach further into the mid-right yellow Yee Shun sign, left lion head and foreground crowd beneath grey-and-pink apartment towers and right scaffolding. Glowing Macau Restaurant and Hui Lau Shan signs, green fish tanks, the green rickshaw, portrait posters and cyan cyclist remain readable."},
-    {"F_Round":27,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"Two crisp red-and-gold Hui Lau Shan neon signs glow beside Macau Restaurant beneath the top apartment towers, framed by rainbow glitch tiles. Below, an elderly woman carrying bamboo poles, a backpacked pole-carrier and a green rickshaw with a rider stand out beside the left lion head."},
-    {"F_Round":28,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"Dense rainbow square glitch tiles wash over Macau Restaurant, the left lion head and right stalls, flattening the center street into glittering blocks. The grey-and-pink high-rise wall overhead, bright Hui Lau Shan signs, green rickshaw, fish tanks and elderly bottom-left walkers stay distinct."},
-    {"F_Round":29,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"A crisp green bus front with a cream bumper sits at center-right above the green rickshaw inside a thick mosaic of square and vertical rainbow tiles. High-rise apartment towers seal the top center above softening Macau Restaurant, glowing Hui Lau Shan signs and bottom walkers."},
-    {"F_Round":30,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"Square and vertical rainbow glitch tiles cut deeper into the upper apartment wall, Macau Restaurant and the faint yellow lion head, dissolving the cyan cyclist into colored blocks. Bright Hui Lau Shan signs, the green bus front, rickshaw, fish tanks and bottom walkers hold clear."},
-    {"F_Round":31,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"Two sharp dark-green and red Yee Shun Milk signs hang on the mid-right, balanced by Hello Kitty stickers and a yellow Bruce Lee poster on the far-left wall. Multicolored glitch tiles wash around the top apartments, Hui Lau Shan signs, green bus front, rickshaw and bottom walkers."},
-    {"F_Round":32,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"Iridescent glitch tiles erode the upper apartment towers, blur Macau Restaurant almost past reading and soften the green bus front and rickshaw. Red-and-gold Hui Lau Shan signs, green Yee Shun Milk signs, far-left Hello Kitty stickers and bottom elderly walkers with poles stay sharp."},
-    {"F_Round":33,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"Almost the entire upper street and apartment wall dissolve into a glittering mosaic of square and vertical multicolored glitch tiles. Scattered islands survive: Hui Lau Shan and green Yee Shun Milk signs, Hello Kitty stickers at left, a blurred green bus front and three bottom walkers."},
-    {"F_Round":34,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"The upper apartment towers dissolve into multicolored square and vertical glitch tiles and Macau Restaurant blurs nearly out of sight above glowing Hui Lau Shan signs. Crisp green-and-red Yee Shun Milk signs stand on the right, Hello Kitty stickers sit at left, a green bus front hovers above a faded rickshaw and elderly walkers cross the bottom."},
-    {"F_Round":35,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"Heavy rainbow square and vertical glitch tiles erode the upper wall, Macau Restaurant and Hui Lau Shan while green-and-red Yee Shun Milk signs stay sharp on the right. A white-shirted walker steps above the backpacked pole-carrier beside far-left Hello Kitty stickers, a green bus front, faded rickshaw and bottom-left elderly walkers."},
-    {"F_Round":36,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"The upper apartments and Macau Restaurant vanish into rainbow glitch squares above fading Hui Lau Shan and sharp Yee Shun Milk signs. Crisp pockets appear below: a martial-arts poster and charm stall with a white-shirted walker at left, and an e-bike rider beside a newsstand at bottom right."},
-    {"F_Round":37,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"A solid upper wall of rainbow glitch tiles and bamboo scaffolding with laundry looms over crisp green Macau Restaurant, Lung Tsun, Hang Seng and Yee Shun Milk signs. Below, a double-decker bus, yellow lion head, Bruce Lee poster stall and Foodpanda and Deliveroo scooters crowd the street."},
-    {"F_Round":38,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"Tiered blue-lit seafood aquarium tanks and dried-goods stalls with elderly shoppers line the lower-left curb beneath a solid canopy of rainbow glitch tiles and scaffolding. Sharp green-and-red signs, red lanterns, a double-decker bus, yellow lion head, movie posters and pink-and-teal delivery scooters pack the road."},
-    {"F_Round":39,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"A crisp green open-front minibus packed with passengers sits beside the red-and-green double-decker bus as upper signs dissolve into the solid rainbow glitch wall. Macau Restaurant, Lung Tsun, Hang Seng and Yee Shun Milk signs, seafood tanks, a yellow lion head and Foodpanda and Deliveroo couriers crowd below."},
-    {"F_Round":40,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"Layered Chinese shop boards—including a weathered red-lettered wooden sign beneath red lanterns and extra herbal-shop signs on the right—crowd the center below a solid tile-and-scaffolding ceiling. The double-decker bus, green passenger minibus, blue seafood tanks, yellow lion head and pink-and-teal delivery scooters fill the lower street."},
-    {"F_Round":41,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"A solid top-third wall of multicolored glitch squares and bamboo scaffolding with laundry looms over crisp Macau Restaurant, Lung Tsun, Hang Seng, Yee Shun Milk and weathered wooden signs with red lanterns. Below sit the double-decker bus, green passenger minibus, blue seafood tanks, right yellow lion head, Bruce Lee poster and Foodpanda and Deliveroo scooters."},
-    {"F_Round":42,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"Beneath a solid ceiling of rainbow glitch tiles and bamboo scaffolding, an orange-red glow from a faded upper sign peeks above Lung Tsun as square distortion thickens over Yee Shun Milk. Macau Restaurant, red lanterns, the double-decker bus, green passenger minibus, seafood tanks, yellow lion head, Bruce Lee poster and delivery scooters stay crisp."},
-    {"F_Round":43,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"A yellow-and-red lion dance head peers from a green rickshaw beside an elderly bamboo-pole walker, while a Hello Kitty sticker and red-and-gold talisman banners cover the right wall. Above rise green-and-red shop signs, two buses, seafood tanks, a right yellow lion head, delivery scooters and a solid glitch-tile ceiling."},
-    {"F_Round":44,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"Multicolored square glitch tiles eat into Yee Shun Milk, the upper scaffolding and the edges of Macau Restaurant and Lung Tsun across a dense prismatic top half. Below, the double-decker bus, passenger minibus, lion-head rickshaw, right lion head, seafood tanks, Bruce Lee poster and delivery scooters stay sharp."},
-    {"F_Round":45,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"Spreading rainbow glitch blocks blur Yee Shun Milk, Lung Tsun and the double-decker bus beneath an intense checkerboard ceiling. Green Macau Restaurant signage, glowing red lanterns, the passenger-filled green minibus, lion-head rickshaw, right lion head, talisman banners, Bruce Lee poster and Foodpanda and Deliveroo scooters endure below."},
-    {"F_Round":46,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"Dense multicolored glitch blocks chew into Yee Shun Milk, Lung Tsun and the double-decker bus beneath a solid mosaic-and-scaffolding upper wall. Below, the lion-head green rickshaw and elderly bamboo-pole walker fill the center-left lane opposite a Hello Kitty sticker, red-and-gold talisman banners, Bruce Lee poster, green minibus and Foodpanda and Deliveroo swarm."},
-    {"F_Round":47,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"A dense mosaic of square and vertical multicolored glitch tiles covers the upper street around bamboo scaffolding, glowing orange-gold Hui Lau Shan signage on a dark brown board, Macau Restaurant and blurred Yee Shun Milk signs. Below sit a mottled double-decker bus, green passenger minibus, lion-head rickshaw, yellow lion head, Bruce Lee poster, bamboo-pole walker and delivery couriers."},
-    {"F_Round":48,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"A glittering mosaic of square and vertical rainbow glitch tiles fills the upper street, bamboo scaffolding and neon canopy, with blocky static bordering the lower stalls. Visible across the grid are a dark-brown Hui Lau Shan sign with glowing orange-gold lettering, Macau Restaurant, blurred Yee Shun Milk, a green passenger minibus, lion-head rickshaw, yellow lion head, Bruce Lee poster, bamboo-pole walker and Foodpanda and Deliveroo couriers."},
-    {"F_Round":49,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"A crisp dark-brown Hui Lau Shan sign with glowing orange-gold lettering sits at center amid dense rainbow glitch tiles that heavily break up Macau Restaurant, Yee Shun Milk, the double-decker bus and the lower-left stalls. Below, the green passenger minibus, lion-head rickshaw, right yellow lion head, Bruce Lee poster, bamboo-pole walker and pink-and-teal delivery scooters show through vertical and square static."},
-    {"F_Round":50,"F_Prompt":"Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong","F_Alt":"Dense square and vertical rainbow glitch tiles blanket the upper street and scaffolding around a crisp dark-brown Hui Lau Shan sign with orange-gold lettering, breaking up Macau Restaurant, Yee Shun Milk, the double-decker bus and lower-left stalls. Broad vertical bands of prismatic static frame the green passenger minibus, lion-head rickshaw, right yellow lion head, Bruce Lee poster, bamboo-pole walker and pink-and-teal delivery scooters."}
+    {
+      "F_Round": 1,
+      "F_Prompt": "A maximalist kitsch of Hong Kong aesthetics and symbolism. 極致港風. HK-maxxing.",
+      "F_Alt": "Night view down a narrow Hong Kong tenement street under a dark open sky, hung with Temple Street claypot rice and Yue Hwa neon signs. A double-decker tram, green-top minibus, red taxi, market stalls and masked pedestrians fill the road."
+    },
+    {
+      "F_Round": 2,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "Neon-lit Hong Kong tenement street at night under a dark sky, with a double-decker tram, minibus and red taxi in the center lane. A woman in a red floral cheongsam and a pedestrian holding folding fans walk past Bruce Lee and Hello Kitty posters."
+    },
+    {
+      "F_Round": 3,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "Night tenement street under a dark sky, with bamboo scaffolding rising on the upper-left wall above a tram and green-top minibus. A green hand-pulled rickshaw and three older men carrying bamboo poles cross the road beside glass seafood tanks and market posters."
+    },
+    {
+      "F_Round": 4,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "Crowded neon-lit tenement street at night with bamboo scaffolding on both facades and a teal-framed Kee Wah Bakery sign above Yue Hwa under the dark sky. A tram, minibus, green rickshaw, bamboo-pole walkers and seafood stalls pack the street."
+    },
+    {
+      "F_Round": 5,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "Night market street between scaffolded tenements under a dark sky, with red string lights draped across the left wall beneath glowing neon signs. Framed prints and joss-paper stalls line the bottom left as a cyan-backpack delivery courier walks past the rickshaw and tram."
+    },
+    {
+      "F_Round": 6,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "Warm, saturated night view down the neon-hung tenement street under a dark sky, with red string lights, flanking bamboo scaffolding and a small blue-framed sign on the left. The tram, minibus, rickshaw, cyan delivery courier, cheongsam walker and seafood stalls fill the road."
+    },
+    {
+      "F_Round": 7,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "Richly saturated view of the neon-lit tenement street under an open dark sky, with faint magenta and cyan sheen on the walls and minibus roof. Small market banners soften slightly above the tram, minibus, rickshaw, bamboo-yoke walker and cyan delivery courier."
+    },
+    {
+      "F_Round": 8,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "Crowded neon tenement street at night with bamboo scaffolding reaching further along the upper-left windows and pedestrians pressed tightly before the double-decker tram. Bright neon glow and slightly smeared Chinese calligraphy cover the hanging signs above the minibus, rickshaw and cyan courier."
+    },
+    {
+      "F_Round": 9,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "Oversaturated tenement street under a dark sky, where magenta, cyan and yellow halos bloom along balconies, hanging laundry, tram windows and the minibus roof. Pedestrian faces and lower shop signs soften into painterly smudges around the rickshaw and cyan delivery courier."
+    },
+    {
+      "F_Round": 10,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "Dense, color-saturated night street beneath a dark sky, with a walking cyan delivery courier on the left and a cyan Deliveroo cyclist entering on the right. Glowing Chinese neon characters thicken and fray above the haloed tram, minibus, rickshaw and blurred crowd."
+    },
+    {
+      "F_Round": 11,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "Prismatic night street under a dark sky, with a small vintage three-portrait billboard on the upper-right tenement above the glowing neon canopy. Rainbow fringing halos the scaffolding, laundry, double-decker tram and minibus roof above the rickshaw and two cyan delivery couriers."
+    },
+    {
+      "F_Round": 12,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "Smeared neon tenement street under a dark sky, where thick chromatic fringing turns the balconies, hanging laundry and awnings into oil-painted blur. Temple Street claypot rice and Yue Hwa neon strokes fray above the mottled tram, minibus, rickshaw and two cyan couriers."
+    },
+    {
+      "F_Round": 13,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "Brightly flared night street under a dark slate sky, with iridescent rainbow streaks washing across awnings, clothing stalls, right bamboo scaffolding and vehicle roofs. Shadows lift into vivid midtones while the blurred neon canopy, tram, minibus, rickshaw and two cyan couriers hold."
+    },
+    {
+      "F_Round": 14,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "Hazy, iridescent tenement street beneath a dark sky wedge, with rainbow glare washing over neon boards, awnings, tram and minibus between densely scaffolded walls. Market goods, lettering and pedestrian faces melt into oversaturated smudges around the rickshaw and two cyan couriers."
+    },
+    {
+      "F_Round": 15,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "Glitch-flecked night street under a dark sky, with red fairy lights tracing the upper-right bamboo scaffolding to match the left wall. Early rectangular rainbow patches break across the mid-level awnings around garbled neon signs, blurred vehicles, the rickshaw and two cyan couriers."
+    },
+    {
+      "F_Round": 16,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "Iridescent rectangular artifacts mottle the tenement walls, neon signs, tram and minibus under a dark sky, pierced by crisp new details. A yellow Yee Shun sign with a calendar and vintage portrait posters stand sharp on the right, opposite a red shrine on the left."
+    },
+    {
+      "F_Round": 17,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "A sharp neon Macau Restaurant sign hangs at upper left beside a grid-shattered Yue Hwa sign under the dark sky. Square rainbow glitch patches cover the tenements, tram and minibus while Yee Shun, right-side posters, the left shrine and two cyan couriers stay legible."
+    },
+    {
+      "F_Round": 18,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "A crisp green double-decker Hong Kong tram stands on the right while square rainbow glitch tiles swallow the pink left tram and climb the tenements. Beneath the dark sky wedge, Macau Restaurant, Yee Shun, vintage posters and blurred bottom walkers remain visible."
+    },
+    {
+      "F_Round": 19,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "Fresh bamboo scaffolding climbs the upper-right building beside the dark sky wedge as a prismatic mosaic of square glitch tiles overtakes the stalls and older neon boards. Macau Restaurant, the green double-decker tram, Yee Shun, lower-right posters and foreground couriers stand clear."
+    },
+    {
+      "F_Round": 20,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "Multicolored square glitch tiles consume the Yue Hwa sign, left tram, rickshaw and nearly all mid-level market stalls under the dark sky wedge. Macau Restaurant, the green double-decker tram, Yee Shun, right-edge portrait posters, scaffolding and a blurred cyan delivery cyclist float inside the grid."
+    },
+    {
+      "F_Round": 21,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "An iridescent checkerboard of square glitch tiles blankets almost the entire center street beneath a narrow dark sky wedge, eroding the awnings and lower green tram. Macau Restaurant, Yee Shun, right-side posters, scaffolding and the bottom walkers with a cyan cyclist survive."
+    },
+    {
+      "F_Round": 22,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "A towering wall of grey and pink Hong Kong apartment blocks seals off the dark night sky at top center above a glitch-tiled street. A bright yellow-and-red lion dance head and crisp green fish tanks burst from the left mosaic beside Macau Restaurant and the green tram."
+    },
+    {
+      "F_Round": 23,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "Grey and pink high-rise apartments wall off the sky above a thickening mosaic of multicolored glitch tiles that blurs the roadway and Yee Shun sign. Macau Restaurant, the left yellow lion dance head, green fish tanks, right scaffolding and foreground walkers remain legible."
+    },
+    {
+      "F_Round": 24,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "Grey and pink high-rise apartment towers wall off the top center beside right-side bamboo scaffolding above a dense mosaic of rainbow glitch squares. Glowing Macau Restaurant and Hui Lau Shan signs hang over a left yellow lion head, fish tanks, green rickshaw, right portrait posters and a cyan delivery cyclist."
+    },
+    {
+      "F_Round": 25,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "High-rise apartment blocks and right bamboo scaffolding crown a glittering mosaic of multicolored glitch tiles around glowing Macau Restaurant and Hui Lau Shan signs. Bright tile highlights catch the mid-right yellow Yee Shun sign beside the left lion head, green fish tanks, center-right rickshaw and single cyan cyclist."
+    },
+    {
+      "F_Round": 26,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "Rainbow square glitch tiles encroach further into the mid-right yellow Yee Shun sign, left lion head and foreground crowd beneath grey-and-pink apartment towers and right scaffolding. Glowing Macau Restaurant and Hui Lau Shan signs, green fish tanks, the green rickshaw, portrait posters and cyan cyclist remain readable."
+    },
+    {
+      "F_Round": 27,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "Two crisp red-and-gold Hui Lau Shan neon signs glow beside Macau Restaurant beneath the top apartment towers, framed by rainbow glitch tiles. Below, an elderly woman carrying bamboo poles, a backpacked pole-carrier and a green rickshaw with a rider stand out beside the left lion head."
+    },
+    {
+      "F_Round": 28,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "Dense rainbow square glitch tiles wash over Macau Restaurant, the left lion head and right stalls, flattening the center street into glittering blocks. The grey-and-pink high-rise wall overhead, bright Hui Lau Shan signs, green rickshaw, fish tanks and elderly bottom-left walkers stay distinct."
+    },
+    {
+      "F_Round": 29,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "A crisp green bus front with a cream bumper sits at center-right above the green rickshaw inside a thick mosaic of square and vertical rainbow tiles. High-rise apartment towers seal the top center above softening Macau Restaurant, glowing Hui Lau Shan signs and bottom walkers."
+    },
+    {
+      "F_Round": 30,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "Square and vertical rainbow glitch tiles cut deeper into the upper apartment wall, Macau Restaurant and the faint yellow lion head, dissolving the cyan cyclist into colored blocks. Bright Hui Lau Shan signs, the green bus front, rickshaw, fish tanks and bottom walkers hold clear."
+    },
+    {
+      "F_Round": 31,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "Two sharp dark-green and red Yee Shun Milk signs hang on the mid-right, balanced by Hello Kitty stickers and a yellow Bruce Lee poster on the far-left wall. Multicolored glitch tiles wash around the top apartments, Hui Lau Shan signs, green bus front, rickshaw and bottom walkers."
+    },
+    {
+      "F_Round": 32,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "Iridescent glitch tiles erode the upper apartment towers, blur Macau Restaurant almost past reading and soften the green bus front and rickshaw. Red-and-gold Hui Lau Shan signs, green Yee Shun Milk signs, far-left Hello Kitty stickers and bottom elderly walkers with poles stay sharp."
+    },
+    {
+      "F_Round": 33,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "Almost the entire upper street and apartment wall dissolve into a glittering mosaic of square and vertical multicolored glitch tiles. Scattered islands survive: Hui Lau Shan and green Yee Shun Milk signs, Hello Kitty stickers at left, a blurred green bus front and three bottom walkers."
+    },
+    {
+      "F_Round": 34,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "The upper apartment towers dissolve into multicolored square and vertical glitch tiles and Macau Restaurant blurs nearly out of sight above glowing Hui Lau Shan signs. Crisp green-and-red Yee Shun Milk signs stand on the right, Hello Kitty stickers sit at left, a green bus front hovers above a faded rickshaw and elderly walkers cross the bottom."
+    },
+    {
+      "F_Round": 35,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "Heavy rainbow square and vertical glitch tiles erode the upper wall, Macau Restaurant and Hui Lau Shan while green-and-red Yee Shun Milk signs stay sharp on the right. A white-shirted walker steps above the backpacked pole-carrier beside far-left Hello Kitty stickers, a green bus front, faded rickshaw and bottom-left elderly walkers."
+    },
+    {
+      "F_Round": 36,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "The upper apartments and Macau Restaurant vanish into rainbow glitch squares above fading Hui Lau Shan and sharp Yee Shun Milk signs. Crisp pockets appear below: a martial-arts poster and charm stall with a white-shirted walker at left, and an e-bike rider beside a newsstand at bottom right."
+    },
+    {
+      "F_Round": 37,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "A solid upper wall of rainbow glitch tiles and bamboo scaffolding with laundry looms over crisp green Macau Restaurant, Lung Tsun, Hang Seng and Yee Shun Milk signs. Below, a double-decker bus, yellow lion head, Bruce Lee poster stall and Foodpanda and Deliveroo scooters crowd the street."
+    },
+    {
+      "F_Round": 38,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "Tiered blue-lit seafood aquarium tanks and dried-goods stalls with elderly shoppers line the lower-left curb beneath a solid canopy of rainbow glitch tiles and scaffolding. Sharp green-and-red signs, red lanterns, a double-decker bus, yellow lion head, movie posters and pink-and-teal delivery scooters pack the road."
+    },
+    {
+      "F_Round": 39,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "A crisp green open-front minibus packed with passengers sits beside the red-and-green double-decker bus as upper signs dissolve into the solid rainbow glitch wall. Macau Restaurant, Lung Tsun, Hang Seng and Yee Shun Milk signs, seafood tanks, a yellow lion head and Foodpanda and Deliveroo couriers crowd below."
+    },
+    {
+      "F_Round": 40,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "Layered Chinese shop boards—including a weathered red-lettered wooden sign beneath red lanterns and extra herbal-shop signs on the right—crowd the center below a solid tile-and-scaffolding ceiling. The double-decker bus, green passenger minibus, blue seafood tanks, yellow lion head and pink-and-teal delivery scooters fill the lower street."
+    },
+    {
+      "F_Round": 41,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "A solid top-third wall of multicolored glitch squares and bamboo scaffolding with laundry looms over crisp Macau Restaurant, Lung Tsun, Hang Seng, Yee Shun Milk and weathered wooden signs with red lanterns. Below sit the double-decker bus, green passenger minibus, blue seafood tanks, right yellow lion head, Bruce Lee poster and Foodpanda and Deliveroo scooters."
+    },
+    {
+      "F_Round": 42,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "Beneath a solid ceiling of rainbow glitch tiles and bamboo scaffolding, an orange-red glow from a faded upper sign peeks above Lung Tsun as square distortion thickens over Yee Shun Milk. Macau Restaurant, red lanterns, the double-decker bus, green passenger minibus, seafood tanks, yellow lion head, Bruce Lee poster and delivery scooters stay crisp."
+    },
+    {
+      "F_Round": 43,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "A yellow-and-red lion dance head peers from a green rickshaw beside an elderly bamboo-pole walker, while a Hello Kitty sticker and red-and-gold talisman banners cover the right wall. Above rise green-and-red shop signs, two buses, seafood tanks, a right yellow lion head, delivery scooters and a solid glitch-tile ceiling."
+    },
+    {
+      "F_Round": 44,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "Multicolored square glitch tiles eat into Yee Shun Milk, the upper scaffolding and the edges of Macau Restaurant and Lung Tsun across a dense prismatic top half. Below, the double-decker bus, passenger minibus, lion-head rickshaw, right lion head, seafood tanks, Bruce Lee poster and delivery scooters stay sharp."
+    },
+    {
+      "F_Round": 45,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "Spreading rainbow glitch blocks blur Yee Shun Milk, Lung Tsun and the double-decker bus beneath an intense checkerboard ceiling. Green Macau Restaurant signage, glowing red lanterns, the passenger-filled green minibus, lion-head rickshaw, right lion head, talisman banners, Bruce Lee poster and Foodpanda and Deliveroo scooters endure below."
+    },
+    {
+      "F_Round": 46,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "Dense multicolored glitch blocks chew into Yee Shun Milk, Lung Tsun and the double-decker bus beneath a solid mosaic-and-scaffolding upper wall. Below, the lion-head green rickshaw and elderly bamboo-pole walker fill the center-left lane opposite a Hello Kitty sticker, red-and-gold talisman banners, Bruce Lee poster, green minibus and Foodpanda and Deliveroo swarm."
+    },
+    {
+      "F_Round": 47,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "A dense mosaic of square and vertical multicolored glitch tiles covers the upper street around bamboo scaffolding, glowing orange-gold Hui Lau Shan signage on a dark brown board, Macau Restaurant and blurred Yee Shun Milk signs. Below sit a mottled double-decker bus, green passenger minibus, lion-head rickshaw, yellow lion head, Bruce Lee poster, bamboo-pole walker and delivery couriers."
+    },
+    {
+      "F_Round": 48,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "A glittering mosaic of square and vertical rainbow glitch tiles fills the upper street, bamboo scaffolding and neon canopy, with blocky static bordering the lower stalls. Visible across the grid are a dark-brown Hui Lau Shan sign with glowing orange-gold lettering, Macau Restaurant, blurred Yee Shun Milk, a green passenger minibus, lion-head rickshaw, yellow lion head, Bruce Lee poster, bamboo-pole walker and Foodpanda and Deliveroo couriers."
+    },
+    {
+      "F_Round": 49,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "A crisp dark-brown Hui Lau Shan sign with glowing orange-gold lettering sits at center amid dense rainbow glitch tiles that heavily break up Macau Restaurant, Yee Shun Milk, the double-decker bus and the lower-left stalls. Below, the green passenger minibus, lion-head rickshaw, right yellow lion head, Bruce Lee poster, bamboo-pole walker and pink-and-teal delivery scooters show through vertical and square static."
+    },
+    {
+      "F_Round": 50,
+      "F_Prompt": "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong",
+      "F_Alt": "Dense square and vertical rainbow glitch tiles blanket the upper street and scaffolding around a crisp dark-brown Hui Lau Shan sign with orange-gold lettering, breaking up Macau Restaurant, Yee Shun Milk, the double-decker bus and lower-left stalls. Broad vertical bands of prismatic static frame the green passenger minibus, lion-head rickshaw, right yellow lion head, Bruce Lee poster, bamboo-pole walker and pink-and-teal delivery scooters."
+    },
+    {
+      "F_Round": 51,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 52,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 53,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 54,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 55,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 56,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 57,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 58,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 59,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 60,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 61,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 62,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 63,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 64,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 65,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 66,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 67,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 68,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 69,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 70,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 71,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 72,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 73,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 74,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 75,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 76,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 77,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 78,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 79,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 80,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 81,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 82,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 83,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 84,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 85,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 86,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 87,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 88,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 89,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 90,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 91,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 92,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 93,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 94,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 95,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 96,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 97,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 98,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 99,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 100,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 101,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 102,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 103,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 104,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 105,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 106,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 107,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 108,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 109,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 110,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 111,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 112,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 113,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 114,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 115,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 116,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 117,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 118,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 119,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 120,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 121,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 122,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 123,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 124,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 125,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 126,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 127,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 128,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 129,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 130,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 131,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 132,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 133,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 134,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 135,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 136,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 137,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 138,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 139,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 140,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 141,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 142,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 143,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 144,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 145,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 146,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 147,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 148,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 149,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 150,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 151,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 152,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 153,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 154,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 155,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 156,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 157,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 158,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 159,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 160,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 161,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 162,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 163,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 164,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 165,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 166,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 167,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 168,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 169,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 170,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 171,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 172,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 173,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 174,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 175,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 176,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 177,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 178,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 179,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 180,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 181,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 182,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 183,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 184,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 185,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 186,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 187,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 188,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 189,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 190,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 191,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 192,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 193,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 194,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 195,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 196,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 197,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 198,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 199,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 200,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 201,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 202,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 203,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 204,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 205,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 206,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 207,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 208,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 209,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 210,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 211,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 212,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 213,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 214,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 215,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 216,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 217,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 218,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 219,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 220,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 221,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 222,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 223,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 224,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 225,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 226,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 227,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 228,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 229,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 230,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 231,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 232,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 233,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 234,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 235,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 236,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 237,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 238,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 239,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 240,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 241,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 242,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 243,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 244,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 245,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 246,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 247,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 248,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 249,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 250,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 251,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 252,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 253,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 254,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 255,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 256,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 257,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 258,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 259,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 260,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 261,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 262,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 263,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 264,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 265,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 266,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 267,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 268,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 269,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 270,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 271,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 272,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 273,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 274,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 275,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 276,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 277,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 278,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 279,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 280,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 281,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 282,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 283,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 284,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 285,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 286,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 287,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 288,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 289,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 290,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 291,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 292,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 293,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 294,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 295,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 296,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 297,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 298,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 299,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 300,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 301,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 302,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 303,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 304,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 305,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 306,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 307,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 308,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 309,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 310,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 311,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 312,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 313,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 314,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 315,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 316,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 317,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 318,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 319,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 320,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 321,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 322,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 323,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 324,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 325,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 326,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 327,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 328,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 329,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 330,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 331,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 332,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 333,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 334,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 335,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 336,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 337,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 338,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 339,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 340,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 341,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 342,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 343,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 344,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 345,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 346,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 347,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 348,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 349,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 350,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 351,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 352,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 353,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 354,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 355,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 356,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 357,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 358,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 359,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 360,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 361,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 362,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 363,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 364,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    },
+    {
+      "F_Round": 365,
+      "F_Prompt": "Prompt not recorded in supplied image archive"
+    }
   ]
 }

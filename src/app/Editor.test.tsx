@@ -20,12 +20,13 @@ const still: Player = {
 }
 
 describe("the editor", () => {
-  it("has the page wheel for its timeline, with its keys and no transport keys (TL1, TR1)", () => {
+  it("has the page wheel for its timeline, with its keys and the dedicated playback key (TL1, TR1)", () => {
     render(<EditorView manifest={hkManifest} player={still} />)
     expect(screen.getByRole("slider", { name: "Frames" })).toHaveAttribute("aria-valuenow", "1")
     for (const name of ["Previous page", "Next page"]) expect(screen.getByRole("button", { name })).toBeInTheDocument()
-    for (const name of ["Previous frame", "Next frame", "Play"]) expect(screen.queryByRole("button", { name })).toBeNull()
+    for (const name of ["Previous frame", "Next frame"]) expect(screen.queryByRole("button", { name })).toBeNull()
     expect(screen.queryByRole("slider", { name: "Timeline" })).toBeNull()
+    expect(screen.getByRole("button", { name: "Play" }).closest('[data-group="start"]')).not.toBeNull()
   })
 
   it("captions the stage with the round", () => {

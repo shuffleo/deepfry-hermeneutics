@@ -12,7 +12,7 @@ function expectedCounts(manifest: ViewManifest, frame: number, floor: number) {
   const detections = manifest.stats.filter(
     (s) =>
       s.S_At.round === frame &&
-      (s.S_Src === "hand" || (s.S_Src === "review" && floor <= manifest.run.D_BoxThr) || (s.S_Src === "gdino" && s.S_Conf! >= floor)),
+      (s.S_Src === "hand" || (s.S_Src === "review" && floor <= manifest.run!.D_BoxThr) || (s.S_Src === "gdino" && s.S_Conf! >= floor)),
   )
   return manifest.statLabels
     .filter(countLabel)
@@ -88,7 +88,7 @@ test.describe("@counts", () => {
   for (const over of [false, true]) {
     test(`agrees with stage boxes with the confidence floor ${over ? "above" : "at"} the run threshold`, async ({ page, settings, browserName }, info) => {
       const manifest = await manifestOf(page, VIEW)
-      const threshold = manifest.run.D_BoxThr
+      const threshold = manifest.run!.D_BoxThr
       const raised = Math.round((threshold + 0.01) * 100) / 100
       const floor = over ? raised : threshold
       const labels = new Set(manifest.statLabels.filter(countLabel).map((l) => l.L_Id))

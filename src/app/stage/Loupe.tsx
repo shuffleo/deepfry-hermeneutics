@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent } from "react"
 import { stageInput } from "@/engine/engine"
+import { stageToFrame } from "@/model/geometry"
 import {
   CLICK_SLOP_PX,
   RADIUS_KEY_STEP,
@@ -33,6 +34,9 @@ const framePoint = (e: { clientX: number; clientY: number }, rect: DOMRect) => (
   x: (e.clientX - rect.left) / rect.width,
   y: (e.clientY - rect.top) / rect.height,
 })
+
+const nativePoint = (event: { clientX: number; clientY: number }, rect: DOMRect, controller: LoupeController) =>
+  stageToFrame(framePoint(event, rect), { x: 0, y: 0, w: 1, h: 1 }, controller.view(), controller.cover)
 
 const finePointer = (e: PointerEvent) => e.pointerType !== "touch"
 
@@ -78,7 +82,7 @@ function Surface({ controller }: { controller: LoupeController }) {
     press.current = null
     if (!p || p.id !== e.pointerId || Math.hypot(e.clientX - p.x, e.clientY - p.y) >= CLICK_SLOP_PX) return
     if (controller.state().tag === "hidden") pressLoupeKey(controller)
-    controller.send({ type: "SHOW_AT", ...framePoint(e, e.currentTarget.getBoundingClientRect()) })
+    controller.send({ type: "SHOW_AT", ...nativePoint(e, e.currentTarget.getBoundingClientRect(), controller) })
   }
   const onPointerLeave = () => {
     press.current = null
@@ -114,7 +118,7 @@ function Magnifier({ controller, draggable }: { controller: LoupeController; dra
   useLayoutEffect(() => {
     const place = () => {
       const p = controller.presented()
-      if (p && spot.current && ring.current) placeLoupe(spot.current, ring.current, p, r, controller.view())
+      if (p && spot.current && ring.current) placeLoupe(spot.current, ring.current, p, r, controller.view(), controller.cover)
     }
     place()
     return controller.onFrame(place)
@@ -185,7 +189,7 @@ function Magnifier({ controller, draggable }: { controller: LoupeController; dra
     press.current = { id: e.pointerId, x: e.clientX, y: e.clientY, far: false }
     if (!draggable || !finePointer(e)) return
     const rect = e.currentTarget.closest('[data-layer="image"]')!.getBoundingClientRect()
-    const p = framePoint(e, rect)
+    const p = nativePoint(e, rect, controller)
     e.currentTarget.setPointerCapture(e.pointerId)
     drag.current = { id: e.pointerId, dx: s.area.x - p.x, dy: s.area.y - p.y, rect, release: lockOutsideStage(e.currentTarget) }
     controller.send({ type: "DRAG_START" })
@@ -197,7 +201,7 @@ function Magnifier({ controller, draggable }: { controller: LoupeController; dra
     const d = drag.current
     // Under the click slop the loupe holds still, so a click never nudges it before dismissing it.
     if (!d || !at.far) return
-    const p = framePoint(e, d.rect)
+    const p = nativePoint(e, d.rect, controller)
     controller.send({ type: "DRAG_MOVE", x: p.x + d.dx, y: p.y + d.dy })
   }
   // LP14: a click on the loupe dismisses it, ending a finding's inspection too, and the LOUPE toggle turns off.
@@ -239,7 +243,7 @@ function Loupe() {
   const controller = useLoupeController()
   const inspector = useInspector()
   const shown = useLoupeState(controller, (s) => s.tag === "shown")
-  const fine = arrangement.pointer === "fine"
+  const fine = arrangement.pointer === "fine" && arrangement.layout === "split"
   useEffect(() => {
     if (fine) return followInspector(controller, inspector)
     if (controller.state().tag === "shown") controller.send({ type: "HIDE" })

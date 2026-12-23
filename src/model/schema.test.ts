@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest"
 import lockJson from "../../analysis/ground/models.lock.json"
 import metricsJson from "../../content/metrics.json"
 import registryJson from "../../content/registry.json"
-import framesJson from "../../content/hk.nano-banana-pro/frames.json"
-import measuresJson from "../../content/hk.nano-banana-pro/measures.json"
+import framesJson from "../../analysis/baselines/nano-banana-50/frames.json"
+import measuresJson from "../../analysis/baselines/nano-banana-50/measures.json"
 import notesJson from "../../content/hk.nano-banana-pro/notes.json"
 import statsJson from "../../content/hk.nano-banana-pro/stats.json"
 import tagsJson from "../../content/hk.nano-banana-pro/tags.json"
-import viewJson from "../../content/hk.nano-banana-pro/view.json"
+import viewJson from "../../analysis/baselines/nano-banana-50/view.json"
 import { formatAnchor } from "./anchor"
 import { fixtureRun } from "./fixtures"
 import { metricsOn } from "./metrics"
@@ -409,11 +409,11 @@ describe("content/hk.nano-banana-pro", () => {
     ])
     expect(counts.every((l) => l.L_Src === "hand")).toBe(true)
     expect(new Set(counts.map((l) => l.L_Color)).size).toBe(counts.length)
-    expect(content.run.D_Prompts).toEqual(Object.fromEntries(counts.map((l) => [l.L_Id, l.L_Prompt])))
+    expect(content.run!.D_Prompts).toEqual(Object.fromEntries(counts.map((l) => [l.L_Id, l.L_Prompt])))
     for (const s of content.stats) {
       expect(["gdino", "review"]).toContain(s.S_Src)
-      expect(s.S_Conf ?? s.S_FromConf).toBeGreaterThanOrEqual(content.run.D_BoxThr)
-      expect(s.S_Box!.w * s.S_Box!.h).toBeLessThanOrEqual(content.run.D_MaxArea)
+      expect(s.S_Conf ?? s.S_FromConf).toBeGreaterThanOrEqual(content.run!.D_BoxThr)
+      expect(s.S_Box!.w * s.S_Box!.h).toBeLessThanOrEqual(content.run!.D_MaxArea)
     }
   })
 

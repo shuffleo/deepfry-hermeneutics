@@ -114,7 +114,7 @@ def detect(
     for chunk in chunks(phrases, count, max_tokens):
         enc = tokenizer(chunk.text, return_offsets_mapping=True)
         tokens = token_spans(enc["offset_mapping"], chunk.spans)
-        inputs = processor(images=image, text=chunk.text, return_tensors="pt")
+        inputs = processor(images=image, text=chunk.text, return_tensors="pt").to(next(model.parameters()).device)
         outputs = model(**inputs)
         results = processor.post_process_grounded_object_detection(
             outputs,
@@ -123,7 +123,7 @@ def detect(
             text_threshold=text_threshold,
             target_sizes=[(h, w)],
         )[0]
-        probs = torch.sigmoid(outputs.logits[0]).numpy()
+        probs = torch.sigmoid(outputs.logits[0]).cpu().numpy()
         # post_process keeps queries whose highest token score passes box_threshold, in query order.
         queries = np.flatnonzero(probs.max(axis=-1) > box_threshold)
         if len(queries) != len(results["scores"]):

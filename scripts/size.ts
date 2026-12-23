@@ -61,25 +61,26 @@ const editor = chunks.filter((c) => c.modules.includes(EDITOR))
 if (!editor.length) problems.push(`no chunk holds ${EDITOR}`)
 cssOf("editor", [...new Set([...initial, ...staticClosure(chunks, editor)])], EDITOR_CSS_LIMIT_KB)
 
-// DV9: the production build is the preview build without developer mode, so it is smaller by at least the dev chunks.
-// The demo pages' HTML entries report empty facade chunks that Vite never writes.
+// The production editor keeps URL-gated developer tools in lazy chunks,
+// while excluding standalone authoring/demo pages. Verify they do not load
+// with the initial page or the normal editor's static import graph.
 function jsKb(outDir: string, from: ChunkReport[]) {
   const files = from.map((c) => path.join(root, outDir, c.file)).filter((f) => existsSync(f))
   return files.reduce((kb, f) => kb + gzipSync(readFileSync(f)).length / 1024, 0)
 }
 if (existsSync(path.join(root, chunkReportPath(PRODUCTION_OUT_DIR)))) {
   const production = readChunkReport(root, PRODUCTION_OUT_DIR)
-  const previewKb = jsKb("dist", chunks)
-  const devKb = jsKb("dist", devChunks(chunks))
-  const productionKb = jsKb(PRODUCTION_OUT_DIR, production)
-  console.log(`${previewKb.toFixed(1).padStart(7)} KB  preview build JS, gzip, of which ${devKb.toFixed(1)} KB developer mode chunks`)
-  console.log(`${productionKb.toFixed(1).padStart(7)} KB  production build JS, gzip (limit ${(previewKb - devKb).toFixed(1)} KB)`)
-  if (!devKb) problems.push("the preview build has no developer mode chunk")
-  if (productionKb > previewKb - devKb) problems.push(`the production build's JS is ${productionKb.toFixed(1)} KB gzip, above the preview's less its dev chunks`)
   const dev = devChunks(production)
-  if (dev.length) problems.push(`the production build has developer mode chunks: ${dev.map((c) => c.file).join(", ")}`)
+  const productionEditor = production.filter(c => c.modules.includes(EDITOR))
+  const productionStartup = new Set(staticClosure(production, [...initialChunks(production), ...productionEditor]).map(c => c.file))
+  console.log(`${jsKb(PRODUCTION_OUT_DIR, production).toFixed(1)} KB  production build JS (includes URL-gated tools)`)
+  if (!dev.length) problems.push("production developer tooling is missing")
+  const eager = dev.filter(c => productionStartup.has(c.file))
+  if (eager.length) problems.push(`developer chunks are eagerly loaded: ${eager.map(c => c.file).join(", ")}`)
+  const excluded = production.flatMap(c => c.modules.filter(m => /^(src\/demo\/|src\/dev\/(ContactSheet|AnalysisPage)\.tsx)/.test(m)))
+  if (excluded.length) problems.push(`production contains a standalone developer page: ${excluded.join(", ")}`)
 } else {
-  console.log(`        production build not found: run pnpm build:production to compare it with the preview build`)
+  console.log("        production build not found: run pnpm build:production to check it")
 }
 
 if (problems.length) {

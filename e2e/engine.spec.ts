@@ -35,7 +35,7 @@ test.describe("@engine", () => {
     await e.ready()
     const manifest = await manifestOf(page, VIEW)
     const tl = timelineFor(manifest)
-    const canvas = page.locator('[data-region="stage"] canvas')
+    const canvas = page.locator('[data-region="stage"] canvas[data-part="stage-canvas"]')
 
     for (const r of randomRounds(10, manifest.view.V_Rounds, 4)) {
       await e.send({ type: "TAP", to: r })
@@ -94,7 +94,7 @@ test.describe("@engine", () => {
     await e.send({ type: "TAP", to: round(7) })
     await expect.poll(() => e.last(), { timeout: settle }).toMatchObject({ source: "still", shown: startOf(tl, 7) })
 
-    const canvas = page.locator('[data-region="stage"] canvas')
+    const canvas = page.locator('[data-region="stage"] canvas[data-part="stage-canvas"]')
     await canvas.evaluate((c) => {
       const gl = (c as HTMLCanvasElement).getContext("webgl2")!
       ;(window as unknown as { __lose: WEBGL_lose_context }).__lose = gl.getExtension("WEBGL_lose_context")!
@@ -137,7 +137,7 @@ test.describe("@engine", () => {
     await open()
     await e.ready()
     await expect.poll(async () => (await e.last())?.source, { timeout: browserName === "webkit" ? SETTLE_MS.webkit : SETTLE_MS.default }).toBe("still")
-    const css = await page.locator('[data-region="stage"] canvas').evaluate((c) => ({ w: c.clientWidth, dpr: devicePixelRatio }))
+    const css = await page.locator('[data-region="stage"] canvas[data-part="stage-canvas"]').evaluate((c) => ({ w: c.clientWidth, dpr: devicePixelRatio }))
     const still = (await e.stage())!
     expect(still.tier).toBe(css.w * css.dpr <= 1008 ? "mid" : "full")
     expect(still.backing.width).toBe(Math.min(Math.round(css.w * css.dpr), still.source.width))
@@ -149,7 +149,7 @@ test.describe("@engine", () => {
     test.skip(info.project.name !== "ipad-pro-11", "the iPad's peeking stage is the one wide enough for full; the iPhone's is mid")
     const e = engine(page)
     const p = panel(page)
-    const canvas = page.locator('[data-region="stage"] canvas')
+    const canvas = page.locator('[data-region="stage"] canvas[data-part="stage-canvas"]')
     const width = () => canvas.evaluate((c) => c.clientWidth * devicePixelRatio)
     await open()
     await e.ready()

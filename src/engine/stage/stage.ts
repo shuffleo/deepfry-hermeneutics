@@ -1,7 +1,6 @@
 import type { Device } from "@/app/arrangement"
-import { axisOf } from "@/model/anchor"
 import { cubicBezier, type Ease } from "@/model/ease"
-import { FIT, type Point, type View2D } from "@/model/geometry"
+import { FIT, stageCover, type Point, type View2D } from "@/model/geometry"
 import { anchorAt, startOf, type Timeline } from "@/model/timeline"
 import { round, type Ms, type Round, type ViewManifest } from "@/model/types"
 import type { Settings } from "@/settings/registry"
@@ -13,7 +12,7 @@ import { createMediaStore, type MediaStore, type Picture } from "../media"
 import { createFrameMeter } from "../meter"
 import type { PlayerSnapshot, ScrubMotion } from "../player"
 import type { Capture, EngineMetrics, FrameSource, OverlayInfo, PresentedFrame, StageInfo } from "../probe"
-import { createSpeed, shownAt } from "../speed"
+import { shownAt } from "../speed"
 import { backingSize, stageTier, tierAfterResize, type StageTier } from "../tier"
 import { createZoomTier, needsZoom } from "../zoomTier"
 import { createBasePass, mainLayer, type Layer, type Pass } from "./base"
@@ -46,6 +45,7 @@ export type MountedStage = {
   metrics(): EngineMetrics
   stage(): StageInfo | null
   capture(rows?: number): Capture | null
+  freezePicture(): HTMLCanvasElement | null
   overlays(): OverlayInfo
   reset(): void
   dispose(): void
@@ -79,10 +79,10 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
   const last = manifest.view.V_Rounds
   // An opaque context reads black until its first draw, so the stage's poster shows until then.
   canvas.style.visibility = "hidden"
-  const base = createBasePass(canvas)
+  const cover = stageCover(manifest.view)
+  const base = createBasePass(canvas, cover)
   const ease = easing()
   let fade: Crossfade | null = null
-  const speed = createSpeed()
   const meter = createFrameMeter()
   const counts = { underruns: 0, blank: 0, contextLosses: 0, droppedFrom: 0 }
   let presented: PresentedFrame[] = []
@@ -90,8 +90,6 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
   let drawn: PlayerSnapshot | null = null
   let lost = false
   let dirty = true
-  // The last frame stood in with thumbs, so the stage draws once more when the scrub slows, even if it stopped.
-  let thumbed = false
   let disposed = false
   const recent: Round[] = []
   let windowKey = ""
@@ -124,7 +122,7 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
     decode: decodeOffThread,
     onChange: changed,
   })
-  const lensPass = createLensPass(base, canvas)
+  const lensPass = createLensPass(base, canvas, cover)
   const hoverPass = createHoverPass(base)
   const field = createHoverField()
   const reduced = matchMedia(REDUCED_MOTION)
@@ -138,13 +136,13 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
   let zoomWaiting = false
 
   const layerOf = (p: Picture<ImageBitmap>): Layer => ({ source: p.bitmap, width: p.bitmap.width, height: p.bitmap.height })
-  const pick = (r: Round, standIn: boolean) => (standIn && media.thumb(r)) || media.still(r)
+  const pick = (r: Round) => media.still(r)
 
   // The crossfade's stills at `now`. A share whose picture has not arrived drops out and the rest make up its weight.
-  const mixFrame = (c: Crossfade, tl: Timeline, s: Readonly<Settings>, standIn: boolean, now: number): Frame | null => {
+  const mixFrame = (c: Crossfade, tl: Timeline, s: Readonly<Settings>, now: number): Frame | null => {
     const shares = sharesAt(c, now, ease(s["image.ease"]))
     const drawn = shares.flatMap((share) => {
-      const p = pick(share.round, standIn)
+      const p = pick(share.round)
       return p && share.weight > 0 ? [{ share, p }] : []
     })
     const target = drawn.find((d) => d.share.round === targetOf(c))
@@ -196,7 +194,8 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
     if (key === windowKey) return
     windowKey = key
     const window = new Set([...decodeWindow({ at: r, device: d, recent, rounds: last }, settings.get()), ...mixing])
-    media.setWindow([...window].sort((a, b) => a - b).map(round))
+    const prioritized = [...window].sort((a, b) => Math.abs(a - r) - Math.abs(b - r)).map(round)
+    media.setWindow(prioritized)
   }
 
   const lensShows = (lens: LensView | null): lens is LensView => !!lens && lens.scale > 0 && lens.opacity > 0
@@ -329,13 +328,13 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
       const skimTag = snap.skim?.tag ?? "off"
       // TL3: the stage shows the round under the shown position, and moves to another by crossfading to it.
       const resting = tag === "paused" || tag === "ended" || tag === "loading"
-      // TL5: thumbs stand in while the shown position crosses frames faster than stills can follow; a stage at rest
-      // always draws sharp, though the speed still remembers the motion that brought it there.
-      const fast = speed(now, axisOf(anchor)) > s["scrub.thumbAboveFps"]
-      const standIn = fast && !resting && skimTag === "off"
+      // Always prefer the sharpest available image, including long-press shuttling.
+      // Keep decoding ahead during motion; only use a thumbnail when the still is not yet ready.
       const target = anchor.round
+      // Establish the decode window even before the target arrives.
+      follow(target, fade?.tag === "fading" ? fade.from.map((f) => f.round) : [])
       if (!fade || targetOf(fade) !== target) {
-        if (pick(target, standIn)) {
+        if (pick(target)) {
           const length = fade ? fadeFor(skimTag, s, motion) : 0
           // Playback reaches frame r at its start: a draw that lands later starts the crossfade as late as it is,
           // so frame r is fully shown image.fadeMs after its start whatever the display's frame rate.
@@ -352,10 +351,10 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
       const settled = done(fade, now) && (resting || skimTag === "on")
       // A skim keeps the playhead's still decoded too, so leaving fades back to it sharp.
       const behind = skimTag === "off" ? [] : [anchorAt(tl, snap.at).round]
-      if (!standIn) follow(target, [...(fade.tag === "fading" ? fade.from.map((f) => f.round) : []), ...behind])
+      follow(target, [...(fade.tag === "fading" ? fade.from.map((f) => f.round) : []), ...behind])
       const fading = !done(fade, now)
       // A fade that has just run out still draws once more, as the still it ends on.
-      if (snap === drawn && !dirty && fade.tag === "still" && !(thumbed && !standIn)) {
+      if (snap === drawn && !dirty && fade.tag === "still") {
         // Only the overlays or the touch zoom moved: draw the same picture under them, without counting a new frame.
         if (shown && (overlaysDirty || field.energy() > 0)) paint(shown, settled, now)
         return
@@ -365,16 +364,15 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
       if (fade.tag === "fading" && !fading) fade = still(target)
       // A stage at rest wants its frame's still next, as a tap does, whatever brought it there.
       if (resting && media.still(target)?.tier !== "stage") media.jump(target)
-      const frame = mixFrame(fade, tl, s, standIn, now)
+      const frame = mixFrame(fade, tl, s, now)
       if (!frame) {
         counts.blank++
         return
       }
       if (frame.source === "thumb") counts.underruns++
-      thumbed = standIn
       present(frame, at, now, settled)
     },
-    busy: () => dirty || thumbed || (!!fade && !done(fade, lastDraw)) || field.energy() > 0,
+    busy: () => dirty || (!!fade && !done(fade, lastDraw)) || field.energy() > 0,
     tapped(r) {
       recent.push(r)
       if (recent.length > 12) recent.shift()
@@ -395,6 +393,21 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
         backing: { width: canvas.width, height: canvas.height },
       },
     capture: (rows) => (shown && !lost ? base.capture(shown.pass, rows) : null),
+    freezePicture() {
+      if (!shown || lost || disposed || !canvas.width || !canvas.height) return null
+      const copy = document.createElement("canvas")
+      const scale = Math.min(1, 1200 / Math.max(canvas.width, canvas.height))
+      copy.width = Math.max(1, Math.round(canvas.width * scale))
+      copy.height = Math.max(1, Math.round(canvas.height * scale))
+      const ctx = copy.getContext("2d")
+      if (!ctx) return null
+      // WebGL clears the drawing buffer after compositing. Paint and copy in
+      // the same task, so a preserved source never turns into a black image.
+      const tag = deps.snapshot().state.tag
+      paint(shown, tag === "paused" || tag === "ended" || tag === "loading", performance.now())
+      ctx.drawImage(canvas, 0, 0, copy.width, copy.height)
+      return copy
+    },
     overlays: () => ({ lens: lensInfo, hover: { on: hoverOn(), energy: field.energy(), drawn: hoverDrawn }, view: planeInfo }),
     reset() {
       presented = []

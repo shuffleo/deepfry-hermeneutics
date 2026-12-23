@@ -12,6 +12,18 @@
       "M_Label": "Nano Banana",
       "M_Vendor": "Google",
       "M_Order": 1
+    },
+    {
+      "M_Id": "gpt-image",
+      "M_Label": "GPT Image",
+      "M_Vendor": "OpenAI",
+      "M_Order": 2
+    },
+    {
+      "M_Id": "krea",
+      "M_Label": "Krea",
+      "M_Vendor": "Krea",
+      "M_Order": 3
     }
   ]
 }

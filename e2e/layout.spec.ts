@@ -125,7 +125,7 @@ function measure(page: Page) {
       radius: { player: radius('[data-part="player-card"]'), card: radius('[data-part="panel-card"]'), bezel: radius('[data-region="stage"] [data-kit="display-bezel"]') },
       bezel: q('[data-region="stage"] [data-kit="display-bezel"]')!,
       image: q('[data-region="stage"] [data-kit="display-screen"]')!,
-      canvas: q('[data-region="stage"] canvas')!,
+      canvas: q('[data-region="stage"] canvas[data-part="stage-canvas"]')!,
       wheel: q('[data-part="pagewheel"]'),
       demoParts: document.querySelectorAll('[data-part="strip"], [data-part="reel"], [data-part="skimmer"], [data-tile]').length,
       controls,
@@ -211,7 +211,7 @@ function checkSheet(m: Measured) {
 
   near(top!.y, app.y, "L8: the top bar at the top")
   near(top!.height, DEFAULTS["layout.topBarH"], "L10: topBarH")
-  expect(m.keys.map((key) => key.name)).toEqual(m.pointer === "fine" ? ["Bbox", "Loupe", "About"] : ["Bbox", "About"])
+  expect(m.keys.map((key) => key.name)).toEqual(["Bbox", "About"])
   for (const key of m.keys) below(key, timeline!, "the view keys sit below the wheel")
 
   expect(stage!.width, "L8: the stage at most 82% of the width").toBeLessThanOrEqual(app.width * 0.82 + 1)
@@ -235,16 +235,94 @@ function checkSheet(m: Measured) {
 }
 
 test.describe("@layout", () => {
+  test("the first uncached channel switch holds the original display until a real incoming picture is ready", async ({ page, open }) => {
+    // Artificially hold the incoming manifest: the cold path MUST NOT jump
+    // to full static or hide/remount the hardware while the network waits.
+    let release!: () => void
+    const blocked = new Promise<void>(resolve => { release = resolve })
+    await page.route("**/media/hk.gpt-image/manifest.*.json", async route => {
+      await blocked
+      await route.continue()
+    })
+    await open()
+    const editor = page.locator('[data-part="editor"]')
+    const stage = page.locator('[data-region="stage"] [data-kit="display-screen"]')
+    await expect(stage).toBeVisible()
+    const original = await editor.elementHandle()
+    try {
+      await page.getByRole("radio", { name: "GPT Image", exact: true }).click()
+      await expect(page.getByRole("radio", { name: "GPT Image", exact: true })).toHaveAttribute("aria-checked", "true")
+      await page.waitForTimeout(750)
+      await expect(editor).toHaveAttribute("data-view", "hk.nano-banana-pro")
+      await expect(editor).toHaveCSS("opacity", "1")
+      await expect(stage).toHaveAttribute("data-vcr-mode", "idle")
+      await expect(stage).toHaveAttribute("data-source-blend", "false")
+    } finally {
+      release()
+    }
+    await expect(editor).toHaveAttribute("data-view", "hk.gpt-image")
+    await expect(stage).toHaveAttribute("data-vcr-mode", "idle")
+    await expect(stage).toHaveAttribute("data-source-blend", "false")
+    expect(await original!.evaluate(el => el === document.querySelector('[data-part="editor"]'))).toBe(true)
+    await expect(editor).toHaveCSS("opacity", "1")
+  })
+
+  test("the transport and view buttons share the kit corner profile, but arrows remain round", async ({ page, open }) => {
+    await open()
+    await expect(page.locator('[data-part="transport-key"]')).toBeVisible()
+    const shapes = await page.evaluate(() => {
+      const keys = [...document.querySelectorAll<HTMLElement>('[data-part="transport-key"], [data-part="key"]')].filter(el => el.getBoundingClientRect().width > 0)
+      const styles = (el: Element) => {
+        const cs = getComputedStyle(el)
+        return { radius: parseFloat(cs.borderTopLeftRadius), shape: cs.getPropertyValue("corner-shape"), width: el.getBoundingClientRect().width, height: el.getBoundingClientRect().height }
+      }
+      return {
+        supports: CSS.supports("corner-shape", "squircle"),
+        keys: keys.map(styles), arrow: styles(document.querySelector('[aria-label="Next page"]')!)
+      }
+    })
+    expect(shapes.keys.length).toBeGreaterThanOrEqual(3)
+    for (const key of shapes.keys) {
+      expect(key.radius).toBe(shapes.supports ? 24 : 12)
+      if (shapes.supports) expect(["squircle", "superellipse(2)"]).toContain(key.shape)
+    }
+    if (shapes.supports) expect(["round", "superellipse(1)"]).toContain(shapes.arrow.shape)
+    expect(shapes.arrow.width).toBeCloseTo(shapes.arrow.height, 0)
+  })
+  test("channel switching preserves display dimensions, and transport sits apart from view toggles", async ({ page, open }) => {
+    await open()
+    const stage = page.locator('[data-region="stage"] [data-kit="display-screen"]')
+    const play = page.locator('[data-part="transport-key"]')
+    await expect(stage).toBeVisible()
+    await expect(play).toBeVisible()
+    const original = (await stage.boundingBox())!
+    near(original.width * 4 / 3, original.height, "stage is 3:4")
+    const split = await page.locator('[data-part="editor"]').getAttribute("data-layout") === "split"
+    const playRect = (await play.boundingBox())!
+    const bboxRect = (await page.getByRole("button", { name: /^Bbox$/i }).boundingBox())!
+    expect(right(playRect)).toBeLessThan(bboxRect.x)
+    if (split) {
+      near(playRect.x, (await page.locator('[data-part="panel-card"] [data-part="screen"]').boundingBox())!.x, "transport aligned with display")
+    } else {
+      await expect(page.getByRole("button", { name: "Loupe", exact: true })).toHaveCount(0)
+    }
+    for (const [name, key] of [["GPT Image", "hk.gpt-image"], ["Krea", "hk.krea"], ["Nano Banana", "hk.nano-banana-pro"]] as const) {
+      await page.getByRole("radio", { name, exact: true }).click()
+      await expect(page.locator('[data-part="editor"]')).toHaveAttribute("data-view", key)
+      const actual = (await stage.boundingBox())!
+      for (const k of ["x", "y", "width", "height"] as const) near(actual[k], original[k], `${name} ${k}`)
+    }
+  })
+
   for (const [label, sizeOf] of Object.entries(SIZES)) {
     test(`arranges the analyzer at the ${label} size`, async ({ page, open }, info) => {
       const device = deviceOf(info)
       const size = sizeOf(device)
       test.skip(!size, `${device} has no ${label} size`)
       await page.setViewportSize(size!)
-      const { manifest } = await viewOf(page, VIEW)
       await open()
       await expect(page.locator("[data-layout]")).toBeVisible()
-      await expect.poll(() => page.locator('[data-region="stage"] canvas').evaluate((c) => (c as HTMLCanvasElement).width)).toBeGreaterThan(0)
+      await expect.poll(() => page.locator('[data-region="stage"] canvas[data-part="stage-canvas"]').evaluate((c) => (c as HTMLCanvasElement).width)).toBeGreaterThan(0)
 
       const m = await measure(page)
       const fine = !info.project.use.hasTouch
@@ -255,8 +333,7 @@ test.describe("@layout", () => {
       // L12: the page never scrolls.
       for (const [axis, overflow] of Object.entries(m.scroll)) expect(overflow, `the page overflows (${axis})`).toBeLessThanOrEqual(0)
 
-      const { V_AspectW, V_AspectH } = manifest.view
-      expect(Math.abs((m.image.width * V_AspectH) / V_AspectW - m.image.height), "image ratio").toBeLessThanOrEqual(1)
+      expect(Math.abs((m.image.width * 4) / 3 - m.image.height), "fixed 3:4 image ratio").toBeLessThanOrEqual(1)
       for (const k of ["x", "y", "width", "height"] as const) expect(Math.abs(m.canvas[k] - m.image[k]), `canvas ${k}`).toBeLessThanOrEqual(1)
       expect(m.image.x).toBeGreaterThanOrEqual(m.bezel.x)
       expect(m.image.y).toBeGreaterThanOrEqual(m.bezel.y)
@@ -307,7 +384,7 @@ test.describe("@layout", () => {
     await sheetSettled(page)
     expect(await p.sheet.evaluate((el) => (el as HTMLElement & { peeked?: true }).peeked), "the same sheet").toBe(true)
     expect(await page.locator('[data-part="panel-sheet"], [data-part="sheet-peek"], [data-vaul-drawer]').count(), "and no other").toBe(1)
-    await expect(page.getByRole("dialog", { name: "MAXX-365 HERMENUTICS" }), "no sheet as a dialog over it").toHaveCount(0)
+    await expect(page.getByRole("dialog", { name: "DEEPFRY HERMENEUTICS" }), "no sheet as a dialog over it").toHaveCount(0)
 
     const H = page.viewportSize()!.height
     expect(await shownHeight(p.sheet), "vaulUp of the height").toBeCloseTo((H * DEFAULTS["delight.vaulUp"]) / 100, -1)
@@ -357,7 +434,7 @@ test.describe("@layout", () => {
     await open()
     const editor = page.locator("[data-layout]")
     await expect(editor).toBeVisible()
-    await expect(editor.getByRole("heading", { name: "Anyplace Maxxing" })).toBeAttached()
+    await expect(editor.getByRole("heading", { name: "Deepfry Hermeneutics" })).toBeAttached()
     const city = editor.getByRole("combobox", { name: "City" })
     await expect(city).toHaveValue("Hong Kong")
     await editor.getByRole("button", { name: "Show city" }).click()
@@ -372,7 +449,7 @@ test.describe("@layout", () => {
     await expect(city).toHaveValue("Hong Kong")
     await expect(editor.getByRole("radiogroup", { name: "Image model" })).toBeVisible()
     await expect(editor.getByRole("navigation", { name: "Frames" })).toBeVisible()
-    await expect(editor.getByRole("region", { name: "MAXX-365 HERMENUTICS" })).toBeAttached()
+    await expect(editor.getByRole("region", { name: "DEEPFRY HERMENEUTICS" })).toBeAttached()
     const split = (await editor.getAttribute("data-layout")) === "split"
     if (!split) await showPanel(page)
     await expect(panel(page).tab("Color")).toHaveAttribute("aria-selected", "true")
@@ -383,7 +460,7 @@ test.describe("@layout", () => {
     }
     await expect(panel(page).findings).toBeVisible()
     await expect(page.getByRole("slider", { name: "Frames" })).toHaveAttribute("aria-valuemax", String(manifest.view.V_Rounds))
-    await expect(page.getByRole("button", { name: /^(Play|Previous frame|Next frame)$/ })).toHaveCount(0)
+    await expect(page.getByRole("button", { name: /^(Previous frame|Next frame)$/ })).toHaveCount(0)
   })
 
   test("axe finds nothing, with the sheet down and up", async ({ page, open }) => {
@@ -431,7 +508,7 @@ test.describe("@perf", () => {
       await page.setViewportSize(devices[portrait].viewport)
       await open()
       await expect(page.locator('[data-layout="sheet"]')).toBeVisible()
-      await expect.poll(() => page.locator('[data-region="stage"] canvas').evaluate((c) => (c as HTMLCanvasElement).width), { timeout: 30_000 }).toBeGreaterThan(0)
+      await expect.poll(() => page.locator('[data-region="stage"] canvas[data-part="stage-canvas"]').evaluate((c) => (c as HTMLCanvasElement).width), { timeout: 30_000 }).toBeGreaterThan(0)
       await page.waitForLoadState("networkidle")
       expect(await cls(), "during load").toEqual({ value: 0, sources: [] })
 

@@ -72,16 +72,16 @@ describe("settings in the URL", () => {
 
   it("opens a variant with the flag, for this load only, until the pane changes it", () => {
     save({ "hold.ms": 900 })
-    const store = createSettingsStore({ devmode: true, overrides: { "play.touchKey": true } })
-    expect(store.get()).toMatchObject({ "play.touchKey": true, "hold.ms": 900 })
+    const store = createSettingsStore({ devmode: true, overrides: { "play.touchKey": false } })
+    expect(store.get()).toMatchObject({ "play.touchKey": false, "hold.ms": 900 })
     store.set("hold.ms", 700)
     expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!).values).toEqual({ "hold.ms": 700 })
-    store.set("play.touchKey", true)
-    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!).values).toEqual({ "hold.ms": 700, "play.touchKey": true })
+    store.set("play.touchKey", false)
+    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!).values).toEqual({ "hold.ms": 700, "play.touchKey": false })
   })
 
   it("does nothing without the flag", () => {
-    const store = createSettingsStore({ devmode: false, overrides: { "play.touchKey": true } })
-    expect(store.get()["play.touchKey"]).toBe(false)
+    const store = createSettingsStore({ devmode: false, overrides: { "play.touchKey": false } })
+    expect(store.get()["play.touchKey"]).toBe(true)
   })
 })

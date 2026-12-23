@@ -26,7 +26,7 @@ test.describe("@shuttle", () => {
     await e.ready()
     const { tl } = await timelineOf(page)
     const manifest = await manifestOf(page, VIEW)
-    const canvas = page.locator('[data-region="stage"] canvas')
+    const canvas = page.locator('[data-region="stage"] canvas[data-part="stage-canvas"]')
     await e.send({ type: "TAP", to: round(FROM) })
     await settledOn(page, tl, FROM, settle)
 

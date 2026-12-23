@@ -1,5 +1,6 @@
-// DV9: in the production build `enabled` is false, so ?devmode=true does nothing there.
-export function devFlag(search: string, enabled = __HK_DEVMODE__): boolean {
+// Runtime feature flag: the editor can be tuned even on a production build.
+// It is not an authorization boundary; production changes are local drafts.
+export function devFlag(search: string, enabled = true): boolean {
   return enabled && new URLSearchParams(search).get("devmode") === "true"
 }
 

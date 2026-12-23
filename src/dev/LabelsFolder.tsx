@@ -37,6 +37,7 @@ export function LabelsFolder() {
     const commit = (next: StatLabel[], problem?: string): boolean => {
       if (problem) return refuse([problem])
       const all = withLabels(manifest, next)
+      if (!manifest.run) return refuse([RUN_FIRST])
       const waits = runFirst(manifest.run, manifest.statLabels, all)
       if (waits.length) return refuse([RUN_FIRST, ...waits])
       void save(manifest, () => ({ statLabels: all }))

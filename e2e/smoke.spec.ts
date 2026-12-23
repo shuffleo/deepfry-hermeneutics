@@ -49,8 +49,8 @@ test.describe("@smoke", () => {
 
   test("the editor shows its title", async ({ page, open }) => {
     await open()
-    await expect(page).toHaveTitle("Anyplace Maxxing")
-    await expect(page.getByRole("heading", { level: 1, name: "Anyplace Maxxing" })).toBeVisible()
+    await expect(page).toHaveTitle("Deepfry Hermeneutics")
+    await expect(page.getByRole("heading", { level: 1, name: "Deepfry Hermeneutics" })).toBeVisible()
   })
 
   test("the model selector uses the three project display names", async ({ page, open }) => {

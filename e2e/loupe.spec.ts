@@ -205,7 +205,7 @@ test.describe("@loupe", () => {
     await page.mouse.up()
 
     const px = onePixel(b)
-    const to = { x: (drop.x - 10 - b.x) / b.width, y: (drop.y - 6 - b.y) / b.height }
+    const to = { x: (drop.x - 10 - b.x) / b.width, y: 0.5 + ((drop.y - 6 - b.y) / b.height - 0.5) * 224 / 225 }
     await expect.poll(async () => { const l = await lens(page); return near(l!.x, to.x, px) && near(l!.y, to.y, px) }, ENDS).toBe(true)
     expect(await page.locator("[inert]").count(), "inert lifts on release").toBe(0)
     expect(await page.evaluate(() => getSelection()?.toString() ?? "")).toBe("")

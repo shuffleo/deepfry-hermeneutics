@@ -31,6 +31,7 @@ export function buildManifest(content: ViewContent, frames: Frame[]): ManifestJs
       V_Rounds: view.V_Rounds,
       V_AspectW: view.V_AspectW,
       V_AspectH: view.V_AspectH,
+      ...(view.V_AnalysisPending ? { V_AnalysisPending: true, V_ReviewedRounds: view.V_ReviewedRounds } : {}),
     },
     frames: frames.map((f) => {
       const c = prompts.get(f.F_Round)
@@ -72,6 +73,6 @@ export function buildRegistry(content: RegistryInput, views: readonly ViewEntry[
     models: keep(content.models, (m) => !!m.M_Test)
       .toSorted((a, b) => a.M_Order - b.M_Order)
       .map(({ M_Test: _, ...m }) => m),
-    views: keep([...views], (x) => isTest(x.V_Key)).toSorted((a, b) => Number(isTest(a.V_Key)) - Number(isTest(b.V_Key))),
+    views: keep([...views], (x) => isTest(x.V_Key)).toSorted((a, b) => Number(isTest(a.V_Key)) - Number(isTest(b.V_Key)) || (content.models.find(m => m.M_Id === a.V_Key.split(".")[1])?.M_Order ?? 0) - (content.models.find(m => m.M_Id === b.V_Key.split(".")[1])?.M_Order ?? 0)),
   })
 }

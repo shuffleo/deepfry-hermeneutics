@@ -53,14 +53,14 @@ export async function loadContent(key: string): Promise<ViewContent> {
   )
   // Only this exact published result may keep its older vocabulary. parseContent and media verification also check still hashes.
   if (from === ORIGINAL_VIEW && digest(tagText) === ORIGINAL_REVIEWED_TAGS) return content
-  requireCurrentTaxonomy(content, taxonomyText)
+  if (!(content.view.V_AnalysisPending && content.view.V_ReviewedRounds === 0 && !content.run)) requireCurrentTaxonomy(content, taxonomyText)
   return content
 }
 
 export function requireCurrentTaxonomy(content: ViewContent, taxonomyText: string): void {
   const key = content.view.V_From ?? content.view.V_Key
   const stale = () => new Error(`${key}: run the current keyword taxonomy on every still and apply the reviewed proposals before building`)
-  if (content.run.D_Taxonomy !== digest(taxonomyText)) throw stale()
+  if (content.run?.D_Taxonomy !== digest(taxonomyText)) throw stale()
   const taxonomy = JSON.parse(taxonomyText) as { tags: { id: string; category: string; en: string; zh: string; prompt: string }[] }
   const expected = new Map(taxonomy.tags.map(tag => [tag.id, tag]))
   const labels = content.statLabels.filter(label => label.L_Kind === "count")
@@ -79,7 +79,7 @@ export function sourceKey(content: ViewContent): string {
 export function masterPaths(content: ViewContent): string[] {
   const key = sourceKey(content)
   const dir = key === ORIGINAL_VIEW ? STILLS_DIR : path.join(STILLS_DIR, key)
-  return Array.from({ length: content.view.V_Rounds }, (_, i) => path.join(dir, `${String(i + 1).padStart(2, "0")}.jpeg`))
+  return Array.from({ length: content.view.V_Rounds }, (_, i) => path.join(dir, `${String(i + 1).padStart(2, "0")}.${content.view.V_MasterExt ?? "jpeg"}`))
 }
 
 export function isTestView(content: ViewContent, registry: ContentRegistry): boolean {

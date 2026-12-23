@@ -3,7 +3,7 @@ import { unreachable } from "./unreachable.ts"
 import type { Measure, MetricSpec, MetricTab } from "./types.ts"
 
 // Every spec names a measure the view holds, and every measure has a spec to name it on screen.
-export function checkMetrics(issues: string[], prefix: string, specs: readonly MetricSpec[], measures: readonly Measure[]) {
+export function checkMetrics(issues: string[], prefix: string, specs: readonly MetricSpec[], measures: readonly Measure[], pending = false) {
   const ids = new Set<string>()
   const orders = new Map<MetricTab, Set<number>>()
   specs.forEach((s, i) => {
@@ -13,7 +13,7 @@ export function checkMetrics(issues: string[], prefix: string, specs: readonly M
     const tab = orders.get(s.G_Tab) ?? new Set()
     if (tab.has(s.G_Order)) issues.push(`${path}.G_Order: ${s.G_Order} is taken on the ${s.G_Tab} tab`)
     orders.set(s.G_Tab, tab.add(s.G_Order))
-    if (!measures.some((g) => g.G_Id === s.G_Id)) issues.push(`${path}.G_Id: "${s.G_Id}" is not a measure; run pnpm analysis:measure`)
+    if (!pending && !measures.some((g) => g.G_Id === s.G_Id)) issues.push(`${path}.G_Id: "${s.G_Id}" is not a measure; run pnpm analysis:measure`)
   })
   for (const g of measures) if (!ids.has(g.G_Id)) issues.push(`${prefix}metrics: measure "${g.G_Id}" has no spec in content/metrics.json`)
 }

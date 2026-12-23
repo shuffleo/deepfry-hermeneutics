@@ -92,7 +92,7 @@ describe("buildManifest", () => {
     }
     const parsed = parseManifest(JSON.parse(JSON.stringify(buildManifest(c, frames))))
     expect(parsed.statLabels).toEqual(c.statLabels)
-    expect(parsed.run.D_Prompts).toEqual(c.run.D_Prompts)
+    expect(parsed.run!.D_Prompts).toEqual(c.run.D_Prompts)
     expect(parsed.stats.map((s) => s.S_Label)).toEqual(["porter"])
   })
 

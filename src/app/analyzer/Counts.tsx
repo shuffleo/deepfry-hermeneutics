@@ -15,7 +15,7 @@ export function Counts() {
   const minConf = useSetting("bbox.minConf")
   const reached = useReachedRound()
   const labels = useLabels()
-  const counts = tally(manifest.stats, round(reached), minConf, manifest.run.D_BoxThr)
+  const counts = tally(manifest.stats, round(reached), minConf, manifest.run?.D_BoxThr ?? minConf)
   const rows = labels
     .filter((l) => l.L_Src !== "ram")
     .map((label) => ({ label, count: counts.get(label.L_Id)?.count ?? 0 }))

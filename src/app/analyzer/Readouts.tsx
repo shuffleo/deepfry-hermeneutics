@@ -88,7 +88,7 @@ export function Readouts({ metrics }: { metrics: readonly MetricSpec[] }) {
                 </HoverCardTrigger>
               </dt>
               <dd>
-                <span data-part="readout-value">{value === undefined ? "–" : formatReadout(spec, value)}</span>
+                <span data-part="readout-value" title={value === undefined ? "Analysis pending for this frame" : undefined}>{value === undefined ? "–" : formatReadout(spec, value)}</span>
                 <span className="sr-only">{` ${spec.G_What} ${high.side}${high.rest} ${low.side}${low.rest}`}</span>
               </dd>
             </div>

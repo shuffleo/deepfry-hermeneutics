@@ -137,6 +137,11 @@ export function createPlayer(
   }
 
   const api: Player = {
+    freezePicture: () => stage?.freezePicture() ?? null,
+    hasStagePicture: () => {
+      const shown = stage?.presented().at(-1)
+      return !!shown && shown.source !== "thumb"
+    },
     mount(canvas) {
       let mounted: MountedStage
       delete canvas.dataset.stageFallback

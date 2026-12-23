@@ -72,7 +72,7 @@ function PlusLabel() {
   const lagMs = useSetting("delight.plusLagMs")
   // Under reduced motion it moves with the pointer, without easing.
   const reduced = useMedia(REDUCED_MOTION)
-  if (!on || arrangement.pointer !== "fine") return null
+  if (!on || arrangement.pointer !== "fine" || arrangement.layout === "sheet") return null
   return <Plus controller={controller} offsetPx={offsetPx} lagMs={reduced ? 0 : lagMs} />
 }
 

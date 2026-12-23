@@ -24,6 +24,7 @@ export const GROUPS = [
   { id: "LP", title: "Loupe, desktop" },
   { id: "ZM", title: "Zoom on phones and tablets" },
   { id: "HV", title: "Hover cue" },
+  { id: "VC", title: "VCR display" },
   { id: "IN", title: "Intro" },
   { id: "OT", title: "Outro" },
   { id: "PN", title: "Panel" },

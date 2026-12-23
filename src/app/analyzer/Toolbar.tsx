@@ -33,10 +33,13 @@ export function TopBar({ hidden }: { hidden: boolean }) {
 
 export function MobileToolbar() {
   return (
-    <SdkToolbar data-kit="toolbar" data-part="mobile-tools" aria-label="View">
-      {[...barParts("start"), ...barParts("end")].map(({ order, Component }) => (
-        <Component key={order} />
-      ))}
-    </SdkToolbar>
+    <div data-part="mobile-tools">
+      <div data-group="start">
+        {barParts("start").map(({ order, Component }) => <Component key={order} />)}
+      </div>
+      <SdkToolbar data-kit="toolbar" data-group="end" aria-label="View">
+        {barParts("end").map(({ order, Component }) => <Component key={order} />)}
+      </SdkToolbar>
+    </div>
   )
 }

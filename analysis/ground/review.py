@@ -20,6 +20,7 @@ import hashlib
 import json
 import math
 import textwrap
+from collections import OrderedDict
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -138,7 +139,7 @@ def sheets(view: str, out: Path, per: int) -> None:
     if missing:
         raise SystemExit(f"rubric.json has no rule for: {', '.join(missing)}")
     out.mkdir(parents=True, exist_ok=True)
-    stills: dict[str, Image.Image] = {}
+    stills: OrderedDict[str, Image.Image] = OrderedDict()
     tiles, index = {}, {}
     width = len(str(len(events)))
     numbered = [(f"{n:0{width}d}", e) for n, e in enumerate(events, start=1)]
@@ -157,7 +158,12 @@ def sheets(view: str, out: Path, per: int) -> None:
             for i, (tile, e) in enumerate(chunk):
                 at = e["S_At"]
                 if at not in stills:
-                    stills[at] = Image.open(masters_for(ROOT, view) / f"{at[1:]}.jpeg").convert("RGB")
+                    ext = json.loads((ROOT / "content" / view / "view.json").read_text()).get("V_MasterExt", "jpeg")
+                    stills[at] = Image.open(masters_for(ROOT, view) / f"{at[1:]}.{ext}").convert("RGB")
+                stills.move_to_end(at)
+                if len(stills) > 4:
+                    _, expired = stills.popitem(last=False)
+                    expired.close()
                 c = crop(stills[at], e["S_Box"])
                 x, y = (i % COLS) * cell_w + PAD, (i // COLS) * (TILE[1] + CAPTION + PAD)
                 grid.paste(c, (x, y))
@@ -414,8 +420,21 @@ def main() -> None:
         if bad:
             raise SystemExit("\n".join(bad))
         view_dir = ROOT / "content" / args.view
+        view_path = view_dir / "view.json"
+        view = json.loads(view_path.read_text())
+        proposed = json.loads((view_dir / "proposals" / "tags.json").read_text())
+        if view.get("V_AnalysisPending") and (len(proposed["frameTags"]) != view["V_Rounds"] or proposed["run"].get("D_Taxonomy") != load_taxonomy()[1]):
+            raise SystemExit("Rerun the current taxonomy on every master before applying a review.")
         for name, text in zip(("stats.json", "tags.json"), reviewed(args.view)):
             (view_dir / name).write_text(text)
+        if view.get("V_AnalysisPending"):
+            view["V_ReviewedRounds"] = view["V_Rounds"]
+            measures = json.loads((view_dir / "measures.json").read_text())["measures"]
+            expected = {m["G_Id"] for m in json.loads((ROOT / "content" / "metrics.json").read_text())["metrics"]}
+            if {m["G_Id"] for m in measures} >= expected and all(len(m["G_Values"]) == view["V_Rounds"] for m in measures):
+                view.pop("V_AnalysisPending", None)
+                view.pop("V_ReviewedRounds", None)
+            view_path.write_text(json.dumps(view, ensure_ascii=False, indent=2) + "\n")
         print(f"wrote {view_dir.relative_to(ROOT)}/stats.json and tags.json from the reviewed proposals")
     else:
         bad = problems(args.view)

@@ -4,7 +4,7 @@ import { stageInput } from "@/engine/engine"
 import type { Player } from "@/engine/player"
 import { haptic } from "@/kit/lib/haptics"
 import { cubicBezier } from "@/model/ease"
-import { frameToStage, type Point, type View2D } from "@/model/geometry"
+import { NO_CROP, frameToStage, stageCover, type Point, type View2D } from "@/model/geometry"
 import { EASE_SETTLE, GLIDE_MS, loupe, type Loupe, type LoupeConfig, type LoupeEvent } from "@/model/loupe"
 import type { Area, ViewManifest } from "@/model/types"
 import { registry, type Settings } from "@/settings/registry"
@@ -26,6 +26,7 @@ export type LoupeController = {
   onFrame(fn: () => void): () => void
   // The touch zoom the lens is drawn through (ZM1).
   view(): View2D
+  cover: Point
   // The loupe key and the loupe itself, for focus to move between them (LP9).
   refs: { key: HTMLElement | null; loupe: HTMLElement | null }
   // L asks for focus on the loupe; the loupe takes it once it has rendered.
@@ -164,6 +165,7 @@ export function createLoupe(
       return () => frames.delete(fn)
     },
     view: stage.view,
+    cover: stageCover(manifest.view),
     refs,
     takeFocus() {
       const take = wantFocus
@@ -244,13 +246,13 @@ export function useLoupeVisible(controller: LoupeController): boolean {
 }
 
 // Where the lens's centre stands on the image, as shares of its size, through the touch zoom `view`.
-export const lensAt = (p: Point, view: View2D): Point => frameToStage(p, UNIT, view)
+export const lensAt = (p: Point, view: View2D, cover = NO_CROP): Point => frameToStage(p, UNIT, view, cover)
 
 // The DOM that follows the lens: `spot` spans the image and moves its top left corner to the lens's centre by a share
 // of its own size, and `ring` sits centred there at the rim's full size for `r`, scaled with the lens. Both only
 // translate and scale, so following the lens never lays out.
-export function placeLoupe(spot: HTMLElement, ring: HTMLElement, p: Presented, r: number, view: View2D) {
-  const at = lensAt(p, view)
+export function placeLoupe(spot: HTMLElement, ring: HTMLElement, p: Presented, r: number, view: View2D, cover = NO_CROP) {
+  const at = lensAt(p, view, cover)
   spot.style.translate = `${at.x * 100}% ${at.y * 100}%`
   ring.style.scale = String(p.scale * (r > 0 ? p.r / r : 1))
   ring.style.opacity = String(p.opacity)

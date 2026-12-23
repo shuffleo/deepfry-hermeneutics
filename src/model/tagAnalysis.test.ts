@@ -105,7 +105,7 @@ describe("taxonomy / public display parity", () => {
     const ids = canonical.map(l => l.L_Id).sort()
     expect(tagFigures([data], "current", 1, null).map(f => f.label.L_Id).sort()).toEqual(ids)
     expect(chartRanks(data.tags, 1).map(r => r.tag.label.L_Id).sort()).toEqual(ids)
-    expect(bboxesOn(canonical.filter(isReviewedTag), all.stats, round(1), "labels", .25, all.run.D_BoxThr).map(b => b.label.L_Id).sort()).toEqual(ids)
+    expect(bboxesOn(canonical.filter(isReviewedTag), all.stats, round(1), "labels", .25, all.run!.D_BoxThr).map(b => b.label.L_Id).sort()).toEqual(ids)
     expect(categoryFigures([data]).reduce((n, c) => n + c.total, 0)).toBe(132)
     for (const entry of taxonomy.tags) expect(categoryOf(label(entry.id, { L_Category: "wrong" }))).toBe(entry.category)
   })
@@ -122,7 +122,7 @@ describe("taxonomy / public display parity", () => {
       const data = tagDataset(manifest, manifest.statLabels, floor)
       const totalFromBoxes = new Map<string, number>()
       for (let r = 1; r <= manifest.view.V_Rounds; r++) {
-        const drawn = bboxesOn(curated, manifest.stats, round(r), DEFAULTS["bbox.show"], floor, manifest.run.D_BoxThr)
+        const drawn = bboxesOn(curated, manifest.stats, round(r), DEFAULTS["bbox.show"], floor, manifest.run!.D_BoxThr)
         const figs = tagFigures([data], "current", r, null)
         const counts = new Map(drawn.map(d => [d.label.L_Id, 0]))
         for (const { label: l } of drawn) {

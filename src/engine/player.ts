@@ -38,6 +38,9 @@ export type ScrubSource = { get(): Readonly<ScrubMotion>; subscribe(fn: () => vo
 // The one object React reads the playhead from, through useSyncExternalStore.
 export interface Player {
   mount(canvas: HTMLCanvasElement): () => void
+  // A transient stage-sized raster for a source switch, not an analysis capture.
+  freezePicture?(): HTMLCanvasElement | null
+  hasStagePicture?(): boolean
   send(event: PlayerInput, feedback?: "frame-clicks"): void
   snapshot(): PlayerSnapshot
   // The view's frames at play.frameMs, rebuilt when it changes; subscribers hear of it with the playhead.

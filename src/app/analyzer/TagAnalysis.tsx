@@ -49,7 +49,8 @@ function useOtherViews(enabled: boolean): OtherViews {
 // frame figures, without allocating any space or hidden state to chart controls.
 export function TagAnalysis() {
   const { manifest, registry, arrangement } = useEditor()
-  const compact = usesCompactAnalysis(arrangement)
+  const pending = (manifest.view.V_ReviewedRounds ?? manifest.view.V_Rounds) < manifest.view.V_Rounds
+  const compact = usesCompactAnalysis(arrangement) || pending
   const labels = useLabels()
   const floor = useSetting("bbox.minConf")
   const highlight = useSetting("delight.tabHighlight")
@@ -69,7 +70,8 @@ export function TagAnalysis() {
   const categoryData = useMemo(() => categoryFigures(datasets), [datasets])
   const selected = scope !== "current" && categoryData.some((row) => row.category.id === category) ? category : null
   const figureRound = scope === "current" ? reached : 0
-  const figures = useMemo(() => tagFigures(datasets, scope, figureRound, selected), [datasets, scope, figureRound, selected])
+  const reviewed = manifest.view.V_ReviewedRounds ?? manifest.view.V_Rounds
+  const figures = useMemo(() => pending && reached > reviewed ? [] : tagFigures(datasets, scope, figureRound, selected), [datasets, scope, figureRound, selected, pending, reached, reviewed])
   const nameOf = (d: TagDataset) => registry?.models.find((m) => m.M_Id === d.manifest.view.V_Model)?.M_Label ?? d.manifest.view.V_Label
   const modelNames = datasets.map(nameOf)
   const changeScope = (next: unknown) => {
@@ -110,7 +112,8 @@ export function TagAnalysis() {
         <div data-kit="display">
           <div data-kit="display-bezel">
             <div data-kit="display-screen">
-              <TagFigures key={`${scope}:${selected ?? ""}`} figures={figures} scope={scope} lineIds={lineIds} chartControls={!compact} />
+              {pending && <div data-part="tag-unavailable" role="status">{reviewed > 0 && reached <= reviewed ? `Legacy reviewed tags · frames 1–${reviewed}. New taxonomy pending.` : "Tag analysis pending · no reviewed detections for this frame."}</div>}
+              {(!pending || (reviewed > 0 && reached <= reviewed)) && <TagFigures key={`${scope}:${selected ?? ""}`} figures={figures} scope={scope} lineIds={lineIds} chartControls={!compact} />}
             </div>
           </div>
         </div>

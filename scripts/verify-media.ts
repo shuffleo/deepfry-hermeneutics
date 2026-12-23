@@ -26,7 +26,7 @@ for (const entry of registry.views) {
   for (const tier of TIER_NAMES) {
     const count = new Set(manifest.frames.map((f) => f.F_Src[tier])).size
     if (count !== manifest.view.V_Rounds) issues.push(`${entry.V_Key} ${tier}: ${count} files for ${manifest.view.V_Rounds} frames`)
-    const budget = tier === "zoom" ? `largest frame ${MB(report.maxZoom)} of ${BUDGETS.zoomFrame} MB` : `budget ${BUDGETS[tier]} MB`
+    const budget = tier === "zoom" ? `largest frame ${MB(report.maxZoom)} of ${BUDGETS.zoomFrame} MB` : `budget ${(BUDGETS[tier] * Math.max(1, manifest.frames.length / 50)).toFixed(2)} MB`
     console.log(`  ${tier.padEnd(5)} ${String(count).padStart(3)} files  ${MB(report.bytes[tier]).padStart(9)}  ${budget}`)
   }
 }

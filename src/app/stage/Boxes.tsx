@@ -1,7 +1,7 @@
 import { isReviewedTag } from "@/model/labels"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react"
 import { pickBox, type BoxTarget } from "@/model/boxPick"
-import { frameToStage, type Point, type Rect, type View2D } from "@/model/geometry"
+import { frameToStage, stageCover, type Point, type Rect, type View2D } from "@/model/geometry"
 import { bboxesOn, bboxStatus } from "@/model/stats"
 import { round, type Box } from "@/model/types"
 import { useSetting } from "@/settings/store"
@@ -39,7 +39,7 @@ function useFrameRect(layer: RefObject<HTMLDivElement | null>) {
   const [frame, setFrame] = useState(NONE)
   useLayoutEffect(() => {
     const el = layer.current
-    const canvas = el?.closest('[data-kit="display"]')?.querySelector("canvas")
+    const canvas = el?.closest('[data-kit="display"]')?.querySelector("[data-part=stage-canvas]")
     if (!el || !canvas) return
     const measure = () => {
       const s = el.getBoundingClientRect()
@@ -59,9 +59,9 @@ function useFrameRect(layer: RefObject<HTMLDivElement | null>) {
   return frame
 }
 
-const toStage = (b: Box, frame: Rect, view: View2D) => {
-  const a = frameToStage({ x: b.x, y: b.y }, frame, view)
-  const z = frameToStage({ x: b.x + b.w, y: b.y + b.h }, frame, view)
+const toStage = (b: Box, frame: Rect, view: View2D, cover: Point) => {
+  const a = frameToStage({ x: b.x, y: b.y }, frame, view, cover)
+  const z = frameToStage({ x: b.x + b.w, y: b.y + b.h }, frame, view, cover)
   return { x: a.x, y: a.y, w: z.x - a.x, h: z.y - a.y }
 }
 
@@ -180,7 +180,7 @@ function useLensHole(layer: RefObject<HTMLDivElement | null>) {
     const p = controller.presented()
     if (!el || !p || p.scale <= 0 || p.opacity <= 0) return null
     const { clientWidth: w, clientHeight: h } = el
-    const at = lensAt(p, controller.view())
+    const at = lensAt(p, controller.view(), controller.cover)
     return { x: at.x * w, y: at.y * h, r: (p.r * w + rimPx) * p.scale + 1 }
   }, [layer, controller, rimPx])
   useLayoutEffect(() => {
@@ -234,10 +234,11 @@ function Boxes() {
   // research panel. RAM++ boxes remain available only via the diagnostic
   // "tags"/"all" developer settings.
   const shownLabels = show === "labels" ? labels.filter(isReviewedTag) : labels
-  const listed = on && onFrame > 0 ? bboxesOn(shownLabels, manifest.stats, round(onFrame), show, minConf, manifest.run.D_BoxThr) : []
+  const listed = on && onFrame > 0 ? bboxesOn(shownLabels, manifest.stats, round(onFrame), show, minConf, manifest.run?.D_BoxThr ?? minConf) : []
   const status = on && onFrame > 0 ? bboxStatus(listed, round(onFrame)) : ""
   const drawn = listed.toSorted((a, b) => b.box.w * b.box.h - a.box.w * a.box.h)
-  const rects = drawn.map(({ box }) => toStage(box, frame, view))
+  const cover = stageCover(manifest.view)
+  const rects = drawn.map(({ box }) => toStage(box, frame, view, cover))
   const targets = useRef(rects)
   targets.current = rects
   const scene = `${on}|${onFrame}|${show}|${minConf}|${chips}|${labels.map((l) => l.L_Id).join(",")}`

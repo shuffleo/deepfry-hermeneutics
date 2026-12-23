@@ -7,11 +7,13 @@ const rounds = (from: number, to: number) => Array.from({ length: to - from + 1 
 const describeNeed = (n: Need) => `${n.kind} ${n.round} ${n.url}`
 
 describe("the prefetch queue", () => {
-  it("loads every thumb, then the device's stage tier, in play order", () => {
+  it("interleaves thumbs and stage stills in play order", () => {
     const plan = prefetchPlan(hkManifest, { tier: "mid" })
     expect(plan.map(describeNeed)).toEqual([
-      ...rounds(1, 50).map((r) => `thumb ${r} /media/${hkManifest.frames[r - 1]!.F_Src.thumb}`),
-      ...rounds(1, 50).map((r) => `stage ${r} /media/${hkManifest.frames[r - 1]!.F_Src.mid}`),
+      ...rounds(1, 50).flatMap((r) => [
+        `thumb ${r} /media/${hkManifest.frames[r - 1]!.F_Src.thumb}`,
+        `stage ${r} /media/${hkManifest.frames[r - 1]!.F_Src.mid}`,
+      ]),
     ])
   })
 
@@ -21,12 +23,12 @@ describe("the prefetch queue", () => {
 
   it("moves a tapped target to the front: its thumb if still waiting, then its still", () => {
     const queue = createPrefetchQueue(prefetchPlan(hkManifest, { tier: "mid" }))
-    for (let i = 0; i < 50; i++) queue.next()
+    for (let i = 0; i < 73; i++) queue.next()
     queue.jump(round(37))
-    expect([queue.next(), queue.next()].map((n) => `${n?.kind} ${n?.round}`)).toEqual(["stage 37", "stage 1"])
+    expect([queue.next(), queue.next()].map((n) => `${n?.kind} ${n?.round}`)).toEqual(["stage 37", "thumb 38"])
 
     const fresh = createPrefetchQueue(prefetchPlan(hkManifest, { tier: "mid" }))
-    expect([fresh.next(), fresh.next(), fresh.next()].map((n) => `${n?.kind} ${n?.round}`)).toEqual(["thumb 1", "thumb 2", "thumb 3"])
+    expect([fresh.next(), fresh.next(), fresh.next()].map((n) => `${n?.kind} ${n?.round}`)).toEqual(["thumb 1", "stage 1", "thumb 2"])
     fresh.jump(round(37))
     fresh.jump(round(12))
     expect(Array.from({ length: 5 }, () => fresh.next()).map((n) => `${n?.kind} ${n?.round}`)).toEqual([
@@ -34,7 +36,7 @@ describe("the prefetch queue", () => {
       "stage 12",
       "thumb 37",
       "stage 37",
-      "thumb 4",
+      "stage 2",
     ])
   })
 

@@ -1,3 +1,4 @@
+import { STAGE_ASPECT } from "@/model/geometry"
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Dispatch, type RefObject } from "react"
 import { useMedia } from "@/app/useMedia"
 import type { LoadedView } from "@/app/view"
@@ -9,7 +10,7 @@ import { Announcer } from "./Announcer"
 import { Composer } from "./Composer"
 import { ImagePreview } from "./ImagePreview"
 import { AUTO_TEXT, canSend, doneText, sentText, type HomeEvent } from "./machine"
-import { Outro } from "./Outro"
+import { Outro, representativeFrames } from "./Outro"
 import { SkipIntro } from "./SkipIntro"
 import { decodeOnce } from "./stills"
 import { Thread, type Turn } from "./Thread"
@@ -110,7 +111,9 @@ export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
   const p = phase.tag === "intro" ? phase : shown
   const frames = view?.manifest.frames ?? NO_FRAMES
   const last = frames.length
-  const fast = useMemo(() => frames.slice(FIRST_FAST_ROUND - 1, -1), [frames])
+  const compact = useMedia("(max-width: 640px)")
+  const fast = useMemo(() => representativeFrames(frames.slice(FIRST_FAST_ROUND - 1, -1), compact ? 40 : 72), [frames, compact])
+  const fastRounds = useMemo(() => new Set(fast.map(f => f.F_Round)), [fast])
   const fastPrompts = useMemo(() => fast.map((f) => Array.from(f.F_Prompt)), [fast])
   const [presses, setPresses] = useState(0)
   const manual = !p.auto && !outroSeen && !leaving
@@ -166,7 +169,7 @@ export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
   for (const frame of frames) {
     const n = frame.F_Round
     if (n >= FIRST_FAST_ROUND && n < last) {
-      if (fastRowsShown || (outroSeen && p.round === 1 && !still)) turns.push({ frame, state: "fast" })
+      if (fastRounds.has(n) && (fastRowsShown || (outroSeen && p.round === 1 && !still))) turns.push({ frame, state: "fast" })
       continue
     }
     if (outroSeen || n < p.round || (n === p.round && p.step === "holding")) turns.push({ frame, state: "done" })
@@ -188,7 +191,7 @@ export function Intro({ phase, dispatch, view, leaving, editorReady }: Props) {
   const prompt = current && !outroSeen && (p.step === "typing" || p.step === "ready") ? current.F_Prompt : ""
   const typeBoost = earlyAuto ? s["intro.autoTypeSpeed"] * speedup : 1
   const typingConfig = { cps: s["intro.typeCps"] * typeBoost, jitter: s["intro.typeJitter"], punctMs: s["intro.typePunctMs"] / typeBoost, seed: s["intro.typeSeed"] }
-  const ratio = view ? view.manifest.view.V_AspectW / view.manifest.view.V_AspectH : 1
+  const ratio = STAGE_ASPECT.w / STAGE_ASPECT.h
   const aspect = view ? `${view.manifest.view.V_AspectW} / ${view.manifest.view.V_AspectH}` : ""
 
   return (

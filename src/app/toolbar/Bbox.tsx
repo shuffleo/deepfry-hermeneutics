@@ -16,4 +16,4 @@ function BboxKey() {
   )
 }
 
-export const part: ToolbarPart = { slot: "end", order: 20, Component: BboxKey, bar: { side: "start", order: 10 } }
+export const part: ToolbarPart = { slot: "end", order: 20, Component: BboxKey, bar: { side: "end", order: 10 } }

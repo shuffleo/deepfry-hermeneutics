@@ -86,15 +86,38 @@
   --row: max(34px, var(--look-minTarget, 40px));
 }
 
+/* More room for the bilingual project's three longer model names. The
+   vendored switch caps its actual width with --col, so adjust both. */
+[data-layout="sheet"] [data-region="top"] {
+  padding-inline: clamp(12px, 4cqw, 26px);
+}
 [data-layout="sheet"] [data-part="model-control"] {
-  width: clamp(133px, 40vw, 192px);
+  width: clamp(172px, 55vw, 240px);
+
+  & [data-kit="slide-switch"][data-orientation="horizontal"] {
+    --col: 80px;
+  }
+}
+
+@media (max-width: 350px) {
+  [data-layout="sheet"] [data-part="model-control"] [data-kit="slide-switch-stop"]:not(#_):not(#_):not(#_) {
+    font-size: 7.5px;
+    letter-spacing: 0.08em;
+  }
+  [data-layout="sheet"] [data-part="city-control"] [data-kit="input"] {
+    font-size: 13px;
+    padding-inline-end: 26px;
+  }
+  [data-layout="sheet"] [data-part="city-control"] [data-kit="input-addon"] {
+    width: 26px;
+  }
 }
 
 [data-region="top"]:has([data-part="key"]) {
   padding-inline: max(12px, 3cqw);
 
   & [data-part="model-control"] {
-    width: clamp(122px, 37vw, 192px);
+    width: clamp(145px, 47vw, 225px);
   }
 }
 

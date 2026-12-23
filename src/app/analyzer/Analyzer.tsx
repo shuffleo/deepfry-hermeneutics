@@ -50,7 +50,7 @@ export function Analyzer() {
         style={{ "--sheet-peek": `${peek}px`, "--sheet-up": share / 100, "--sheet-ms": `${slide}ms` } as CSSProperties}
       >
         <h1 className="sr-only" translate="no">
-          Anyplace Maxxing
+          Deepfry Hermeneutics
         </h1>
         {sheet && <TopBar hidden={up} />}
         <main data-part="app">
