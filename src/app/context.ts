@@ -1,10 +1,12 @@
 import { createContext, useContext, useSyncExternalStore } from "react"
 import type { Player, PlayerSnapshot } from "@/engine/player"
 import type { Timeline } from "@/model/timeline"
-import type { Registry, ViewManifest } from "@/model/types"
+import type { Registry, ViewKey, ViewManifest } from "@/model/types"
 import type { Arrangement } from "./arrangement"
 
-export type EditorContext = { manifest: ViewManifest; timeline: Timeline; player: Player; arrangement: Arrangement; registry?: Registry }
+export type SourceTransition = { token: number; target?: ViewKey }
+
+export type EditorContext = { manifest: ViewManifest; timeline: Timeline; player: Player; arrangement: Arrangement; registry?: Registry; switchView?: (key: ViewKey) => Promise<void>; sourceTransition?: SourceTransition | null; onStageReady?: (token: number) => void }
 
 export const Editor = createContext<EditorContext | null>(null)
 

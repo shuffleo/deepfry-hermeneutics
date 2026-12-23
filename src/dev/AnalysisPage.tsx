@@ -228,7 +228,7 @@ function Labels({ manifest, r }: { manifest: ViewManifest; r: number }) {
       <table data-part="label-rows">
         <caption>
           {rows.length} labels, each boxed in its own Grounding DINO pass on all {rounds} frames. Every box was proposed at{" "}
-          {manifest.run.D_BoxThr} or above and kept by two review passes; a relabelled box keeps the label and score it was proposed
+          {manifest.run?.D_BoxThr ?? "pending"} or above and kept by two review passes; a relabelled box keeps the label and score it was proposed
           with.
         </caption>
         <thead>
@@ -247,7 +247,7 @@ function Labels({ manifest, r }: { manifest: ViewManifest; r: number }) {
                 <span data-part="swatch" style={{ background: l.L_Color }} /> <Name label={l} />
               </td>
               <td>
-                <code>{manifest.run.D_Prompts[l.L_Id]}</code>
+                <code>{manifest.run?.D_Prompts[l.L_Id]}</code>
               </td>
               <td>{own.filter((s) => s.S_At.round === r).length}</td>
               <td>
@@ -353,6 +353,7 @@ function Tags({ manifest, r }: { manifest: ViewManifest; r: number }) {
 
 function Run({ manifest }: { manifest: ViewManifest }) {
   const { run } = manifest
+  if (!run) return <section><h2>Run</h2><p>Tag analysis pending.</p></section>
   const rows: [string, string][] = [
     ["D_Tagger", run.D_Tagger],
     ["D_TagCode", run.D_TagCode],

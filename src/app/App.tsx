@@ -5,7 +5,7 @@ import { loadTheatre } from "@/motion/theatre"
 import { settingsStore } from "@/settings/store"
 import { Intro } from "./intro/Intro"
 import { home, homeStart, markSeen, onReplay, readSeen, type Home as HomeState, type HomeEvent } from "./intro/machine"
-import { useView, viewOnce } from "./view"
+import { warmPlayback, useView, viewOnce } from "./view"
 
 // The kit's Spec Mono faces that the editor's first paint draws with.
 const KIT_FONTS = [200, 300, 400, 500].map((w) => `/fonts/spec-mono-${w}-core.woff2`)
@@ -43,7 +43,9 @@ function afterFirstPaint(fn: () => void): () => void {
 // The root URL: the intro over the editor, which mounts once the intro is skipped or ends and shows when ready.
 // The view starts loading with the first render, for whichever needs it first.
 function Home() {
-  const search = location.search
+  // The intro boot URL is immutable; changing models must not restart its
+  // loader or temporarily replace the already-mounted editor.
+  const [search] = useState(location.search)
   const view = useView(search)
   const loaded = view.status === "ready" ? view.view : null
   const [s, dispatch] = useReducer(
@@ -70,6 +72,13 @@ function Home() {
       void loadTheatre().catch(() => {})
     })
   }, [introAtStart])
+
+  // Use the onboarding interval to fill the immutable stage-image HTTP cache.
+  // Once the editor mounts its own playback prefetch takes over.
+  useEffect(() => {
+    if (!loaded || !s.intro || s.editor) return
+    return warmPlayback(loaded.manifest)
+  }, [loaded, s.intro, s.editor])
 
   return (
     <>

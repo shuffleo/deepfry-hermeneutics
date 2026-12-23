@@ -1,0 +1,13 @@
+{
+  "V_Key": "hk.gpt-image",
+  "V_Place": "hk",
+  "V_Model": "gpt-image",
+  "V_Label": "Hong Kong · GPT Image",
+  "V_Rounds": 177,
+  "V_AspectW": 3,
+  "V_AspectH": 4,
+  "V_TMs": 3000,
+  "V_MasterExt": "png",
+  "V_ReviewedRounds": 0,
+  "V_AnalysisPending": true
+}

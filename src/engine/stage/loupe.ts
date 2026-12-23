@@ -12,7 +12,7 @@ import {
   ShaderMaterial,
   Texture,
 } from "three"
-import { frameToStage, type View2D } from "@/model/geometry"
+import { NO_CROP, frameToStage, type Point, type View2D } from "@/model/geometry"
 import { BASE_COLOR, PLANE_VERTEX, type BasePass } from "./base"
 
 // The stage as a unit square, for the lens's centre in the plane's own coordinates.
@@ -105,7 +105,7 @@ void main() {
   gl_FragColor = vec4(col * lensA / max(a, 1e-4), a * uOpacity);
 }`
 
-export function createLensPass(base: BasePass, canvas: HTMLCanvasElement): LensPass {
+export function createLensPass(base: BasePass, canvas: HTMLCanvasElement, cover: Point = NO_CROP): LensPass {
   const geometry = new PlaneGeometry(2, 2)
   const u = {
     uZoom: { value: null as Texture | null },
@@ -162,7 +162,7 @@ export function createLensPass(base: BasePass, canvas: HTMLCanvasElement): LensP
       mesh.visible = !!view && view.scale > 0 && view.opacity > 0
       if (!view || !mesh.visible) return
       const px = backing.width / Math.max(1, cssWidth)
-      const centre = frameToStage(view, UNIT, stage)
+      const centre = frameToStage(view, UNIT, stage, cover)
       u.uZoom.value = zoom ? textureOf(zoom) : null
       u.uZoomOn.value = zoom ? 1 : 0
       u.uCenter.value = [centre.x, centre.y]

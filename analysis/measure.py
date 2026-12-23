@@ -183,12 +183,13 @@ def weights(lock: Path = WEIGHTS) -> None:
 class Lpips:
     """LPIPS (Zhang et al. 2018), AlexNet, v0.1 linear weights, on frames scaled to -1..1."""
 
-    def __init__(self) -> None:
-        self.model = lpips.LPIPS(net="alex", version="0.1", verbose=False).eval()
+    def __init__(self, device: str = "cpu") -> None:
+        self.device = device
+        self.model = lpips.LPIPS(net="alex", version="0.1", verbose=False).eval().to(device)
 
     def tensor(self, image: np.ndarray) -> torch.Tensor:
         t = torch.from_numpy(np.ascontiguousarray(image)).permute(2, 0, 1).float()
-        return (t / 127.5 - 1).unsqueeze(0)
+        return (t / 127.5 - 1).unsqueeze(0).to(self.device)
 
     def __call__(self, a: np.ndarray, b: np.ndarray) -> float:
         with torch.no_grad():
@@ -203,13 +204,14 @@ class ClipIqa:
     embedding, as the authors evaluate it.
     """
 
-    def __init__(self) -> None:
-        self.model = piq.CLIPIQA(data_range=1.0).eval()
+    def __init__(self, device: str = "cpu") -> None:
+        self.device = device
+        self.model = piq.CLIPIQA(data_range=1.0).eval().to(device)
 
     def __call__(self, image: np.ndarray) -> float:
         t = torch.from_numpy(np.ascontiguousarray(image)).permute(2, 0, 1).float().unsqueeze(0) / 255
         with torch.no_grad():
-            return float(self.model(t).item())
+            return float(self.model(t.to(self.device)).item())
 
 
 # ---------- hidden extras from the narrative ----------
@@ -269,32 +271,39 @@ class Spec:
 
 
 def measure(paths: list[Path], log: Callable[[str], None] = print) -> list[dict]:
-    frames = []
-    for i, p in enumerate(paths, start=1):
-        frames.append(read(p, SIZE))
-        log(f"  read R{i:02d}")
-    ref = frames[0]
+    # Keep only the reference and previous frame in memory; a 365-round
+    # sequence must not retain hundreds of LAB and RGB arrays.
     weights()
-    log("  LPIPS")
-    lp = Lpips()
-    drift = [lp(ref.rgb, f.rgb) for f in frames]
-    log("  CLIP-IQA")
-    iqa = ClipIqa()
-    quality = []
-    for i, f in enumerate(frames, start=1):
+    lp, iqa = Lpips(), ClipIqa()
+    ref = read(paths[0], SIZE)
+    prev = ref
+    drift, quality, fits, colorful, entropy = [], [], [], [], []
+    pixels = {k: [] for k in ("similarity","chroma","redCast","nearBlack","rmsContrast","noise","stepSsim")}
+    for i, path in enumerate(paths, 1):
+        f = ref if i == 1 else read(path, SIZE)
+        drift.append(lp(ref.rgb, f.rgb))
         quality.append(iqa(f.rgb))
-        log(f"    R{i:02d} {quality[-1]:.3f}")
-    fits = [harmony(f.rgb) for f in frames]
-    pixels = pixel_measures(frames)
+        fits.append(harmony(f.rgb))
+        colorful.append(colorfulness(f.rgb))
+        entropy.append(color_entropy(f.rgb))
+        pixels["similarity"].append(ssim(ref.gray, f.gray))
+        pixels["chroma"].append(chroma(f.lab))
+        pixels["redCast"].append(red_cast(f.lab))
+        pixels["nearBlack"].append(near_black(f.gray))
+        pixels["rmsContrast"].append(rms_contrast(f.gray))
+        pixels["noise"].append(noise(f.luma8))
+        pixels["stepSsim"].append(1.0 if i == 1 else ssim(prev.gray, f.gray))
+        prev = f
+        log(f"  R{i:02d}/{len(paths)}")
     rows = [
-        ("colorfulness", "Hasler-Susstrunk M on sRGB 0..255 at 896 × 1200", [colorfulness(f.rgb) for f in frames]),
+        ("colorfulness", "Hasler-Susstrunk M on sRGB 0..255 at 896 × 1200", colorful),
         (
             "harmony",
             "1 - min F / (90° × ΣS) over Matsuda's templates i, V, L, I, T, Y, X (Cohen-Or et al. 2006), α in 1° steps, "
             "on a saturation-weighted 360-bin HSV hue histogram at 896 × 1200",
             [h for h, _ in fits],
         ),
-        ("colorEntropy", "Shannon entropy in bits of the 8 × 8 × 8 sRGB histogram at 896 × 1200", [color_entropy(f.rgb) for f in frames]),
+        ("colorEntropy", "Shannon entropy in bits of the 8 × 8 × 8 sRGB histogram at 896 × 1200", entropy),
         ("drift", "LPIPS v0.1 AlexNet against R01, frames scaled to -1..1 at 896 × 1200", drift),
         ("similarity", "SSIM against R01 on rgb2gray luma at 896 × 1200, Gaussian σ 1.5, K1 0.01, K2 0.03, data range 1", pixels["similarity"]),
         ("quality", "CLIP-IQA, piq 0.8.0 RN50 with the prompts Good photo. and Bad photo., whole frame at 896 × 1200", quality),
@@ -427,7 +436,7 @@ def stills_of(view: str) -> list[Path]:
     if data.get("V_From"):
         raise SystemExit(f"{view} uses shared stills; analyze {data['V_From']} instead")
     rounds = data["V_Rounds"]
-    paths = [masters / f"{r:02d}.jpeg" for r in range(1, rounds + 1)]
+    paths = [masters / f"{r:02d}.{data.get('V_MasterExt', 'jpeg')}" for r in range(1, rounds + 1)]
     missing = [str(p.relative_to(ROOT)) for p in paths if not p.exists()]
     if missing:
         raise SystemExit(f"missing stills: {', '.join(missing)}")
@@ -443,6 +452,13 @@ def main() -> None:
     out = ROOT / "content" / args.view / "measures.json"
 
     if args.check_narrative:
+        # The original narrative was written for the 50-round pilot, not the
+        # extended three-model experiment. Validate that frozen baseline.
+        if args.view != "hk.nano-banana-pro":
+            parser.error("--check-narrative is defined for the original Nano Banana 50-frame pilot")
+        baseline = ROOT / "analysis/baselines/nano-banana-50/measures.json"
+        if len(paths) > 50 and baseline.exists():
+            paths, out = paths[:50], baseline
         failures = check_narrative(paths, stored_values(out))
         if failures:
             print("narrative check failed:\n  " + "\n  ".join(failures))

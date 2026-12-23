@@ -90,13 +90,14 @@ describe("the seams in this build", () => {
     for (const key of WIRED) expect(SETTING_KEYS).toContain(key)
   })
 
-  // Figma: LOUPE, BBOX and ABOUT end the panel's toolbar row; the phone's top bar has BBOX and LOUPE on the left and
-  // ABOUT on the right, beside DEV. PLAY is there only when play.touchKey adds it.
+  // Current layout: isolated Play/Stop at the left, with desktop view controls at the right.
+  // The compact toolbar has no loupe.
   it("place the toggles where Figma draws them", () => {
     const names = (parts: readonly { Component: { name: string } }[]) => parts.map((p) => p.Component.name)
-    expect(names(inSlot(TOOLBAR, "end"))).toEqual(["PlayToggle", "LoupeKey", "BboxKey", "AboutKey"])
-    expect(names(barParts("start"))).toEqual(["BboxKey", "LoupeKey", "PlayToggle"])
-    expect(names(barParts("end"))).toEqual(["AboutKey"])
+    expect(names(inSlot(TOOLBAR, "start"))).toEqual(["TransportKey", "Record"])
+    expect(names(inSlot(TOOLBAR, "end"))).toEqual(["LoupeKey", "BboxKey", "AboutKey"])
+    expect(names(barParts("start"))).toEqual(["TransportKey"])
+    expect(names(barParts("end"))).toEqual(["BboxKey", "AboutKey"])
   })
 
   it("wire the developer mode rows", () => {

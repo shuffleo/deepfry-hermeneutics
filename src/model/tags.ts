@@ -80,7 +80,8 @@ export function tagsAt(frameTags: readonly FrameTags[], at: Round): FrameTags["E
 }
 
 // BBOX's credit line, with both revisions shortened to 7 characters.
-export function runCredit(run: DetectRun): string {
+export function runCredit(run: DetectRun | null): string {
+  if (!run) return "Tag analysis pending"
   const short = (text: string) => pinOf(text)?.revision.slice(0, 7) ?? "?"
   return `Tags by RAM++ ${short(run.D_Tagger)}, boxes by Grounding DINO base ${short(run.D_Detector)}`
 }

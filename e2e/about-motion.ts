@@ -1,7 +1,7 @@
 import type { Locator, Page, TestInfo } from "@playwright/test"
 import { DEFAULTS } from "../src/settings/file"
 
-export const TITLE = "About Anyplace Maxxing"
+export const TITLE = "About Deepfry Hermeneutics"
 
 export const aboutKey = (page: Page) => page.getByRole("button", { name: "About" })
 export const aboutDialog = (page: Page) => page.getByRole("dialog", { name: TITLE })

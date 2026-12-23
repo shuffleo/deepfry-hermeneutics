@@ -7,7 +7,7 @@ import type { Keyed } from "../parts"
 // LP9: L shows the loupe and moves focus to it, or hides it when it shows. Fine pointers only, like the loupe key.
 function LoupeKeys() {
   const { player, manifest, arrangement } = useEditor()
-  const fine = arrangement.pointer === "fine"
+  const fine = arrangement.pointer === "fine" && arrangement.layout === "split"
   useEffect(() => {
     if (!fine) return
     const loupe = loupeOf(player, manifest)

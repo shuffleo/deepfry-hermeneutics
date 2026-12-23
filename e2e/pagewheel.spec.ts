@@ -49,7 +49,7 @@ test.describe("@pagewheel", () => {
     await e.ready()
     const { tl } = await timelineOf(page)
     const manifest = await manifestOf(page, VIEW)
-    const canvas = page.locator('[data-region="stage"] canvas')
+    const canvas = page.locator('[data-region="stage"] canvas[data-part="stage-canvas"]')
     const wheel = page.getByRole("slider", { name: "Frames" })
     const fadeMs = DEFAULTS["image.fadeMs"]
 

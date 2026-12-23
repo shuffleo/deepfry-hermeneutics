@@ -17,7 +17,7 @@ const H2: Heading = ({ id, children }) => (
   </h2>
 )
 
-// PN1: the panel's header: the dot, MAXX-365 and HERMENUTICS, and in the sheet arrangement the key that raises or
+// PN1: the panel's header: the dot, DEEPFRY and HERMENEUTICS, and in the sheet arrangement the key that raises or
 // closes it. A sheet passes its own title part as `Heading`. A div, since a header outside a section is a banner.
 // Leo: the dot is spec-01's maker's plate power LED, lit while the stills play, however play was started.
 export function PanelHeader({ id, middle, end, Heading = H2 }: { id?: string; middle?: ReactNode; end?: ReactNode; Heading?: Heading }) {
@@ -27,7 +27,7 @@ export function PanelHeader({ id, middle, end, Heading = H2 }: { id?: string; mi
     <div data-part="panel-header">
       <span data-part="panel-dot" data-device-power data-on={playing || undefined} aria-hidden />
       <Heading id={id}>
-        <span translate="no">MAXX-365</span> <span>HERMENUTICS</span>
+        <span translate="no">DEEPFRY</span> <span>HERMENEUTICS</span>
       </Heading>
       {middle}
       {end}

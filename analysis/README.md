@@ -115,3 +115,56 @@ Sample values, R01 → R13 → R32 → R50:
 | Drift (LPIPS) | 0 | 0.523 | 0.671 | 0.684 |
 | Similarity (SSIM) | 1 | 0.282 | 0.104 | 0.082 |
 | Visual Quality (CLIP-IQA) | 0.879 | 0.881 | 0.872 | 0.757 |
+
+## 2026-12-23 three-model import
+
+The image register now covers 907 original masters: Nano Banana R01–R365 (R01–50 preserved byte-for-byte;
+the supplied second folder is R51–365), GPT Image R01–R177 (source A-000–A-176), and Krea R01–R365.
+Each view's `import.json` records the given Drive folder, original filename, round, SHA-256, dimensions and
+local master path. The supplied archives did not record the per-image prompt; new prompt fields say so.
+To restore masters from bulk Drive folder ZIPs, run from this repository:
+
+```sh
+python analysis/import_drive_archives.py --nano path/to/nano.zip --gpt path/to/gpt.zip --krea path/to/krea-part1.zip path/to/krea-part2.zip path/to/krea-part3.zip
+```
+
+If all Nano Banana masters are already present, omit `--nano`; any omitted previously imported sequence is hash-verified.
+Drive can split large folders into ZIPs. Pass all parts and keep the source numbering unchanged. The importer
+checks every image's dimensions, CRC and SHA-256 and refuses conflicting duplicates or gaps. Re-importing
+the same bytes restores missing masters without modifying analysis or notes.
+
+**Coverage:** `measure_pixels.py` computed nine weight-free metrics using Pillow, NumPy and SciPy for
+all 907 frames, at the original common analysis resolution (896 × 1200). This was cross-checked against
+the original 50 measurements; eight metrics matched exactly at stored precision and harmony differed
+by at most 0.0001. At the time of import, LPIPS drift, CLIP-IQA visual quality and wavelet noise were pending for the new dataset:
+the pinned Python dependencies and model weights could not be installed in the available environment.
+See the continuation section below for wavelet noise subsequently computed across all frames. The original 50-frame full metrics are retained in `analysis/baselines/nano-banana-50/`.
+New box detection and semantic tags have **not** been run or reviewed. The exact legacy reviewed R01–50
+boxes remain available; unreviewed rounds display a pending state, not zero detections. Aggregates require
+a complete reviewed current-taxonomy run for each included view. The historical narrative is about the
+50-frame baseline only; `--check-narrative` uses its frozen measurements and first 50 masters.
+
+When the pinned environment is available, run `pnpm analysis:setup`, `pnpm analysis` for all three source
+views, and follow the two-pass review in `ground/README.md` using `content/keyword-taxonomy.json`. Do not
+relax confidence rules or convert raw proposals to public boxes. After review and full metrics, regenerate
+media via `HKM_PRODUCTION=1 pnpm media:stills` then `pnpm build:production`.
+
+## 2026-12-23 analysis continuation (free GPU)
+
+The original 907 masters have 10 complete weight-free metrics. `measure_noise.py` reproduces
+`estimate_sigma`'s db2 diagonal coefficients and matches all 50 frozen pilot noise values exactly to
+four decimal places. The original 50 verified LPIPS and CLIP-IQA values are retained as an explicit
+`G_Through: 50` prefix; the chart uses the complete sequence's x axis, and readouts are missing beyond
+that prefix. GPT Image and Krea neural values remain unavailable until the pinned weights run.
+
+`analysis/MAXX365_Colab_Analysis.ipynb` prepares a free T4 runtime using the unchanged weight locks,
+the same PyTorch and torchvision releases with CUDA wheels, verifies original source SHA-256s,
+and runs `measure_neural.py` followed by `ground/run.py --device cuda --checkpoint-dir ...`.
+The checkpoint namespaces bind original hashes, taxonomy, inference configuration, code and software
+versions; interruptions can resume. Free compute availability is not guaranteed. This GPU route
+is prepared but has not yet executed in this workspace; do not interpret the presence of the notebook as completed analysis.
+
+No new box proposals or low-confidence audit have been produced. The two independent visual review
+passes and adjudication described in `ground/README.md` are mandatory. The notebook stops after
+generating proposal files and blinded crop sheets. Uncertain, rejected and duplicate detections
+must not enter the site. The legacy 50-frame run remains explicitly marked partial.

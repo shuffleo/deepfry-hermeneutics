@@ -10,7 +10,7 @@ describe("loadContent", () => {
   it("loads hk.nano-banana-pro, its run at analysis/ground/models.lock.json's revisions, tagged on the committed stills", async () => {
     const content = await loadContent("hk.nano-banana-pro")
     const masters = masterPaths(content)
-    expect(content.frameTags).toHaveLength(masters.length)
+    expect(content.frameTags).toHaveLength(content.view.V_ReviewedRounds ?? masters.length)
     for (const [i, e] of content.frameTags.entries()) expect(e.E_Hash, formatAnchor(e.E_At)).toBe(await sha256File(masters[i]!))
   })
 
@@ -23,7 +23,7 @@ describe("loadContent", () => {
       L_Id: t.id, L_Name: t.en, L_NameHant: t.zh, L_Category: t.category, L_Prompt: t.prompt,
       L_Src: "hand" as const, L_Kind: "count" as const, L_Color: "#fff",
     }))
-    const content = { ...legacy, run: { ...legacy.run, D_Taxonomy: hash }, statLabels }
+    const content = { ...legacy, run: { ...legacy.run!, D_Taxonomy: hash }, statLabels }
     expect(() => requireCurrentTaxonomy(content, text)).not.toThrow()
     expect(() => requireCurrentTaxonomy(content, text + "\n")).toThrow(/current keyword taxonomy/)
     expect(() => requireCurrentTaxonomy({ ...content, statLabels: statLabels.slice(1) }, text)).toThrow(/current keyword taxonomy/)

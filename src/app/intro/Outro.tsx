@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Dispatch, type RefObject } from "react"
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type RefObject } from "react"
 import type { Phase } from "@/model/phase"
 import type { Frame } from "@/model/types"
 import type { Motion } from "@/motion/gsap"
@@ -54,16 +54,22 @@ const radiusOf = (el: Element) => parseFloat(getComputedStyle(el).borderTopLeftR
 
 // Plane i over frame i + 1's image in the chat. The images the chat has scrolled away wait just above the viewport,
 // newest lowest, so they arrive from the top as the thread would have brought them.
+export function representativeFrames<T>(frames: readonly T[], limit: number): readonly T[] {
+  const count = Math.min(frames.length, limit)
+  if (count <= 1) return frames.slice(0, count)
+  return Array.from({ length: count }, (_, i) => frames[Math.round(i * (frames.length - 1) / (count - 1))]!)
+}
+
 function startPlanes(root: HTMLElement, frames: readonly Frame[]): Plane[] {
   const origin = root.getBoundingClientRect()
-  const last = frames.length
+  const last = frames.at(-1)?.F_Round ?? 1
   const lastReply = root.querySelector(`[data-part="reply"][data-round="${last}"]`)
   const fallback = lastReply ? rectOf(lastReply, origin) : { x: 0, y: 0, width: 400, height: 536 }
-  return frames.map((f) => {
+  return frames.map((f, i) => {
     const round = f.F_Round
     const reply = root.querySelector(`[data-part="reply"][data-round="${round}"]`)
     const r = reply ? rectOf(reply, origin) : fallback
-    const above = -r.height / 2 - (last - round) * 6
+    const above = -r.height / 2 - (frames.length - i - 1) * 8
     const y = !reply || r.y + r.height < 0 ? above : r.y + r.height / 2
     return { x: r.x + r.width / 2, y, w: r.width, h: r.height, rot: 0, z: 0, opacity: 1, blur: 0, radius: reply ? radiusOf(reply) : 16 }
   })
@@ -124,6 +130,11 @@ type Run = {
 // shows, the canvas goes and the phase reaches the editor, in one task. Skip and Escape fade from the current scene.
 export function Outro({ phase, frames, aspect, root, motion, editorReady, leaving, still, load, prepare, dispatch }: Props) {
   const s = useSettings()
+  // A readable, representative selection of the complete generation sequence.
+  // Include the first and final frame; keep GPU texture count bounded.
+  const [compact] = useState(() => matchMedia("(max-width: 640px)").matches)
+  const cards = useMemo(() => representativeFrames(frames, compact ? 12 : 24), [frames, compact])
+  const [fallback, setFallback] = useState(false)
   const [tap, setTap] = useState<Rect | null>(null)
   const [ShowAnalysis, setShowAnalysis] = useState<typeof ShowAnalysisModule.default | null>(null)
   const run = useRef<Run>({ gsap: null, layer: null, order: [], resize: null, gather: null, hover: null, bounds: null, panned: false, pan: null, exit: null, landed: false })
@@ -144,8 +155,8 @@ export function Outro({ phase, frames, aspect, root, motion, editorReady, leavin
     if (load && !still) void loadLayer().catch(() => {})
   }, [load, still])
   useEffect(() => {
-    if (prepare && !still) void loadLayer().then(([m]) => m.prepare(mids(frames)), () => {})
-  }, [prepare, still, frames])
+    if (prepare && !still) void loadLayer().then(([m]) => m.prepare(mids(cards)), () => {})
+  }, [prepare, still, cards])
 
   useEffect(() => {
     const r = run.current
@@ -163,10 +174,10 @@ export function Outro({ phase, frames, aspect, root, motion, editorReady, leavin
     editor.dataset.outro = ""
     void (async () => {
       const [m, g, , action] = await loadLayer()
-      const sources = await m.prepare(mids(frames))
+      const sources = await m.prepare(mids(cards))
       if (!live || gone.current) return
       const view = { width: el.clientWidth, height: el.clientHeight }
-      const planes = startPlanes(el, frames)
+      const planes = startPlanes(el, cards)
       const layer = m.createLayer({ host: el, sources, frameOf: (i) => i, planes, view })
       r.layer = layer
       await layer.warm()
@@ -184,7 +195,7 @@ export function Outro({ phase, frames, aspect, root, motion, editorReady, leavin
       layer.render()
       gsap.ticker.add(layer.render)
       const moment = (mo: GatherModule.Moment) => (layer.probe.moment = mo)
-      r.gather = g.gather({ gsap, settings: settings.current, view, area, aspect, planes, group: layer.group, chrome: [...el.querySelectorAll(CHROME)], moment })
+      r.gather = g.gather({ gsap, settings: { ...settings.current, "outro.columns": compact ? 3 : 6 }, view, area, aspect, planes, group: layer.group, chrome: [...el.querySelectorAll(CHROME)], moment })
       r.gather.eventCallback("onComplete", () => {
         dispatch({ type: "OUTRO_DONE" })
         layer.render()
@@ -199,7 +210,15 @@ export function Outro({ phase, frames, aspect, root, motion, editorReady, leavin
         }
         setTap(r.bounds())
       })
-    })()
+    })().catch(() => {
+      if (!live || gone.current) return
+      r.layer?.dispose()
+      r.layer = null
+      delete editor.dataset.outro
+      el.dataset.outro = ""
+      setFallback(true)
+      dispatch({ type: "OUTRO_DONE" })
+    })
     return () => {
       live = false
       // A layer this run made but never started goes, so a second run starts clean.
@@ -208,7 +227,11 @@ export function Outro({ phase, frames, aspect, root, motion, editorReady, leavin
         r.layer = null
       }
     }
-  }, [started, still, root, motion, frames, aspect, dispatch])
+  }, [started, still, root, motion, cards, compact, aspect, dispatch])
+
+  useEffect(() => {
+    if (fallback && panning) dispatch({ type: "LANDED" })
+  }, [fallback, panning, dispatch])
 
   // OT3: the pan from the pile, using the cards' positions at the moment of the tap.
   useEffect(() => {
@@ -314,6 +337,14 @@ export function Outro({ phase, frames, aspect, root, motion, editorReady, leavin
     [],
   )
 
+  if (fallback && !leaving) return (
+    <div data-part="outro-fallback" style={{ position: "absolute", inset: 0, zIndex: 4, display: "grid", placeContent: "center", justifyItems: "center", padding: "clamp(16px, 4vw, 40px)", gap: 22, background: "var(--background)", overflow: "hidden" }}>
+      <div style={{ display: "grid", gridTemplateColumns: `repeat(${compact ? 3 : 6}, 1fr)`, gap: compact ? 8 : 12, width: "min(78vw, 740px, 65vh)", margin: "0 auto" }}>
+        {cards.map((f, i) => <img key={f.F_Round} src={`/media/${f.F_Src.mid}`} alt="" style={{ width: "100%", aspectRatio: aspect, borderRadius: 5, objectFit: "cover", transform: `rotate(${(i % 3 - 1) * 1.5}deg)`, boxShadow: "0 3px 8px #0003", animation: "outro-card-in 450ms cubic-bezier(.2,.8,.2,1) both", animationDelay: `${i * 20}ms` }} />)}
+      </div>
+      <button data-part="outro-label" onClick={() => dispatch({ type: "TAP" })} className="rounded-lg bg-neutral-900 text-white px-5 py-3 text-sm">Show Analysis</button>
+    </div>
+  )
   if (!tap || !ShowAnalysis || phase.tag !== "outro" || phase.step !== "resting") return null
   return (
     <ShowAnalysis

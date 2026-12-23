@@ -41,7 +41,7 @@ export function MetricChart({ metrics, decay }: { metrics: readonly MetricSpec[]
     <div data-part="chart" aria-hidden>
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
         {series.map(({ spec, values }) => (
-          <path key={spec.G_Id} data-metric={spec.G_Id} d={linePath(values, W, H)} stroke={spec.G_Color} vectorEffect="non-scaling-stroke" />
+          <path key={spec.G_Id} data-metric={spec.G_Id} d={linePath(values, W * (values.length - 1) / Math.max(1, total - 1), H)} stroke={spec.G_Color} vectorEffect="non-scaling-stroke" />
         ))}
       </svg>
       {ticks.map((r) => (

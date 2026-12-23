@@ -1,10 +1,10 @@
-# Anyplace Maxxing
+# Deepfry Hermeneutics
 
 What does an image model reach for when asked to make a place look more like itself? When each image becomes the source for the next, which details survive, and which get amplified? Can a place become more recognizable as an image while losing some of what makes it distinct? And what does it mean when an image-quality score goes up as the image visibly breaks down?
 
-Anyplace Maxxing is an interactive artwork and a series of image experiments by Leo Lau. Each series begins with a generated image of a place. The model is then asked, repeatedly, to make the image feel more like that place. The previous image becomes the starting point for the next round. Play the sequence in order and you can see the model return to certain motifs, drop others, and transform details that initially looked incidental.
+Deepfry Hermeneutics is an interactive artwork and a series of image experiments by Leo Lau. Each series begins with a generated image of a place. The model is then asked, repeatedly, to make the image feel more like that place. The previous image becomes the starting point for the next round. Play the sequence in order and you can see the model return to certain motifs, drop others, and transform details that initially looked incidental.
 
-Hong Kong is the first series, with 50 rounds. Future series can explore other places and use different numbers of rounds.
+Hong Kong is the first series, expanded from the initial 50 rounds into three model sequences. Future series can explore other places and use different numbers of rounds.
 
 ## First series · Hong Kong
 
@@ -20,13 +20,13 @@ The neon signs, crowds, and compressed street already make the first image legib
 
 ## Experience the work
 
-[Open the Hong Kong series](https://hk-maxxing.shuffleo.workers.dev/)
+[Open the Hong Kong series](https://deepfry-hermeneutics.shuffleo.workers.dev/)
 
 1. Watch the chat replay to see the initial prompt and the repeated instruction. The images were generated beforehand.
 2. Open **Show Analysis** or choose **Skip intro** to go straight to the analyzer. Use the page wheel to move one frame at a time. On a keyboard, **Space** plays or pauses, and holding **←** or **→** moves quickly through the sequence.
 3. Turn on **Bbox** to see the locations of labelled details. The boxes follow the playhead while you play the sequence or hold either arrow key. On desktop, Bbox swaps the measurement and findings displays for tag analysis; turn it off to restore Data and Notes. On mobile, use **Tags** in the Data / Tags / Notes switch independently of Bbox. An open Tags view temporarily reveals boxes even if the Bbox key is off; changing sections or closing the sheet hides the temporary overlay. A manually enabled Bbox stays on throughout.
 
-The instrument is **MAXX-365 HERMENEUTICS**. On a browser without WebGL, it uses the current still and a DOM magnifier instead of a static first-frame thumbnail.
+The instrument is **Deepfry Hermeneutics**. On a browser without WebGL, it uses the current still and a DOM magnifier instead of a static first-frame thumbnail.
 
 The model selector uses **Nano Banana**, **GPT Image**, and **Krea**. The original Hong Kong series appears under Nano Banana. A model becomes selectable for a city when its image series is available.
 
@@ -72,7 +72,7 @@ The analyzer follows changes in colour, structure, and recurring details. Measur
 
 | Place | Work |
 | --- | --- |
-| Hong Kong | The first series follows a generated night street as the model is asked to intensify its Hong Kong-ness. [Explore the series](https://hk-maxxing.shuffleo.workers.dev/) |
+| Hong Kong | The first series follows a generated night street as the model is asked to intensify its Hong Kong-ness. [Explore the series](https://deepfry-hermeneutics.shuffleo.workers.dev/) |
 
 ## Credits
 
@@ -103,3 +103,23 @@ Ackbar Abbas’s reading of Hong Kong gives this first series a more local quest
 ### Slop and excess
 
 The instruction to try harder leaves the model free to decide what more Hong Kong-ness looks like. The repeated answer becomes denser and more ornate. Read as slop, the sequence gives that excess time to become visible and invites viewers to inspect how it was produced. [Willison, “Slop is the new name for unwanted AI-generated content”](https://simonwillison.net/2024/May/8/slop/)
+
+### Three-model source extension (23 Dec 2026)
+
+The registry contains Nano Banana (365 frames), GPT Image (177 frames), and Krea (365 frames).
+All source masters are indexed by round and SHA-256 in the per-view `import.json` files. See
+[the import and analysis coverage notes](analysis/README.md#2026-12-23-three-model-import) for restoring
+large original assets from the Drive archives, running the pinned analysis, and applying reviewed
+bounding boxes. Nine common-resolution pixel metrics are complete; the learned metrics and new taxonomy
+review remain pending. The original 50-frame review is retained and is not presented as a complete
+new-taxonomy analysis.
+
+### VCR display calibration
+
+In production or a local development build (open `/?intro=skip&devmode=true`, then press the developer key), expand **VCR display** in Tweakpane. The master Enabled switch restores the original display when disabled. Separate Regular, Switching source and Held arrow folders expose each profile; Rise duration, Recovery duration and Easing apply across profiles. The default rise is 260 ms; recovery is 720 ms. Source switches keep a transient raster of the outgoing screen while the next model loads, roll without a blank edge, and crossfade the real outgoing and incoming pixels over 600 ms while the static and 12 px defocus clear. Source crossfade and noise refresh are adjustable. The VCR noise, snow, vertical roll and wobble adapt Mobius1’s public MIT-licensed CodePen; see THIRD_PARTY_LICENSES.md. A sustained transport arrow selects the Held arrow profile until release; single taps remain regular. Reduced-motion preference suppresses roll/wobble and reduces snow. No image masters or analysis measurements are altered by this visual-only treatment.
+
+### Display & transport
+
+The viewer uses a fixed 3:4 screen for all channels; source images use centered proportional cover, with matching native-coordinate bbox and loupe transforms. Source dimensions and the analysis files are unchanged. The orange Play/Stop key behaves like Space and pauses at the current frame; on mobile it sits to the left of Bbox and About, with Loupe hidden.
+
+Developer settings are URL-gated in production, saved to the current browser, and can be copied or exported to import locally. Repository writes and standalone authoring/demo pages remain local/preview-only.

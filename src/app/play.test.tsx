@@ -40,22 +40,22 @@ const space = (target: Element = document.body) => fireEvent.keyDown(target, { k
 afterEach(() => settingsStore().reset())
 
 describe("play and pause", () => {
-  it("has no control named Play unless play.touchKey is on (TR1)", () => {
+  it("has a default primary Play key and can hide it in devmode (TR1)", () => {
     const { player } = recording()
     render(<EditorView manifest={hkManifest} player={player} />)
-    expect(screen.queryByRole("button", { name: "Play" })).toBeNull()
+    expect(screen.getByRole("button", { name: "Play" })).toHaveAttribute("data-tone", "primary")
     expect(screen.queryByRole("button", { name: /previous frame|next frame/i })).toBeNull()
-    act(() => settingsStore().set("play.touchKey", true))
-    expect(screen.getByRole("button", { name: "Play" })).toHaveTextContent("Play")
+    act(() => settingsStore().set("play.touchKey", false))
+    expect(screen.queryByRole("button", { name: "Play" })).toBeNull()
   })
 
-  it("with play.touchKey on, is a PLAY toggle, not pressed while paused, that names Space as its shortcut", () => {
+  it("starts with a Play triangle and names Space as its shortcut", () => {
     settingsStore().set("play.touchKey", true)
     const { player } = recording()
     render(<EditorView manifest={hkManifest} player={player} />)
     const play = screen.getByRole("button", { name: "Play" })
     expect(play).toHaveAttribute("aria-pressed", "false")
-    expect(play).not.toHaveAttribute("data-pressed")
+    expect(play.querySelector('[data-part="transport-symbol"]')).not.toHaveAttribute("data-playing")
     expect(play).toHaveAttribute("aria-keyshortcuts", "Space")
   })
 
@@ -69,7 +69,8 @@ describe("play and pause", () => {
 
     show(playing(1200))
     expect(play).toHaveAttribute("aria-pressed", "true")
-    expect(play).toHaveAttribute("data-pressed")
+    expect(screen.getByRole("button", { name: "Stop" })).toBe(play)
+    expect(play.querySelector('[data-part="transport-symbol"]')).toHaveAttribute("data-playing")
     fireEvent.click(play)
     expect(sent).toEqual(["PLAY", "PAUSE"])
   })

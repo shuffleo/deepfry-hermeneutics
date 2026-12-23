@@ -124,26 +124,25 @@ test.describe("@play", () => {
     expect(full, `at ${full.requested} ms`).toMatchObject({ source: "still", layers: [{ round: 3, weight: 1 }] })
   })
 
-  test("there is no control named Play unless play.touchKey adds the PLAY toggle", async ({ page, open, settings }, info) => {
+  test("the default Play/Stop key uses the same playback state as Space", async ({ page, open }, info) => {
     await open()
     await expect(page.getByRole("navigation", { name: "Frames" })).toBeVisible()
-    await expect(page.getByRole("button", { name: /^play/i })).toHaveCount(0)
     await expect(page.getByRole("button", { name: /^(Previous|Next) frame$/ })).toHaveCount(0)
 
-    await settings({ "play.touchKey": true }, { tools: false })
-    const play = page.getByRole("button", { name: "Play" })
-    await expect(play).toHaveText("PLAY", { useInnerText: true })
+    const play = page.locator('[data-part="transport-key"]')
+    await expect(play).toHaveAccessibleName("Play")
     await expect(play).toHaveAttribute("aria-keyshortcuts", "Space")
     const e = engine(page)
     await e.ready()
     await (info.project.use.hasTouch ? play.tap() : play.click())
+    await expect(play).toHaveAccessibleName("Stop")
     await expect(play).toHaveAttribute("aria-pressed", "true")
     await expect.poll(async () => (await e.position()).tag).toBe("playing")
     await (info.project.use.hasTouch ? play.tap() : play.click())
     await expect(play).toHaveAttribute("aria-pressed", "false")
   })
 
-  test("the PLAY toggle's tooltip names its Space shortcut", async ({ page, settings }, info) => {
+  test("the transport key's tooltip names its Space shortcut", async ({ page, settings }, info) => {
     test.skip(!!info.project.use.hasTouch, "a touch screen has no hover")
     await settings({ "play.touchKey": true }, { tools: false })
     await engine(page).ready()

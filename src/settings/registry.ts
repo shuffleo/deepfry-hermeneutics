@@ -5,6 +5,7 @@ import { rows as annotate } from "./rows/annotate.ts"
 import { rows as boxes } from "./rows/boxes.ts"
 import { rows as delight } from "./rows/delight.ts"
 import { rows as devmode } from "./rows/devmode.ts"
+import { rows as vcr } from "./rows/vcr.ts"
 import { rows as hover } from "./rows/hover.ts"
 import { rows as intro } from "./rows/intro.ts"
 import { rows as layout } from "./rows/layout.ts"
@@ -30,6 +31,7 @@ export const registry = collectRows({
   loupe,
   zoom,
   hover,
+  vcr,
   intro,
   outro,
   panel,

@@ -10,6 +10,7 @@ import { useView } from "@/app/view"
 import { devFlag } from "@/dev/flag"
 import { createPlayer } from "@/engine/engine"
 import type { Player } from "@/engine/player"
+import { STAGE_ASPECT } from "@/model/geometry"
 import type { ViewManifest } from "@/model/types"
 import { unreachable } from "@/model/unreachable"
 import { DemoLcd } from "./Lcd"
@@ -56,7 +57,7 @@ function DemoView({ manifest, player, page }: { manifest: ViewManifest; player: 
   const timeline = useSyncExternalStore(player.subscribe, player.timeline)
   const context = useMemo(() => ({ manifest, timeline, player, arrangement }), [manifest, timeline, player, arrangement])
   const skimmer = useDemoSettings()["look.skimmer"]
-  const { V_Key, V_AspectW, V_AspectH } = manifest.view
+  const { V_Key } = manifest.view
   const mode = page === "reel" ? "reel" : "strip"
   return (
     <Shell
@@ -66,7 +67,7 @@ function DemoView({ manifest, player, page }: { manifest: ViewManifest; player: 
       data-device={arrangement.device}
       data-pointer={arrangement.pointer}
       data-demo={page}
-      style={{ "--ar-w": V_AspectW, "--ar-h": V_AspectH, "--look-skimmer": skimmer } as CSSProperties}
+      style={{ "--ar-w": STAGE_ASPECT.w, "--ar-h": STAGE_ASPECT.h, "--look-skimmer": skimmer } as CSSProperties}
     >
       <EditorContext value={context}>
         <main data-part="app">

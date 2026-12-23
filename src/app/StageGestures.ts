@@ -106,7 +106,7 @@ export function createStageView(player: Player, settings: SettingsStore = settin
     // Fingers stand in CSS px from the drawn frame's top left, measured as each finger lands, as a raised sheet can
     // shrink it between gestures; moves reuse it rather than force a layout each.
     let rect: DOMRect | null = null
-    const measure = () => (rect = (region.querySelector("canvas") ?? region).getBoundingClientRect())
+    const measure = () => (rect = (region.querySelector("[data-part=stage-canvas]") ?? region).getBoundingClientRect())
     const frameOf = () => rect ?? measure()
     const fingerOf = (e: PointerEvent, rect: DOMRect): Finger => ({ id: e.pointerId, x: e.clientX - rect.left, y: e.clientY - rect.top })
     const sizeOf = (rect: DOMRect): Size => ({ w: rect.width || 1, h: rect.height || 1 })

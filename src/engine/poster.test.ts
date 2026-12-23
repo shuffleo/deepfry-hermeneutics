@@ -2,13 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { hkManifest } from "@/model/fixtures"
 import { startOf, buildTimeline } from "@/model/timeline"
 import { ms, round } from "@/model/types"
-import { decodePoster, posterOf } from "./poster"
+import { decodePoster, decodeSwitchPoster, posterOf } from "./poster"
 
 describe("the stage's poster", () => {
-  it("is the thumb of the round the player starts on", () => {
+  it("is the stage still of the round the player starts on", () => {
     const tl = buildTimeline(hkManifest.view.V_Rounds, 1000)
-    expect(posterOf(hkManifest, tl, ms(0))).toBe(`/media/${hkManifest.frames[0]!.F_Src.thumb}`)
-    expect(posterOf(hkManifest, tl, ms(startOf(tl, round(7)) + 10))).toBe(`/media/${hkManifest.frames[6]!.F_Src.thumb}`)
+    expect(posterOf(hkManifest, tl, ms(0))).toBe(`/media/${hkManifest.frames[0]!.F_Src.mid}`)
+    expect(posterOf(hkManifest, tl, ms(startOf(tl, round(7)) + 10))).toBe(`/media/${hkManifest.frames[6]!.F_Src.mid}`)
   })
 })
 
@@ -52,5 +52,32 @@ describe("decoding the poster", () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(failed()).toBe(true)
     expect(unsupported()).toBe(true)
+  })
+})
+
+
+describe("switching source posters", () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  it("waits for actual decoding, not the intro's shorter timeout", async () => {
+    let finish!: () => void
+    let ready = false
+    const img = { src: "", decode: () => new Promise<void>((resolve) => { finish = resolve }) }
+    const p = decodeSwitchPoster("/media/new.webp", () => img).then(() => { ready = true })
+    await vi.advanceTimersByTimeAsync(2500)
+    expect(ready).toBe(false)
+    expect(img.src).toBe("/media/new.webp")
+    finish()
+    await p
+    expect(ready).toBe(true)
+  })
+
+  it("rejects failed and timed-out images so the old source can stay visible", async () => {
+    await expect(decodeSwitchPoster("/bad.webp", () => ({ src: "", decode: async () => { throw new Error("decode") } }))).rejects.toThrow("decode")
+    const p = decodeSwitchPoster("/slow.webp", () => ({ src: "", decode: () => new Promise<void>(() => {}) }), 1000)
+    const fails = expect(p).rejects.toThrow("timed out")
+    await vi.advanceTimersByTimeAsync(1000)
+    await fails
   })
 })

@@ -9,7 +9,7 @@ function LoupeKey() {
   const { arrangement } = useEditor()
   const controller = useLoupeController()
   const shown = useLoupeState(controller, (s) => s.tag === "shown")
-  if (arrangement.pointer !== "fine") return null
+  if (arrangement.pointer !== "fine" || arrangement.layout === "sheet") return null
   return (
     <Tooltip shortcut="l">
       <TooltipTrigger
@@ -34,4 +34,4 @@ function LoupeKey() {
   )
 }
 
-export const part: ToolbarPart = { slot: "end", order: 10, Component: LoupeKey, bar: { side: "start", order: 20 } }
+export const part: ToolbarPart = { slot: "end", order: 10, Component: LoupeKey }

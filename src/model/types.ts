@@ -48,6 +48,9 @@ export interface View {
   V_Rounds: number
   V_AspectW: number
   V_AspectH: number
+  // Explicit incomplete analysis state; undefined denotes a fully analyzed view.
+  V_AnalysisPending?: boolean
+  V_ReviewedRounds?: number
 }
 
 export interface FrameSrc {
@@ -128,6 +131,8 @@ export interface Measure {
   G_Method: string
   G_Src: "script" | "hand"
   G_Values: number[]
+  // Explicitly validated prefix of a pending analysis; never extrapolate.
+  G_Through?: number
   // Harmony's winning Matsuda template on each frame.
   G_Fit?: Template[]
 }
@@ -193,5 +198,5 @@ export interface ViewManifest {
   measures: Measure[]
   metrics: MetricSpec[]
   frameTags: FrameTags[]
-  run: DetectRun
+  run: DetectRun | null
 }

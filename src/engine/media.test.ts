@@ -124,20 +124,21 @@ describe("the media store", () => {
     const mid = (r: number) => `/media/${hkManifest.frames[r - 1]!.F_Src.mid}`
     const thumb = (r: number) => `/media/${hkManifest.frames[r - 1]!.F_Src.thumb}`
     store.start()
-    for (let r = 1; r <= 50; r++) {
-      finish.get(thumb(r))!()
-      await settle()
-    }
-    expect(started.slice(-2)).toEqual([mid(1), mid(2)])
+    // Interleaved prefetch: finish the first two thumbs, leaving their stills in flight.
+    finish.get(thumb(1))!()
+    await settle()
+    finish.get(thumb(2))!()
+    await settle()
+    expect(started).toEqual([thumb(1), mid(1), thumb(2), mid(2)])
 
     store.standAside(true)
     expect(signals.get(mid(1))!.aborted && signals.get(mid(2))!.aborted).toBe(true)
     await settle()
-    expect(started.length, "nothing new while it stands aside").toBe(52)
+    expect(started.length, "nothing new while it stands aside").toBe(4)
 
     store.standAside(false)
     await settle()
-    expect(started.slice(52)).toEqual([mid(1), mid(2)])
+    expect(started.slice(4)).toEqual([mid(1), mid(2)])
     expect(error, "a still called off is not a failure").not.toHaveBeenCalled()
     store.dispose()
     vi.restoreAllMocks()

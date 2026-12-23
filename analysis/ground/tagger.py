@@ -65,7 +65,7 @@ def transform(image_size: int = 384):
 def scores(model: torch.nn.Module, image: torch.Tensor) -> np.ndarray:
     """Sigmoid scores for every RAM++ class, one row per image: `generate_tag` up to its threshold."""
     image_embeds = model.image_proj(model.visual_encoder(image))
-    image_atts = torch.ones(image_embeds.size()[:-1], dtype=torch.long)
+    image_atts = torch.ones(image_embeds.size()[:-1], dtype=torch.long, device=image_embeds.device)
     image_cls_embeds = image_embeds[:, 0, :]
     bs = image_embeds.shape[0]
     des_per_class = int(model.label_embed.shape[0] / model.num_class)
@@ -84,12 +84,12 @@ def scores(model: torch.nn.Module, image: torch.Tensor) -> np.ndarray:
         mode="tagging",
     )
     logits = model.fc(tagging_embed[0]).squeeze(-1)
-    return torch.sigmoid(logits).numpy()
+    return torch.sigmoid(logits).cpu().numpy()
 
 
 def kept(model: torch.nn.Module, row: np.ndarray) -> list[Tag]:
     """The tags `generate_tag` would return for one image, with their scores, best first."""
-    threshold = model.class_threshold.numpy()
+    threshold = model.class_threshold.cpu().numpy()
     keep = row > threshold
     keep[list(model.delete_tag_index)] = False
     tags = [
@@ -100,5 +100,5 @@ def kept(model: torch.nn.Module, row: np.ndarray) -> list[Tag]:
 
 
 def tag_image(model: torch.nn.Module, image: Image.Image, image_size: int = 384) -> list[Tag]:
-    tensor = transform(image_size)(image).unsqueeze(0)
+    tensor = transform(image_size)(image).unsqueeze(0).to(next(model.parameters()).device)
     return kept(model, scores(model, tensor)[0])

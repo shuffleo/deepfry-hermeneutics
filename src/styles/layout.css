@@ -53,7 +53,7 @@ html {
   padding: var(--layout-padTop) var(--layout-pad) var(--layout-pad);
 }
 
-/* The stage takes the largest size at the view's ratio that leaves the card its padding, its gap and the wheel row,
+/* The stage takes the largest size at the fixed hardware ratio that leaves the card its padding, its gap and the wheel row,
    and leaves the panel card its width. The wheel row ends as far above the card's edge as LOUPE, BBOX and ABOUT end
    above the panel card's, so the two rows line up. */
 [data-layout="split"] [data-part="player-card"] {
@@ -163,7 +163,7 @@ html {
   height: 48px;
 }
 
-/* The stage: the kit's Display at the view's ratio, its caption read by screen readers only. */
+/* The stage: the kit's fixed 3:4 Display, its caption read by screen readers only. */
 [data-region="stage"] {
   position: relative;
   flex: none;

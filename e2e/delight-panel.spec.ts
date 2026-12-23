@@ -70,7 +70,7 @@ test.describe("@delight", () => {
     expect(await shownHeight(p.sheet), "rises to vaulUp").toBeCloseTo(H * UP, -1)
 
     // Not modal: the stage still takes the pointer, and a tapped finding seeks in view.
-    const hit = await page.locator('[data-region="stage"] canvas').evaluate((c) => {
+    const hit = await page.locator('[data-region="stage"] canvas[data-part="stage-canvas"]').evaluate((c) => {
       const r = c.getBoundingClientRect()
       return c.closest('[data-region="stage"]')!.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))
     })

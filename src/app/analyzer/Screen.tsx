@@ -16,7 +16,7 @@ const LABEL: Record<ScreenTab, string> = { color: "Color", decay: "Decay", contr
 // readouts and chart, or the prompts. The model name belongs to ViewControls.
 export function Screen() {
   const { arrangement } = useEditor()
-  const tabs = screenTabs(useSetting("panel.third"))
+  const tabs: ScreenTab[] = screenTabs(useSetting("panel.third")).filter((tab) => tab !== "counts")
   const highlight = useSetting("delight.tabHighlight")
   const chartH = useSetting("chart.h")
   const [chosen, setChosen] = useState<ScreenTab>("color")

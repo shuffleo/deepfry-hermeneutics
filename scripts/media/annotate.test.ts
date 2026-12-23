@@ -53,9 +53,10 @@ describe("landing findings", () => {
   it("writes nothing when the parser refuses, and says why", async () => {
     const before = await readFile(file("notes.json"), "utf8")
     const { notes } = await notesOf()
-    const bad = [...notes.map(row), { N_Id: "n011", N_At: "R51", N_Kind: "shown", N_Body: "x", N_Area: { x: 0.5, y: 0.5, r: 0.9, zoom: 2 } }]
+    const nextRound = Number((await read("view.json")).V_Rounds) + 1
+    const bad = [...notes.map(row), { N_Id: "n011", N_At: `R${nextRound}`, N_Kind: "shown", N_Body: "x", N_Area: { x: 0.5, y: 0.5, r: 0.9, zoom: 2 } }]
     const issues = await refused(land(root, VIEW, { notes: bad }))
-    expect(issues.join("\n")).toMatch(/R51/)
+    expect(issues.join("\n")).toContain(`R${nextRound}`)
     expect(issues.join("\n")).toMatch(/N_Area/)
     expect(await readFile(file("notes.json"), "utf8")).toBe(before)
   })

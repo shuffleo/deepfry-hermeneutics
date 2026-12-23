@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test"
 import names from "../content/label-names.json" with { type: "json" }
-import { FIT, frameToStage } from "../src/model/geometry"
+import { FIT, frameToStage, stageCover } from "../src/model/geometry"
 import { anchorAt, FRAME_TOLERANCE_MS, startOf, type Timeline } from "../src/model/timeline"
 import { round, type StatEvent, type StatLabel, type ViewManifest } from "../src/model/types"
 import { unreachable } from "../src/model/unreachable"
@@ -35,7 +35,7 @@ function shownOn(manifest: ViewManifest, r: number, minConf = DEFAULTS["bbox.min
   const labels = manifest.statLabels.filter((l) => publicLabel(l) && SHOWS[DEFAULTS["bbox.show"]](l.L_Src))
   return labels.flatMap((label) =>
     manifest.stats
-      .filter((s) => s.S_Label === label.L_Id && s.S_At.round === r && s.S_Box && shows(s, minConf, manifest.run.D_BoxThr))
+      .filter((s) => s.S_Label === label.L_Id && s.S_At.round === r && s.S_Box && shows(s, minConf, manifest.run!.D_BoxThr))
       .map((s) => ({ label, box: s.S_Box!, src: s.S_Src })),
   )
 }
@@ -58,11 +58,11 @@ function statusFor(manifest: ViewManifest, r: number, minConf = DEFAULTS["bbox.m
 
 // Each box as the stage should draw it: frameToStage over the canvas, which is the frame at fit.
 async function expectedBoxes(page: Page, manifest: ViewManifest, r: number): Promise<Box[]> {
-  const canvas = (await page.locator('[data-region="stage"] canvas').boundingBox())!
+  const canvas = (await page.locator('[data-region="stage"] canvas[data-part="stage-canvas"]').boundingBox())!
   const frame = { x: canvas.x, y: canvas.y, w: canvas.width, h: canvas.height }
   return shownOn(manifest, r).map(({ box: b }) => {
-    const a = frameToStage({ x: b.x, y: b.y }, frame, FIT)
-    const z = frameToStage({ x: b.x + b.w, y: b.y + b.h }, frame, FIT)
+    const a = frameToStage({ x: b.x, y: b.y }, frame, FIT, stageCover(manifest.view))
+    const z = frameToStage({ x: b.x + b.w, y: b.y + b.h }, frame, FIT, stageCover(manifest.view))
     return { x: a.x, y: a.y, width: z.x - a.x, height: z.y - a.y }
   })
 }
@@ -125,7 +125,7 @@ const hotBox = (page: Page) =>
 
 // Points on the canvas, every 3 px, that pass a test.
 async function find(page: Page, test: (p: Pt) => boolean) {
-  const c = (await page.locator('[data-region="stage"] canvas').boundingBox())!
+  const c = (await page.locator('[data-region="stage"] canvas[data-part="stage-canvas"]').boundingBox())!
   for (let y = c.y + 2; y < c.y + c.height - 2; y += 3) for (let x = c.x + 2; x < c.x + c.width - 2; x += 3) if (test({ x, y })) return { x, y }
   return null
 }
@@ -162,7 +162,7 @@ test.describe("@bbox", () => {
     const names = shownOn(manifest, 7).map((s) => named(s.label))
     expect((await boxes.locator('[data-part="chip"]').allTextContents()).toSorted()).toEqual(names.toSorted())
     const offImage = await boxes.locator('[data-part="chip"]').evaluateAll((chips) => {
-      const image = document.querySelector('[data-region="stage"] canvas')!.getBoundingClientRect()
+      const image = document.querySelector('[data-region="stage"] canvas[data-part="stage-canvas"]')!.getBoundingClientRect()
       return chips.filter((el) => {
         const r = el.getBoundingClientRect()
         return r.left < image.left - 1 || r.right > image.right + 1 || r.top < image.top - 1 || r.bottom > image.bottom + 1
@@ -325,7 +325,7 @@ test.describe("@bbox", () => {
   for (const over of [false, true]) {
     test(`BBOX filters reviewed relabels with the floor ${over ? "just over" : "at"} the run's threshold`, async ({ page, settings, browserName }, info) => {
       const manifest = await manifestOf(page, VIEW)
-      const thr = manifest.run.D_BoxThr
+      const thr = manifest.run!.D_BoxThr
       const raised = Math.round((thr + 0.01) * 100) / 100
       const floor = over ? raised : thr
       const lifted = (r: number) => manifest.stats.filter((s) => s.S_Src === "review" && s.S_At.round === r && s.S_FromConf! > raised).length
@@ -482,7 +482,7 @@ test.describe("@bbox", () => {
   test("on the densest frame the chips of boxes that share a corner both show whole", async ({ page, settings, browserName }, info) => {
     test.skip(info.project.name !== "desktop-chromium", "layout, once")
     const manifest = await manifestOf(page, VIEW)
-    const allBoxes = (r: number) => manifest.stats.filter((s) => s.S_At.round === r && s.S_Box && shows(s, DEFAULTS["bbox.minConf"], manifest.run.D_BoxThr) && s.S_Label !== "chinese-chars").length
+    const allBoxes = (r: number) => manifest.stats.filter((s) => s.S_At.round === r && s.S_Box && shows(s, DEFAULTS["bbox.minConf"], manifest.run!.D_BoxThr) && s.S_Label !== "chinese-chars").length
     const r = manifest.frames.map((f) => f.F_Round).reduce((a, b) => allBoxes(b) > allBoxes(a) ? b : a)
     await settings({ "bbox.show": "all" }, { tools: false })
     await engine(page).ready()
@@ -577,7 +577,7 @@ test.describe("@bbox", () => {
     const hot = boxes.locator(`[data-part="chip"][data-i="${rider!.i}"]`)
     await expect(hot).toHaveAttribute("data-hot", "")
     await expect(boxes.locator('[data-part="chip"]').last(), "it paints over the rest").toHaveAttribute("data-hot", "")
-    const canvas = (await page.locator('[data-region="stage"] canvas').boundingBox())!
+    const canvas = (await page.locator('[data-region="stage"] canvas[data-part="stage-canvas"]').boundingBox())!
     const meant = (await read()).find((c) => c.i === rider!.i)!
     expect(meant.cut, "the chip meant shows its whole name").toBe(false)
     expect(meant.x, "inside the image").toBeGreaterThanOrEqual(canvas.x - 0.5)

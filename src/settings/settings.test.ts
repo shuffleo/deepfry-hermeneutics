@@ -26,7 +26,7 @@ describe("registry", () => {
 
   it("collects every area file under rows/, with each key in one file only", () => {
     const keys = Object.values(areaFiles).flatMap((m) => Object.keys(m.rows))
-    expect(Object.keys(areaFiles).length).toBe(18)
+    expect(Object.keys(areaFiles).length).toBe(19)
     expect(keys.filter((k, i) => keys.indexOf(k) !== i), "keys in two files").toEqual([])
     expect([...keys].sort(), "keys of the files under rows/ against the registry").toEqual([...SETTING_KEYS].sort())
   })

@@ -61,3 +61,25 @@ export function useView(search: string): ViewState {
   }, [search])
   return state
 }
+
+// Network-only warmup: no decoded bitmaps retained. Throttle to two requests
+// and honour Save-Data; the mounted media store takes over as the intro ends.
+export function warmPlayback(manifest: ViewManifest): () => void {
+  const controller = new AbortController()
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
+  if (connection?.saveData) return () => controller.abort()
+  const urls = [...new Set(manifest.frames.map((f) => `/media/${f.F_Src.mid}`))]
+  let i = 0
+  const worker = async () => {
+    while (!controller.signal.aborted && i < urls.length) {
+      const url = urls[i++]!
+      try {
+        const response = await fetch(url, { signal: controller.signal, cache: "force-cache", priority: "low" } as RequestInit)
+        if (response.ok) await response.blob()
+      } catch { /* A failed warmup never prevents opening the editor. */ }
+    }
+  }
+  void worker()
+  void worker()
+  return () => controller.abort()
+}

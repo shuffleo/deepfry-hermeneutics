@@ -13,9 +13,10 @@ import {
   Vector4,
   WebGLRenderer,
   Vector3,
+  Vector2,
   WebGLRenderTarget,
 } from "three"
-import type { View2D } from "@/model/geometry"
+import { NO_CROP, type Point, type View2D } from "@/model/geometry"
 import type { Capture } from "../probe"
 
 // A picture for one of the textures.
@@ -29,7 +30,7 @@ export type BasePass = {
   // The touch zoom the plane and every overlay draw through.
   setView(view: View2D): void
   draw(pass: Pass): void
-  // The base pass alone, at the size of its heaviest picture: overlays stay out of it.
+  // The covered base pass alone, at the visible size of its heaviest picture: overlays stay out of it.
   capture(pass: Pass, rows?: number): Capture
   // The base pass's uniforms, for an overlay that draws the same picture through `baseColor`.
   uniforms: Record<string, IUniform>
@@ -56,7 +57,7 @@ void main() {
 // MD1: the stills on screen, mixed by weight. A settled frame weighs 1 on its own texture. Overlays sample the same
 // picture anywhere on the stage through baseColor.
 // ZM1: uView is the touch zoom (scale, x, y), so frameUv is src/model/geometry.ts's stageToFrame. At fit it passes the
-// stage point through untouched, which keeps a settled frame's bytes exact. Past the frame's edges, where the rubber
+// stage point through untouched for a matching source ratio; otherwise uCover maps centered proportional crop. Past the frame's edges, where the rubber
 // band takes the picture, the screen's black shows.
 export const BASE_COLOR = /* glsl */ `
 uniform sampler2D uT0;
@@ -65,8 +66,10 @@ uniform sampler2D uT2;
 uniform sampler2D uT3;
 uniform vec4 uW;
 uniform vec3 uView;
+uniform vec2 uCover;
 vec2 frameUv(vec2 uv) {
-  return uView == vec3(1.0, 0.0, 0.0) ? uv : 0.5 + uView.yz + (uv - 0.5) / uView.x;
+  if (uView == vec3(1.0, 0.0, 0.0) && uCover == vec2(1.0)) return uv;
+  return 0.5 + (uView.yz + (uv - 0.5) / uView.x) / uCover;
 }
 bool inFrame(vec2 f) {
   return f.x >= 0.0 && f.x <= 1.0 && f.y >= 0.0 && f.y <= 1.0;
@@ -90,7 +93,7 @@ void main() {
 
 // The stage's base pass: one plane, four textures and their weights. Colors pass through untouched, so a settled frame
 // shows the still's own bytes.
-export function createBasePass(canvas: HTMLCanvasElement): BasePass {
+export function createBasePass(canvas: HTMLCanvasElement, cover: Point = NO_CROP): BasePass {
   const renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: "high-performance" })
   renderer.setPixelRatio(1)
   renderer.outputColorSpace = LinearSRGBColorSpace
@@ -106,6 +109,7 @@ export function createBasePass(canvas: HTMLCanvasElement): BasePass {
       uT3: { value: null },
       uW: { value: new Vector4(1, 0, 0, 0) },
       uView: { value: new Vector3(1, 0, 0) },
+      uCover: { value: new Vector2(cover.x, cover.y) },
     },
   })
   const geometry = new PlaneGeometry(2, 2)
@@ -169,7 +173,9 @@ export function createBasePass(canvas: HTMLCanvasElement): BasePass {
       renderer.render(scene, camera)
     },
     capture(pass, rows) {
-      const { width, height } = mainLayer(pass)
+      const { width: sourceWidth, height: sourceHeight } = mainLayer(pass)
+      const width = Math.max(1, Math.round(sourceWidth / cover.x))
+      const height = Math.max(1, Math.round(sourceHeight / cover.y))
       const take = Math.min(rows ?? height, height)
       const target = new WebGLRenderTarget(width, height, { depthBuffer: false, generateMipmaps: false })
       bind(pass)

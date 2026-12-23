@@ -119,18 +119,18 @@ export function clusterOf(order: readonly number[], area: Rect, size: Size, seed
 // cell's centre and tilted by the seed. The grid shrinks about the area's centre until every image, tilt included, lies
 // inside the area.
 export function gridOf(n: number, area: Rect, aspect: number, p: GridParams): GridBox[] {
-  const margin = Math.min(area.width, area.height) * 0.06
+  const margin = Math.min(area.width, area.height) * 0.035
   const rows = Math.ceil(n / p.columns)
   const cw = (area.width - 2 * margin) / p.columns
   const ch = (area.height - 2 * margin) / rows
-  const h = Math.min(ch * 0.86, (cw * 0.86) / aspect)
+  const h = Math.min(ch * 0.91, (cw * 0.91) / aspect)
   const random = seeded(p.seed)
   const jitter = () => random() * 2 - 1
   const grid = Array.from({ length: n }, (_, i) => {
     const cell = { x: area.x + margin + cw * ((i % p.columns) + 0.5), y: area.y + margin + ch * (Math.floor(i / p.columns) + 0.5), w: cw, h: ch }
-    const dx = (jitter() * cw * p.scatter) / 100
-    const dy = (jitter() * ch * p.scatter) / 100
-    return { x: cell.x + dx, y: cell.y + dy, w: h * aspect, h, rot: jitter() * p.rotation, z: n - i, cell }
+    const dx = (jitter() * cw * Math.min(p.scatter, 8)) / 100
+    const dy = (jitter() * ch * Math.min(p.scatter, 8)) / 100
+    return { x: cell.x + dx, y: cell.y + dy, w: h * aspect, h, rot: jitter() * Math.min(p.rotation, 4), z: n - i, cell }
   })
   const cx = area.x + area.width / 2
   const cy = area.y + area.height / 2

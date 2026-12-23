@@ -9,7 +9,7 @@ const led = (target: Locator) => target.evaluate((el) => getComputedStyle(el, ":
 
 test.describe("@panel", () => {
   // PN1, from Figma.
-  test("the header: a 5 px dot, then MAXX-365 in #1d1d1c and HERMENUTICS in #8f8d87, with the title sized for the layout", async ({ page, open }, info) => {
+  test("the header: a 5 px dot, then DEEPFRY in #1d1d1c and HERMENEUTICS in #8f8d87, with the title sized for the layout", async ({ page, open }, info) => {
     test.skip(deviceOf(info) === "desktop-webkit", WEBKIT_DUPLICATE)
     await open()
     const header = page.locator('[data-part="panel-header"]').filter({ visible: true }).first()
@@ -17,7 +17,7 @@ test.describe("@panel", () => {
     const dot = (await header.locator('[data-part="panel-dot"]').boundingBox())!
     expect([dot.width, dot.height]).toEqual([5, 5])
     const title = header.locator('[data-part="panel-title"]')
-    await expect(title).toHaveText("MAXX-365 HERMENUTICS", { useInnerText: true })
+    await expect(title).toHaveText("DEEPFRY HERMENEUTICS", { useInnerText: true })
     const sheet = await page.locator('[data-layout="sheet"]').count() > 0
     await expect(title).toHaveCSS("font-size", sheet ? "10px" : "8px")
     await expect(title).toHaveCSS("font-weight", "500")
@@ -131,10 +131,10 @@ test.describe("@panel", () => {
 
     await expect(about).not.toHaveAttribute("aria-pressed")
     await press(about, info)
-    await expect(page.getByRole("dialog", { name: "About Anyplace Maxxing" })).toBeVisible()
+    await expect(page.getByRole("dialog", { name: "About Deepfry Hermeneutics" })).toBeVisible()
     await expect(about).not.toHaveAttribute("aria-pressed")
     await page.keyboard.press("Escape")
-    await expect(page.getByRole("dialog", { name: "About Anyplace Maxxing" })).toBeHidden({ timeout: 10_000 })
+    await expect(page.getByRole("dialog", { name: "About Deepfry Hermeneutics" })).toBeHidden({ timeout: 10_000 })
     expect(await led(about)).toBe(off)
   })
 })

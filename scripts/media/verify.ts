@@ -23,7 +23,8 @@ type StillsOptions = {
 export type StillsReport = { issues: string[]; bytes: Record<TierName, number>; maxZoom: number }
 
 export async function verifyStills(opts: StillsOptions): Promise<StillsReport> {
-  const budgets = opts.budgets ?? BUDGETS
+  const scale = Math.max(1, opts.frames.length / 50)
+  const budgets = opts.budgets ?? { thumb: BUDGETS.thumb * scale, mid: BUDGETS.mid * scale, full: BUDGETS.full * scale, zoomFrame: BUDGETS.zoomFrame }
   const issues: string[] = []
   const bytes: Record<TierName, number> = { thumb: 0, mid: 0, full: 0, zoom: 0 }
   let maxZoom = 0

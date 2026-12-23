@@ -22,7 +22,7 @@ test.describe("@demo @scrub", () => {
     await e.ready()
     const { tl, rounds } = await timelineOf(page)
     const manifest = await manifestOf(page, VIEW)
-    const canvas = page.locator('[data-region="stage"] canvas')
+    const canvas = page.locator('[data-region="stage"] canvas[data-part="stage-canvas"]')
     const picks = randomRounds(50, rounds, 5)
 
     for (const [i, pick] of picks.entries()) {

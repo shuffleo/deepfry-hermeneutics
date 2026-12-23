@@ -5,12 +5,11 @@ import type { StageTier } from "./tier"
 export type NeedKind = "thumb" | "stage"
 export type Need = { kind: NeedKind; round: Round; url: string }
 
-// Need order: every thumb, then the stage tier for the device, each in play order. The zoom tier never preloads: it
-// loads for the frame on screen only.
+// Interleave the cheap fallback with the sharp playback still, in play order. Never preload zoom.
 export function prefetchPlan(manifest: ViewManifest, { tier }: { tier: StageTier }): Need[] {
   const thumbs = manifest.frames.map((f): Need => ({ kind: "thumb", round: f.F_Round, url: mediaUrl(f.F_Src.thumb) }))
   const stage = manifest.frames.map((f): Need => ({ kind: "stage", round: f.F_Round, url: mediaUrl(f.F_Src[tier]) }))
-  return [...thumbs, ...stage]
+  return stage.flatMap((need, index) => [thumbs[index]!, need])
 }
 
 const JUMP_ORDER: readonly NeedKind[] = ["thumb", "stage"]

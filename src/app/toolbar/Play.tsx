@@ -2,14 +2,34 @@ import { Toggle } from "@ui-sdk/react/toggle"
 import { Tooltip, TooltipContent, TooltipShortcut, TooltipTrigger } from "@ui-sdk/react/tooltip"
 import { useSetting } from "@/settings/store"
 import { useEditor } from "../context"
-import { usePlaying } from "../play"
+import { togglePlay, usePlaying } from "../play"
+import { Button } from "@/kit/ui/button"
 import type { ToolbarPart } from "./parts"
 
-// TR1: Space plays and pauses (keys/play.ts); there is no play key unless play.touchKey adds this toggle, for a touch
-// screen with no Space. Its name stays "Play" in both states, and aria-pressed says whether it is playing.
-function PlayToggle() {
-  return useSetting("play.touchKey") ? <PlayKey /> : null
+// TR1: The dedicated transport key shares precisely the same action as
+// Space, including pausing in place (the stop icon never rewinds).
+function TransportKey() {
+  const show = useSetting("play.touchKey")
+  const { player } = useEditor()
+  const playing = usePlaying(player)
+  if (!show) return null
+  const label = playing ? "Stop" : "Play"
+  return (
+    <Tooltip shortcut="space">
+      <TooltipTrigger render={
+        <Button tone="primary" data-part="transport-key" aria-label={label}
+          aria-pressed={playing} onClick={() => togglePlay(player)} />
+      }>
+        <span aria-hidden="true" data-part="transport-symbol" data-playing={playing ? "" : undefined} />
+      </TooltipTrigger>
+      <TooltipContent data-kit="tooltip">
+        {label} <TooltipShortcut />
+      </TooltipContent>
+    </Tooltip>
+  )
 }
+
+// The separate timeline demos retain their original labelled PLAY toggle.
 
 export function PlayKey() {
   const { player } = useEditor()
@@ -32,4 +52,4 @@ export function PlayKey() {
   )
 }
 
-export const part: ToolbarPart = { slot: "end", order: 5, Component: PlayToggle, bar: { side: "start", order: 30 } }
+export const part: ToolbarPart = { slot: "start", order: 5, Component: TransportKey, bar: { side: "start", order: 5 } }

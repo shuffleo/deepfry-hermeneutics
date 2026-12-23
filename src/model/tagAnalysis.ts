@@ -32,7 +32,7 @@ export type TagDataset = {
 export function tagDataset(manifest: ViewManifest, labels: readonly StatLabel[], floor: number): TagDataset {
   const boxes = manifest.stats.filter((s) => s.S_Box !== undefined)
   const tags = labels.filter(isReviewedTag).map((label) => {
-    const counts = seriesOf(boxes, label.L_Id, manifest.view.V_Rounds, floor, manifest.run.D_BoxThr)
+    const counts = seriesOf(boxes, label.L_Id, manifest.view.V_Rounds, floor, manifest.run?.D_BoxThr ?? floor)
     let total = 0
     const cumulative = counts.map((n) => (total += n))
     return { label, category: categoryOf(label), counts, cumulative, total }
@@ -72,7 +72,7 @@ export function categoryFigures(datasets: readonly TagDataset[]): CategoryFigure
 // Cross-model totals are only comparable for the same reviewed taxonomy.
 // Never silently turn an absent view or a different taxonomy into a zero.
 export function comparableRun(a: ViewManifest, b: ViewManifest): boolean {
-  return a.view.V_Place === b.view.V_Place &&
+  return (a.view.V_ReviewedRounds ?? a.view.V_Rounds) === a.view.V_Rounds && (b.view.V_ReviewedRounds ?? b.view.V_Rounds) === b.view.V_Rounds && !!a.run && !!b.run && a.view.V_Place === b.view.V_Place &&
     (a.view.V_Key === b.view.V_Key || (!!a.run.D_Taxonomy && a.run.D_Taxonomy === b.run.D_Taxonomy))
 }
 

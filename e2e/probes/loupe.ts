@@ -15,8 +15,9 @@ export const hover = (page: Page) => page.evaluate(() => window.__hkEngine!.over
 export type Lens = NonNullable<OverlayInfo["lens"]>
 
 // The image on screen: the stage canvas's box in page pixels.
-export const imageBox = async (page: Page): Promise<Box> => (await page.locator('[data-region="stage"] canvas').boundingBox())!
-export const onImage = (b: Box, p: Point): Point => ({ x: b.x + p.x * b.width, y: b.y + p.y * b.height })
+export const imageBox = async (page: Page): Promise<Box> => (await page.locator('[data-region="stage"] canvas[data-part="stage-canvas"]').boundingBox())!
+// The test view is Nano Banana (56:75), centered inside the 3:4 screen.
+export const onImage = (b: Box, p: Point): Point => ({ x: b.x + p.x * b.width, y: b.y + (0.5 + (p.y - 0.5) * 225 / 224) * b.height })
 
 // Where WebKit draws in software (2 to 5 fps here, about 1 on CI) GSAP counts a frame over 500 ms as 33 ms, so a
 // 320 ms scale-in can run for seconds. It has to end there, but not on time; @perf times it in Chromium.

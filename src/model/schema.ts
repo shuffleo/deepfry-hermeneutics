@@ -77,6 +77,8 @@ const ViewS = v.object({
   V_Rounds: v.pipe(Count, v.minValue(2)),
   V_AspectW: v.pipe(Num, v.gtValue(0)),
   V_AspectH: v.pipe(Num, v.gtValue(0)),
+  V_AnalysisPending: v.optional(v.boolean()),
+  V_ReviewedRounds: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0))),
 })
 
 const FrameS = v.object({
@@ -117,6 +119,7 @@ const MeasureS = v.object({
   G_Method: Text,
   G_Src: v.picklist(["script", "hand"]),
   G_Values: v.array(v.number()),
+  G_Through: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
   G_Fit: v.optional(v.array(v.picklist(TEMPLATES))),
 })
 const MetricSpecS = v.object({
@@ -176,7 +179,7 @@ const ManifestS = v.object({
   measures: v.array(MeasureS),
   metrics: v.array(MetricSpecS),
   frameTags: v.array(FrameTagsS),
-  run: DetectRunS,
+  run: v.nullable(DetectRunS),
   audio: Removed("audio"),
 })
 
@@ -184,6 +187,7 @@ const PositiveMs = v.pipe(MsNum, v.gtValue(0 as Ms))
 export const ContentViewS = v.object({
   ...ViewS.entries,
   V_TMs: PositiveMs,
+  V_MasterExt: v.optional(v.picklist(["jpeg", "png"])),
   // Transition lengths other than V_TMs, keyed by the frame the transition leaves: { "R10": 2000 }.
   V_TMsAt: v.optional(v.record(v.string(), PositiveMs)),
   // A view that borrows another view's stills, prompts, notes, stats and measures, as test views do.
@@ -194,7 +198,7 @@ export const ContentFramesS = v.object({
 })
 export const ContentNotesS = v.object({ noteKinds: v.array(NoteKindS), notes: v.array(NoteS) })
 export const ContentStatsS = v.object({ statLabels: v.array(StatLabelS), stats: v.array(StatEventS) })
-export const ContentTagsS = v.object({ ...ContentStatsS.entries, run: DetectRunS, frameTags: v.array(FrameTagsS) })
+export const ContentTagsS = v.object({ ...ContentStatsS.entries, run: v.nullable(DetectRunS), frameTags: v.array(FrameTagsS) })
 export const ContentMeasuresS = v.object({ measures: v.array(MeasureS) })
 export const ContentMetricsS = v.object({ metrics: v.array(MetricSpecS) })
 
@@ -212,7 +216,7 @@ export type ViewContent = {
   measures: Measure[]
   metrics: MetricSpec[]
   frameTags: FrameTags[]
-  run: DetectRun
+  run: DetectRun | null
 }
 
 // lock is analysis/ground/models.lock.json, which only the build reads.
@@ -267,11 +271,10 @@ export function parseManifest(json: unknown, opts: Options = {}): ViewManifest {
   checkNotes(issues, "", rounds, m.noteKinds, m.notes, opts)
   checkLabels(issues, "", m.statLabels)
   checkStats(issues, "", rounds, m.statLabels, m.stats)
-  checkMeasures(issues, "", rounds, m.measures)
-  checkMetrics(issues, "", m.metrics, m.measures)
-  checkFrameTags(issues, "", rounds, m.statLabels, m.frameTags)
-  checkRun(issues, "", m.run, m.statLabels)
-  checkFloor(issues, "", m.stats, m.run)
+  checkMeasures(issues, "", rounds, m.measures, m.view.V_AnalysisPending)
+  checkMetrics(issues, "", m.metrics, m.measures, m.view.V_AnalysisPending)
+  checkAnalysis(issues, "", m.view, m.statLabels, m.stats, m.frameTags, m.run)
+  if (m.run) checkFloor(issues, "", m.stats, m.run)
   checkHashes(issues, m.frames, m.frameTags)
   return done(issues, m)
 }
@@ -310,12 +313,10 @@ export function parseContent(files: ContentFiles, opts: Options = {}): ViewConte
   checkLabels(issues, "tags.json ", tags.statLabels)
   checkStats(issues, "stats.json ", rounds, statLabels, stats.stats)
   checkStats(issues, "tags.json ", rounds, statLabels, tags.stats)
-  checkFrameTags(issues, "tags.json ", rounds, statLabels, tags.frameTags)
-  checkRun(issues, "tags.json ", tags.run, statLabels, lock)
-  checkFloor(issues, "stats.json ", stats.stats, tags.run)
-  checkFloor(issues, "tags.json ", tags.stats, tags.run)
-  checkMeasures(issues, "measures.json ", rounds, measures)
-  checkMetrics(issues, "metrics.json ", metrics, measures)
+  checkAnalysis(issues, "tags.json ", view, statLabels, [...stats.stats, ...tags.stats], tags.frameTags, tags.run, lock)
+  if (tags.run) { checkFloor(issues, "stats.json ", stats.stats, tags.run); checkFloor(issues, "tags.json ", tags.stats, tags.run) }
+  checkMeasures(issues, "measures.json ", rounds, measures, view.V_AnalysisPending)
+  checkMetrics(issues, "metrics.json ", metrics, measures, view.V_AnalysisPending)
   return done(issues, {
     view,
     frames,
@@ -344,6 +345,22 @@ function run<S extends v.GenericSchema>(schema: S, json: unknown, prefix: string
 function done<T>(issues: string[], value: T): T {
   if (issues.length) throw new ContentError(issues)
   return value
+}
+
+// Missing analysis is not equivalent to observations of zero. Legacy reviewed
+// frames may be retained as a contiguous prefix, never as full-model aggregates.
+function checkAnalysis(issues: string[], prefix: string, view: View, labels: StatLabel[], stats: StatEvent[], frames: FrameTags[], run: DetectRun | null, lock?: ModelsLock) {
+  const covered = view.V_ReviewedRounds ?? view.V_Rounds
+  if (covered > view.V_Rounds || (!view.V_AnalysisPending && covered !== view.V_Rounds))
+    issues.push(prefix + "reviewed frames must match the view unless explicitly pending")
+  checkFrameTags(issues, prefix, covered, labels, frames)
+  if (covered === 0) {
+    if (run || labels.length || stats.length) issues.push(prefix + "an unreviewed view must not claim detections or a completed run")
+    return
+  }
+  if (!run) { issues.push(prefix + "a reviewed view needs a detection run"); return }
+  if (stats.some(s => s.S_At.round > covered)) issues.push(prefix + "detections exceed the reviewed frame range")
+  checkRun(issues, prefix, run, labels, lock)
 }
 
 function checkView(issues: string[], path: string, view: View) {

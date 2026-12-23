@@ -2,9 +2,12 @@
   "V_Key": "hk.nano-banana-pro",
   "V_Place": "hk",
   "V_Model": "nano-banana-pro",
-  "V_Label": "Hong Kong · Nano Banana Pro",
-  "V_Rounds": 50,
+  "V_Label": "Hong Kong · Nano Banana",
+  "V_Rounds": 365,
   "V_AspectW": 56,
   "V_AspectH": 75,
-  "V_TMs": 3000
+  "V_TMs": 3000,
+  "V_MasterExt": "jpeg",
+  "V_ReviewedRounds": 50,
+  "V_AnalysisPending": true
 }

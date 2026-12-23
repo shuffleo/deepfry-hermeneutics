@@ -24,7 +24,7 @@
   border-radius: 32px;
 }
 
-/* PN1: a dot, MAXX-365 in ink and HERMENUTICS dimmed, 8 px Medium uppercase. */
+/* PN1: a dot, DEEPFRY in ink and HERMENEUTICS dimmed, 8 px Medium uppercase. */
 [data-part="panel-header"] {
   display: flex;
   flex: none;
@@ -682,7 +682,7 @@ button[data-part="finding"] {
   width: 62px;
   height: 48px;
   padding: 0 0 8px 10px;
-  border-radius: 12px;
+  border-radius: calc(12px * var(--corner-scale, 1));
   font-weight: 500;
   font-size: calc(8 * var(--type) + var(--sheet-type-add, 0px));
   line-height: 1;
@@ -821,8 +821,7 @@ button[data-part="finding"] {
 [data-skin="hardware"] [data-region="top"] [data-part="key"]:not(#_):not(#_):not(#_) {
   justify-content: center;
   padding-inline: 0;
-  border-radius: 20px;
-  corner-shape: round;
+  border-radius: calc(12px * var(--corner-scale, 1));
 }
 
 [data-skin="hardware"] [data-region="top"] [data-part="key"]:not(#_):not(#_):not(#_) {
@@ -831,4 +830,43 @@ button[data-part="finding"] {
 
 [data-part="panel-sheet"] :is([data-part="findings-head"], [data-part="finding"]) {
   grid-template-columns: 49px minmax(0, 1fr);
+}
+
+/* The primary hardware transport is isolated from the view toggle group,
+   with a stable footprint for the triangle/square state change. */
+[data-skin="hardware"] [data-part="transport-key"][data-kit="button"]:not(#_):not(#_):not(#_) {
+  --key-color: var(--look-accent);
+  --key-color-edge: color-mix(in oklab, var(--look-accent), #000 30%);
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 52px;
+  min-width: 52px;
+  height: 48px;
+  padding: 0;
+  border-radius: calc(12px * var(--corner-scale, 1));
+}
+
+[data-part="transport-symbol"] {
+  display: block;
+  width: 15px;
+  height: 15px;
+  background: currentColor;
+  clip-path: polygon(16% 0, 100% 50%, 16% 100%);
+}
+[data-part="transport-symbol"][data-playing] {
+  clip-path: inset(10% round 1px);
+}
+
+[data-part="mobile-tools"] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: min(82cqw, 448px);
+  gap: 12px;
+}
+[data-part="mobile-tools"] > [data-group] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }

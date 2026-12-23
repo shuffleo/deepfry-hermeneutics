@@ -43,8 +43,8 @@ function expectContinuous({ frames }: Recording) {
   }
 }
 
-// TR1: the PLAY toggle shows only with play.touchKey on, in the panel's toolbar.
-const playKey = (page: Page) => page.getByRole("button", { name: "Play", exact: true })
+// TR1: the dedicated transport key keeps its element across the Play/Stop label change.
+const playKey = (page: Page) => page.locator('[data-part="transport-key"]')
 
 // The focused element, if it sits in the surface GSAP moves, where its ring travels with the morph.
 const focusInSurface = (page: Page) =>

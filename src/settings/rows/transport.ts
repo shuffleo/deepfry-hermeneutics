@@ -1,7 +1,7 @@
 import { bool, defineRows, ms, num, opt, times } from "../spec.ts"
 
 export const rows = defineRows({
-  "play.touchKey": bool("TR1", "Play key", false),
+  "play.touchKey": bool("TR1", "Play/Stop key", true),
   "hold.ms": num("TR2", "Hold to shuttle", ms(1500, 10, 200), 500),
   "shuttle.minRate": num("TR3", "Shuttle start rate", times(1, 16, 0.5), 2),
   "shuttle.maxRate": num("TR3", "Shuttle top rate", times(1, 32, 0.5), 8),

@@ -1,44 +1,37 @@
 import { describe, expect, it } from "vitest"
-import { cubicBezier } from "./ease"
-import { FIT, frameToStage, stageToFrame } from "./geometry"
+import { FIT, STAGE_ASPECT, frameToStage, stageCover, stageToFrame } from "./geometry"
 
-const rect = { x: 100, y: 50, w: 400, h: 300 }
-
-describe("frameToStage", () => {
-  it("maps frame shares onto the drawn rectangle at fit", () => {
-    expect(frameToStage({ x: 0, y: 0 }, rect, FIT)).toEqual({ x: 100, y: 50 })
-    expect(frameToStage({ x: 1, y: 1 }, rect, FIT)).toEqual({ x: 500, y: 350 })
-    expect(frameToStage({ x: 0.25, y: 0.5 }, rect, FIT)).toEqual({ x: 200, y: 200 })
-  })
-
-  it("scales about the centre of the view and pans in frame units", () => {
-    const view = { scale: 2, x: 0.1, y: 0 }
-    expect(frameToStage({ x: 0.6, y: 0.5 }, rect, view)).toEqual({ x: 300, y: 200 })
-    expect(frameToStage({ x: 0.7, y: 0.5 }, rect, view)).toEqual({ x: 380, y: 200 })
-  })
-
-  it("round-trips through stageToFrame", () => {
-    const view = { scale: 3.5, x: -0.2, y: 0.15 }
-    for (const p of [{ x: 0, y: 0 }, { x: 0.3, y: 0.8 }, { x: 1, y: 0.5 }]) {
-      const back = stageToFrame(frameToStage(p, rect, view), rect, view)
-      expect(back.x).toBeCloseTo(p.x, 10)
-      expect(back.y).toBeCloseTo(p.y, 10)
+describe("the fixed three-to-four hardware screen", () => {
+  const screen = { x: 15, y: 20, w: 600, h: 800 }
+  it("locks the screen to 3:4 and fills it without stretching across all current channels", () => {
+    expect(STAGE_ASPECT).toEqual({ w: 3, h: 4 })
+    for (const [w, h] of [[896, 1200], [1792, 2400], [1536, 2048], [1086, 1448], [1776, 2368]]) {
+      const c = stageCover({ V_AspectW: w!, V_AspectH: h! })
+      expect(Math.min(c.x, c.y)).toBe(1)
+      expect(screen.w * c.x / w!).toBeCloseTo(screen.h * c.y / h!, 10)
     }
   })
-})
-
-describe("cubicBezier", () => {
-  it("hits both ends and follows the linear curve", () => {
-    const linear = cubicBezier([0, 0, 1, 1])
-    expect(linear(0)).toBe(0)
-    expect(linear(1)).toBe(1)
-    expect(linear(0.3)).toBeCloseTo(0.3, 5)
+  it("crops Nano Banana equally at the top and bottom, not at either side", () => {
+    const c = stageCover({ V_AspectW: 56, V_AspectH: 75 })
+    expect(c.x).toBe(1)
+    expect(c.y).toBeCloseTo(225 / 224, 12)
+    const a = frameToStage({ x: 0, y: 0 }, screen, FIT, c)
+    const b = frameToStage({ x: 1, y: 1 }, screen, FIT, c)
+    expect(a.x).toBe(screen.x)
+    expect(b.x).toBe(screen.x + screen.w)
+    expect(screen.y - a.y).toBeCloseTo((b.y - screen.y - screen.h), 10)
+    expect(screen.y - a.y).toBeCloseTo(800 / 448, 10)
   })
-
-  it("is symmetric for the in-out curve", () => {
-    const io = cubicBezier([0.45, 0, 0.55, 1])
-    expect(io(0.5)).toBeCloseTo(0.5, 5)
-    expect(io(0.25) + io(0.75)).toBeCloseTo(1, 5)
-    expect(io(0.1)).toBeLessThan(0.1)
+  it("maps native bbox and lens positions through the same reversible cover and touch zoom", () => {
+    const c = stageCover({ V_AspectW: 56, V_AspectH: 75 })
+    const view = { scale: 2.4, x: -0.13, y: 0.16 }
+    for (const p of [{ x: 0.23, y: 0.81 }, { x: 0.5, y: 0.5 }, { x: 0.98, y: 0.02 }]) {
+      const projected = frameToStage(p, screen, view, c)
+      const restored = stageToFrame(projected, screen, view, c)
+      expect(restored.x).toBeCloseTo(p.x, 12)
+      expect(restored.y).toBeCloseTo(p.y, 12)
+    }
+    const top = stageToFrame({ x: 315, y: 20 }, screen, FIT, c)
+    expect(top.y).toBeCloseTo(1 / 450, 10)
   })
 })

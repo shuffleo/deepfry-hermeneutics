@@ -1,5 +1,6 @@
 import { useEffect } from "react"
 import { registerShortcut } from "@ui-sdk/react/shortcuts"
+import { devFlag } from "@/dev/flag"
 import { annotate, editFinding } from "../annotate"
 import type { Keyed } from "../parts"
 
@@ -16,6 +17,7 @@ function findingToEdit(): string | null {
 // while a finding is open, and both stay letters in a text field.
 function AnnotateKeys() {
   useEffect(() => {
+    if (!__HK_DEVMODE__ && !devFlag(location.search)) return
     const idle = () => annotate.get().editing === null
     const offRecord = registerShortcut("n", () => annotate.get().record?.(), { description: "Record a finding", when: () => idle() && annotate.get().record !== null })
     const offEdit = registerShortcut(
@@ -34,5 +36,5 @@ function AnnotateKeys() {
   return null
 }
 
-// DV9: the production build has no Record and no editing, so it registers neither key.
-export const part: Keyed = { order: 80, Component: __HK_DEVMODE__ ? AnnotateKeys : () => null }
+// In production register annotation shortcuts only under the developer URL flag.
+export const part: Keyed = { order: 80, Component: AnnotateKeys }
