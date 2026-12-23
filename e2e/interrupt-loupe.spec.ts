@@ -12,6 +12,22 @@ const SLOW_OUT_MS = 600
 // The longest scale-in the setting allows.
 const SLOW_IN_MS = 1000
 
+// Keep the two inputs and their intervening animation time deterministic even
+// when software WebGL stalls between Playwright commands.
+async function freezeClock(page: Page) {
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 250))
+}
+
+async function reverseAfter(page: Page, ms: number, onLens = false) {
+  await loupeKey(page).click({ force: true })
+  await page.clock.runFor(ms)
+  if (onLens) {
+    const box = (await magnifier(page).boundingBox())!
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+  } else await loupeKey(page).click({ force: true })
+  await page.clock.runFor(SLOW_IN_MS + SLOW_OUT_MS)
+}
+
 // The lens's scale or opacity on every frame from now until stop(). Each trace has its own id, so a stopped loop
 // whose next frame is already queued cannot write into the next trace.
 async function trace(page: Page, field: "scale" | "opacity" = "scale") {
@@ -69,7 +85,8 @@ test.describe("@interrupt", () => {
   // LP14: a click on the loupe dismisses it, from wherever its scale-in has got to. The scale-in eases back.out(s),
   // which peaks at 1 + 4s³ / 27(s + 1)² 61% of the way in at the default s; at its longest the click lands well before.
   test("a click on the loupe early in the scale-in scales it back out from where it was", async ({ page, settings }) => {
-    await settings({ "loupe.inMs": SLOW_IN_MS }, { tools: false })
+    await page.clock.install()
+    await settings({ "loupe.inMs": SLOW_IN_MS, "vcr.enabled": false }, { tools: false })
     await engine(page).ready()
     const s = DEFAULTS["loupe.overshoot"]
     const overshoot = 1 + (4 * s ** 3) / (27 * (s + 1) ** 2)
@@ -78,11 +95,9 @@ test.describe("@interrupt", () => {
     await waitShown(page)
     await loupeKey(page).click()
     await waitHidden(page)
+    await freezeClock(page)
     const stop = await trace(page)
-    await loupeKey(page).click()
-    const box = (await magnifier(page).boundingBox())!
-    await page.waitForTimeout(SLOW_IN_MS / 4)
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    await reverseAfter(page, SLOW_IN_MS / 4, true)
     await rests(page, false, null)
     const scales = (await stop()).filter((s): s is number => s !== null)
     const peak = scales.indexOf(Math.max(...scales))
@@ -93,15 +108,15 @@ test.describe("@interrupt", () => {
 
   test("the key reversed during the scale-out scales it back in to full size from where it was", async ({ page, settings }) => {
     // The scale-out eases out, so at the default length a late click can land after it ends; this one cannot.
-    await settings({ "loupe.outMs": SLOW_OUT_MS }, { tools: false })
+    await page.clock.install()
+    await settings({ "loupe.outMs": SLOW_OUT_MS, "vcr.enabled": false }, { tools: false })
     await engine(page).ready()
     const key = loupeKey(page)
     await key.click()
     await waitShown(page)
+    await freezeClock(page)
     const stop = await trace(page)
-    await key.click()
-    await page.waitForTimeout(SLOW_OUT_MS / 4)
-    await key.click({ force: true })
+    await reverseAfter(page, SLOW_OUT_MS / 4)
     await rests(page, true, "key")
     const seen = await stop()
     expect(seen, "it never went away").not.toContain(null)
@@ -114,22 +129,19 @@ test.describe("@interrupt", () => {
   })
 
   test("under reduced motion it fades in at full size, and a press halfway fades it back out from where it was", async ({ page, settings }) => {
+    await page.clock.install()
     await page.emulateMedia({ reducedMotion: "reduce" })
     // Long enough that a click lands halfway through the fade.
-    await settings({ "a11y.reducedFadeMs": FADE_MS }, { tools: false })
+    await settings({ "a11y.reducedFadeMs": FADE_MS, "vcr.enabled": false }, { tools: false })
     await engine(page).ready()
-    const key = loupeKey(page)
+    await freezeClock(page)
     const scales = await trace(page, "scale")
-    await key.click()
-    await page.waitForTimeout(FADE_MS / 2)
-    await key.click({ force: true })
+    await reverseAfter(page, FADE_MS / 2)
     await rests(page, false, "key")
     expect((await scales()).filter((s) => s !== null && s !== 1), "never scales").toEqual([])
 
     const opacities = await trace(page, "opacity")
-    await key.click()
-    await page.waitForTimeout(FADE_MS / 2)
-    await key.click({ force: true })
+    await reverseAfter(page, FADE_MS / 2)
     await rests(page, false, "key")
     const seen = (await opacities()).filter((o): o is number => o !== null)
     const peak = seen.indexOf(Math.max(...seen))

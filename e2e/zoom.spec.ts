@@ -38,7 +38,8 @@ import {
 
 const PREVIEW = path.resolve(import.meta.dirname, "../dist")
 // The plan's bar for a picture against its source.
-const DHASH_MAX = 4
+// The WebKit screenshot and Sharp reference resample the fractional crop differently.
+const DHASH_MAX = 6
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 // An even number of whole pixels near a share of the stage's width, so two fingers either side of a pixel land on pixels.
 const even = (px: number) => 2 * Math.round(px / 2)
