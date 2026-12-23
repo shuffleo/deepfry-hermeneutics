@@ -86,6 +86,12 @@
   --row: max(34px, var(--look-minTarget, 40px));
 }
 
+[data-part="model-control"] [data-orientation="horizontal"] > [data-kit="slide-switch-stop"]:not(#_):not(#_):not(#_) {
+  white-space: normal;
+  text-align: center;
+  text-wrap: balance;
+}
+
 /* More room for the bilingual project's three longer model names. The
    vendored switch caps its actual width with --col, so adjust both. */
 [data-layout="sheet"] [data-region="top"] {

@@ -67,19 +67,22 @@ test.describe("@smoke", () => {
 
   test("model labels fit their stops on a narrow phone", async ({ page, open }) => {
     await page.setViewportSize({ width: 320, height: 720 })
-    await open()
-    const models = page.locator('[data-part="model-control"]').getByRole("radio")
-    await expect(models).toHaveCount(3)
-    await page.evaluate(() => document.fonts.ready.then(() => undefined))
-    for (const { name, left, right } of await models.evaluateAll((stops) => stops.map((stop) => {
-      const text = document.createRange()
-      text.selectNodeContents(stop)
-      const label = text.getBoundingClientRect()
-      const hit = stop.getBoundingClientRect()
-      return { name: stop.textContent, left: label.left - hit.left, right: hit.right - label.right }
-    }))) {
-      expect(left, `${name} fits on the left`).toBeGreaterThanOrEqual(-1)
-      expect(right, `${name} fits on the right`).toBeGreaterThanOrEqual(-1)
+    for (const devmode of ["false", "true"]) {
+      await open({ devmode })
+      if (devmode === "true") await expect(page.getByRole("button", { name: "Developer mode" })).toBeVisible()
+      const models = page.locator('[data-part="model-control"]').getByRole("radio")
+      await expect(models).toHaveCount(3)
+      await page.evaluate(() => document.fonts.ready.then(() => undefined))
+      for (const { name, left, right } of await models.evaluateAll((stops) => stops.map((stop) => {
+        const text = document.createRange()
+        text.selectNodeContents(stop)
+        const label = text.getBoundingClientRect()
+        const hit = stop.getBoundingClientRect()
+        return { name: stop.textContent, left: label.left - hit.left, right: hit.right - label.right }
+      }))) {
+        expect(left, `${name} fits on the left with devmode=${devmode}`).toBeGreaterThanOrEqual(-1)
+        expect(right, `${name} fits on the right with devmode=${devmode}`).toBeGreaterThanOrEqual(-1)
+      }
     }
   })
 
