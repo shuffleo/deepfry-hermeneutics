@@ -15,8 +15,8 @@ type StillsOptions = {
   view: { V_AspectW: number; V_AspectH: number }
   frames: Array<{ F_Round: number; F_NatW: number; F_NatH: number; F_Src: FrameSrc }>
   mediaDir: string
-  // The master for each frame, in the same order.
-  masters: string[]
+  // Required for original-backed builds; published catalogs validate master metadata on load.
+  masters?: string[]
   budgets?: Budgets
 }
 
@@ -31,9 +31,11 @@ export async function verifyStills(opts: StillsOptions): Promise<StillsReport> {
   await Promise.all(
     opts.frames.map(async (f, i) => {
       const at = R(f.F_Round)
-      const master = await sharp(opts.masters[i]!).metadata()
-      if (master.width !== f.F_NatW || master.height !== f.F_NatH) {
-        issues.push(`${at}: F_NatW × F_NatH ${f.F_NatW} × ${f.F_NatH} is not the master's ${master.width} × ${master.height}`)
+      if (opts.masters) {
+        const master = await sharp(opts.masters[i]!).metadata()
+        if (master.width !== f.F_NatW || master.height !== f.F_NatH) {
+          issues.push(`${at}: F_NatW × F_NatH ${f.F_NatW} × ${f.F_NatH} is not the master's ${master.width} × ${master.height}`)
+        }
       }
       for (const tier of TIER_NAMES) {
         const file = path.join(opts.mediaDir, f.F_Src[tier])

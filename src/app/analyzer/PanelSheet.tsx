@@ -4,7 +4,7 @@ import { SlideSwitch } from "@/kit/ui/slide-switch"
 import { useSetting } from "@/settings/store"
 import { Icon } from "../icons/Icon"
 import { Findings } from "./Findings"
-import { PanelHeader } from "./Panel"
+import { analysisPages, PanelHeader } from "./Panel"
 import { Screen } from "./Screen"
 import { TagAnalysis } from "./TagAnalysis"
 
@@ -17,8 +17,6 @@ const SWIPE_PX = 12
 const THROW_MS = 250
 // Only the pointer's moves in its last this long count towards its speed.
 const SPEED_MS = 100
-const PAGES = ["Data", "Tags", "Notes"]
-
 type Drag = { id: number; y0: number; from: number; max: number; moving: boolean; trail: { y: number; t: number }[] }
 
 // How far the sheet sits below its raised place, wherever its slide has got to.
@@ -28,7 +26,7 @@ const offset = (el: HTMLElement) => el.getBoundingClientRect().top - el.offsetPa
 // the bottom, and up over the shrinking stage. A tap on the peek, a swipe or its key moves it, and Esc inside it
 // lowers it; with DL3 on it follows the finger and lands where the release would carry it. It is never modal, so the
 // stage stays live above it, and below its header it is inert while it peeks.
-export function PanelSheet({ up, onUpChange, page, onPageChange }: { up: boolean; onUpChange: (up: boolean) => void; page: string; onPageChange: (page: string) => void }) {
+export function PanelSheet({ up, onUpChange, page, notes, onPageChange }: { up: boolean; onUpChange: (up: boolean) => void; page: string; notes: boolean; onPageChange: (page: string) => void }) {
   const follow = useSetting("delight.vaul")
   const peek = useSetting("delight.vaulPeek")
   const title = useId()
@@ -129,7 +127,7 @@ export function PanelSheet({ up, onUpChange, page, onPageChange }: { up: boolean
           id={title}
           middle={up && (
             <div data-part="sheet-switch">
-              <SlideSwitch label="Analysis section" options={PAGES} value={page} onValueChange={onPageChange} />
+              <SlideSwitch label="Analysis section" options={analysisPages(notes)} value={page} onValueChange={onPageChange} />
             </div>
           )}
           end={
@@ -157,9 +155,11 @@ export function PanelSheet({ up, onUpChange, page, onPageChange }: { up: boolean
           <div data-part="sheet-page" hidden={page !== "Tags"}>
             {up && page === "Tags" && <TagAnalysis />}
           </div>
-          <div data-part="sheet-page" hidden={page !== "Notes"}>
-            <Findings />
-          </div>
+          {notes && (
+            <div data-part="sheet-page" hidden={page !== "Notes"}>
+              <Findings />
+            </div>
+          )}
         </div>
       </div>
     </section>

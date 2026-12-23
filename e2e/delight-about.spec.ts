@@ -8,12 +8,21 @@ for (const morph of [true, false]) {
       test.beforeEach(motionEngines)
 
       test("opens and closes with its motion, and gives focus back to the key", async ({ page, settings }, info) => {
-        await settings({ "delight.morph": morph, "delight.scramble": scramble }, { tools: false })
+        if (morph) await page.clock.install()
+        await settings({ "delight.morph": morph, "delight.scramble": scramble, "vcr.enabled": false }, { tools: false })
         const key = aboutKey(page)
+        if (morph) {
+          await key.waitFor()
+          await page.clock.pauseAt(await page.evaluate(() => Date.now() + 250))
+        }
         const keyBox = (await key.boundingBox())!
         const stop = await recordFrames(page)
-        await press(key, info)
+        await press(key, info, { force: morph })
         const dialog = aboutDialog(page)
+        if (morph) {
+          await dialog.locator('[data-kit="dialog-surface"]').waitFor({ state: "attached" })
+          await page.clock.resume()
+        }
         await expect(dialog).toBeVisible()
         await waitSettledOpen(page)
         if (scramble) await waitScrambled(page)

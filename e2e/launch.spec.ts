@@ -55,7 +55,7 @@ test.describe("@launch production build", () => {
 
   test("?devmode=true enables the production Tweakpane and local settings", async ({ page, settings }) => {
     await settings({ "look.keyL": 0.5, "dev.paneOpen": true }, { devmode: true, tools: true })
-    await expect(page.getByRole("button", { name: "Developer mode" })).toBeVisible()
+    await expect(page.getByRole("button", { name: "Developer mode", pressed: true })).toBeVisible()
     await expect(page.getByText("VCR display", { exact: true })).toBeVisible()
     const keyL = await page.locator('[data-skin="hardware"]').first().evaluate(el => Number(getComputedStyle(el).getPropertyValue("--theme-l")))
     expect(keyL).toBe(0.5)

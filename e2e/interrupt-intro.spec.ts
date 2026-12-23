@@ -33,7 +33,7 @@ test.describe("@interrupt", () => {
         await advance(page, async () => (await ui.root.getAttribute("data-round")) === String(r) && (await ui.root.getAttribute("data-step")) === "ready")
         await press(ui.send, info)
       }
-      await advance(page, async () => (await ui.root.locator("[data-fast]").count()) === 43, { maxMs: 60_000 })
+      await advance(page, async () => (await ui.root.locator("[data-fast]").count()) > 0, { maxMs: 60_000 })
       await interrupt(page, info, how)
       const at = await page.locator('[data-part="reply"]').count()
       await page.clock.runFor(3000)

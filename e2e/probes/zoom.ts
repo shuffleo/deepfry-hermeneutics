@@ -224,11 +224,14 @@ export async function stageBox(page: Page) {
 export const onFrame = (b: Box, u: Point): Point => ({ x: Math.round(b.x + u.x * b.width), y: Math.round(b.y + u.y * b.height) })
 
 // The stage on screen against the part of the zoom tier a view shows, scaled to the same size.
-export async function zoomedDistance(shot: Buffer, zoomFile: string, native: { w: number; h: number }, v: View2D): Promise<number> {
-  const w = native.w / v.scale
-  const h = native.h / v.scale
+export async function zoomedDistance(shot: Buffer, zoomFile: string, native: { w: number; h: number }, aspect: number, v: View2D): Promise<number> {
+  const screenAspect = 3 / 4
+  const visibleW = native.w * Math.min(1, screenAspect / aspect)
+  const visibleH = native.h * Math.min(1, aspect / screenAspect)
+  const w = visibleW / v.scale
+  const h = visibleH / v.scale
   const crop = await sharp(zoomFile)
-    .extract({ left: Math.round((0.5 + v.x) * native.w - w / 2), top: Math.round((0.5 + v.y) * native.h - h / 2), width: Math.round(w), height: Math.round(h) })
+    .extract({ left: Math.round(native.w / 2 + v.x * visibleW - w / 2), top: Math.round(native.h / 2 + v.y * visibleH - h / 2), width: Math.round(w), height: Math.round(h) })
     .toBuffer()
   return dhashDistance(await gray(shot), await gray(crop))
 }

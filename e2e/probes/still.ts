@@ -5,13 +5,20 @@ import { dhashDistance, toGray, type Gray } from "../../scripts/media/image"
 // same share of border before they are compared.
 const INSET = 0.04
 
-async function innerGray(input: Buffer | string): Promise<Gray> {
+async function innerGray(input: Buffer | string, aspect?: number): Promise<Gray> {
   const { width, height } = await sharp(input).metadata()
-  const dx = Math.round(width * INSET)
-  const dy = Math.round(height * INSET)
+  const coverWidth = aspect ? Math.min(width, Math.round(height * aspect)) : width
+  const coverHeight = aspect ? Math.min(height, Math.round(width / aspect)) : height
+  const dx = Math.round(coverWidth * INSET)
+  const dy = Math.round(coverHeight * INSET)
   const { data, info } = await sharp(input)
     .removeAlpha()
-    .extract({ left: dx, top: dy, width: width - 2 * dx, height: height - 2 * dy })
+    .extract({
+      left: Math.floor((width - coverWidth) / 2) + dx,
+      top: Math.floor((height - coverHeight) / 2) + dy,
+      width: coverWidth - 2 * dx,
+      height: coverHeight - 2 * dy,
+    })
     .raw()
     .toBuffer({ resolveWithObject: true })
   return toGray(data, info.width, info.height)
@@ -19,5 +26,6 @@ async function innerGray(input: Buffer | string): Promise<Gray> {
 
 // dHash distance between a stage screenshot and a still file.
 export async function stillDistance(screenshot: Buffer, still: string): Promise<number> {
-  return dhashDistance(await innerGray(screenshot), await innerGray(still))
+  // The hardware is 3:4 regardless of the native still's aspect.
+  return dhashDistance(await innerGray(screenshot), await innerGray(still, 3 / 4))
 }

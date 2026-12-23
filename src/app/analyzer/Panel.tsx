@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from "react"
+import { useAnnotate } from "../annotate"
 import { useEditor } from "../context"
 import { useBbox } from "../bbox"
 import { SlideSwitch } from "@/kit/ui/slide-switch"
@@ -10,6 +11,8 @@ import { ToolbarRow } from "./Toolbar"
 import { ViewControls } from "./ViewControls"
 
 type Heading = (props: { id?: string; children: ReactNode }) => ReactNode
+
+export const analysisPages = (notes: boolean) => notes ? ["Data", "Tags", "Notes"] : ["Data", "Tags"]
 
 const H2: Heading = ({ id, children }) => (
   <h2 id={id} data-part="panel-title">
@@ -35,28 +38,31 @@ export function PanelHeader({ id, middle, end, Heading = H2 }: { id?: string; mi
   )
 }
 
-// L4: the split arrangement's panel card: header, screen, findings and the toolbar row.
-export function PanelCard({ page, onPageChange }: { page: string; onPageChange: (page: string) => void }) {
+// L4: the split arrangement's panel card: header, screen, tags or notes, and toolbar.
+export function PanelCard({ page, notes, onPageChange }: { page: string; notes: boolean; onPageChange: (page: string) => void }) {
   const title = useId()
   const { arrangement } = useEditor()
   const bboxOn = useBbox()
+  const { editing } = useAnnotate()
   const mobile = arrangement.device !== "desktop"
-  const tags = mobile ? page === "Tags" : bboxOn
+  const tags = mobile ? page === "Tags" : bboxOn && !(notes && editing)
   return (
     <section data-part="panel-card" data-kit="card" aria-labelledby={title}>
       <ViewControls heading={<PanelHeader id={title} />} />
       {mobile && (
         <div data-part="panel-mobile-switch">
-          <SlideSwitch label="Analysis section" options={["Data", "Tags", "Notes"]} value={page} onValueChange={onPageChange} />
+          <SlideSwitch label="Analysis section" options={analysisPages(notes)} value={page} onValueChange={onPageChange} />
         </div>
       )}
       <div data-part="regular-analysis" hidden={tags || (mobile && page !== "Data")}>
         <Screen />
       </div>
-      <div data-part="regular-analysis" hidden={tags || (mobile && page !== "Notes")}>
-        <Findings />
-      </div>
-      {tags && <TagAnalysis />}
+      {notes && (
+        <div data-part="regular-analysis" hidden={tags || (mobile && page !== "Notes")}>
+          <Findings />
+        </div>
+      )}
+      {(tags || (!mobile && !notes)) && <TagAnalysis key={tags ? "analysis" : "figures"} figuresOnly={!tags} />}
       <ToolbarRow />
     </section>
   )

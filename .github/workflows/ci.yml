@@ -32,17 +32,26 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: node_modules/.cache/hk-media
-          key: hk-media-${{ hashFiles('stills/*.jpeg', 'content/**/view.json', 'content/registry.json', 'scripts/media/*.ts', 'scripts/*.ts', 'pnpm-lock.yaml') }}
+          key: hk-media-${{ hashFiles('stills/*.jpeg', 'content/**/view.json', 'content/**/media-frames.json', 'content/registry.json', 'scripts/media/*.ts', 'scripts/*.ts', 'pnpm-lock.yaml') }}
           restore-keys: hk-media-
+      - name: Fetch and verify published WebP tiers
+        if: hashFiles('content/hk.nano-banana-pro/media-frames.json') != '' && hashFiles('content/hk.gpt-image/media-frames.json') != '' && hashFiles('content/hk.krea/media-frames.json') != ''
+        env:
+          HKM_MEDIA_ORIGIN: ${{ vars.HKM_MEDIA_ORIGIN || 'https://deepfry-hermeneutics.shuffleo.workers.dev' }}
+        run: |
+          pnpm exec tsx scripts/hydrate-media.ts "$HKM_MEDIA_ORIGIN"
+          echo 'HKM_MEDIA_CATALOG=1' >> "$GITHUB_ENV"
       - run: pnpm typecheck
       - run: pnpm test
-      - run: pnpm build
-      - run: pnpm build:production
+      - run: node --test scripts/worker-media.test.mjs
+      - run: pnpm build && node scripts/link-ci-frames.mjs dist
+      - run: pnpm build:production && node scripts/link-ci-frames.mjs dist-production
       - run: pnpm size
       - run: pnpm media:verify
-      # Playwright reads both chunk reports, and the annotation tests run `vite dev`, which serves public/media.
+      # Store the public frame bytes once; tar preserves the hard links used by the two preview builds.
+      # Playwright reads both chunk reports, and annotation tests under `vite dev` also use public/media.
       - run: >-
-          tar -cf browser-builds.tar dist dist-production public/media
+          tar -cf browser-builds.tar public/media dist dist-production
           node_modules/.tmp/chunks.json node_modules/.tmp/chunks.dist-production.json
       - uses: actions/upload-artifact@v7
         with:
@@ -57,7 +66,8 @@ jobs:
     name: pnpm check (shard ${{ matrix.shard }})
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # Browser and system-package installation can itself take over 20 minutes.
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -84,6 +94,7 @@ jobs:
           PW_SHARD: ${{ matrix.shard }}
           PW_COVERAGE: ${{ inputs.full_matrix && 'full' || 'focused' }}
           PW_BUILD_READY: "1"
+          HKM_MEDIA_CATALOG: ${{ hashFiles('content/hk.krea/media-frames.json') != '' && '1' || '0' }}
       - if: always()
         uses: actions/upload-artifact@v7
         with:

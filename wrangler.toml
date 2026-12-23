@@ -3,12 +3,24 @@ main = "./worker.js"
 compatibility_date = "2026-12-14"
 workers_dev = true
 preview_urls = true
-# `wrangler preview` (Workers Builds' command for non-production branches) refuses to run without this block.
-previews = {}
+
+# Branch previews can read published frames without binding the bucket of originals.
+[[previews.services]]
+binding = "PREVIEW_MEDIA"
+service = "deepfry-hermeneutics-release-check"
 
 [build]
-command = "pnpm install --frozen-lockfile && pnpm build"
+command = """pnpm install --frozen-lockfile && \
+  if [ -f content/hk.nano-banana-pro/media-frames.json ] && [ -f content/hk.gpt-image/media-frames.json ] && [ -f content/hk.krea/media-frames.json ]; then \
+    HKM_MEDIA_CATALOG=1 pnpm build; \
+  else \
+    pnpm build; \
+  fi"""
 
 [assets]
 directory = "./dist"
 binding = "ASSETS"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "deepfry-hermeneutics-media"

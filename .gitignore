@@ -20,3 +20,6 @@ public/dev-media/
 out/
 
 dist-sequence-preview/
+
+# Original masters restored for offline analysis are never new Git assets.
+/stills/

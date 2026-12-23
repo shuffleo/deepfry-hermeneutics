@@ -6,7 +6,11 @@ import argparse, hashlib, json, shutil
 from pathlib import Path
 
 def sha256(p):
-    with p.open('rb') as f: return hashlib.file_digest(f,'sha256').hexdigest()
+    digest = hashlib.sha256()
+    with p.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 def restore(root, folders):
     for key, folder in folders.items():
@@ -33,6 +37,6 @@ def restore(root, folders):
 if __name__=="__main__":
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--root",type=Path,required=True)
-    p.add_argument("--gpt",type=Path,required=True);p.add_argument("--krea",type=Path,required=True);p.add_argument("--nano",type=Path)
+    p.add_argument("--gpt",type=Path);p.add_argument("--krea",type=Path);p.add_argument("--nano",type=Path)
     a=p.parse_args()
     restore(a.root,{"hk.nano-banana-pro":a.nano,"hk.gpt-image":a.gpt,"hk.krea":a.krea})

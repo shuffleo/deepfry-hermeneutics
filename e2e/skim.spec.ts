@@ -1,5 +1,5 @@
 import { DEMO_DEFAULTS } from "../src/demo/settings"
-import { anchorOfAxis, axisOf } from "../src/model/anchor"
+import { anchorOfAxis } from "../src/model/anchor"
 import { anchorAt, frameNumber, msOf, nearestFrame, startOf } from "../src/model/timeline"
 import { demoPageFor, expect, test } from "./fixtures"
 import { engine, type PresentedFrame } from "./probes/engine"
@@ -55,9 +55,10 @@ test.describe("@demo @skim", () => {
     await page.clock.install({ time: start })
     await demo(demoPageFor(info))
     await e.ready()
+    const { tl, rounds } = await timelineOf(page)
     const box = await t.stripBox()
-    await page.mouse.move(box.x + box.width * 0.6, box.y + box.height / 2, { steps: 2 })
-    await expect.poll(async () => (await e.last())?.requested).toBeGreaterThan(0)
+    await page.mouse.move(Math.ceil(box.x + box.width) - 1, box.y + box.height / 2, { steps: 2 })
+    await expect.poll(() => e.last()).toMatchObject({ source: "still", shown: startOf(tl, rounds) })
     await page.clock.pauseAt(start + 10 * 60_000)
     await e.reset()
     await page.mouse.move(box.x + box.width / 2, box.y - 120)
@@ -85,16 +86,21 @@ test.describe("@demo @skim", () => {
     const p = await t.stripPoint(20.4, rounds)
     const { axis } = p
     await page.mouse.move(p.x, p.y, { steps: 4 })
-    await expect.poll(async () => (await e.last())?.requested, wait).toBeCloseTo(msOf(tl, anchorOfAxis(axis)), 0)
+    const skimAt = msOf(tl, anchorOfAxis(axis))
+    await expect.poll(() => e.last(), wait).toMatchObject({
+      source: "still",
+      shown: startOf(tl, anchorAt(tl, skimAt).round),
+    })
     await e.reset()
     await page.mouse.down()
     await page.mouse.up()
-    const r = nearestFrame(tl, msOf(tl, anchorOfAxis(axis)))
+    const r = nearestFrame(tl, skimAt)
     await settledOn(page, tl, r, browserName === "webkit" ? SETTLE_MS.webkit : SETTLE_MS.default)
-    await expect(t.slider).toHaveAttribute("aria-valuetext", new RegExp(`^Frame ${r} of 50,`))
+    await expect(t.slider).toHaveAttribute("aria-valuetext", new RegExp(`^Frame ${r} of ${rounds},`))
     // Nothing between the click and the landing went back toward the old playhead at frame 1.
-    const axes = (await e.presented()).map((f) => axisOf(anchorAt(tl, f.shown)))
-    expect(Math.min(...axes), "the stage never jumps back").toBeGreaterThanOrEqual(Math.min(axis, r - 1) - 0.01)
+    const visible = (await e.presented()).flatMap(f => f.layers.filter(l => l.weight > 0).map(l => l.round))
+    expect(visible.length, "the stage presents frames after the click").toBeGreaterThan(0)
+    expect(Math.min(...visible), "the stage never jumps back").toBeGreaterThanOrEqual(anchorAt(tl, skimAt).round)
   })
 
   test("Space while skimming plays from the skimmer", async ({ page, demo, browserName }, info) => {

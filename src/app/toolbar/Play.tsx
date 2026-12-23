@@ -18,7 +18,7 @@ function TransportKey() {
     <Tooltip shortcut="space">
       <TooltipTrigger render={
         <Button tone="primary" data-part="transport-key" aria-label={label}
-          aria-pressed={playing} onClick={() => togglePlay(player)} />
+          aria-keyshortcuts="Space" aria-pressed={playing} onClick={() => togglePlay(player)} />
       }>
         <span aria-hidden="true" data-part="transport-symbol" data-playing={playing ? "" : undefined} />
       </TooltipTrigger>

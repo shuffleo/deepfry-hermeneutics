@@ -7,7 +7,7 @@ import path from "node:path"
 import sharp, { type OutputInfo } from "sharp"
 import { seconds } from "./media/build"
 import { loadContent, masterPaths } from "./media/content"
-import { cached } from "./media/derive"
+import { cached, exists } from "./media/derive"
 import { cacheKey, sha256File } from "./media/hash"
 import { CACHE_DIR, DEV_MEDIA_DIR, isProductionBuild, pad } from "./media/paths"
 import { pool, POOL } from "./media/pool"
@@ -42,6 +42,11 @@ type Sheet = {
 
 const content = await loadContent(VIEW)
 const masters = ROUNDS.map((r) => masterPaths(content)[r - 1]!)
+if (process.env.HKM_MEDIA_CATALOG === "1" && !(await Promise.all(masters.map(exists))).every(Boolean)) {
+  await rm(path.join(DEV_MEDIA_DIR, "contact-sheet"), { recursive: true, force: true })
+  console.log("media:contact-sheet skipped: restore the original pilot masters for this authoring tool")
+  process.exit(0)
+}
 const hashes = await Promise.all(masters.map(sha256File))
 const key = cacheKey("contact-sheet", hashes, ROUNDS, REGIONS, CROP, QUALITIES, TIERS.full, TIERS.zoom, WEBP, sharp.versions)
 const cacheDir = path.join(CACHE_DIR, "contact-sheet", key)

@@ -291,8 +291,8 @@ test.describe("@loupe", () => {
     await expect.poll(async () => (await lens(page))?.source, ENDS).toBe("zoom")
 
     // The strip's first pixel skims to R01's start: a settled frame no larger than the stage tier.
-    const p = await timeline(page).stripPoint(0, manifest.frames.length)
-    await page.mouse.move(p.x, p.y, { steps: 4 })
+    const strip = await timeline(page).stripBox()
+    await page.mouse.move(Math.ceil(strip.x), strip.y + strip.height / 2, { steps: 4 })
     await expect.poll(async () => (await e.last())?.requested, ENDS).toBe(0)
     await expect.poll(async () => (await e.last())?.source, { message: "the skim settles on R01's still", ...ENDS }).toBe("still")
     await expect.poll(async () => (await lens(page))?.source, ENDS).toBe("stage")
@@ -301,8 +301,8 @@ test.describe("@loupe", () => {
   })
 
   // PN11: n003 (R11) and n008 (R36) carry areas.
-  test("a finding with an area borrows the loupe once its seek lands, and Esc on the magnifier ends the inspection with it", async ({ page, open }) => {
-    await open()
+  test("a finding with an area borrows the loupe once its seek lands, and Esc on the magnifier ends the inspection with it", async ({ page, settings }) => {
+    await settings({ "panel.notes": true }, { tools: false })
     await engine(page).ready()
     const findings = panel(page)
     await findings.finding("n003").click()
@@ -327,9 +327,9 @@ test.describe("@loupe", () => {
   })
 })
 
-test("@loupe touch profiles can seek to a finding without exposing the loupe", async ({ page, open }, info) => {
+test("@loupe touch profiles can seek to a finding without exposing the loupe", async ({ page, settings }, info) => {
   test.skip(!info.project.use.hasTouch, "touch loupe is disabled")
-  await open()
+  await settings({ "panel.notes": true }, { tools: false })
   await engine(page).ready()
   await expect(loupeKey(page)).toHaveCount(0)
   await showPanel(page, "Notes")

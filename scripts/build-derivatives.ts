@@ -15,6 +15,6 @@ if (production) {
   for (const key of await listViewKeys()) if (!kept.has(key)) await rm(path.join(MEDIA_DIR, key), { recursive: true, force: true })
   await rm(DEV_MEDIA_DIR, { recursive: true, force: true })
 }
-const frames = await deriveViews(views)
+const frames = await deriveViews(views, process.env.HKM_MEDIA_CATALOG === "1")
 const listed = await writeManifests(views, frames, production)
 console.log(`media:stills ${production ? "(production) " : ""}${listed.map((v) => v.V_Key).join(", ")} in ${seconds(started)}`)

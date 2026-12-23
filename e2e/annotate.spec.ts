@@ -70,6 +70,7 @@ const byAnchor = (a: string) => {
 }
 
 test.describe("@annotate", () => {
+  test.use({ notesEnabled: true })
   test("touch profiles have no Record and no editing in place, even in developer mode", async ({ page, settings }, info) => {
     test.skip(!info.project.use.hasTouch, "the desktops show Record")
     await settings({}, { devmode: true })
@@ -89,11 +90,11 @@ test.describe("@annotate", () => {
   test("a desktop shows Record only with the flag and developer mode on", async ({ page, open }, info) => {
     desktopOnly(info)
     const a = annotate(page)
-    await open()
+    await open({ devmode: "false" })
     await engine(page).ready()
     await page.waitForLoadState("networkidle")
     await expect(a.record).toHaveCount(0)
-    await expect(panel(page).finding("n001")).not.toHaveAttribute("aria-keyshortcuts")
+    await expect(panel(page).finding("n001")).toHaveCount(0)
 
     await open({ devmode: "true" })
     await engine(page).ready()
@@ -105,13 +106,16 @@ test.describe("@annotate", () => {
     await expect(a.record).toBeVisible()
     await expect(a.record).toHaveAttribute("aria-keyshortcuts", "N")
     await expect.poll(() => a.entrance.evaluate((el) => getComputedStyle(el).opacity + " " + getComputedStyle(el).scale)).toBe("1 1")
-    // Figma's 48 px round key at the start of the panel's toolbar row.
+    // The 48 px round Record key follows transport in the start group.
     // Read in one frame: the cards may still be sliding aside for the pane, carrying both.
-    const [box, toolbar] = await page.evaluate(() =>
-      ['[data-part="record"]', '[data-part="panel-card"] [data-part="toolbar"]'].map((s) => document.querySelector(s)!.getBoundingClientRect().toJSON() as DOMRect),
+    const [box, play, toolbar, view] = await page.evaluate(() =>
+      ['[data-part="record"]', '[data-part="transport-key"]', '[data-part="toolbar"]', '[data-part="toolbar"] [data-group="end"]']
+        .map((s) => document.querySelector(s)!.getBoundingClientRect().toJSON() as DOMRect),
     )
     expect([box!.width, box!.height]).toEqual([48, 48])
-    expect(box!.x - toolbar!.x).toBeLessThan(40)
+    expect(play!.x).toBeCloseTo(toolbar!.x)
+    expect(box!.left).toBeGreaterThan(play!.right)
+    expect(box!.right).toBeLessThan(view!.left)
     await key.click()
     await expect(a.record).toBeHidden()
   })
@@ -415,6 +419,7 @@ test.describe("@annotate", () => {
 // DV8 under pnpm dev: saves go through dev-write.ts into the content files. One dev server, on a copy of the content,
 // on desktop Chromium.
 test.describe("@annotate under pnpm dev", () => {
+  test.use({ notesEnabled: true })
   test.describe.configure({ mode: "serial" })
   let root = ""
   let server: Awaited<ReturnType<typeof devServer>> | null = null

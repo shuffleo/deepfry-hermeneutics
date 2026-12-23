@@ -3,20 +3,21 @@ import { expect, pressSpace, test } from "./fixtures"
 import { engine } from "./probes/engine"
 import { ENDS, hover, imageBox, loupeKey, loupeProjects, onImage, waitShown } from "./probes/loupe"
 
-// Sweeps across the image at height y and returns the largest push the field held after any step. The trail fades in
-// wall time and software WebKit on CI draws about once a second, so a read after the whole sweep can follow a draw
-// that has already faded it.
+// Sample during the sweep: a slow draw after the last pointer step can arrive after the trail fades.
 async function sweep(page: Page, y: number, steps = 20) {
   const b = await imageBox(page)
   const from = onImage(b, { x: 0.15, y })
   const to = onImage(b, { x: 0.85, y })
   await page.mouse.move(from.x, from.y)
   let peak = 0
+  let drawn = false
   for (let i = 1; i <= steps; i++) {
     await page.mouse.move(from.x + ((to.x - from.x) * i) / steps, from.y + ((to.y - from.y) * i) / steps)
-    peak = Math.max(peak, (await hover(page)).energy)
+    const state = await hover(page)
+    peak = Math.max(peak, state.energy)
+    drawn ||= state.drawn
   }
-  return peak
+  return { peak, drawn }
 }
 
 test.describe("@hover", () => {
@@ -25,8 +26,9 @@ test.describe("@hover", () => {
   test("a sweep breaks the picture into blocks under the pointer when enabled, and they settle back to nothing", async ({ page, settings }) => {
     await settings({ "hover.enabled": true }, { tools: false })
     await engine(page).ready()
-    expect(await sweep(page, 0.5), "the sweep pushed the blocks").toBeGreaterThan(0)
-    await expect.poll(async () => (await hover(page)).drawn, { ...ENDS, intervals: [16] }).toBe(true)
+    const { peak, drawn } = await sweep(page, 0.5)
+    expect(peak, "the sweep pushed the blocks").toBeGreaterThan(0)
+    expect(drawn, "the displaced blocks were drawn").toBe(true)
     await expect.poll(async () => hover(page), ENDS).toEqual({ on: true, energy: 0, drawn: false })
   })
 
@@ -38,7 +40,7 @@ test.describe("@hover", () => {
     await e.ready()
     await pressSpace(page)
     await expect.poll(async () => (await e.position()).tag).toBe("playing")
-    expect(await sweep(page, 0.4), "the sweep pushed the blocks while playing").toBeGreaterThan(0)
+    expect((await sweep(page, 0.4)).peak, "the sweep pushed the blocks while playing").toBeGreaterThan(0)
     await pressSpace(page)
   })
 

@@ -118,10 +118,12 @@ describe("taxonomy / public display parity", () => {
     expect(curated).toHaveLength(25)
     expect(curated.filter(l => l.L_Id === "tag:person")).toHaveLength(0)
     expect(manifest.stats.some(s => s.S_Label === "tag:person" && s.S_Box)).toBe(true)
+    const reviewed = manifest.view.V_ReviewedRounds ?? manifest.view.V_Rounds
     for (const floor of [DEFAULTS["bbox.minConf"], .26, .35, .5, 1]) {
       const data = tagDataset(manifest, manifest.statLabels, floor)
+      expect(data.tags.every(tag => tag.cumulative.length === reviewed)).toBe(true)
       const totalFromBoxes = new Map<string, number>()
-      for (let r = 1; r <= manifest.view.V_Rounds; r++) {
+      for (let r = 1; r <= reviewed; r++) {
         const drawn = bboxesOn(curated, manifest.stats, round(r), DEFAULTS["bbox.show"], floor, manifest.run!.D_BoxThr)
         const figs = tagFigures([data], "current", r, null)
         const counts = new Map(drawn.map(d => [d.label.L_Id, 0]))

@@ -103,8 +103,8 @@ function measure(page: Page) {
       timeline: q('[data-region="timeline"]'),
       card: q('[data-part="panel-card"]'),
       header: q('[data-part="panel-card"] [data-part="panel-header"]'),
-      screen: q('[data-part="panel-card"] [data-part="screen"]'),
-      findings: q('[data-part="panel-card"] [data-part="findings"]'),
+      screen: q('[data-part="panel-card"] [data-part="regular-analysis"]:not([hidden]) [data-part="screen"]'),
+      tags: q('[data-part="panel-card"] [data-tag-figures]'),
       toolbar: q('[data-part="panel-card"] [data-part="toolbar"]'),
       chart: q('[data-part="chart"]'),
       // How much of the chart shows, through every part it sits in.
@@ -117,7 +117,7 @@ function measure(page: Page) {
       sheetHeading: q('[data-part="panel-sheet"] h2'),
       sheets: document.querySelectorAll('[data-part="panel-sheet"], [data-part="sheet-peek"], [data-vaul-drawer]').length,
       sheetRest: document.querySelector('[data-part="panel-sheet"]')?.getAttribute("data-snap") ?? null,
-      sheetInert: [...document.querySelectorAll('[data-part="panel-sheet"] :is([data-part="screen"], [data-part="findings"])')].map((el) => !!el.closest("[inert]")),
+      sheetInert: [...document.querySelectorAll('[data-part="panel-sheet"] [data-part="screen"]')].map((el) => !!el.closest("[inert]")),
       // The stage display's outer shadows, without the insets: [x, y, blur, spread] each.
       stageShadows: outer(document.querySelector('[data-region="stage"] [data-kit="display-bezel"]')!),
       // The same for the metric display.
@@ -152,8 +152,8 @@ const keyNames = (m: Measured, side: string) => m.keys.filter((k) => k.side === 
 
 // L3 to L7, L11, PN12: the two cards side by side.
 function checkSplit(m: Measured) {
-  const { app, player, card, stage, timeline, header, screen, findings, toolbar } = m
-  for (const [what, b] of Object.entries({ player, card, stage, timeline, header, screen, toolbar })) expect(b, what).not.toBeNull()
+  const { app, player, card, stage, timeline, header, screen, tags, toolbar } = m
+  for (const [what, b] of Object.entries({ player, card, stage, timeline, header, tags, toolbar })) expect(b, what).not.toBeNull()
   expect(m.top, "no top bar").toBeNull()
   expect(m.sheet, "no sheet").toBeNull()
 
@@ -177,15 +177,15 @@ function checkSplit(m: Measured) {
 
   near(card!.width, DEFAULTS["layout.panelW"], "L6")
 
-  below(screen!, header!, "L7: the screen under the header")
   if (m.device === "desktop") {
-    expect(findings).not.toBeNull()
-    below(findings!, screen!, "L7: the findings under the screen")
-    below(toolbar!, findings!, "L7: the toolbar row last")
+    expect(screen).not.toBeNull()
+    below(screen!, header!, "L7: the metrics screen under the header")
+    below(tags!, screen!, "L7: the current-frame tags under the metrics screen")
   } else {
-    expect(findings, "mobile Notes is a separate page").toBeNull()
-    below(toolbar!, screen!, "L7: the toolbar row last")
+    expect(screen, "compact Data is a separate page").toBeNull()
+    below(tags!, header!, "L7: the default Tags page is under the header")
   }
+  below(toolbar!, tags!, "L7: the toolbar row last")
   near(header!.y - card!.y, m.device === "phone" ? 14 : 24, "the maker's plate sits inside the view controls")
   near(header!.x - card!.x, 16, "L7: padding at the sides")
   near(bottom(card!) - bottom(toolbar!), 18, "L7: padding below")
@@ -200,7 +200,7 @@ function checkSplit(m: Measured) {
   // Leo: the wheel row ends level with LOUPE, BBOX and ABOUT, as far above its card's edge as they are above theirs.
   for (const k of m.keys) near(bottom(timeline!), bottom(k), `the wheel row's bottom lines up with ${k.name}'s`)
 
-  expect(!!m.chart, "L11: the chart shows once the app is chartMinH tall").toBe(app.height >= DEFAULTS["layout.chartMinH"])
+  expect(!!m.chart, "L11: the desktop Data chart shows once the app is chartMinH tall").toBe(m.device === "desktop" && app.height >= DEFAULTS["layout.chartMinH"])
 }
 
 // L8, L10, L11, DL3: the top bar, the stage at up to 82% of the width over the wheel row, and the peeking sheet.
@@ -227,7 +227,7 @@ function checkSheet(m: Measured) {
   near(sheet!.height, (app.height * DEFAULTS["delight.vaulUp"]) / 100, "DL3: the sheet is vaulUp tall, the rest of it below the edge")
   near(sheet!.x - app.x, 4, "the sheet spans the width less 4 px a side")
   expect(m.sheetHeading, "the peek shows the panel's header").not.toBeNull()
-  expect(m.sheetInert, "L8: below its header the peeking sheet is inert").toEqual([true, true])
+  expect(m.sheetInert, "L8: below its header the peeking sheet is inert").toEqual([true])
   // Leo: at least 8 px between the wheel row and the sheet.
   expect(sheet!.y - bottom(timeline!), "8 px under the wheel row").toBeGreaterThanOrEqual(8 - 0.5)
 
@@ -257,12 +257,32 @@ test.describe("@layout", () => {
       await expect(editor).toHaveCSS("opacity", "1")
       await expect(stage).toHaveAttribute("data-vcr-mode", "idle")
       await expect(stage).toHaveAttribute("data-source-blend", "false")
+      await stage.evaluate(el => {
+        const samples: number[] = []
+        const snow = el.querySelector('[data-part="vcr-snow"]')!
+        let frame = 0
+        const sample = () => {
+          if (el.getAttribute("data-vcr-mode") === "switch") samples.push(Number(getComputedStyle(snow).opacity))
+          frame = requestAnimationFrame(sample)
+        }
+        el.addEventListener("report-snow", () => {
+          cancelAnimationFrame(frame)
+          el.setAttribute("data-snow-samples", JSON.stringify(samples))
+        }, { once: true })
+        frame = requestAnimationFrame(sample)
+      })
     } finally {
       release()
     }
     await expect(editor).toHaveAttribute("data-view", "hk.gpt-image")
     await expect(stage).toHaveAttribute("data-vcr-mode", "idle")
     await expect(stage).toHaveAttribute("data-source-blend", "false")
+    const snow = await stage.evaluate(el => {
+      el.dispatchEvent(new Event("report-snow"))
+      return JSON.parse(el.getAttribute("data-snow-samples")!) as number[]
+    })
+    expect(snow.length).toBeGreaterThan(0)
+    expect(Math.max(...snow)).toBeLessThanOrEqual(0.25)
     expect(await original!.evaluate(el => el === document.querySelector('[data-part="editor"]'))).toBe(true)
     await expect(editor).toHaveCSS("opacity", "1")
   })
@@ -302,7 +322,7 @@ test.describe("@layout", () => {
     const bboxRect = (await page.getByRole("button", { name: /^Bbox$/i }).boundingBox())!
     expect(right(playRect)).toBeLessThan(bboxRect.x)
     if (split) {
-      near(playRect.x, (await page.locator('[data-part="panel-card"] [data-part="screen"]').boundingBox())!.x, "transport aligned with display")
+      near(playRect.x, (await panel(page).screenDisplay.boundingBox())!.x, "transport aligned with the metrics display")
     } else {
       await expect(page.getByRole("button", { name: "Loupe", exact: true })).toHaveCount(0)
     }
@@ -402,14 +422,16 @@ test.describe("@layout", () => {
     expect(await p.close.evaluate((el) => [el.getAttribute("data-shape"), getComputedStyle(el).borderTopLeftRadius]), "the kit's round key").toEqual(["round", "50%"])
     near(close.y - sheet.y, 12, "Close 12 px under the sheet's top edge")
     near(right(sheet) - right(close), 12, "Close 12 px in from the sheet's right edge")
+    await expect(p.sheet.getByRole("radio", { name: "Tags" })).toHaveAttribute("aria-checked", "true")
+    await showPanel(page, "Data")
     await expect(p.tabs).toBeVisible()
     const screen = (await p.screenDisplay.boundingBox())!
     near(right(sheet) - right(screen), 16, "the display spans the sheet's padding")
     below(screen, close, "the display starts under Close")
     if (DEFAULTS["panel.phoneChart"]) await expect(p.screenDisplay.locator('[data-part="chart"]:visible')).toHaveCount(1)
     else await expect(p.chart).toHaveCount(0)
-    await showPanel(page, "Notes")
-    await expect(p.findings).toBeVisible()
+    await showPanel(page, "Tags")
+    await expect(p.sheet.getByRole("region", { name: "Tag analysis" })).toBeVisible()
     await expect(p.screenDisplay).toBeHidden()
 
   })
@@ -434,7 +456,7 @@ test.describe("@layout", () => {
     await open()
     const editor = page.locator("[data-layout]")
     await expect(editor).toBeVisible()
-    await expect(editor.getByRole("heading", { name: "Deepfry Hermeneutics" })).toBeAttached()
+    await expect(editor.getByRole("heading", { level: 1, name: "Deepfry Hermeneutics", exact: true })).toBeAttached()
     const city = editor.getByRole("combobox", { name: "City" })
     await expect(city).toHaveValue("Hong Kong")
     await editor.getByRole("button", { name: "Show city" }).click()
@@ -451,14 +473,14 @@ test.describe("@layout", () => {
     await expect(editor.getByRole("navigation", { name: "Frames" })).toBeVisible()
     await expect(editor.getByRole("region", { name: "DEEPFRY HERMENEUTICS" })).toBeAttached()
     const split = (await editor.getAttribute("data-layout")) === "split"
-    if (!split) await showPanel(page)
+    if (!split || (await editor.getAttribute("data-device")) !== "desktop") await showPanel(page)
     await expect(panel(page).tab("Color")).toHaveAttribute("aria-selected", "true")
     await expect(editor.locator('[data-part="screen-tag"]')).toHaveCount(0)
     if (!split || (await editor.getAttribute("data-device")) !== "desktop") {
       await expect(editor.getByRole("radiogroup", { name: "Analysis section" })).toBeVisible()
-      await showPanel(page, "Notes")
+      await expect(editor.getByRole("radio", { name: "Notes", exact: true })).toHaveCount(0)
     }
-    await expect(panel(page).findings).toBeVisible()
+    await expect(panel(page).findings).toHaveCount(0)
     await expect(page.getByRole("slider", { name: "Frames" })).toHaveAttribute("aria-valuemax", String(manifest.view.V_Rounds))
     await expect(page.getByRole("button", { name: /^(Previous frame|Next frame)$/ })).toHaveCount(0)
   })

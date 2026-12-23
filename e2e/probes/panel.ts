@@ -26,7 +26,7 @@ export function panel(page: Page) {
     tabPanel: shown.getByRole("tabpanel"),
     readout: (id: string) => shown.locator(`[data-part="readout"][data-metric="${id}"]`),
     chart: shown.locator('[data-part="chart"]:visible'),
-    screenDisplay: shown.locator('[data-part="screen"] > [data-kit="display"]:not([data-part])'),
+    screenDisplay: shown.locator('[data-part="screen"]:not([data-tag-figures], [data-tag-visualization]) > [data-kit="display"]:not([data-part])'),
     findings: shown.getByRole("list", { name: "Findings" }),
     finding: (id: string) => shown.locator(`[data-part="finding"][data-row="${id}"]`),
     currentFindings: shown.locator('[data-part="finding"][aria-current="true"]'),

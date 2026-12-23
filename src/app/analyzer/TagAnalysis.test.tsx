@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import type { Player } from "@/engine/player"
 import { hkManifest, hkTimeline } from "@/model/fixtures"
 import { ms, round, type StatEvent, type StatLabel, type ViewManifest } from "@/model/types"
+import { settingsStore } from "@/settings/store"
 import { bbox } from "../bbox"
 import { tagInteractionOf } from "../tagInteraction"
 import { part as boxes } from "../stage/Boxes"
@@ -35,7 +36,7 @@ const still: Player = {
 function context(children: ReactNode, mobile = false, overrides: Partial<Arrangement> = {}, legacyTag = {}) {
   return <Editor.Provider value={{ ...legacyTag, manifest, timeline: hkTimeline, player: still, arrangement: { layout: mobile ? "sheet" : "split", device: mobile ? "phone" : "desktop", pointer: mobile ? "coarse" : "fine", chart: true, ...overrides } }}>{children}</Editor.Provider>
 }
-afterEach(() => { bbox.set(false); tagInteractionOf(still).reset() })
+afterEach(() => { bbox.set(false); tagInteractionOf(still).reset(); settingsStore().reset() })
 
 describe("semantic analysis displays", () => {
   it("reuses screen tabs and puts accumulated lines and the live figures in separate displays", () => {
@@ -178,8 +179,38 @@ describe("semantic analysis displays", () => {
     expect(screen.getByRole("tablist", { name: "Measures" })).toBeVisible()
   })
 
-  it("switches desktop Data and Notes to Tags with BBOX, then restores them", () => {
-    render(context(<PanelCard page="Data" onPageChange={() => {}} />))
+  it("defaults the desktop panel to Data and live tags without enabling boxes", () => {
+    const { container } = render(context(<Analyzer />))
+    expect(screen.getByRole("tablist", { name: "Measures" })).toBeVisible()
+    expect(screen.getByLabelText("Current frame tag counts")).toBeVisible()
+    expect(screen.queryByRole("tablist", { name: "Tag scope" })).toBeNull()
+    expect(screen.queryByRole("list", { name: "Findings" })).toBeNull()
+    expect(container.querySelector('[data-part="box"]')).toBeNull()
+    act(() => bbox.set(true))
+    expect(screen.getByRole("tablist", { name: "Tag scope" })).toBeVisible()
+    expect(container.querySelector('[data-part="box"]')).not.toBeNull()
+    act(() => bbox.set(false))
+    expect(screen.getByLabelText("Current frame tag counts")).toBeVisible()
+  })
+
+  it.each([true, false])("defaults compact analysis to Tags without a Notes stop (sheet: %s)", (sheet) => {
+    const { container } = render(context(<Analyzer />, sheet, { device: "phone", pointer: "coarse" }))
+    if (sheet) fireEvent.click(screen.getByRole("button", { name: "Show the analysis" }))
+    expect(screen.getByRole("radio", { name: "Tags" })).toHaveAttribute("aria-checked", "true")
+    expect(screen.queryByRole("radio", { name: "Notes" })).toBeNull()
+    expect(container.querySelector('[data-part="box"]')).not.toBeNull()
+    expect(bbox.on()).toBe(false)
+    fireEvent.click(screen.getByRole("radio", { name: "Data" }))
+    expect(screen.getByRole("tablist", { name: "Measures" })).toBeVisible()
+    expect(container.querySelector('[data-part="box"]')).toBeNull()
+    act(() => bbox.set(true))
+    expect(screen.getByRole("radio", { name: "Tags" })).toHaveAttribute("aria-checked", "true")
+    expect(screen.queryByRole("tablist", { name: "Measures" })).toBeNull()
+    expect(screen.queryByRole("tablist", { name: "Tag scope" })).toBeNull()
+  })
+
+  it("switches opt-in desktop Data and Notes to Tags with BBOX, then restores them", () => {
+    render(context(<PanelCard page="Data" notes onPageChange={() => {}} />))
     expect(screen.getByRole("tablist", { name: "Measures" })).toBeVisible()
     expect(within(screen.getByRole("tablist", { name: "Measures" })).getAllByRole("tab").map(t => t.textContent)).toEqual(["Color", "Decay", "Contrast", "Logs"])
     expect(screen.getByRole("list", { name: "Findings" })).toBeVisible()
@@ -214,6 +245,7 @@ describe("semantic analysis displays", () => {
   })
 
   it.each([false, true])("mobile Tags requests boxes without changing manual preference (%s)", (manual) => {
+    settingsStore().set("panel.notes", true)
     bbox.set(manual)
     const { container } = render(context(<Analyzer />, true))
     const drawn = () => container.querySelectorAll('[data-part="box"]').length
@@ -243,6 +275,7 @@ describe("semantic analysis displays", () => {
   })
 
   it("keeps the temporary override in compact split layouts and releases it on desktop", () => {
+    settingsStore().set("panel.notes", true)
     const { container, rerender } = render(context(<Analyzer />, false, { device: "tablet", pointer: "coarse" }))
     const drawn = () => container.querySelectorAll('[data-part="box"]').length
     expect(drawn()).toBe(0)
@@ -265,6 +298,7 @@ describe("semantic analysis displays", () => {
   })
 
   it("keeps the mobile sheet's Tags stop independent of BBOX and shows just one current-frame list", () => {
+    settingsStore().set("panel.notes", true)
     const { container } = render(context(<Analyzer />, true))
     fireEvent.click(screen.getByRole("button", { name: "Show the analysis" }))
     expect(screen.getByRole("radio", { name: "Data" })).toHaveAttribute("aria-checked", "true")
@@ -288,5 +322,10 @@ describe("semantic analysis displays", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Notes" }))
     expect(screen.getByRole("list", { name: "Findings" })).toBeVisible()
     expect(container.querySelectorAll('[data-part="box"]')).toHaveLength(0)
+    act(() => settingsStore().set("panel.notes", false))
+    expect(screen.queryByRole("radio", { name: "Notes" })).toBeNull()
+    expect(screen.queryByRole("list", { name: "Findings" })).toBeNull()
+    expect(screen.getByRole("radio", { name: "Tags" })).toHaveAttribute("aria-checked", "true")
+    expect(container.querySelectorAll('[data-part="box"]')).toHaveLength(1)
   })
 })

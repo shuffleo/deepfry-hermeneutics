@@ -87,7 +87,9 @@ export function VcrEffect({ mix, capture }: { mix: RefObject<SourceMix | null>; 
       // a missed frame must not jump from normal image to opaque static.
       const dt = Math.min(50, Math.max(0, now - previousTime))
       previousTime = now
-      animationElapsed += dt
+      // Once the incoming picture is available, bound recovery by wall time
+      // even when a slow device presents only a few frames per second.
+      animationElapsed = mode !== "switch" && mix.current ? now - start : animationElapsed + dt
       const p = blendVcr(from, goal, animationElapsed, duration, settings["vcr.ease"])
       rendered.current = p
       const elapsed = clamp(duration <= 0 ? 1 : animationElapsed / duration)
@@ -103,7 +105,6 @@ export function VcrEffect({ mix, capture }: { mix: RefObject<SourceMix | null>; 
       set("vignette", number(p.vignette))
       set("scanlines", number(p.scanlines))
       set("opacity", number(p.opacity))
-      set("snow", number(p.snow))
 
       const active = mix.current
       let compositeOpacity = 0
@@ -156,6 +157,7 @@ export function VcrEffect({ mix, capture }: { mix: RefObject<SourceMix | null>; 
           snowDrawn = true
         }
       }
+      set("snow", snowDrawn ? number(p.snow) : 0)
       const moving = elapsed < 1 || mode === "switch" || !!mix.current || (!reduced && (p.roll > 0 || p.wobble > 0))
       const noise = enabled && !reduced && (p.opacity > 0 || p.snow > 0)
       if (moving || (noise && settings["vcr.noiseFps"] >= 60)) raf = requestAnimationFrame(paint)

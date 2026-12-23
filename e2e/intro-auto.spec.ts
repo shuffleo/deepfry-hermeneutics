@@ -1,6 +1,7 @@
 import type { Page, TestInfo } from "@playwright/test"
 import { DEFAULTS } from "../src/settings/file"
-import { expect, test } from "./fixtures"
+import { expect, test, VIEW } from "./fixtures"
+import { manifestOf } from "./probes/engine"
 import { advance, intro, introProjects, press, recordIntro } from "./probes/intro"
 
 const T0 = new Date("2026-12-14T00:00:00Z")
@@ -21,6 +22,9 @@ test.describe("@intro choreography", () => {
 
   test("two manual sends, four auto sends, a fast composer and a typed final turn", async ({ page, settings }, info) => {
     test.setTimeout(180_000)
+    const last = (await manifestOf(page, VIEW)).view.V_Rounds
+    const limit = page.viewportSize()!.width <= 640 ? 40 : 72
+    const count = Math.min(last - 7, limit)
     const rec = await recordIntro(page)
     await pausedClock(page)
     await settings({ "intro.typeCps": 120 }, { intro: true, tools: false })
@@ -38,8 +42,12 @@ test.describe("@intro choreography", () => {
 
     const fast = thread.locator("[data-fast]")
     await advance(page, async () => (await fast.count()) > 0)
-    expect(await fast.evaluateAll((els) => els.map((el) => Number(el.getAttribute("data-round"))))).toEqual(Array.from({ length: 43 }, (_, i) => i + 7))
-    await expect(ui.reply(50)).toHaveCount(0)
+    const rounds = await fast.evaluateAll((els) => els.map((el) => Number(el.getAttribute("data-round"))))
+    expect(rounds).toHaveLength(count)
+    expect(rounds[0]).toBe(7)
+    expect(rounds.at(-1)).toBe(last - 1)
+    expect(rounds.every((round, i) => i === 0 || round > rounds[i - 1]!)).toBe(true)
+    await expect(ui.reply(last)).toHaveCount(0)
     const sample = () => thread.evaluate((el) => ({
       y: el.scrollTop,
       t: performance.now(),
@@ -50,13 +58,13 @@ test.describe("@intro choreography", () => {
     const samples = [await sample()]
     await advance(page, async () => {
       samples.push(await sample())
-      return (await ui.root.getAttribute("data-round")) === "50"
+      return (await ui.root.getAttribute("data-round")) === String(last)
     }, { stepMs: 96, maxMs: 12000 })
     const speeds = samples.slice(2, -1).map((sample, i) => (sample.y - samples[i + 1]!.y) / (sample.t - samples[i + 1]!.t))
     const distance = samples.at(-1)!.y - samples[0]!.y
     // Measure traveled pixels per average turn pitch. Main's visible glide capped at 2 turns/s.
     const peak = Math.max(...speeds)
-    const turnsPerSecond = peak * 43 * 1000 / distance
+    const turnsPerSecond = peak * count * 1000 / distance
     info.annotations.push({ type: "peak scroll velocity", description: `${turnsPerSecond.toFixed(2)} turns/s (previous cap 2 turns/s)` })
     expect(turnsPerSecond).toBeGreaterThanOrEqual(6)
     expect(speeds.every((v) => v > 0), "there are no stops between turns").toBe(true)
@@ -69,35 +77,36 @@ test.describe("@intro choreography", () => {
     await expect(ui.root).toHaveAttribute("data-step", "typing")
     await expect(ui.composer.locator(".intro-char").first()).toBeAttached()
     await advance(page, async () => (await ui.root.getAttribute("data-step")) === "sending", { stepMs: 16 })
-    await expect(thread.locator('[data-part="turn"][data-round="50"] [data-part="bubble"]')).not.toHaveCSS("transform", "none")
+    await expect(thread.locator(`[data-part="turn"][data-round="${last}"] [data-part="bubble"]`)).not.toHaveCSS("transform", "none")
     await advance(page, async () => (await ui.root.getAttribute("data-step")) === "holding", { stepMs: 16 })
     const holding = await sample()
     await page.clock.runFor(DEFAULTS["intro.finalPauseMs"] - 150)
     expect((await sample()).y).toBe(holding.y)
-    await expect(ui.reply(50)).toHaveAttribute("data-stage", "developed")
+    await expect(ui.reply(last)).toHaveAttribute("data-stage", "developed")
     await advance(page, async () => (await ui.root.getAttribute("data-phase")) === "outro")
 
     const steps = await rec.steps()
     const at = (round: number, step: string) => steps.find((s) => s.round === String(round) && s.step === step)!.t
-    expect([...new Set(steps.filter((s) => s.step === "sending").map((s) => s.round))]).toEqual(["1", "2", "3", "4", "5", "6", "50"])
+    expect([...new Set(steps.filter((s) => s.step === "sending").map((s) => s.round))]).toEqual(["1", "2", "3", "4", "5", "6", String(last)])
     expect(at(4, "sending") - at(4, "ready")).toBeLessThan(at(3, "sending") - at(3, "ready"))
     expect(at(4, "developing") - at(4, "sending")).toBeLessThan(at(3, "developing") - at(3, "sending"))
   })
 
   test("reduced motion lands on the final result without the fast scroll", async ({ page, settings }, info) => {
+    const last = (await manifestOf(page, VIEW)).view.V_Rounds
     await page.emulateMedia({ reducedMotion: "reduce" })
     await pausedClock(page)
     await settings({}, { intro: true, tools: false })
     const ui = intro(page)
     await manualSend(page, info, 1)
     await manualSend(page, info, 2)
-    await advance(page, async () => Number(await ui.root.getAttribute("data-round")) === 50)
+    await advance(page, async () => Number(await ui.root.getAttribute("data-round")) === last)
     await expect(ui.root.locator("[data-fast]")).toHaveCount(0)
     await expect(ui.root.locator("[data-speed-blur]")).toHaveCount(0)
     // Inspect only the mounted reply while the clock is paused.
-    const reply = ui.reply(50)
+    const reply = ui.reply(last)
     await advance(page, async () => (await reply.count()) === 1 && (await reply.getAttribute("data-stage")) === "revealing", { stepMs: 16 })
-    await expect(ui.reply(50).locator('[data-layer="mid"]')).toHaveCSS("transform", "none")
+    await expect(reply.locator('[data-layer="mid"]')).toHaveCSS("transform", "none")
   })
 
   test("the manual thread scrolls clear of the composer and the first result opens a focus-safe preview", async ({ page, settings }, info) => {

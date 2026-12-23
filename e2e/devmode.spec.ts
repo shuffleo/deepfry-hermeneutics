@@ -35,7 +35,7 @@ test.describe("@devmode", () => {
 
   // DV2, DV4: the split arrangement's chevron at the right edge slides the side pane in and rides its edge; the sheet
   // arrangement's DEV in the top bar raises the pane as a bottom sheet.
-  test("with the flag the key opens Stats.js and the pane together, the state survives a reload, and closing the pane leaves developer mode", async ({ page, open }) => {
+  test("the key controls developer mode and the mobile drawer can be dismissed independently", async ({ page, open }) => {
     await open({ devmode: "true" })
     const sheet = (await page.locator("[data-layout]").getAttribute("data-layout")) === "sheet"
     // The pane has a Developer mode folder too; the key is the toggle.
@@ -80,7 +80,13 @@ test.describe("@devmode", () => {
     await page.reload()
     await expect(pane).toBeVisible()
     await expect(key).toHaveAttribute("aria-pressed", "true")
-    await (sheet ? page.getByRole("button", { name: "Hide settings" }) : key).click()
+    if (sheet) {
+      await page.getByRole("button", { name: "Hide settings" }).click()
+      await expect(pane).toBeHidden()
+      await expect(key).toHaveAttribute("aria-pressed", "true")
+      await expect(stats).toBeVisible()
+    }
+    await key.click()
     await expect(key).toHaveAttribute("aria-pressed", "false")
     await expect(stats).toHaveCount(0)
     await expect(pane).toBeHidden()

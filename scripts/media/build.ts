@@ -2,6 +2,7 @@ import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import path from "node:path"
 import type { ViewContent } from "../../src/model/schema"
 import type { Frame, RegistryView } from "../../src/model/types"
+import { publishedFrames } from "./catalog"
 import { isTestView, listViewKeys, loadContent, loadContentRegistry, masterPaths, sourceKey } from "./content"
 import { deriveFrame, exists } from "./derive"
 import { hash8 } from "./hash"
@@ -19,10 +20,14 @@ export async function loadViews(production: boolean): Promise<ViewContent[]> {
 
 // Derives every source view's tiers into public/media/<key>/frames/, from the cache where unchanged, and drops
 // files a previous build left there. Views with V_From get their source's frames.
-export async function deriveViews(views: ViewContent[]): Promise<Map<string, Frame[]>> {
+export async function deriveViews(views: ViewContent[], useCatalog = false): Promise<Map<string, Frame[]>> {
   const frames = new Map<string, Frame[]>()
   for (const content of views.filter((v) => !v.view.V_From)) {
     const key = content.view.V_Key
+    if (useCatalog) {
+      frames.set(key, await publishedFrames(content))
+      continue
+    }
     const prefix = `${key}/frames`
     const derived = await pool(masterPaths(content), POOL, (master, i) =>
       deriveFrame({ view: content.view, master, round: i + 1, mediaDir: MEDIA_DIR, prefix, cacheDir: CACHE_DIR }),

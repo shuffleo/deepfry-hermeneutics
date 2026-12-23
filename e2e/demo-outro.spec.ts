@@ -9,9 +9,15 @@ test.describe("@demo @outro", () => {
   })
 
   test("stack-grid gathers the frames off the stage and the tiles, rests, and deals them back on Deal", async ({ page, demo }) => {
-    test.setTimeout(120_000)
+    test.setTimeout(240_000)
     const m = await manifestOf(page, VIEW)
-    await demo("/demo/outro/")
+    // Keep every plane, but shorten the choreography for software-rendered CI.
+    await demo("/demo/outro/", { demo: {
+      "outro.stack-grid.gridMs": 100,
+      "outro.stack-grid.clusterMs": 100,
+      "outro.stack-grid.dealMs": 100,
+      "outro.stack-grid.spread": 0,
+    } })
     const keys = page.locator('[data-part="demo-outro-keys"]')
     const editor = page.locator('[data-part="editor"]')
     const layer = outro(page)

@@ -18,7 +18,7 @@ test.describe("@demo @scrub", () => {
     test.setTimeout(browserName === "webkit" ? 900_000 : 300_000)
     const e = engine(page)
     const t = timeline(page)
-    await demo(demoPageFor(info))
+    await demo(demoPageFor(info), { settings: { "vcr.enabled": false } })
     await e.ready()
     const { tl, rounds } = await timelineOf(page)
     const manifest = await manifestOf(page, VIEW)
@@ -83,19 +83,19 @@ test.describe("@demo @scrub", () => {
     const t = timeline(page)
     await demo(demoPageFor(info))
     await e.ready()
-    const { tl } = await timelineOf(page)
+    const { tl, rounds } = await timelineOf(page)
     const settle = browserName === "webkit" ? SETTLE_MS.webkit : SETTLE_MS.default
     await t.slider.focus()
     for (const [key, r] of [
       ["PageUp", 11],
       ["ArrowRight", 12],
-      ["End", 50],
-      ["PageDown", 40],
+      ["End", rounds],
+      ["PageDown", rounds - 10],
       ["Home", 1],
     ] as const) {
       await page.keyboard.press(key)
       await settledOn(page, tl, r, settle)
-      await expect(t.slider).toHaveAttribute("aria-valuetext", new RegExp(`^Frame ${r} of 50,`))
+      await expect(t.slider).toHaveAttribute("aria-valuetext", new RegExp(`^Frame ${r} of ${rounds},`))
     }
   })
 

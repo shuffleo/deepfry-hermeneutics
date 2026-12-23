@@ -188,7 +188,7 @@ class Lpips:
         self.model = lpips.LPIPS(net="alex", version="0.1", verbose=False).eval().to(device)
 
     def tensor(self, image: np.ndarray) -> torch.Tensor:
-        t = torch.from_numpy(np.ascontiguousarray(image)).permute(2, 0, 1).float()
+        t = torch.from_numpy(np.ascontiguousarray(image).copy()).permute(2, 0, 1).float()
         return (t / 127.5 - 1).unsqueeze(0).to(self.device)
 
     def __call__(self, a: np.ndarray, b: np.ndarray) -> float:
@@ -209,7 +209,7 @@ class ClipIqa:
         self.model = piq.CLIPIQA(data_range=1.0).eval().to(device)
 
     def __call__(self, image: np.ndarray) -> float:
-        t = torch.from_numpy(np.ascontiguousarray(image)).permute(2, 0, 1).float().unsqueeze(0) / 255
+        t = torch.from_numpy(np.ascontiguousarray(image).copy()).permute(2, 0, 1).float().unsqueeze(0) / 255
         with torch.no_grad():
             return float(self.model(t.to(self.device)).item())
 

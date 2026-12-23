@@ -90,7 +90,8 @@ test.describe("@outro", () => {
     const ui = intro(page)
     const layer = outro(page)
     await resting(page)
-    expect(await layer.probe()).toMatchObject({ planes: m.frames.length, moment: "rest", disposed: false })
+    const cardLimit = page.viewportSize()!.width <= 640 ? 12 : 24
+    expect(await layer.probe()).toMatchObject({ planes: Math.min(cardLimit, m.frames.length), moment: "rest", disposed: false })
     await expect(page.getByRole("button", { name: "Show Analysis", exact: true })).toBeFocused()
     const before = await scenesOf(page)
     expect(before, "the analyzer waits under the intro, laid out and unseen").toMatchObject({ intro: 0, editor: 0, editorOpacity: "0", canvas: 1 })

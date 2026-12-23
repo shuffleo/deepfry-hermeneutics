@@ -148,7 +148,9 @@ test.describe("@play", () => {
     await engine(page).ready()
     const play = page.getByRole("button", { name: "Play" })
     await play.hover()
-    await expect(page.getByRole("tooltip").filter({ hasText: "Play" })).toContainText("Space")
+    await expect(play).toHaveAttribute("aria-keyshortcuts", "Space")
+    // The kit formats the same shortcut according to the host platform.
+    await expect(page.getByRole("tooltip").filter({ hasText: "Play" })).toContainText(/Space|␣/)
   })
 })
 

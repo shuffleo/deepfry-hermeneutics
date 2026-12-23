@@ -12,14 +12,13 @@ import { type Scramble, scrambleIn, ScrambleText } from "./delight/ScrambleIn"
 import { about, useAboutPhase, useOpenAbout } from "./aboutStore"
 
 const TITLE = "About Deepfry Hermeneutics"
-const LEAD = "What does an image model reach for when asked to make a place look more like itself?"
+const LEAD = "What is left of a place when it's forced to overdose on its own identity?"
 const BODY = [
-  "Deepfry Hermeneutics is a series of image experiments. Each round asks a model to make the previous image feel more like the place it depicts.",
-  "The Hong Kong series began with one prompt: “A maximalist kitsch of Hong Kong aesthetics and symbolism. 極致港風. HK-maxxing.” Each subsequent round asks the model to try harder and add more Hong Kong-ness. The instrument compares sequences from Nano Banana, GPT Image and Krea.",
-  "In the initial Nano Banana sequence, neon, red and crowds already make the first image legible as Hong Kong. Each round copies the last, like a drawing passed down a telephone game. The night sky fills with signs, the colours bake red, the noise climbs and the street breaks into glitter. Even as the original composition dissolves, the image can still read as Hong Kong.",
-  "The city’s symbols multiply as its streets lose them. Nothing is erased; the place is overwritten by its own caricature.",
-  "This is an analyzer for slop. Scrub through the rounds, look closely at any corner, and read what each frame shows and what it has lost.",
-  "Concept, prompts and notes by Leo.",
+  "Deepfry Hermeneutics forces generative models into recursive self-surrender, exposing the regressive maximizer logic behind cultural synthesis. Each round feeds a model its own output, asking it to push a place’s identity further.",
+  "Beginning from “A maximalist kitsch of Hong Kong aesthetics and symbolism. 極致港風. HK-maxxing,” each round demands more HK-ness—comparing sequences across Nano Banana Pro, GPT Image, and Krea.",
+  "In the feedback loop, signs multiply, reds bake in, and streets shatter into glitter. Even as structure collapses, the model keeps over-indexing on the same caricature.",
+  "Scrub through the frames to inspect the artefacts, and see what calcify into cliché while the rest is compressed out.",
+  "Concept and development by Leo Lau.",
 ]
 
 // The kit dialog's own entry scale, in hardware-screens.css: AB2's slight scale when DL7 is off.
