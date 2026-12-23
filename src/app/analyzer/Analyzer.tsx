@@ -21,8 +21,10 @@ export function Analyzer() {
   const share = useSetting("delight.vaulUp")
   const slide = useSetting("delight.vaulMs")
   const font = useSetting("look.font")
+  const notes = useSetting("panel.notes")
   const [raised, setRaised] = useState(false)
-  const [page, setPage] = useState("Data")
+  const [selectedPage, setPage] = useState<string>()
+  const page = !selectedPage || (!notes && selectedPage === "Notes") ? (notes ? "Data" : "Tags") : selectedPage
   const root = useRef<HTMLDivElement>(null)
   const before = useRef<Boxes | null>(null)
   const sheet = arrangement.layout === "sheet"
@@ -55,9 +57,9 @@ export function Analyzer() {
         {sheet && <TopBar hidden={up} />}
         <main data-part="app">
           <PlayerCard tools={sheet && !up} />
-          {!sheet && <PanelCard page={page} onPageChange={setPage} />}
+          {!sheet && <PanelCard page={page} notes={notes} onPageChange={setPage} />}
         </main>
-        {sheet ? <PanelSheet up={up} onUpChange={raise} page={page} onPageChange={setPage} /> : <DevKeySlot place="edge" />}
+        {sheet ? <PanelSheet up={up} onUpChange={raise} page={page} notes={notes} onPageChange={setPage} /> : <DevKeySlot place="edge" />}
         <AboutDialog />
       </div>
     </AutomaticBbox>

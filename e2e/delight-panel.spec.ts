@@ -7,6 +7,8 @@ import { deviceOf, isPhone, panel, sheetSettled, showPanel, shownHeight, type Ta
 import { PERF_PROJECTS, recordDroppedFrames, throttle } from "./probes/perf"
 import { SETTLE_MS, settledOn } from "./probes/timeline"
 
+test.use({ notesEnabled: true })
+
 // A desktop window short enough that the findings list scrolls in the panel card.
 const SHORT = { width: 1024, height: 540 }
 const UP = DEFAULTS["delight.vaulUp"] / 100

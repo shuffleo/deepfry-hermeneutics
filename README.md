@@ -24,7 +24,7 @@ The neon signs, crowds, and compressed street already make the first image legib
 
 1. Watch the chat replay to see the initial prompt and the repeated instruction. The images were generated beforehand.
 2. Open **Show Analysis** or choose **Skip intro** to go straight to the analyzer. Use the page wheel to move one frame at a time. On a keyboard, **Space** plays or pauses, and holding **←** or **→** moves quickly through the sequence.
-3. Turn on **Bbox** to see the locations of labelled details. The boxes follow the playhead while you play the sequence or hold either arrow key. On desktop, Bbox swaps the measurement and findings displays for tag analysis; turn it off to restore Data and Notes. On mobile, use **Tags** in the Data / Tags / Notes switch independently of Bbox. An open Tags view temporarily reveals boxes even if the Bbox key is off; changing sections or closing the sheet hides the temporary overlay. A manually enabled Bbox stays on throughout.
+3. Turn on **Bbox** to locate labelled details. On desktop, Data and current-frame tags are visible together by default; Bbox opens the dedicated tag view and overlays boxes on the image. On compact layouts, the analysis opens on **Tags**, with **Data** one stop away. Tags temporarily reveals boxes; switching to Data or closing the sheet releases that override without changing the Bbox key.
 
 The instrument is **Deepfry Hermeneutics**. On a browser without WebGL, it uses the current still and a DOM magnifier instead of a static first-frame thumbnail.
 
@@ -74,52 +74,33 @@ The analyzer follows changes in colour, structure, and recurring details. Measur
 | --- | --- |
 | Hong Kong | The first series follows a generated night street as the model is asked to intensify its Hong Kong-ness. [Explore the series](https://deepfry-hermeneutics.shuffleo.workers.dev/) |
 
+## To do
+
+- Write custom frame notes and bring back the Notes view.
+- Add series for more cities.
+
 ## Credits
 
-Concept, prompts, and findings by **Leo Lau**. The original Hong Kong images were generated with Google’s Nano Banana Pro. The interface uses Shu Ding’s [spec-01](https://github.com/shuding/spec-01) and [Vercel UI SDK](https://github.com/vercel-labs/ui). The project’s measurement methods draw on published work on [SSIM](https://ece.uwaterloo.ca/~z70wang/publications/ssim.pdf), [LPIPS](https://arxiv.org/abs/1801.03924), [CLIP-IQA](https://arxiv.org/abs/2207.12396), [colorfulness](https://doi.org/10.1117/12.477378), and [colour harmony](https://igl.ethz.ch/projects/color-harmonization/harmonization.pdf).
+Concept, prompts, and findings by **Leo Lau**. Images generated with **Nano Banana Pro**, **GPT Image**, and **Krea**.
+
+- Interface and motion: Shu Ding’s [spec-01](https://github.com/shuding/spec-01), [Vercel UI SDK](https://github.com/vercel-labs/ui), Ibelick’s [Prompt Kit](https://github.com/ibelick/prompt-kit) and [Motion Primitives](https://github.com/ibelick/motion-primitives), [Magic UI](https://magicui.design/), [GSAP and SplitText](https://gsap.com/), and [Theatre.js](https://www.theatrejs.com/).
+- VCR effect: adapted from Mobius1’s [Old TV and VCR Effects in JS and CSS](https://codepen.io/Mobius1/pen/ZNgwbr). See the [third-party license notice](THIRD_PARTY_LICENSES.md).
+- Site libraries: [React](https://react.dev/), [Three.js](https://threejs.org/), [Tailwind CSS](https://tailwindcss.com/), [Vite](https://vite.dev/), [Vaul](https://vaul.emilkowal.ski/), [Tweakpane](https://tweakpane.github.io/docs/), [Stats.js](https://github.com/mrdoob/stats.js), [Valibot](https://valibot.dev/), [clsx](https://github.com/lukeed/clsx), and [Sharp](https://sharp.pixelplumbing.com/).
+- Type and icons: [IBM Plex Mono](https://github.com/IBM/plex) (via spec-01’s Spec Mono), [Google Sans Flex](https://github.com/googlefonts/googlesans-flex), and [Material Symbols](https://fonts.google.com/icons).
+- Image analysis: [RAM++](https://github.com/xinyu1205/recognize-anything), [Grounding DINO](https://github.com/IDEA-Research/GroundingDINO), [PyTorch and Torchvision](https://pytorch.org/), [Transformers and Hugging Face Hub](https://huggingface.co/docs), [timm](https://github.com/huggingface/pytorch-image-models), [FairScale](https://github.com/facebookresearch/fairscale), [LPIPS](https://github.com/richzhang/PerceptualSimilarity), [PIQ](https://github.com/photosynthesis-team/piq), [scikit-image](https://scikit-image.org/), [PyWavelets](https://pywavelets.readthedocs.io/), [NumPy](https://numpy.org/), [SciPy](https://scipy.org/), and [Pillow](https://python-pillow.org/).
+- Development and testing: [TypeScript](https://www.typescriptlang.org/), [tsx](https://tsx.is/), [Vitest](https://vitest.dev/), [Playwright](https://playwright.dev/), [Testing Library](https://testing-library.com/), [axe-core](https://github.com/dequelabs/axe-core), [jsdom](https://github.com/jsdom/jsdom), and [pytest](https://docs.pytest.org/).
 
 ## Appendix · Theory and reading
 
-### Mean images
-
-Hito Steyerl describes machine-generated images as statistical renderings. This gives the first frame a particular status. Before any repetition begins, the image already selects a set of details likely to read as Hong Kong. Watch which details in that first selection become the most durable ones. [Steyerl, “Mean Images”](https://newleftreview.org/issues/ii140/articles/hito-steyerl-mean-images)
-
-### Serial reproduction
-
-Telephone games make change visible by passing an output forward as the next input. Research on multi-turn language-model chains uses this structure to examine which patterns recur. The image series borrows the chain and adds a directional instruction, asking the model to intensify its depiction of a place each time. The two together invite a question about whether a recurring detail survives copying or keeps being reintroduced. [Perez et al., “When LLMs Play the Telephone Game”](https://proceedings.iclr.cc/paper_files/paper/2025/hash/dbdea7859f1d2fc10f2c9e79b8f5ae54-Abstract-Conference.html)
-
-### The poor image
-
-Steyerl's poor image gains circulation while losing resolution and detail through transmission. Here the corresponding loss happens through successive AI edits. Zooming into the last rounds makes it possible to see what those edits have done to small textures, edges, and lettering. [Steyerl, “In Defense of the Poor Image”](https://www.e-flux.com/journal/10/61362/in-defense-of-the-poor-image/)
-
-### Simulacra
-
-Baudrillard’s account of simulation raises a question about the reference point. The first frame is itself a generated image. Once its arrangement has dissolved, a later frame can still be recognizable through the signs it keeps reproducing. [Baudrillard, *Simulacra and Simulation*](https://press.umich.edu/Books/S/Simulacra-and-Simulation)
-
-### Disappearance by substitution
-
-Ackbar Abbas’s reading of Hong Kong gives this first series a more local question. As a changing city becomes harder to see through its familiar images, the images can circulate more readily. The neon and other signs accumulating in this series let us watch that process in miniature. [Abbas, *Hong Kong: Culture and the Politics of Disappearance*](https://www.upress.umn.edu/9780816629251/hong-kong/)
-
-### Slop and excess
-
-The instruction to try harder leaves the model free to decide what more Hong Kong-ness looks like. The repeated answer becomes denser and more ornate. Read as slop, the sequence gives that excess time to become visible and invites viewers to inspect how it was produced. [Willison, “Slop is the new name for unwanted AI-generated content”](https://simonwillison.net/2024/May/8/slop/)
-
-### Three-model source extension (23 Dec 2026)
-
-The registry contains Nano Banana (365 frames), GPT Image (177 frames), and Krea (365 frames).
-All source masters are indexed by round and SHA-256 in the per-view `import.json` files. See
-[the import and analysis coverage notes](analysis/README.md#2026-12-23-three-model-import) for restoring
-large original assets from the Drive archives, running the pinned analysis, and applying reviewed
-bounding boxes. Nine common-resolution pixel metrics are complete; the learned metrics and new taxonomy
-review remain pending. The original 50-frame review is retained and is not presented as a complete
-new-taxonomy analysis.
-
-### VCR display calibration
-
-In production or a local development build (open `/?intro=skip&devmode=true`, then press the developer key), expand **VCR display** in Tweakpane. The master Enabled switch restores the original display when disabled. Separate Regular, Switching source and Held arrow folders expose each profile; Rise duration, Recovery duration and Easing apply across profiles. The default rise is 260 ms; recovery is 720 ms. Source switches keep a transient raster of the outgoing screen while the next model loads, roll without a blank edge, and crossfade the real outgoing and incoming pixels over 600 ms while the static and 12 px defocus clear. Source crossfade and noise refresh are adjustable. The VCR noise, snow, vertical roll and wobble adapt Mobius1’s public MIT-licensed CodePen; see THIRD_PARTY_LICENSES.md. A sustained transport arrow selects the Held arrow profile until release; single taps remain regular. Reduced-motion preference suppresses roll/wobble and reduces snow. No image masters or analysis measurements are altered by this visual-only treatment.
-
-### Display & transport
-
-The viewer uses a fixed 3:4 screen for all channels; source images use centered proportional cover, with matching native-coordinate bbox and loupe transforms. Source dimensions and the analysis files are unchanged. The orange Play/Stop key behaves like Space and pauses at the current frame; on mobile it sits to the left of Bbox and About, with Loupe hidden.
-
-Developer settings are URL-gated in production, saved to the current browser, and can be copied or exported to import locally. Repository writes and standalone authoring/demo pages remain local/preview-only.
+- [Tang et al., *Banana100: Breaking NR-IQA Metrics by 100 Iterative Image Replications with Nano Banana Pro*](https://arxiv.org/abs/2604.03400)
+- [Ackbar Abbas, *Hong Kong: Culture and the Politics of Disappearance*](https://www.upress.umn.edu/9780816629251/hong-kong/)
+- [Hito Steyerl, “Mean Images”](https://newleftreview.org/issues/ii140/articles/hito-steyerl-mean-images)
+- [Hito Steyerl, “In Defense of the Poor Image”](https://www.e-flux.com/journal/10/61362/in-defense-of-the-poor-image/)
+- [Perez et al., “When LLMs Play the Telephone Game”](https://proceedings.iclr.cc/paper_files/paper/2025/hash/dbdea7859f1d2fc10f2c9e79b8f5ae54-Abstract-Conference.html)
+- [Jean Baudrillard, *Simulacra and Simulation*](https://press.umich.edu/Books/S/Simulacra-and-Simulation)
+- [Simon Willison, “Slop is the new name for unwanted AI-generated content”](https://simonwillison.net/2024/May/8/slop/)
+- [Wang et al., “Exploring CLIP for Assessing the Look and Feel of Images”](https://arxiv.org/abs/2207.12396)
+- [Zhang et al., “The Unreasonable Effectiveness of Deep Features as a Perceptual Metric”](https://arxiv.org/abs/1801.03924)
+- [Wang et al., “Image Quality Assessment: From Error Visibility to Structural Similarity”](https://ece.uwaterloo.ca/~z70wang/publications/ssim.pdf)
+- [Hasler and Süsstrunk, “Measuring Colorfulness in Natural Images”](https://doi.org/10.1117/12.477378)
+- [Cohen-Or et al., “Color Harmonization”](https://igl.ethz.ch/projects/color-harmonization/harmonization.pdf)

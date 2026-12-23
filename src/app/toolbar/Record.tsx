@@ -12,7 +12,8 @@ const RecordKey = lazy(() => import("@/dev/RecordKey"))
 function Record() {
   const { arrangement } = useEditor()
   const open = useSetting("record.public")
-  if (arrangement.pointer !== "fine" || arrangement.layout !== "split") return null
+  const notes = useSetting("panel.notes")
+  if (!notes || arrangement.pointer !== "fine" || arrangement.layout !== "split") return null
   if (!devFlag(location.search) && !(__HK_DEVMODE__ && open)) return null
   return (
     <Suspense fallback={null}>

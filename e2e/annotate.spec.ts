@@ -70,6 +70,7 @@ const byAnchor = (a: string) => {
 }
 
 test.describe("@annotate", () => {
+  test.use({ notesEnabled: true })
   test("touch profiles have no Record and no editing in place, even in developer mode", async ({ page, settings }, info) => {
     test.skip(!info.project.use.hasTouch, "the desktops show Record")
     await settings({}, { devmode: true })
@@ -89,11 +90,11 @@ test.describe("@annotate", () => {
   test("a desktop shows Record only with the flag and developer mode on", async ({ page, open }, info) => {
     desktopOnly(info)
     const a = annotate(page)
-    await open()
+    await open({ devmode: "false" })
     await engine(page).ready()
     await page.waitForLoadState("networkidle")
     await expect(a.record).toHaveCount(0)
-    await expect(panel(page).finding("n001")).not.toHaveAttribute("aria-keyshortcuts")
+    await expect(panel(page).finding("n001")).toHaveCount(0)
 
     await open({ devmode: "true" })
     await engine(page).ready()
@@ -415,6 +416,7 @@ test.describe("@annotate", () => {
 // DV8 under pnpm dev: saves go through dev-write.ts into the content files. One dev server, on a copy of the content,
 // on desktop Chromium.
 test.describe("@annotate under pnpm dev", () => {
+  test.use({ notesEnabled: true })
   test.describe.configure({ mode: "serial" })
   let root = ""
   let server: Awaited<ReturnType<typeof devServer>> | null = null

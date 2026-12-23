@@ -45,12 +45,11 @@ function useOtherViews(enabled: boolean): OtherViews {
   return other
 }
 
-// Desktop has two physical displays. Compact/mobile keeps only the current
-// frame figures, without allocating any space or hidden state to chart controls.
-export function TagAnalysis() {
+// The standalone current-frame list shares the desktop Data panel or fills a compact page.
+export function TagAnalysis({ figuresOnly = false }: { figuresOnly?: boolean }) {
   const { manifest, registry, arrangement } = useEditor()
   const pending = (manifest.view.V_ReviewedRounds ?? manifest.view.V_Rounds) < manifest.view.V_Rounds
-  const compact = usesCompactAnalysis(arrangement) || pending
+  const compact = figuresOnly || usesCompactAnalysis(arrangement) || pending
   const labels = useLabels()
   const floor = useSetting("bbox.minConf")
   const highlight = useSetting("delight.tabHighlight")

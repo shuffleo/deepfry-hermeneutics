@@ -301,8 +301,8 @@ test.describe("@loupe", () => {
   })
 
   // PN11: n003 (R11) and n008 (R36) carry areas.
-  test("a finding with an area borrows the loupe once its seek lands, and Esc on the magnifier ends the inspection with it", async ({ page, open }) => {
-    await open()
+  test("a finding with an area borrows the loupe once its seek lands, and Esc on the magnifier ends the inspection with it", async ({ page, settings }) => {
+    await settings({ "panel.notes": true }, { tools: false })
     await engine(page).ready()
     const findings = panel(page)
     await findings.finding("n003").click()
@@ -327,9 +327,9 @@ test.describe("@loupe", () => {
   })
 })
 
-test("@loupe touch profiles can seek to a finding without exposing the loupe", async ({ page, open }, info) => {
+test("@loupe touch profiles can seek to a finding without exposing the loupe", async ({ page, settings }, info) => {
   test.skip(!info.project.use.hasTouch, "touch loupe is disabled")
-  await open()
+  await settings({ "panel.notes": true }, { tools: false })
   await engine(page).ready()
   await expect(loupeKey(page)).toHaveCount(0)
   await showPanel(page, "Notes")

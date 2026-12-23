@@ -13,7 +13,7 @@ const prebuilt = process.env.PW_BUILD_READY === "1"
 
 // Chromium runs the full suite. The other projects cover their browser and device differences.
 const desktopCoverage = /\/(?:smoke|layout|pagewheel|play|loupe|hover|intro-auto|outro)\.spec\.ts$/
-const phoneCoverage = /\/(?:smoke|layout|pagewheel|play|zoom|bbox|panel|counts|findings|metrics|about|delight-panel|intro-auto)\.spec\.ts$/
+const phoneCoverage = /\/(?:smoke|layout|pagewheel|play|zoom|bbox|panel|counts|tag-analysis|findings|metrics|about|delight-panel|intro-auto)\.spec\.ts$/
 const tabletCoverage = /\/(?:smoke|layout|pagewheel|zoom|bbox|panel|counts|findings|metrics|intro-auto)\.spec\.ts$/
 const coverage: Partial<Record<keyof typeof DEVICES, RegExp>> = {
   "desktop-webkit": desktopCoverage,

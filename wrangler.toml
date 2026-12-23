@@ -7,8 +7,17 @@ preview_urls = true
 previews = {}
 
 [build]
-command = "pnpm install --frozen-lockfile && pnpm build"
+command = """pnpm install --frozen-lockfile && \
+  if [ -f content/hk.nano-banana-pro/media-frames.json ] && [ -f content/hk.gpt-image/media-frames.json ] && [ -f content/hk.krea/media-frames.json ]; then \
+    HKM_MEDIA_CATALOG=1 pnpm build; \
+  else \
+    pnpm build; \
+  fi"""
 
 [assets]
 directory = "./dist"
 binding = "ASSETS"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "deepfry-hermeneutics-media"

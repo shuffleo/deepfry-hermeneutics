@@ -1,11 +1,12 @@
-import { expect, test } from "./fixtures"
+import { expect, test, VIEW } from "./fixtures"
+import { manifestOf } from "./probes/engine"
 import { key, panel, sheetSettled, showPanel } from "./probes/panel"
 
 test.describe("@tag-analysis", () => {
   for (const manual of [false, true]) {
     test(`mobile Tags temporarily reveals boxes, preserving manual BBOX ${manual ? "on" : "off"}`, async ({ page, open }) => {
       await open()
-      const editor = page.locator('[data-part="editor"]')
+      const editor = page.locator('[data-part="editor"][data-layout]')
       await expect(editor).toBeVisible()
       test.skip(await editor.getAttribute("data-layout") !== "sheet", "bottom sheet only")
       const boxes = page.locator('[data-part="box"]')
@@ -17,10 +18,7 @@ test.describe("@tag-analysis", () => {
       await expectBoxes(manual)
       await showPanel(page, "Tags")
       await expectBoxes(true)
-      await showPanel(page, "Notes")
-      await expectBoxes(manual)
-      await showPanel(page, "Tags")
-      await expectBoxes(true)
+      await expect(page.getByRole("radio", { name: "Notes", exact: true })).toHaveCount(0)
       await showPanel(page, "Data")
       await expectBoxes(manual)
       await showPanel(page, "Tags")
@@ -34,15 +32,24 @@ test.describe("@tag-analysis", () => {
   }
 
   test("separates the visualisation and figures, and filters counts by category", async ({ page, open }) => {
+    const manifest = await manifestOf(page, VIEW)
+    const reviewed = manifest.view.V_ReviewedRounds ?? manifest.view.V_Rounds
     await open()
-    const editor = page.locator('[data-part="editor"]')
+    const editor = page.locator('[data-part="editor"][data-layout]')
     await expect(editor).toBeVisible()
     const split = await editor.getAttribute("data-layout") === "split"
     const desktop = split && await editor.getAttribute("data-device") === "desktop"
     if (desktop) {
+      await expect(page.getByRole("tablist", { name: "Measures" })).toBeVisible()
+      await expect(page.getByLabel("Current frame tag counts")).toBeVisible()
+      await expect(key(page, "Bbox")).toHaveAttribute("aria-pressed", "false")
       await key(page, "Bbox").click()
     } else {
-      await showPanel(page, "Tags")
+      if (!split) {
+        await panel(page).raise.click()
+        await sheetSettled(page)
+      }
+      await expect(page.getByRole("radio", { name: "Tags", exact: true })).toHaveAttribute("aria-checked", "true")
     }
     const analysis = page.getByRole("region", { name: "Tag analysis" })
     const chartDisplay = analysis.locator('[data-tag-visualization]')
@@ -64,9 +71,20 @@ test.describe("@tag-analysis", () => {
       await viewport.evaluate(el => el.scrollTo({ top: el.scrollHeight }))
       const last = figuresDisplay.locator('[data-part="readout"]').last()
       await expect(last).toBeInViewport()
-      await showPanel(page, "Notes")
+      await showPanel(page, "Data")
       await expect(analysis).toBeHidden()
-      await expect(page.getByRole("list", { name: "Findings" })).toBeVisible()
+      await expect(page.getByRole("tablist", { name: "Measures" })).toBeVisible()
+      return
+    }
+    if (reviewed < manifest.view.V_Rounds) {
+      await expect(chartDisplay).toHaveCount(0)
+      const status = reviewed > 0
+        ? `Legacy reviewed tags · frames 1–${reviewed}. New taxonomy pending.`
+        : "Tag analysis pending · no reviewed detections for this frame."
+      await expect(analysis.getByRole("status")).toHaveText(status)
+      await key(page, "Bbox").click()
+      await expect(analysis).toBeVisible()
+      await expect(page.getByRole("tablist", { name: "Measures" })).toBeVisible()
       return
     }
     await expect(chartDisplay).toBeVisible()
@@ -89,7 +107,8 @@ test.describe("@tag-analysis", () => {
     await chartDisplay.getByRole("tab", { name: "All models" }).click()
     await expect(chartDisplay.locator('[data-part="tag-model-meter"]').first()).toBeVisible()
     await key(page, "Bbox").click()
-    await expect(analysis).toBeHidden()
+    await expect(chartDisplay).toHaveCount(0)
+    await expect(analysis.getByLabel("Current frame tag counts")).toBeVisible()
     await expect(page.getByRole("tablist", { name: "Measures" })).toBeVisible()
   })
 })

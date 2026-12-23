@@ -47,8 +47,8 @@ test.describe("@kit", () => {
     for (const h of found.highlights) expect(h.color, `${h.control}`).toBe("rgba(0, 0, 0, 0)")
   })
 
-  test("LK11: the readouts, the FRAME column, the wheel's numbers and the log's frames use tabular figures", async ({ page, open }) => {
-    await open()
+  test("LK11: the readouts, the FRAME column, the wheel's numbers and the log's frames use tabular figures", async ({ page, settings }) => {
+    await settings({ "panel.notes": true }, { tools: false })
     await showPanel(page)
     const p = panel(page)
     const figures = [

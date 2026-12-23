@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs"
 import { parseManifest, parseRegistry } from "../src/model/schema"
 import { expect, expectNoSoundControls, pressSpace, soundsStarted, test, VIEW } from "./fixtures"
 import { engine } from "./probes/engine"
@@ -8,9 +9,9 @@ test.describe("@smoke", () => {
     await expect(page.locator("[data-view]")).toHaveAttribute("data-view", VIEW)
   })
 
-  test("the registry lists the one view, and its manifest parses with stills only", async ({ request }) => {
+  test("the registry lists the three source views and their manifests parse with stills only", async ({ request }) => {
     const registry = parseRegistry(await (await request.get("/media/registry.json")).json())
-    expect(registry.views.map((v) => v.V_Key)).toEqual([VIEW])
+    expect(registry.views.map((v) => v.V_Key)).toEqual([VIEW, "hk.gpt-image", "hk.krea"])
     for (const v of registry.views) {
       const json = await (await request.get(`/media/${v.V_Manifest}`)).json()
       expect(Object.keys(json.view)).not.toContain("V_Mode")
@@ -39,6 +40,8 @@ test.describe("@smoke", () => {
   })
 
   test("the contact sheet shows the master beside each quality", async ({ page }) => {
+    test.skip(process.env.HKM_MEDIA_CATALOG === "1" && !existsSync("dist/dev-media/contact-sheet/sheet.json"),
+      "The offline contact sheet is generated only when local originals are available.")
     await page.goto("/dev/contact-sheet/")
     await expect(page.getByRole("heading", { level: 1, name: "Contact sheet" })).toBeVisible()
     const crops = page.locator("[data-crop] img")

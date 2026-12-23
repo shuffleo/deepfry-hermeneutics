@@ -36,11 +36,11 @@ const clipLeft = (el: Locator) =>
 test.describe("@interrupt", () => {
   test.skip(({ browserName }) => browserName === "webkit", "software WebKit draws about one frame a second, too slow to interrupt mid-motion")
 
-  test("the sheet lowers on Esc halfway up, rises again halfway down, and takes a finding tap mid-drag", async ({ page, open }, info) => {
+  test("the sheet lowers on Esc halfway up, rises again halfway down, and takes a finding tap mid-drag", async ({ page, settings }, info) => {
     test.skip(deviceOf(info) !== "desktop-chromium", "one Chromium run at a phone's size covers the sheet's own motion")
     const p = panel(page)
     await page.setViewportSize(PHONE)
-    await open()
+    await settings({ "panel.notes": true }, { tools: false })
     await engine(page).ready()
 
     await p.raise.click()
@@ -306,8 +306,8 @@ test.describe("@interrupt", () => {
     await expect(panel(page).boxes).toBeVisible()
   })
 
-  test("BBOX turned off while a finding's seek runs stays off once it lands", async ({ page, open }) => {
-    await open()
+  test("BBOX turned off while a finding's seek runs stays off once it lands", async ({ page, settings }) => {
+    await settings({ "panel.notes": true }, { tools: false })
     await engine(page).ready()
     const manifest = await manifestOf(page, VIEW)
     const target = findingOrder(manifest.notes).at(-1)!

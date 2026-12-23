@@ -3,12 +3,32 @@ function isNavigation(request) {
   return mode ? mode === "navigate" : /\btext\/html\b/i.test(request.headers.get("Accept") ?? "")
 }
 
+const framePath = /^\/media\/[a-z0-9-]+\.[a-z0-9-]+\/frames\/\d{2,}\.(?:thumb|mid|full|zoom)\.[a-f0-9]{8}\.webp$/
+
+async function mediaResponse(request, bucket, key) {
+  const head = request.method === "HEAD"
+  const object = head ? await bucket.head(key) : await bucket.get(key)
+  if (!object) return null
+  const headers = {
+    "Cache-Control": "public, max-age=31536000, immutable",
+    "Content-Type": "image/webp",
+    "Content-Length": String(object.size),
+    "ETag": object.httpEtag,
+    "X-Content-Type-Options": "nosniff",
+  }
+  return new Response(head ? null : object.body, { headers })
+}
+
 export default {
   async fetch(request, env) {
     // Existing files are served by Workers before this missing-route handler runs.
     const url = new URL(request.url)
     const isStaticPath = /^\/(?:assets|media|fonts)(?:\/|$)/.test(url.pathname)
     const canServeHtml = request.method === "GET" || request.method === "HEAD"
+    if (env.MEDIA && canServeHtml && framePath.test(url.pathname)) {
+      const frame = await mediaResponse(request, env.MEDIA, url.pathname.slice(1))
+      if (frame) return frame
+    }
     if (!isStaticPath && canServeHtml && isNavigation(request)) {
       const shell = await env.ASSETS.fetch(new Request(new URL("/", url), request))
       const response = new Response(shell.body, shell)

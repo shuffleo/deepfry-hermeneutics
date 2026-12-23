@@ -3,6 +3,8 @@ import { expect, test } from "./fixtures"
 import { annotate } from "./probes/annotate"
 import { engine } from "./probes/engine"
 
+test.use({ notesEnabled: true })
+
 type Sample = { t: number; o: number; on: boolean; pressed: boolean; turnedFrom?: number; turnedTo?: number }
 
 // Record's entrance on desktops; WebKit draws a frame or so a second on CI, too seldom to land a press mid-fade.
@@ -105,7 +107,7 @@ test.describe("@interrupt", () => {
   })
 
   test("Record pressed mid-entrance opens its field", async ({ page, settings }) => {
-    await waiting(page, () => settings({}, { devmode: true, tools: false }))
+    await waiting(page, () => settings({ "a11y.reducedFadeMs": 600 }, { devmode: true, tools: false }))
     const a = annotate(page)
     await a.devKey.click()
     // The cards slide over with the pane, so the key is aimed at where it stands at the press.

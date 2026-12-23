@@ -151,11 +151,11 @@ media via `HKM_PRODUCTION=1 pnpm media:stills` then `pnpm build:production`.
 
 ## 2026-12-23 analysis continuation (free GPU)
 
-The original 907 masters have 10 complete weight-free metrics. `measure_noise.py` reproduces
-`estimate_sigma`'s db2 diagonal coefficients and matches all 50 frozen pilot noise values exactly to
-four decimal places. The original 50 verified LPIPS and CLIP-IQA values are retained as an explicit
-`G_Through: 50` prefix; the chart uses the complete sequence's x axis, and readouts are missing beyond
-that prefix. GPT Image and Krea neural values remain unavailable until the pinned weights run.
+All 12 metrics now cover the original 907 masters: 365 Nano Banana, 177 GPT Image and 365 Krea.
+`measure_noise.py` reproduces `estimate_sigma`'s db2 diagonal coefficients and matches all 50
+frozen pilot noise values to four decimal places. The checkpointed `measure_neural.py` run used the
+pinned LPIPS and CLIP-IQA weights on the originals, not on the resized web tiers. Over the Nano
+Banana pilot, LPIPS matched the previous values and CLIP-IQA differed by at most 0.0001.
 
 `analysis/MAXX365_Colab_Analysis.ipynb` prepares a free T4 runtime using the unchanged weight locks,
 the same PyTorch and torchvision releases with CUDA wheels, verifies original source SHA-256s,

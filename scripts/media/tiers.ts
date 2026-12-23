@@ -19,6 +19,19 @@ export const TIERS: Tiers = {
 export type Budgets = { thumb: number; mid: number; full: number; zoomFrame: number }
 export const BUDGETS: Budgets = { thumb: 1.5, mid: 28, full: 45, zoomFrame: 3 }
 
+// Keep the existing encode settings while bounding GPT Image (168/235 MB)
+// and Krea (209/363 MB) separately from the Nano Banana pilot.
+const sourceBudgets: Readonly<Record<string, Pick<Budgets, "mid" | "full">>> = {
+  "hk.gpt-image": { mid: 50, full: 70 },
+  "hk.krea": { mid: 30, full: 52.5 },
+}
+
+export function budgetsFor(key: string, rounds: number): Budgets {
+  const scale = Math.max(1, rounds / 50)
+  const limits = { ...BUDGETS, ...sourceBudgets[key] }
+  return { thumb: limits.thumb * scale, mid: limits.mid * scale, full: limits.full * scale, zoomFrame: limits.zoomFrame }
+}
+
 export const WEBP = { effort: 6, smartSubsample: true } as const
 
 // Each tier is set by its short side, and the view's ratio sets the long side.

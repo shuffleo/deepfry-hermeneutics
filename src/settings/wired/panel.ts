@@ -7,6 +7,7 @@ export const wired = [
   "chart.h",
   "chart.ruptures",
   "chart.ruptureBelow",
+  "panel.notes",
   "panel.follow",
   "panel.rowH",
   "panel.phoneChart",
