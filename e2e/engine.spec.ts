@@ -27,11 +27,12 @@ function randomRounds(n: number, rounds: number, seed: number): Round[] {
 test.describe("@engine", () => {
   // Desktop WebKit's 2x screen takes the full tier at 1440 x 900 (MD6), and a runner's software WebKit can take
   // seconds to decode a full still.
-  test("lands on ten random frames with each one's still on the stage", async ({ page, open, browserName }) => {
+  test("lands on ten random frames with each one's still on the stage", async ({ page, settings, browserName }) => {
     const webkit = browserName === "webkit"
     test.setTimeout(webkit ? 300_000 : 120_000)
     const e = engine(page)
-    await open()
+    // Compare the renderer to raw pixels, without the VCR's presentation filter.
+    await settings({ "vcr.enabled": false }, { tools: false })
     await e.ready()
     const manifest = await manifestOf(page, VIEW)
     const tl = timelineFor(manifest)
@@ -44,8 +45,9 @@ test.describe("@engine", () => {
         .toMatchObject({ source: "still", shown: startOf(tl, r) })
       const { tier } = (await e.stage())!
       const still = path.join(PREVIEW, "media", manifest.frames[r - 1]!.F_Src[tier])
-      const d = await stillDistance(await canvas.screenshot(), still)
-      expect(d, `R${r}: dHash distance from the ${tier} still`).toBeLessThanOrEqual(DHASH_MAX)
+      await expect.poll(() => canvas.screenshot().then(image => stillDistance(image, still)), {
+        message: `R${r}: dHash distance from the ${tier} still`, timeout: SETTLE_MS.default,
+      }).toBeLessThanOrEqual(DHASH_MAX)
     }
   })
 

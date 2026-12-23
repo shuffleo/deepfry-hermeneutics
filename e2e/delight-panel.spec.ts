@@ -59,14 +59,14 @@ test.describe("@delight", () => {
     test.skip(!isPhone(info), "the iPhone covers the sheet arrangement under a finger")
     const timeout = waitFor(browserName)
     const p = panel(page)
-    const header = p.sheet.locator('[data-part="panel-header"]')
+    const handle = p.sheet.locator('[data-part="panel-header"] h2')
     const H = page.viewportSize()!.height
     const travel = H * UP - PEEK
     await open()
     await engine(page).ready()
 
     await expect.poll(() => shownHeight(p.sheet), { message: "the header peeks at vaulPeek" }).toBeCloseTo(PEEK, 0)
-    await header.locator("h2").click()
+    await handle.click()
     await expect(p.sheet).toHaveAttribute("data-snap", "up")
     await sheetSettled(page)
     expect(await shownHeight(p.sheet), "rises to vaulUp").toBeCloseTo(H * UP, -1)
@@ -91,7 +91,7 @@ test.describe("@delight", () => {
     expect(await page.evaluate(() => [document.documentElement.scrollTop, document.body.scrollTop])).toEqual([0, 0])
 
     // Held 60 px down, the sheet's top is 60 px lower; let go short of halfway, it springs back up.
-    const short = await hold(page, header, 60)
+    const short = await hold(page, handle, 60)
     expect(await shownHeight(p.sheet), "follows the finger down").toBeCloseTo(H * UP - 60, -1)
     // A finger that rests before it lets go throws nothing.
     await page.waitForTimeout(150)
@@ -99,13 +99,13 @@ test.describe("@delight", () => {
     await sheetSettled(page)
     expect(await shownHeight(p.sheet), "springs back up").toBeCloseTo(H * UP, -1)
 
-    await drag(page, header, H * 0.4)
+    await drag(page, handle, H * 0.4)
     await expect(p.sheet, "lowers on a drag down").toHaveAttribute("data-snap", "peek", { timeout })
     await sheetSettled(page)
     expect(await shownHeight(p.sheet)).toBeCloseTo(PEEK, 0)
 
     // From the peek it follows the finger up, and let go past halfway it lands up.
-    const rise = await hold(page, header, -(travel / 2 + 40), 8)
+    const rise = await hold(page, handle, -(travel / 2 + 40), 8)
     expect(await shownHeight(p.sheet), "follows the finger up").toBeCloseTo(PEEK + travel / 2 + 40, -1)
     await rise.release()
     await expect(p.sheet).toHaveAttribute("data-snap", "up", { timeout })
@@ -117,13 +117,13 @@ test.describe("@delight", () => {
     test.skip(!isPhone(info), "the iPhone covers the sheet arrangement under a finger")
     await settings({ "delight.vaul": false }, { tools: false })
     const p = panel(page)
-    const header = p.sheet.locator('[data-part="panel-header"]')
+    const handle = p.sheet.locator('[data-part="panel-header"] h2')
     const H = page.viewportSize()!.height
 
-    const nudge = await hold(page, header, -8, 2)
+    const nudge = await hold(page, handle, -8, 2)
     expect(await shownHeight(p.sheet), "a nudge leaves it peeking").toBeCloseTo(PEEK, 0)
     await nudge.release()
-    await drag(page, header, -40, 4)
+    await drag(page, handle, -40, 4)
     await expect(p.sheet, "a swipe up raises it").toHaveAttribute("data-snap", "up")
     await sheetSettled(page)
     expect(await shownHeight(p.sheet)).toBeCloseTo(H * UP, -1)

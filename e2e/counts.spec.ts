@@ -36,36 +36,35 @@ test.describe("@counts", () => {
     test.skip(deviceOf(info) === "desktop-webkit", WEBKIT_DUPLICATE)
   })
 
-  test("ranks labels by the reached frame, including zero counts and stable ties", async ({ page, settings, browserName }, info) => {
+  test("ranks labels by the reached frame, including zero counts and stable ties", async ({ page, open, browserName }) => {
     const manifest = await manifestOf(page, VIEW)
     const ranking = (frame: number) => expectedCounts(manifest, frame, DEFAULTS["bbox.minConf"])
     const first = ranking(1)
-    const second = manifest.frames.find((f) => ranking(f.F_Round)[0]![0] !== first[0]![0])?.F_Round
+    const reviewed = manifest.view.V_ReviewedRounds ?? manifest.view.V_Rounds
+    const second = manifest.frames.find((f) => f.F_Round <= reviewed && ranking(f.F_Round)[0]![0] !== first[0]![0])?.F_Round
     expect(second, "a frame with a different leader").toBeDefined()
-    await settings({ "panel.third": "five" }, { tools: false })
+    await open()
     await engine(page).ready()
-    await showPanel(page)
-    const p = panel(page)
-    await press(p.tab("Counts"), info)
-    await expect.poll(() => countsIn(p.tabPanel)).toEqual(first)
+    await showPanel(page, "Tags")
+    const figures = page.locator('[data-part="tag-figures-scroll"]:visible')
+    await expect.poll(() => countsIn(figures)).toEqual(first)
     await goTo(page, manifest, second!, browserName)
-    await expect.poll(() => countsIn(p.tabPanel)).toEqual(ranking(second!))
+    await expect.poll(() => countsIn(figures)).toEqual(ranking(second!))
     await goTo(page, manifest, 1, browserName)
-    await expect.poll(() => countsIn(p.tabPanel)).toEqual(first)
+    await expect.poll(() => countsIn(figures)).toEqual(first)
   })
 
-  test("prints Chinese above its English footnote and leaves 8 px under the number", async ({ page, settings }, info) => {
-    await settings({ "panel.third": "five" }, { tools: false })
-    await showPanel(page)
-    const p = panel(page)
-    await press(p.tab("Counts"), info)
+  test("prints Chinese above its English footnote and leaves 8 px under the number", async ({ page, open }) => {
+    await open()
+    await showPanel(page, "Tags")
+    const figures = page.locator('[data-part="tag-figures-scroll"]:visible')
     const sheet = await page.locator('[data-layout="sheet"]').count() > 0
     for (const [id, chinese, name] of [
       ["neon-sign", "霓虹燈招牌", "neon sign"],
       ["delivery-worker", "外賣員", "Delivery rider"],
       ["lion-dance", "舞獅", "Lion dance"],
     ]) {
-      const label = p.tabPanel.locator(`[data-label="${id}"]`)
+      const label = figures.locator(`[data-label="${id}"]`)
       const han = label.locator('[data-part="label-hant"][lang="zh-Hant-HK"]')
       const english = label.locator('[data-part="label-name"][lang="en"]')
       await expect(han).toHaveText(chinese)
@@ -76,10 +75,10 @@ test.describe("@counts", () => {
       expect(bottom.y).toBeGreaterThanOrEqual(top.y + top.height)
       await expect(label.locator("dd")).toHaveCSS("padding-bottom", "8px")
     }
-    await expect(p.tabPanel.locator('[data-label="chinese-chars"]')).toHaveCount(0)
-    const names = p.tabPanel.locator("dt")
+    await expect(figures.locator('[data-label="chinese-chars"]')).toHaveCount(0)
+    const names = figures.locator("dt")
     expect(await names.evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent))).toEqual([])
-    const viewport = p.tabPanel.locator('[data-kit="scroll-area-viewport"]')
+    const viewport = figures.locator('[data-kit="scroll-area-viewport"]')
     await viewport.evaluate((el) => el.scrollTo({ top: el.scrollHeight }))
     const [last, view] = [(await names.last().boundingBox())!, (await viewport.boundingBox())!]
     expect(last.y + last.height, "the last label scrolls into the screen").toBeLessThanOrEqual(view.y + view.height + 0.5)

@@ -107,6 +107,7 @@ test.describe("@interrupt", () => {
   })
 
   test("Record pressed mid-entrance opens its field", async ({ page, settings }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" })
     await waiting(page, () => settings({ "a11y.reducedFadeMs": 600 }, { devmode: true, tools: false }))
     const a = annotate(page)
     await a.devKey.click()
