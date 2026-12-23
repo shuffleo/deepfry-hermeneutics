@@ -152,17 +152,23 @@ test.describe("@delight", () => {
       }))
       await withNotes(page, () => notes)
       await settings({ "delight.blur": blur }, { tools: false })
+      await showPanel(page, "Notes")
       const p = panel(page)
-      await expect(p.card.locator('[data-part="finding"]')).toHaveCount(notes.length)
+      await expect(p.findings).toBeVisible()
+      await expect(p.findings.getByRole("listitem")).toHaveCount(notes.length)
       await expect(p.card.locator('[data-part="tab-highlight"]'), "DL5 is off by default, so no highlight").toHaveCount(0)
       const lists = [
         { name: "Findings", tab: null, part: "finding-scroll", end: "none" },
         { name: "Logs", tab: "Logs" as const, part: "logs", end: "fade" },
       ] as const
       for (const { name, tab, part, end } of lists) {
-        if (tab) await p.tab(tab).click()
+        if (tab) {
+          await showPanel(page, "Data")
+          await p.tab(tab).click()
+        }
         const scroll = p.card.locator(`[data-part="${part}"]`)
         const viewport = scroll.locator('[data-kit="scroll-area-viewport"]')
+        await expect(viewport).toBeVisible()
         const layer = scroll.locator('[data-part="list-blur"]')
         const shows = () => fading(viewport)
         const overflows = () => viewport.evaluate((el) => el.scrollHeight > el.clientHeight + 1)
