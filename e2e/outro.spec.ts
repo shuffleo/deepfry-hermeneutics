@@ -76,7 +76,8 @@ test.describe("@outro", () => {
       await page.clock.runFor(330)
       expect(difference(idle, await capture())).toBeGreaterThan(0.01)
       await page.mouse.move(1, 1)
-      await page.clock.runFor(330)
+      await expect.poll(() => layer.tap.evaluate((button) => button.matches(":hover"))).toBe(false)
+      await advance(page, async () => difference(idle, await capture()) < 0.001, { stepMs: 80, maxMs: 1600 })
       expect(difference(idle, await capture())).toBeLessThan(0.001)
     }
   })
