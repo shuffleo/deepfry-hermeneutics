@@ -110,14 +110,24 @@ test.describe("@interrupt", () => {
     await page.emulateMedia({ reducedMotion: "reduce" })
     await waiting(page, () => settings({ "a11y.reducedFadeMs": 600 }, { devmode: true, tools: false }))
     const a = annotate(page)
-    await a.devKey.click()
-    // The cards slide over with the pane, so the key is aimed at where it stands at the press.
-    const { x, y, o } = await a.entrance.evaluate((el) => {
-      const r = el.getBoundingClientRect()
-      return { x: r.left + r.width / 2, y: r.top + r.height / 2, o: parseFloat(getComputedStyle(el).opacity) }
-    })
-    await page.mouse.click(x, y)
-    expect(o, "the press landed during the fade").toBeLessThan(1)
+    await page.keyboard.down("Shift")
+    try {
+      const opacity = await a.devKey.evaluate(async (key: HTMLElement) => {
+        key.click()
+        const entrance = document.querySelector<HTMLElement>('[data-part="entrance"]')!
+        for (let i = 0; i < 10 && !entrance.hasAttribute("data-on"); i++) await Promise.resolve()
+        getComputedStyle(entrance).opacity
+        const fade = entrance.getAnimations().find((a) => (a as CSSTransition).transitionProperty === "opacity")!
+        fade.currentTime = 300
+        const value = Number(getComputedStyle(entrance).opacity)
+        entrance.querySelector("button")!.click()
+        return value
+      })
+      expect(opacity, "the press landed during the fade").toBeGreaterThan(0)
+      expect(opacity, "the press landed during the fade").toBeLessThan(1)
+    } finally {
+      await page.keyboard.up("Shift")
+    }
     await expect(a.field).toBeFocused()
     await expect(a.field).toHaveAccessibleName("New finding at R01")
     await a.field.press("Escape")

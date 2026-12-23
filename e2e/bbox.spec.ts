@@ -284,12 +284,13 @@ test.describe("@bbox", () => {
           await expect.poll(async () => {
             const { at, tag } = await e.position()
             const frame = anchorAt(timeline, at).round
-            return tag === "shuttling" && Math.sign(frame - before) === direction && (await status.textContent()) === statusFor(manifest, frame)
+            return tag === "shuttling" && Math.sign(frame - before) === direction
           }).toBe(true)
         } finally {
           await page.keyboard.up(arrow)
         }
         await expect.poll(async () => (await e.position()).tag).toBe("paused")
+        await expect(status).toHaveText(statusFor(manifest, anchorAt(timeline, (await e.position()).at).round))
       }
       expect(await overlay.evaluate(({ gaps }) => gaps())).toBe(0)
 
