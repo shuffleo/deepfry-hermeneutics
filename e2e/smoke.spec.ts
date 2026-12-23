@@ -65,7 +65,8 @@ test.describe("@smoke", () => {
     await expect(models.getByRole("radio")).toHaveCount(3)
   })
 
-  test("Notes is hidden by default for every model, including after switching", async ({ page, open }) => {
+  test("Notes is hidden by default for every model, including after switching", async ({ page, open, browserName }) => {
+    test.slow(browserName === "webkit", "two model switches can each need several seconds of software rendering")
     await open({ devmode: "false" })
     const models = page.locator('[data-part="model-control"]')
     const editor = page.locator('[data-part="editor"]')

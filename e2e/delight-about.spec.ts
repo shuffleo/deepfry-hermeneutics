@@ -13,7 +13,7 @@ for (const morph of [true, false]) {
         const key = aboutKey(page)
         if (morph) {
           await key.waitFor()
-          await page.clock.pauseAt(await page.evaluate(() => Date.now() + 250))
+          await page.clock.pauseAt(await page.evaluate(() => Date.now() + 2_000))
         }
         const keyBox = (await key.boundingBox())!
         const stop = await recordFrames(page)

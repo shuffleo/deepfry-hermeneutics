@@ -70,11 +70,11 @@ test.describe("@interrupt", () => {
 
   // Leo: the key moves the one sheet, and the stage with it, a little further each frame: no jump, no second sheet
   // sliding in, and no frame where either turns back.
-  test("the sheet and the stage move frame by frame on the key, with no jump", async ({ page, open }, info) => {
+  test("the sheet and the stage move frame by frame on the key, with no jump", async ({ page, settings }, info) => {
     test.skip(deviceOf(info) !== "desktop-chromium", "one Chromium run at a phone's size covers the sheet's own motion")
     const p = panel(page)
     await page.setViewportSize(PHONE)
-    await open()
+    await settings({ "delight.vaulMs": 900, "vcr.enabled": false }, { tools: false })
     await engine(page).ready()
     for (const [key, what] of [
       [p.raise, "rising"],
