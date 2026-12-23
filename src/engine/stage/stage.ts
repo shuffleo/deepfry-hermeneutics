@@ -190,10 +190,11 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
   // The window around the frame the stage is heading to, with the stills it is still fading out.
   const follow = (r: Round, mixing: readonly Round[]) => {
     const d = device()
-    const key = `${r}|${d}|${recent.join(",")}|${mixing.join(",")}`
+    const pinned = [...new Set(mixing)].filter(frame => frame !== r)
+    const key = `${r}|${d}|${recent.join(",")}|${pinned.join(",")}`
     if (key === windowKey) return
     windowKey = key
-    const window = new Set([...decodeWindow({ at: r, device: d, recent, rounds: last }, settings.get()), ...mixing])
+    const window = new Set([...decodeWindow({ at: r, device: d, recent, rounds: last }, settings.get()), ...pinned])
     const prioritized = [...window].sort((a, b) => Math.abs(a - r) - Math.abs(b - r)).map(round)
     media.setWindow(prioritized)
   }
@@ -331,8 +332,12 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
       // Always prefer the sharpest available image, including long-press shuttling.
       // Keep decoding ahead during motion; only use a thumbnail when the still is not yet ready.
       const target = anchor.round
+      // Retain the outgoing frame and the skim's playhead while adding the new target.
+      // Retiring either before the fade is established can replace it with a thumbnail.
+      const behind = skimTag === "off" ? [] : [anchorAt(tl, snap.at).round]
+      const outgoing = fade ? [targetOf(fade), ...(fade.tag === "fading" ? fade.from.map(f => f.round) : [])] : []
       // Establish the decode window even before the target arrives.
-      follow(target, fade?.tag === "fading" ? fade.from.map((f) => f.round) : [])
+      follow(target, [...outgoing, ...behind])
       if (!fade || targetOf(fade) !== target) {
         if (pick(target)) {
           const length = fade ? fadeFor(skimTag, s, motion) : 0
@@ -349,8 +354,6 @@ export function mountStage(canvas: HTMLCanvasElement, deps: StageDeps): MountedS
         return
       }
       const settled = done(fade, now) && (resting || skimTag === "on")
-      // A skim keeps the playhead's still decoded too, so leaving fades back to it sharp.
-      const behind = skimTag === "off" ? [] : [anchorAt(tl, snap.at).round]
       follow(target, [...(fade.tag === "fading" ? fade.from.map((f) => f.round) : []), ...behind])
       const fading = !done(fade, now)
       // A fade that has just run out still draws once more, as the still it ends on.
