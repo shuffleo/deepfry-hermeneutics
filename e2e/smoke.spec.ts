@@ -99,7 +99,8 @@ test.describe("@smoke", () => {
     }
   })
 
-  test("turning on developer mode reveals Notes without opting the public in", async ({ page, open }) => {
+  test("turning on developer mode reveals Notes without opting the public in", async ({ page, open, browserName }) => {
+    test.slow(browserName === "webkit", "lazy developer tools and the finding editor can both be slow on software WebKit")
     await open({ devmode: "true", v: "hk.krea" })
     const key = page.getByRole("button", { name: "Developer mode", exact: true })
       .and(page.locator("button[aria-pressed]"))
