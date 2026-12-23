@@ -12,8 +12,16 @@ const HALF = 500
 type Seed = (values: Record<string, unknown>, options?: { devmode?: boolean; tools?: boolean }) => Promise<void>
 
 async function openSlow(page: Page, settings: Seed, extra: Record<string, unknown> = {}) {
-  await settings({ ...SLOW, ...extra }, { tools: false })
+  await settings({ ...SLOW, "vcr.enabled": false, ...extra }, { tools: false })
   await warmAbout(page)
+}
+
+async function openSlowWithClock(page: Page, settings: Seed, extra: Record<string, unknown>) {
+  await page.clock.install()
+  const warm = page.waitForResponse((response) => /\/About-[\w-]+\.js$/.test(new URL(response.url()).pathname))
+  await settings({ ...SLOW, "vcr.enabled": false, ...extra }, { tools: false })
+  await aboutKey(page).focus()
+  await warm
 }
 
 const MEASURES: Record<string, (f: Frame) => number> = {
@@ -99,18 +107,20 @@ for (const morph of [true, false]) {
       expectContinuous(await stop())
     })
 
-    test("the About key halfway through closing reopens it from where it is", async ({ page, settings }, info) => {
-      await openSlow(page, settings, { "delight.morph": morph })
+    test("the About key partway through closing reopens it from where it is", async ({ page, settings }, info) => {
+      await openSlowWithClock(page, settings, { "delight.morph": morph })
       await press(aboutKey(page), info)
       await waitSettledOpen(page)
       const focused = await focusInSurface(page)
       expect(focused, "focus starts in the surface").not.toBeNull()
+      await page.clock.pauseAt(await page.evaluate(() => Date.now() + 250))
       const stop = await recordFrames(page)
       await page.keyboard.press("Escape")
-      await page.waitForTimeout(HALF)
+      await page.clock.runFor(250)
       expect(await motionOf(page), "the press lands mid-close").toBe("closing")
       await press(aboutKey(page), info, { force: true })
       expect(await focusInSurface(page), "focus goes back where it was, not to the dialog's resting box").toBe(focused)
+      await page.clock.resume()
       await waitSettledOpen(page)
       await expect(aboutDialog(page)).toBeVisible()
       const recording = await stop()
@@ -185,16 +195,19 @@ test.describe("@interrupt About's scramble", () => {
   })
 
   test("reopening mid-close picks the scramble up where it stopped", async ({ page, settings }, info) => {
-    await settings({ ...SLOW, "delight.scrambleMs": 3000 }, { tools: false })
+    await openSlowWithClock(page, settings, { "delight.scrambleMs": 3000 })
     await press(aboutKey(page), info)
     await waitSettledOpen(page)
     await expect.poll(() => revealed(page), "some letters are out").toBeGreaterThan(0)
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 250))
     await page.keyboard.press("Escape")
-    await page.waitForTimeout(HALF)
+    await page.clock.runFor(250)
     const before = await revealed(page)
     expect(before).toBeGreaterThan(0)
     expect(await motionOf(page), "the press lands mid-close").toBe("closing")
     await press(aboutKey(page), info, { force: true })
+    expect(await revealed(page), "the same text stays revealed at the reversal").toBe(before)
+    await page.clock.resume()
     await waitSettledOpen(page)
     expect(await revealed(page), "it carries on rather than starting over").toBeGreaterThanOrEqual(before)
     await expect.poll(() => revealed(page), "and it runs again").toBeGreaterThan(before)
