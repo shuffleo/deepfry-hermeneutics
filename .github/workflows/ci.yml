@@ -20,13 +20,22 @@ jobs:
     name: Unit tests, builds and media checks
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    outputs:
+      browser_matrix: ${{ steps.browser-matrix.outputs.browser_matrix }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
+      - run: node --test scripts/ci-browser-matrix.test.mjs
+      - id: browser-matrix
+        run: node scripts/ci-browser-matrix.mjs
+        env:
+          FULL_MATRIX: ${{ inputs.full_matrix }}
       - run: pnpm install --frozen-lockfile
       # Every output inside the cache is keyed by its own sources, so an older cache still serves what is unchanged.
       - uses: actions/cache@v6
@@ -62,16 +71,14 @@ jobs:
           retention-days: 1
 
   check:
-    # Keep the existing status check names for repositories with branch protection.
-    name: pnpm check (shard ${{ matrix.shard }})
+    name: ${{ matrix.demo == 'only' && 'Standalone demos' || format('{0} ({1})', matrix.project, matrix.shard) }}
     needs: build
     runs-on: ubuntu-24.04
     # Leave room for setup and artifact upload after the longer manual matrix.
     timeout-minutes: ${{ inputs.full_matrix && 70 || 45 }}
     strategy:
       fail-fast: false
-      matrix:
-        shard: ["1/3", "2/3", "3/3"]
+      matrix: ${{ fromJSON(needs.build.outputs.browser_matrix) }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -84,21 +91,22 @@ jobs:
         with:
           name: browser-builds
       - run: tar -xf browser-builds.tar
-      - run: pnpm exec playwright install --with-deps chromium webkit ${{ github.event_name != 'pull_request' && 'firefox' || '' }}
-      # Headless Firefox still needs an X display for a GL context, and so for WebGL2, which three.js needs.
-      - run: >-
-          xvfb-run -a pnpm e2e
-          --project=desktop-chromium --project=iphone-16
-          ${{ github.event_name != 'pull_request' && '--project=desktop-webkit --project=desktop-firefox --project=ipad-pro-11' || '' }}
+      - run: pnpm exec playwright install --with-deps "$BROWSER"
         env:
+          BROWSER: ${{ matrix.browser }}
+      # Headless Firefox still needs an X display for a GL context, and so for WebGL2, which three.js needs.
+      - run: xvfb-run -a pnpm e2e --project="$BROWSER_PROJECT"
+        env:
+          BROWSER_PROJECT: ${{ matrix.project }}
           PW_SHARD: ${{ matrix.shard }}
+          PW_DEMO: ${{ matrix.demo }}
           PW_COVERAGE: ${{ inputs.full_matrix && 'full' || 'focused' }}
           PW_BUILD_READY: "1"
           HKM_MEDIA_CATALOG: ${{ hashFiles('content/hk.krea/media-frames.json') != '' && '1' || '0' }}
       - if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-${{ strategy.job-index }}
+          name: playwright-${{ matrix.project }}-${{ matrix.demo }}-${{ matrix.index }}
           path: |
             playwright-report/
             test-results/

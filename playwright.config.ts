@@ -5,7 +5,9 @@ import { PRODUCTION_URL } from "./vite-plugins/launch"
 // @perf and @flash run only when named, as in PW_TAGS=@perf.
 const opted = new Set(process.env.PW_TAGS?.split(",") ?? [])
 const skipped = ["@perf", "@flash"].filter((t) => !opted.has(t))
+if (process.env.PW_DEMO === "exclude") skipped.push("@demo")
 const grepInvert = skipped.length ? new RegExp(skipped.join("|")) : undefined
+const grep = process.env.PW_DEMO === "only" ? /@demo/ : undefined
 
 const shard = /^(\d+)\/(\d+)$/.exec(process.env.PW_SHARD ?? "")
 const focused = process.env.PW_COVERAGE === "focused" && !opted.size
@@ -26,6 +28,7 @@ const projects: Project[] = [
   ...Object.entries(DEVICES).map(([device, use]) => ({
     name: device,
     use,
+    grep,
     grepInvert,
     testMatch: focused ? coverage[device as keyof typeof DEVICES] : undefined,
   })),

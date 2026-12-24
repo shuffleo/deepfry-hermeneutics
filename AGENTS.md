@@ -13,7 +13,7 @@ The plan is `planning/hk-maxxing-plan-2026-12.md`. Each PR builds one box of its
 
 ## CI
 
-- Pull requests run the desktop Chromium suite and focused iPhone 16 coverage (WebKit). Pushes to `main` and manual runs add desktop WebKit, Firefox and iPad coverage. TypeScript, unit tests, both builds, bundle size and media verification run once, and the Playwright shards and separate `@flash` job use those builds. Select `full_matrix` when starting a manual run to run all tests across all five device projects. `@perf` is opt-in.
+- Pull requests shard desktop Chromium and focused iPhone 16 (WebKit) separately. Standalone `@demo` checks run in a separate Chromium job on PRs that can affect them; prose-only PRs skip that job. Pushes to `main` and manual runs add desktop WebKit, Firefox and iPad coverage. TypeScript, unit tests, both builds, bundle size and media verification run once, and the Playwright shards and separate `@flash` job use those builds. Select `full_matrix` when starting a manual run to run all tests across all five device projects. `@perf` is opt-in.
 - Record the targeted local checks in the PR. After pushing and opening it, subscribe to GitHub CI on the PR's head branch and to PR events, then end the turn. On notification, read the failed check or review and address it as needed; don't poll for results.
 
 ## Libraries
