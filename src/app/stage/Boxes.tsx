@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { pickBox, type BoxTarget } from "@/model/boxPick"
 import { frameToStage, stageCover, type Point, type Rect, type View2D } from "@/model/geometry"
 import { bboxesOn, bboxStatus } from "@/model/stats"
-import { round, type Box } from "@/model/types"
+import { round, type Box, type ViewKey } from "@/model/types"
 import { useSetting } from "@/settings/store"
 import { useLabels } from "../annotate"
 import { useEditor } from "../context"
@@ -34,8 +34,8 @@ function inkOn(hex: string) {
   return 0.2126 * r! + 0.7152 * g! + 0.0722 * b! > 0.179 ? "#000" : "#fff"
 }
 
-// Where the frame is drawn, in the layer's own pixels: the canvas's box.
-function useFrameRect(layer: RefObject<HTMLDivElement | null>) {
+// Measure the canvas in the layer's own pixels. Stage replaces the canvas on each view change.
+function useFrameRect(layer: RefObject<HTMLDivElement | null>, viewKey: ViewKey) {
   const [frame, setFrame] = useState(NONE)
   useLayoutEffect(() => {
     const el = layer.current
@@ -55,7 +55,7 @@ function useFrameRect(layer: RefObject<HTMLDivElement | null>) {
     ro.observe(el)
     ro.observe(canvas)
     return () => ro.disconnect()
-  }, [layer])
+  }, [layer, viewKey])
   return frame
 }
 
@@ -225,7 +225,7 @@ function Boxes() {
   const onFrame = useBoxedRound()
   const labels = useLabels()
   const layer = useRef<HTMLDivElement>(null)
-  const frame = useFrameRect(layer)
+  const frame = useFrameRect(layer, manifest.view.V_Key)
   // ZM1: the boxes stay on their spots while the media zooms.
   const view = useStageView()
   const inLens = useLensHole(layer)
