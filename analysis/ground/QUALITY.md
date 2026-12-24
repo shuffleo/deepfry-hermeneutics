@@ -73,23 +73,52 @@ python analysis/ground/quality.py frames --view "$VIEW" --stage "$BASE" --out /p
 python analysis/ground/review.py sheets --view "$VIEW" --stage "$BASE" --out /path/to/new/box-pack
 ```
 
-Give each reviewer the crop pack (without detector scores) and source-only frame JPEGs, including those with no boxes. Do not give reviewers `controller-index.json`, Muse outputs, each other's work, or an overlaid master. Have each record crop verdicts using `review.py`'s existing pass format and separately note missing objects or weak geometry, identified by frame anchor and tag. An omitted or unreviewed object is not a confirmed zero.
+Give each reviewer the crop pack (without detector scores) and source-only frame JPEGs, including those with no boxes. Do not give reviewers `controller-index.json`, Muse outputs, each other's work, or an overlaid master. Have each record crop verdicts using `review.py`'s existing pass format and separately note missing objects or weak geometry, identified by frame anchor and tag. An omitted or unreviewed object is not a confirmed zero. Full crop packs can be large; time a representative view before scheduling both blind passes.
 
-On the machine running LM Studio, start the loopback server and load Muse. The classification client needs Python 3.12 and Pillow, not a second CUDA environment. On Windows use the actual Windows path to the same staged view and the registered masters (`uv run --no-project --python 3.12 --with pillow python ...` is sufficient).
+### Build a bounded Muse queue and check candidate coverage
+
+```sh
+python analysis/ground/quality.py queue --view "$VIEW" --stage "$BASE" --budget 500 --out "$WORK/queue.json"
+python analysis/ground/quality.py queue-pack --view "$VIEW" --stage "$BASE" --queue "$WORK/queue.json" \
+  --out "$WORK/calibration"
+```
+
+The queue prioritizes boxes with competing labels and reserves a deterministic audit sample. It does not remove other proposals from the blind passes. Candidate lists combine the seed, distinct labels on overlapping boxes, related classes and cross-category lookalikes. Optionally add up to three independent suggestions per crop via `--hints`, a JSON map of stable box IDs to canonical tag ID lists. Do not use reviewed answers as hints when measuring coverage.
+
+Share only `calibration/reviewer-sheets/`. Use `controller-index.json` privately to map reviewed tile IDs to stable IDs. Freeze an independent reference JSON object mapping stable box IDs to canonical tags, `none`, or `uncertain`. On sampled crops from each source, measure whether the reference was even offered:
+
+```sh
+python analysis/ground/quality.py shortlist-score --view "$VIEW" --stage "$BASE" --queue "$WORK/queue.json" \
+  --reference "$WORK/labels.json" --out "$WORK/shortlist-score.json"
+```
+
+Pass neither answers nor candidate lists to blind reviewers. Candidate recall and classification accuracy are distinct. The small nine-up pilot used pre-existing lists covering every concrete reference; it does not establish that automatically generated lists recover all correct labels.
+
+### Run Muse after the detector exits on a shared GPU
+
+The client needs Python 3.12 and Pillow. Use the actual Windows path to the staged view for Windows LM Studio (`uv run --no-project --python 3.12 --with pillow python ...` is sufficient). Start the loopback server if it isn't already running and choose GPU offload after checking available memory:
 
 ```sh
 lms server start --port 1234
-lms load meta/muse-glimmer-1.5 --identifier deepfry-muse --context-length 4096 --parallel 1 -y
+lms load meta/muse-glimmer-1.5 --identifier deepfry-muse --context-length 8192 --parallel 1 -y
 python analysis/ground/quality.py classify --view "$VIEW" --stage "$BASE" \
-  --model deepfry-muse --out /path/to/muse-evidence
+  --queue "$WORK/queue.json" --layout 9 --model deepfry-muse --limit 100 --out "$WORK/muse"
 ```
 
-Use `--limit 2` for a smoke run; repeat without it to resume. Each suggestion is saved atomically with the box ID, choices, stable suggested tag, independent geometry judgment, visible reason, and model metadata. Input digests, model argument and script hash are pinned. The classifier sees a bilingual shortlist and a fixed outlined crop; it can answer `none` or `uncertain`. Incorrect format is recorded as `unparsed`, not as a rejection. A missing verdict after an interruption is retried; an existing verdict is not regenerated in-place. Identity-sensitive proposals skip automated relabeling.
+Time and inspect the first 100 verdicts across your selected views before scaling; `--limit` is per invocation. Resume with the same queue, layout, model and output path; remove the limit to finish that bounded queue. Omitting `--layout 9` uses the existing individual-crop mode. Nine-up uses per-tile bilingual choices and routes especially small boxes individually. Identity-sensitive proposals skip automated relabeling. Suggestions are saved atomically per ID; malformed replies are `unparsed`, not rejections. Already saved replies aren't overwritten. `outside-shortlist` means “try more labels,” not `none`. Neither response is an automatic review decision.
 
-To compare classifiers, freeze a reference JSON object mapping stable box IDs to reviewed taxonomy IDs, `none`, or
-`uncertain`. Run `quality.py label-score --view "$VIEW" --stage "$BASE" --reference /path/to/crop-labels.json
---evidence /path/to/muse-evidence --out /path/to/muse-label-scores.json` (also for any comparison model).
-The result reports exact labels and abstentions on the same boxes, independently of localization.
+For fallback, build a second bounded queue from `outside-shortlist`, `uncertain` and `unparsed` verdicts. The full-list retry is individual to recover detail; keep both evidence directories for adjudication. Also manually spot-check some confident suggestions: a model need not abstain when it's wrong.
+
+```sh
+python analysis/ground/quality.py queue --view "$VIEW" --stage "$BASE" --evidence "$WORK/muse" \
+  --budget 60 --out "$WORK/fallback.json"
+python analysis/ground/quality.py classify --view "$VIEW" --stage "$BASE" --queue "$WORK/fallback.json" \
+  --full-taxonomy --model deepfry-muse --out "$WORK/muse-fallback"
+python analysis/ground/quality.py label-score --view "$VIEW" --stage "$BASE" --reference "$WORK/labels.json" \
+  --evidence "$WORK/muse" --out "$WORK/label-score.json"
+```
+
+For the 20-hour machine-work target, budget **1,500–2,000 total** Muse crops across all three views including fallbacks and adjust after the smoke benchmark. That target is for proposals and advisory evidence, not completion of blind reviews or publication.
 
 ## 4. Adjudicate and publish only a complete review
 

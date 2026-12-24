@@ -124,3 +124,54 @@ def test_relabeling_resumes_without_reclassifying_prior_boxes(tmp_path, monkeypa
     assert "電車" in calls[0] and ".42" not in calls[0] and "asian-people" not in calls[0]
     with pytest.raises(ValueError, match="another run"):
         quality.classify(*common[:-2], "different", "low")
+
+
+def test_shortlist_can_recover_from_a_wrong_seed_without_using_reference_labels():
+    labels = {"square", "tv-screen", "street-sign", "signage", "vintage-poster", "asian-people"}
+    wrong = {"S_At": "R03", "S_Label": "square", "S_Box": box(), "S_Conf": .8}
+    overlapping = {**wrong, "S_Label": "tv-screen"}
+    identity = {**wrong, "S_Label": "asian-people"}
+    events = [wrong, overlapping, identity]
+    key = quality.review.box_id(wrong)
+    choices = quality.options_for(wrong, events, labels, ["vintage-poster"])
+    assert {"square", "tv-screen", "vintage-poster", "street-sign"} <= set(choices)
+    assert "asian-people" not in choices
+    result = quality.shortlist_score(events, labels, {key: "street-sign"})
+    assert result["counts"]["covered"] == 1
+    assert quality.shortlist_score(events, labels, {key: "tv-screen"}, {})["counts"]["not_queued"] == 1
+    fallback = quality.plan_queue(events, labels, 2, evidence={key: "outside-shortlist"})
+    assert [row["C_Id"] for row in fallback] == [key]
+
+
+def test_sheet_matches_by_id_rejects_bad_rows_and_resumes(tmp_path, monkeypatch):
+    taxonomy, _ = load_taxonomy()
+    targets = {tag["id"]: tag for tag in taxonomy}
+    rules = review_rubric(taxonomy)["labels"]
+    source = tmp_path / "source.png"
+    Image.new("RGB", (300, 400), "gray").save(source)
+    events = [{"S_At": "R01", "S_Label": label, "S_Box": box(), "S_Conf": .42}
+              for label in ("tram", "minibus", "signage", "taxi")]
+    queue = {quality.review.box_id(event): [event["S_Label"]] for event in events}
+    requests = []
+
+    def ask(_model, _reasoning, prompt, sheet, max_tokens):
+        requests.append(prompt)
+        assert sheet.size == (1200, 1284) and max_tokens > 880
+        rows = [{"id": "C3", "tag": "outside-shortlist", "box": "loose", "reason": "unclear"},
+                {"id": "C1", "tag": "tram", "box": "tight", "reason": "tracks"},
+                {"id": "C2", "tag": "tram", "box": "tight", "reason": "not offered"}]
+        return json.dumps(rows), "test", {}
+
+    monkeypatch.setattr(quality, "ask", ask)
+    out = tmp_path / "evidence"
+    common = (out, "hk.nano-banana-pro", targets, {"R01": source}, events, {"run": "test"}, rules, "test", "low")
+    quality.classify(*common, layout=9, queue=queue)
+    quality.classify(*common, layout=9, queue=queue)
+    rows = {r["C_Id"]: r["C_Tag"] for p in (out / "verdicts").glob("*.json")
+            if (r := quality.batch.read(p))}
+    assert list(rows[key] for key in queue) == ["tram", "unparsed", "outside-shortlist", "unparsed"]
+    assert len(requests) == 1 and ".42" not in requests[0] and "電車" in requests[0]
+    with pytest.raises(ValueError, match="another run"):
+        quality.classify(*common, layout=9, queue=dict(reversed(list(queue.items()))))
+    dup = {"id": "C1", "tag": "tram", "box": "tight", "reason": "tracks"}
+    assert quality.parse_sheet(json.dumps([dup, dup]), {"C1": ["tram"]}) == {}

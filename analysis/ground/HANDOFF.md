@@ -128,6 +128,17 @@ The run directory must already contain the pinned `run.json`. The launcher uses 
 
 For a detached launcher, run `watch-windows.ps1 -WorkerId <launcher PID> -RunDirectory '\\wsl.localhost\Ubuntu\home\me\deepfry-tags\my-run'` in a separate PowerShell process. It reads the live `state/status.json` immediately, logs completed frames per view hourly, and reports when the launcher exits. Redirect its output to `hourly.log` outside Git if you want a durable record. To watch a redirected inference log from a terminal, use `Get-Content -LiteralPath <run log path> -Tail 15 -Wait`; Ctrl+C stops the viewer only. The watcher doesn't alter checkpoints or restart the worker.
 
+If the code checkout advanced after inference started, the original launcher may report a manifest mismatch **at assembly**, even with all frames checkpointed. From a separate checkout with both the pinned commit and the exact manifest file bytes, run `assemble-windows.ps1` with the same `-Workspace`, `-RunDirectory`, and `-Python` arguments as the launcher (point `-Workspace` at the pinned checkout). Add `-WorkerId` to wait for the detector supervisor first. Validate that checkout with `batch.py status` before relying on it; Windows and WSL checkouts of the same commit can differ in line endings. There is no need to rerun inference.
+
+After assembly, use the Windows helper to prepare balanced queues across all three views (600 Nano Banana, 300 GPT Image, 600 Krea). `-FramePacks` also writes the source-only review packs. It does not load Muse or change proposals.
+
+```powershell
+$Run = '\\wsl.localhost\Ubuntu\home\me\deepfry-tags\my-run'
+.\analysis\ground\prepare-windows-review.ps1 -Proposals "$Run\proposals" -Output "$Run\review-work" -FramePacks
+```
+
+In [the quality workflow](QUALITY.md), use `review-work\<view>` as `WORK` and `proposals\<view>` as `BASE`. Use an existing local LM Studio loopback server and time a bounded smoke run before resuming the queues.
+
 ## Controller: restore, reassign, assemble
 
 Use the controller's copy of the exact implementation checkout and originals. Transfer snapshots to a local staging path, then run:
