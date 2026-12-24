@@ -185,7 +185,7 @@ test.describe("@intro polish motion", () => {
     await press(ui.send, info)
     // From the send through the thinking and the loader to the develop's first frames.
     const motion = await sampleMotion(page, Math.ceil((DEFAULTS["intro.flipMs"] + DEFAULTS["intro.thinkMs"] + DEFAULTS["intro.loaderMs"]) / FRAME_MS) + 20)
-    await expect(ui.reply(1)).toHaveAttribute("data-revealing", "")
+    await expect(ui.reply(1)).toHaveAttribute("data-developed", "")
     expect(motion.changed.filter, "filter changes").toBe(0)
     expect(motion.changed.boxShadow, "box-shadow changes").toBe(0)
     const animated = new Set(motion.animated)

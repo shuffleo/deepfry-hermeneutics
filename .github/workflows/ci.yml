@@ -66,8 +66,8 @@ jobs:
     name: pnpm check (shard ${{ matrix.shard }})
     needs: build
     runs-on: ubuntu-24.04
-    # Browser and system-package installation can itself take over 20 minutes.
-    timeout-minutes: 45
+    # Leave room for setup and artifact upload after the longer manual matrix.
+    timeout-minutes: ${{ inputs.full_matrix && 70 || 45 }}
     strategy:
       fail-fast: false
       matrix:

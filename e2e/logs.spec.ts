@@ -57,6 +57,7 @@ test.describe("@logs", () => {
 
   // PN8: a tap shows that frame at once, a seek like a finding's.
   test("a tap on a prompt shows its frame at once", async ({ page, open, browserName }, info) => {
+    test.slow(browserName === "webkit", "allow time for setup and the full WebKit still-settle window")
     const tl = timelineFor(await manifestOf(page, VIEW))
     const e = engine(page)
     await open()

@@ -130,8 +130,8 @@ test.describe("@metrics", () => {
   // source, and Higher and Lower open their lines in bold, once.
   test("each readout's name opens its hover card with its title, what it measures, its formula as math, higher, lower and the source", async ({ page, open, browserName }, info) => {
     test.skip(deviceOf(info) === "desktop-webkit", WEBKIT_DUPLICATE)
-    // Every readout's card opens and closes, and software WebKit on CI takes one to two seconds a tap.
-    if (browserName === "webkit") test.setTimeout(120_000)
+    // Every readout's card opens and closes, twice per readout with a fine pointer.
+    if (browserName !== "chromium") test.setTimeout(120_000)
     const manifest = await manifestOf(page, VIEW)
     const touch = !!info.project.use.hasTouch
     await open()

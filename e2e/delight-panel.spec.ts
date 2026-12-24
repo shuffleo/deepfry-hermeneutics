@@ -3,7 +3,7 @@ import { findingOrder } from "../src/model/notes"
 import { DEFAULTS } from "../src/settings/file"
 import { expect, test, VIEW } from "./fixtures"
 import { engine, manifestOf, timelineFor } from "./probes/engine"
-import { deviceOf, isPhone, panel, sheetSettled, showPanel, shownHeight, type TabName } from "./probes/panel"
+import { deviceOf, isPhone, panel, sheetSettled, showPanel, shownHeight, withNotes, type TabName } from "./probes/panel"
 import { PERF_PROJECTS, recordDroppedFrames, throttle } from "./probes/perf"
 import { SETTLE_MS, settledOn } from "./probes/timeline"
 
@@ -143,21 +143,36 @@ test.describe("@delight", () => {
       test.skip(deviceOf(info) === "desktop-webkit", "the iPad covers the blur on WebKit")
       test.skip(!blur && deviceOf(info) !== "desktop-chromium", "without the blur the list is the kit's own, so one browser covers it")
       await page.setViewportSize(SHORT)
+      // Exercise overflowing content regardless of how many findings ship or how the device wraps them.
+      const notes = Array.from({ length: 32 }, (_, i) => ({
+        N_Id: `t${String(i + 1).padStart(3, "0")}`,
+        N_At: "R01",
+        N_Kind: "shown",
+        N_Body: `Scroll fixture finding ${i + 1}`,
+      }))
+      await withNotes(page, () => notes)
       await settings({ "delight.blur": blur }, { tools: false })
+      await showPanel(page, "Notes")
       const p = panel(page)
+      await expect(p.findings).toBeVisible()
+      await expect(p.findings.getByRole("listitem")).toHaveCount(notes.length)
       await expect(p.card.locator('[data-part="tab-highlight"]'), "DL5 is off by default, so no highlight").toHaveCount(0)
       const lists = [
         { name: "Findings", tab: null, part: "finding-scroll", end: "none" },
         { name: "Logs", tab: "Logs" as const, part: "logs", end: "fade" },
       ] as const
       for (const { name, tab, part, end } of lists) {
-        if (tab) await p.tab(tab).click()
+        if (tab) {
+          await showPanel(page, "Data")
+          await p.tab(tab).click()
+        }
         const scroll = p.card.locator(`[data-part="${part}"]`)
         const viewport = scroll.locator('[data-kit="scroll-area-viewport"]')
+        await expect(viewport).toBeVisible()
         const layer = scroll.locator('[data-part="list-blur"]')
         const shows = () => fading(viewport)
-        const overflows = await viewport.evaluate((el) => el.scrollHeight > el.clientHeight + 1)
-        expect(overflows, `${name} scrolls at ${SHORT.width}×${SHORT.height}`).toBe(true)
+        const overflows = () => viewport.evaluate((el) => el.scrollHeight > el.clientHeight + 1)
+        await expect.poll(overflows, { message: `${name} scrolls at ${SHORT.width}×${SHORT.height}` }).toBe(true)
         await expect(layer).toHaveCount(0)
         if (blur && end === "fade") await expect.poll(shows, { message: `${name}: text fades while rows remain` }).toBe(true)
         else expect(await shows(), `${name}: no fade`).toBe(false)

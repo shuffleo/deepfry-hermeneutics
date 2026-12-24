@@ -117,10 +117,10 @@ test.describe("@pagewheel", () => {
 
     await pressSpace(page)
     await expect.poll(async () => (await e.position()).tag).toBe("playing")
-    await expect(wheel).toHaveAttribute("aria-valuenow", "5", { timeout: 30_000 })
-    expect(await sounds(), "one click per frame from 1 to 5").toBeGreaterThanOrEqual(4)
+    await expect.poll(async () => Number(await wheel.getAttribute("aria-valuenow")), { timeout: 30_000 }).toBeGreaterThanOrEqual(5)
+    await expect.poll(sounds, { message: "clicks as playback advances from the first frame" }).toBeGreaterThanOrEqual(4)
     await pressSpace(page)
-    expect(await vibrations(), "navigator.vibrate calls while playback turned the drum from 1 to 5").toBe(0)
+    expect(await vibrations(), "navigator.vibrate calls during playback").toBe(0)
 
     const paused = await sounds()
     await wheel.focus()

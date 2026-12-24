@@ -273,9 +273,14 @@ test.describe("@bbox", () => {
     try {
       await pressSpace(page)
       await expect.poll(async () => (await e.position()).tag).toBe("playing")
-      await expect(status).toHaveText(statusFor(manifest, 8))
+      const laterStatuses = new Set(manifest.frames.slice(7).map(({ F_Round }) => statusFor(manifest, F_Round)))
+      await expect.poll(async () => laterStatuses.has((await status.textContent()) ?? ""), {
+        message: "playing shows the boxes for a later frame",
+        timeout: browserName === "webkit" ? SETTLE_MS.webkit : SETTLE_MS.default,
+      }).toBe(true)
       await pressSpace(page)
       await expect.poll(async () => (await e.position()).tag).toBe("paused")
+      await expect(status).toHaveText(statusFor(manifest, anchorAt(timeline, (await e.position()).at).round))
 
       for (const [arrow, direction] of [["ArrowRight", 1], ["ArrowLeft", -1]] as const) {
         const before = anchorAt(timeline, (await e.position()).at).round

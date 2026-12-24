@@ -65,7 +65,8 @@ test.describe("@smoke", () => {
     await expect(models.getByRole("radio")).toHaveCount(3)
   })
 
-  test("Notes is hidden by default for every model, including after switching", async ({ page, open }) => {
+  test("Notes is hidden by default for every model, including after switching", async ({ page, open, browserName }) => {
+    test.slow(browserName === "webkit", "two model switches can each need several seconds of software rendering")
     await open({ devmode: "false" })
     const models = page.locator('[data-part="model-control"]')
     const editor = page.locator('[data-part="editor"]')
@@ -98,7 +99,8 @@ test.describe("@smoke", () => {
     }
   })
 
-  test("turning on developer mode reveals Notes without opting the public in", async ({ page, open }) => {
+  test("turning on developer mode reveals Notes without opting the public in", async ({ page, open, browserName }) => {
+    test.slow(browserName === "webkit", "lazy developer tools and the finding editor can both be slow on software WebKit")
     await open({ devmode: "true", v: "hk.krea" })
     const key = page.getByRole("button", { name: "Developer mode", exact: true })
       .and(page.locator("button[aria-pressed]"))

@@ -246,6 +246,11 @@ test.describe("@loupe", () => {
   })
 
   test("on a settled frame the lens shows the zoom tier's own pixels, and never loads it for a frame no larger than the stage tier", async ({ page, open }) => {
+    const zoomFetches: string[] = []
+    page.on("request", (request) => {
+      const { pathname } = new URL(request.url())
+      if (pathname.includes(".zoom.")) zoomFetches.push(pathname.replace(/^.*\/frames\//, ""))
+    })
     await open()
     const e = engine(page)
     await e.ready()
@@ -270,8 +275,7 @@ test.describe("@loupe", () => {
     const l = (await lens(page))!
     const d = await lensDistance(page, l, path.join(PREVIEW, "media", frame.F_Src.zoom), { w: frame.F_NatW, h: frame.F_NatH })
     expect(d, "dHash of the lens against the zoom tier").toBeLessThanOrEqual(DHASH_MAX)
-    const zoomFetches = await page.evaluate(() => performance.getEntriesByType("resource").filter((e) => e.name.includes(".zoom.")).map((e) => e.name))
-    expect(zoomFetches.map((u) => u.replace(/^.*\/frames\//, ""))).toEqual([frame.F_Src.zoom.replace(/^.*\/frames\//, "")])
+    expect(zoomFetches).toEqual([frame.F_Src.zoom.replace(/^.*\/frames\//, "")])
   })
 
   // TL7: only the demo strip skims.

@@ -29,3 +29,7 @@ export async function stillDistance(screenshot: Buffer, still: string): Promise<
   // The hardware is 3:4 regardless of the native still's aspect.
   return dhashDistance(await innerGray(screenshot), await innerGray(still, 3 / 4))
 }
+
+export async function stageDistance(before: Buffer, after: Buffer): Promise<number> {
+  return dhashDistance(await innerGray(before), await innerGray(after))
+}
