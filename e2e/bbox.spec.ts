@@ -131,6 +131,30 @@ async function find(page: Page, test: (p: Pt) => boolean) {
 }
 
 test.describe("@bbox", () => {
+  test("BBOX aligns with the replacement canvas after switching models and playing", async ({ page, open, browserName }, info) => {
+    test.slow(browserName === "webkit", "two model switches and playback on software WebKit")
+    const manifest = await manifestOf(page, VIEW)
+    const editor = page.locator('[data-part="editor"]')
+    const model = (name: string) => page.locator('[data-part="model-control"]').getByRole("radio", { name, exact: true })
+    const screen = page.locator('[data-region="stage"] [data-kit="display-screen"]')
+    const timeout = SETTLE_MS[browserName === "webkit" ? "webkit" : "default"]
+    await open()
+    await press(model("Krea"), info)
+    await expect(editor).toHaveAttribute("data-view", "hk.krea", { timeout })
+    await press(key(page, "Play"), info)
+    const wheel = page.getByRole("slider", { name: "Frames" })
+    await expect(wheel).not.toHaveAttribute("aria-valuenow", "1", { timeout })
+    await press(model("Nano Banana"), info)
+    await expect(editor).toHaveAttribute("data-view", VIEW, { timeout })
+    const bbox = key(page, "Bbox")
+    await press(bbox, info)
+    await expect(bbox).toHaveAttribute("aria-pressed", "true")
+    await expect(screen).toHaveAttribute("data-source-blend", "false", { timeout })
+    await expect(screen.locator('[data-layer="image"]')).toHaveCSS("opacity", "1")
+    await expect(screen.locator('[data-part="box-layer"] [role="status"]')).toHaveText(statusFor(manifest, 1))
+    expectWithin(await drawnBoxes(page), await expectedBoxes(page, manifest, 1), "frame 1 after returning to Nano Banana")
+  })
+
   // ST1 to ST4, ST6 on frame 7, then ST3 between frames and on frame 8, and nothing with BBOX off.
   test("BBOX draws frame 7's boxes from stats.json over bbox.minConf within 1 px, says so, keeps them paused between frames, and hides them with BBOX off", async ({ page, open, browserName }, info) => {
     const manifest = await manifestOf(page, VIEW)
