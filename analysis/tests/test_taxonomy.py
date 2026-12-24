@@ -4,12 +4,15 @@ import importlib.util
 import json
 import sys
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from unittest.mock import patch
 
 from PIL import Image
+import pytest
 
+import batch
 from ground.taxonomy import ROOT, load_taxonomy
 
 
@@ -18,11 +21,15 @@ def test_every_still_gets_every_current_target():
     assert len(targets) == 132
     assert len({t['category'] for t in targets}) == 11
     seen = []
+    fail_on = None
     emitted = SimpleNamespace(phrase=0, box=(0, 0, 6, 6), score=0.9)
     compare = SimpleNamespace(phrase=1, box=(6, 6, 9, 9), score=0.8)
 
     def detect(_processor, _model, image, phrases, *_thresholds):
-        seen.append((image.getpixel((0, 0))[0], tuple(phrases)))
+        pixel = image.getpixel((0, 0))[0]
+        if pixel == fail_on:
+            raise RuntimeError("interrupted detector")
+        seen.append((pixel, tuple(phrases)))
         return [emitted, compare] if len(phrases) > 1 else [emitted]
 
     def stub(name, **attrs):
@@ -30,12 +37,19 @@ def test_every_still_gets_every_current_target():
         module.__dict__.update(attrs)
         return module
 
+    @dataclass
+    class Tag:
+        index: int
+        name: str
+        name_zh: str
+        score: float
+
+    model = SimpleNamespace(to=lambda _: model)
     patches = {
-        'grounder': stub('grounder', detect=detect, load=lambda *_: (None, None), clean=str.lower,
+        'grounder': stub('grounder', detect=detect, load=lambda *_: (None, model), clean=str.lower,
                          frame_box=lambda *_: {'x': 0, 'y': 0, 'w': 0.2, 'h': 0.2}),
-        'tagger': stub('tagger', load=lambda *_: None, tag_image=lambda *_: [
-            SimpleNamespace(name='Taxi', name_zh='出租车', score=0.9),
-            SimpleNamespace(name='unlisted cue', name_zh='未列出', score=0.9),
+        'tagger': stub('tagger', load=lambda *_: model, tag_image=lambda *_: [
+            Tag(1, 'Taxi', '出租车', 0.9), Tag(2, 'unlisted cue', '未列出', 0.9),
         ]),
         'huggingface_hub': stub('huggingface_hub', hf_hub_download=lambda *_: None),
         'torch': stub('torch', __version__='test', set_num_threads=lambda *_: None),
@@ -55,8 +69,11 @@ def test_every_still_gets_every_current_target():
         stills.mkdir(parents=True)
         for i, rgb in enumerate([(0, 0, 0), (255, 255, 255)], 1):
             Image.new('RGB', (12, 12), rgb).save(stills / f'{i:02d}.jpeg')
-        with patch.object(runner, 'fetch', return_value={'vocab.txt': Path('vocab.txt'), runner.json.loads(runner.LOCK.read_text())['tagger']['weights']: Path('weights')}), patch.object(sys, 'argv', ['run.py', '--view', view]):
-            runner.main()
+        def run(*extra):
+            with patch.object(runner, 'fetch', return_value={'vocab.txt': Path('vocab.txt'), runner.json.loads(runner.LOCK.read_text())['tagger']['weights']: Path('weights')}), patch.object(sys, 'argv', ['run.py', '--view', view, '--threads', '1', *extra]):
+                runner.main()
+
+        run()
 
         stats = json.loads((content / 'proposals/stats.json').read_text())
         tags = json.loads((content / 'proposals/tags.json').read_text())
@@ -70,3 +87,48 @@ def test_every_still_gets_every_current_target():
         assert tags['run']['D_Taxonomy'] == taxonomy_hash
         assert {label['L_Id'] for label in tags['statLabels']} == {'tag:taxi'}
         assert set(rubric['labels']) == {t['id'] for t in targets}
+
+        legacy = {path.name: path.read_bytes() for path in (content / "proposals").glob("*.json")}
+        hashes = {str(r): runner.sha256(stills / f"{r:02d}.jpeg") for r in (1, 2)}
+        profile = runner.batch_profile("cpu", 1)
+        manifest = {"views": {view: batch.view_spec({}, view, hashes, profile)}}
+        job = runner.ROOT / "job.json"
+        state = runner.ROOT / "state"
+        args = ("--batch", str(job), "--checkpoint-dir", str(state / "checkpoints"))
+        batch.save(job, batch.spec_for(manifest, view, 1, 2))
+        fail_on = 255
+        seen.clear()
+        with pytest.raises(RuntimeError, match="interrupted detector"):
+            run(*args)
+        checkpoints = batch.checkpoint_path(state, manifest, view)
+        assert sorted(path.name for path in checkpoints.iterdir()) == ["boxes-001.json", "ram-001.json", "ram-002.json"]
+        assert len(seen) == 132
+        with patch.object(batch, "check_masters"):
+            with pytest.raises(ValueError, match="missing boxes-002.json"):
+                batch.assemble(state, manifest, runner.ROOT / "incomplete", [view])
+        assert not (runner.ROOT / "incomplete").exists()
+
+        fail_on = None
+        run(*args)
+        assert [pixel for pixel, _ in seen] == [0] * 132 + [255] * 132
+        assert {path.name: path.read_bytes() for path in (content / "proposals").glob("*.json")} == legacy
+        batch.save(job, {**batch.spec_for(manifest, view, 1, 2), "first": 0})
+        with pytest.raises(SystemExit) as error:
+            run(*args)
+        assert error.value.code == 2
+
+        # Restore uses canonical JSON key order; the proposal bytes still match the whole-view run.
+        for path in checkpoints.glob("*.json"):
+            batch.save(path, batch.read(path))
+        output = runner.ROOT / "assembled"
+        with patch.object(batch, "check_masters"):
+            batch.assemble(state, manifest, output, [view])
+        for name, old in legacy.items():
+            expected = json.loads(old)
+            assembled_bytes = (output / view / "proposals" / name).read_bytes()
+            assembled = json.loads(assembled_bytes)
+            if name == "tags.json":
+                del expected["run"]["D_At"], assembled["run"]["D_At"]
+            else:
+                assert assembled_bytes == old
+            assert assembled == expected

@@ -188,9 +188,12 @@ def test_no_count_phrase_is_a_tag_phrase():
 
 
 def test_committed_frame_tags_ran_on_the_committed_stills():
-    rounds = json.loads((VIEW / "view.json").read_text())["V_Rounds"]
+    view = json.loads((VIEW / "view.json").read_text())
+    reviewed = view.get("V_ReviewedRounds", view["V_Rounds"])
     tags = json.loads((VIEW / "tags.json").read_text())
-    assert [f["E_At"] for f in tags["frameTags"]] == [f"R{r:02d}" for r in range(1, rounds + 1)]
+    assert 0 <= reviewed <= view["V_Rounds"]
+    assert bool(view.get("V_AnalysisPending")) == (reviewed < view["V_Rounds"])
+    assert [f["E_At"] for f in tags["frameTags"]] == [f"R{r:02d}" for r in range(1, reviewed + 1)]
     for f in tags["frameTags"]:
         assert f["E_Hash"] == sha256(ROOT / "stills" / f"{f['E_At'][1:]}.jpeg"), f["E_At"]
 

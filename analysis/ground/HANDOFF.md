@@ -1,0 +1,135 @@
+# Deepfry Hermeneutics: missing-tag run handoff
+
+Generate proposals for 907 original images: Nano Banana (365), GPT Image (177) and Krea (365). Run RAM++ and all 132 isolated Grounding DINO targets on every frame. Metrics are already complete. The existing Nano Banana R01–50 review stays published until replaced by a complete reviewed run. **Workers do not write into `content/`.**
+
+## What the controller sends each worker
+
+- The exact implementation commit (`git rev-parse HEAD`) and how to obtain it (branch or Git bundle). Check out that commit on all machines. Do not edit the detector, dependencies, inputs or manifest after benchmarking.
+- The original `stills/` tree or access to the original archives. Preserve filenames, numbering and bytes. Use `analysis/import_drive_archives.py --help` for ZIPs or `analysis/colab_restore.py` for expanded folders. `content/<view>/import.json` identifies the originals; Nano Banana R01–50 are verified against the legacy review's image hashes. WebP tiers cannot be substituted.
+- The handoff directory for benchmark JSON, logs and snapshots; the original-frame backups should remain independent of it. Keep working state local, then copy **finished** snapshot directories to a second disk or transfer folder. Do not let multiple workers write into one live state directory.
+
+For an unpushed implementation branch based on `origin/main`, the controller can run
+`git bundle create /path/to/worker.bundle origin/main..analysis/distributed-tags`. On a worker with that base in its
+Git history, run `git fetch /path/to/worker.bundle refs/heads/analysis/distributed-tags` and `git switch --detach FETCH_HEAD`.
+The bundle carries scripts and docs, not `stills/` or runtime state.
+
+All commands below are run from the repo root unless noted. Install `uv` using its [official instructions](https://docs.astral.sh/uv/getting-started/installation/). Allow at least 4 GB for model weights alone; check space for originals, archives, the venv/CUDA wheels, cache and multiple snapshots separately. Start with **30 GB free in addition to the originals and archives**; check actual usage with `df -h` as the work progresses. Downloads are needed on first setup; once model files are cached and verified, inference also works with `HF_HUB_OFFLINE=1`.
+
+If only Nano Banana R01–50 are absent and the checkout has full Git history, run `python3 analysis/colab_restore.py --root "$PWD" --restore-pilot-only`. It restores byte-identical originals from the historical tree after checking the legacy review hashes and refuses to overwrite different bytes. For a shallow checkout, obtain the full history or copy the original files from the controller. Stop before dispatch if `verify-inputs` reports a mismatch.
+
+## Windows agent: RTX 5080 preflight
+
+In **Windows PowerShell**:
+
+```powershell
+nvidia-smi
+wsl --status
+wsl --list --verbose
+```
+
+Confirm an NVIDIA Windows host driver with WSL CUDA support and an Ubuntu distro showing version `2`. If Ubuntu is not installed, the machine owner can run `wsl --install -d Ubuntu`, finish setup/restart as prompted, and verify again. Use `wsl -d Ubuntu` to enter Ubuntu. Do not install a Linux NVIDIA display driver in WSL. Keep the repo, venv, cache, live run state and preferably original masters under the Linux home directory, not `/mnt/c`. A Windows-mounted drive is fine for copying finished snapshots.
+
+In **Ubuntu WSL2**, after checking out the agreed commit and restoring originals:
+
+```bash
+set -o pipefail
+export TAG_HOME="$HOME/deepfry-tags"
+export HF_HOME="$TAG_HOME/hf-cache"
+mkdir -p "$TAG_HOME/handoff"
+df -h "$TAG_HOME"
+bash analysis/ground/setup-worker.sh cuda "$TAG_HOME/venv-cuda" 2>&1 | tee "$TAG_HOME/handoff/gpu-setup.log"
+```
+
+The script pins Python 3.12.13 and the PyTorch 2.7.1/torchvision 0.22.1 `cu128` pair, keeps the other ground requirements and locked weights, verifies native `sm_120`, and runs a CUDA tensor operation and torchvision NMS. The older Colab CUDA 12.1 environment is not for this GPU. Do not upgrade individual libraries, change thresholds, or change numeric precision to get past a failure. If setup fails, save the setup log, stop the GPU dispatch and report the exact failure to the controller. A partial setup directory is not a validated venv; use a new path for an authorized retry.
+
+Run the real-model benchmark in **Ubuntu WSL2**:
+
+```bash
+PY="$TAG_HOME/venv-cuda/bin/python"
+"$PY" analysis/ground/batch.py verify-inputs
+"$PY" analysis/ground/batch.py benchmark --python "$PY" --device cuda --threads 4 --frames 3 \
+  --out "$TAG_HOME/handoff/gpu.json" 2>&1 | tee "$TAG_HOME/handoff/gpu-benchmark.log"
+```
+
+This downloads/verifies the locked weights and runs both models on uncached originals for all three views. The log shows per-frame detector time and peak CUDA allocated memory. Return `gpu.json`, `gpu-setup.log`, `gpu-benchmark.log`, and the PowerShell driver/WSL outputs. Do not launch the long job until the controller sends the manifest.
+
+For diagnosis, add `--view hk.nano-banana-pro --frames 1` and use a separate output filename. A one-view smoke report cannot be used to allocate the three-view production run.
+
+## Mac A and Mac B
+
+In **Bash** on each Mac, use `mac-a` on the first Mac and `mac-b` on the other:
+
+```bash
+set -o pipefail
+WORKER=mac-a
+export TAG_HOME="$HOME/deepfry-tags"
+export HF_HOME="$TAG_HOME/hf-cache"
+mkdir -p "$TAG_HOME/handoff"
+bash analysis/ground/setup-worker.sh cpu "$TAG_HOME/venv-cpu"
+PY="$TAG_HOME/venv-cpu/bin/python"
+"$PY" analysis/ground/batch.py verify-inputs
+"$PY" analysis/ground/batch.py benchmark --python "$PY" --device cpu --threads 4 --frames 3 \
+  --out "$TAG_HOME/handoff/$WORKER.json" 2>&1 | tee "$TAG_HOME/handoff/$WORKER-benchmark.log"
+```
+
+Send the JSON and log to the controller. The two Macs can split a view only if their recorded runtime profiles match, including architecture, libraries and thread count. If they differ, align the environments or use only one Mac profile for this run. Neither Mac needs the metrics venv or GPU packages.
+
+## Controller: assign work
+
+Put all available benchmark JSON files in `$TAG_HOME/handoff`. On the controller, `PY` can be a plain Python 3.12 executable; it needs no ML packages to plan, inspect, restore or assemble. Omit a worker flag if that machine is unavailable.
+
+```bash
+export TAG_HOME="$HOME/deepfry-tags"
+PY=python3.12
+M="$TAG_HOME/handoff/run.json"
+"$PY" analysis/ground/batch.py verify-inputs
+"$PY" analysis/ground/batch.py plan --out "$M" --batch-size 20 \
+  --mac-a "$TAG_HOME/handoff/mac-a.json" --mac-b "$TAG_HOME/handoff/mac-b.json" \
+  --gpu "$TAG_HOME/handoff/gpu.json"
+```
+
+The planner compares all whole-view device assignments, including CPU-only and GPU-only, keeps each view on one profile, and splits CPU rounds as evenly as possible. A worker can get no assignments. Timing includes cold-to-warm work on each sampled view and is conservative about per-batch model loads; compare it with steady per-frame times in the log. Completing 907 proposals in a day needs about 38 frames/hour before setup and review. If the measured estimate exceeds a day, use the same resumable procedure; do not lower coverage. Send the unchanged manifest to each assigned worker.
+
+## Run and monitor (Ubuntu WSL2 or either Mac)
+
+Set `WORKER` and `PY` to `gpu` and the CUDA Python, or to `mac-a`/`mac-b` and the CPU Python. Use a persistent terminal session (e.g. `tmux` in WSL). Keep machines powered and awake; log out or close sessions only after verifying a restart if needed.
+
+```bash
+set -o pipefail
+M="$TAG_HOME/handoff/run.json"
+RUN=$("$PY" -c 'import json,sys; print(json.load(open(sys.argv[1]))["id"])' "$M")
+STATE="$TAG_HOME/workers/$RUN/$WORKER"
+BACKUP="$TAG_HOME/backups/$RUN/$WORKER" # or a mounted second disk on this machine
+mkdir -p "$STATE"
+"$PY" analysis/ground/batch.py run --manifest "$M" --worker "$WORKER" --python "$PY" \
+  --state "$STATE" --backup "$BACKUP" --backup-seconds 1800 2>&1 | tee -a "$STATE/run.log"
+```
+
+- Add `--job 'hk.krea:1-20'` (using actual IDs from the manifest, repeatable) to run just selected jobs. Add `--batch-size 10` to subdivide them without changing checkpoint keys. Run the same command after an interruption; already completed batches are skipped. A frame's DINO checkpoint becomes reusable only after all 132 prompts finish.
+- The log shows weight/model load, cached versus saved checkpoints, view/round and DINO prompts processed. `status.json` provides near-live completed/total frames, RAM++ and DINO counts, new/cached counts, elapsed time and ETA when enough new frames finish. For a live or restored state, `batch.py status --manifest "$M" --state "$STATE" [--worker "$WORKER"]` recomputes verified counts. A completed frame has both stages.
+- Snapshots are written every 30 minutes by default and at batch end. Take one on demand from another terminal with `batch.py snapshot --manifest "$M" --state "$STATE" --out "$BACKUP"` (prefix each `batch.py` command with `"$PY" analysis/ground/`). Copy directories **after** the `Snapshot:` line appears; ignore hidden staging dirs. Keep at least one previous independent copy. Back up `run.log` and `status.json` separately as needed. Do not sync raw live state, especially `.tmp` files.
+- The Windows agent returns the latest status, log and paths to verified snapshots, plus any failed job ID. Use the same handoff for both Macs. Do not send venvs or model caches.
+
+## Controller: restore, reassign, assemble
+
+Use the controller's copy of the exact implementation checkout and originals. Transfer snapshots to a local staging path, then run:
+
+```bash
+COLLECT="$TAG_HOME/collected/$RUN"
+"$PY" analysis/ground/batch.py restore --manifest "$M" --state "$COLLECT" --snapshot /path/to/finished-snapshot
+"$PY" analysis/ground/batch.py status --manifest "$M" --state "$COLLECT"
+"$PY" analysis/ground/batch.py assemble --manifest "$M" --state "$COLLECT" --out "$TAG_HOME/proposals/$RUN"
+```
+
+Repeat `restore` for each latest worker snapshot. A repeat transfer is harmless; a differing duplicate, checksum mismatch or incomplete frame prevents accepting that data. Assembly requires the originals and full verified coverage of each requested view. Optionally add `--view hk.gpt-image` for one complete view and use a distinct output directory.
+
+If a Mac stops, have it exit, get its latest snapshot, then reassign jobs to the matching Mac by ID:
+
+```bash
+"$PY" analysis/ground/batch.py reassign --manifest "$M" --job 'hk.krea:1-20' --worker mac-b \
+  --out "$TAG_HOME/handoff/run-reassigned.json"
+```
+
+Distribute the replacement manifest. Restore the stopped worker's snapshot into the replacement worker's state **before** restarting. Avoid concurrent ownership of the same job. CPU cannot take over a CUDA view's existing checkpoints (or vice versa); create a fresh plan/namespace for that view if the CUDA profile cannot be restored. Keep the old artifacts. The older checkpoint namespace includes the old runner hash and is not imported.
+
+Copy the assembled proposal directories into `content/<view>/proposals/` **only in a dedicated review worktree** based on the same implementation commit. Generate sheets there with `analysis/ground/review.py sheets --view <key> --out <new-directory>` using the ground venv. Complete both blind passes and adjudication as described in [the review workflow](README.md#reviewing-the-boxes), then use `review.py record`, `apply` and `check` there. Rebuild and verify media before proposing the data changes. Missing observations are pending, not zeros. Do not publish raw proposals.

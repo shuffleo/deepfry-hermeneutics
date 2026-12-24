@@ -193,3 +193,10 @@ Retrieve `results/<view>/proposals/` and `results/<view>/sheets/`, including eac
 `index.json`, from `/workspace/deepfry-analysis`. Logs and checkpoint state stay on
 the volume. The runner does not remeasure the 12 completed metrics or publish boxes.
 Continue with the two blind reviews and adjudication in [the review workflow](ground/README.md#reviewing-the-boxes).
+
+## Two Macs and an RTX 5080
+
+Use the [worker handoff](ground/HANDOFF.md) for a ground-only run on macOS and Windows/Ubuntu WSL2. It covers the
+isolated Blackwell CUDA setup, real-frame benchmarks, batch assignment, progress, checkpoint backup and
+controller-side assembly. The run produces review proposals only: the existing Nano Banana R01–50 legacy review
+stays in place until the complete current-taxonomy replacement is reviewed and applied.

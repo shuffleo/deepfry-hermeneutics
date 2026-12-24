@@ -20,10 +20,9 @@ import platform
 import resource
 import sys
 import time
-from datetime import datetime
 from dataclasses import asdict
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 import timm
 import torch
@@ -34,15 +33,14 @@ from PIL import Image
 
 import grounder
 import tagger
-from rows import lines
-from taxonomy import load_taxonomy, masters_for, prompts_for, review_rubric
+from proposals import anchor, write_proposals
+from taxonomy import load_taxonomy, masters_for, prompts_for
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 
 LOCK = HERE / "models.lock.json"
 CONFIG = HERE / "config.json"
-ZONE = ZoneInfo("Asia/Hong_Kong")
 
 
 def sha256(path: Path) -> str:
@@ -51,14 +49,6 @@ def sha256(path: Path) -> str:
         for block in iter(lambda: f.read(1 << 20), b""):
             h.update(block)
     return h.hexdigest()
-
-
-def anchor(round_: int) -> str:
-    return f"R{round_:02d}"
-
-
-def color_of(label_id: str, palette: list[str]) -> str:
-    return palette[int(hashlib.sha256(label_id.encode()).hexdigest(), 16) % len(palette)]
 
 
 def fetch(part: dict) -> dict[str, Path]:
@@ -75,31 +65,31 @@ def fetch(part: dict) -> dict[str, Path]:
     return paths
 
 
-def run_block(lock: dict, config: dict, count_phrases: dict[str, str], taxonomy_hash: str) -> dict:
-    t, c, k, d = lock["tagger"], lock["tagCode"], lock["tagTokenizer"], lock["detector"]
+def runtime_profile(device: str, threads: int) -> dict:
     return {
-        "D_Tagger": f"{t['repo']}@{t['revision']}:{t['weights']}",
-        "D_TagCode": f"{c['repo'].removeprefix('https://github.com/')}@{c['revision']}",
-        "D_TagSize": config["tagSize"],
-        "D_TagTok": f"{k['repo']}@{k['revision']}",
-        "D_Detector": f"{d['repo']}@{d['revision']}:{d['weights']}",
-        "D_BoxThr": config["boxThreshold"],
-        "D_TextThr": config["textThreshold"],
-        "D_NmsIou": config["nmsIou"],
-        "D_MaxArea": config["maxBoxArea"],
-        "D_Distract": config["distractors"],
-        "D_Prompts": count_phrases,
-        "D_Taxonomy": taxonomy_hash,
-        "D_Libs": {
+        "device": device,
+        "threads": threads,
+        "platform": f"{platform.system()}/{platform.machine()}",
+        "accelerator": list(torch.cuda.get_device_capability()) if device == "cuda" else None,
+        "libs": {
             "python": platform.python_version(),
             "torch": torch.__version__,
             "torchvision": torchvision.__version__,
             "transformers": transformers.__version__,
             "timm": timm.__version__,
         },
-        "D_Device": "cpu",
-        "D_At": datetime.now(ZONE).isoformat(timespec="seconds"),
     }
+
+
+def batch_profile(device: str, threads: int) -> dict:
+    profile = runtime_profile(device, threads)
+    dependencies = {}
+    for package in ("numpy", "scipy", "pillow", "huggingface_hub", "fairscale", "tokenizers", "safetensors"):
+        try:
+            dependencies[package] = version(package)
+        except PackageNotFoundError:
+            continue
+    return {**profile, "dependencies": dependencies, "cudaRuntime": torch.version.cuda if device == "cuda" else None}
 
 
 def main() -> None:
@@ -108,12 +98,24 @@ def main() -> None:
     parser.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
     parser.add_argument("--checkpoint-dir", type=Path, help="Persistent directory for hash-verified frame checkpoints")
     parser.add_argument("--threads", type=int, default=os.cpu_count() or 4)
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--profile", action="store_true", help="Print runtime profile without loading models")
+    modes.add_argument("--batch", type=Path, help="Run the assigned batch spec; write checkpoints only")
     args = parser.parse_args()
 
+    if args.threads < 1:
+        parser.error("--threads must be positive")
     torch.set_num_threads(args.threads)
     if args.device == "cuda" and not torch.cuda.is_available():
         parser.error("CUDA is unavailable; select a GPU runtime or use --device cpu")
-    started = time.time()
+    profile = (batch_profile if args.batch or args.profile else runtime_profile)(args.device, args.threads)
+    if args.profile:
+        print(json.dumps(profile))
+        return
+    batch = json.loads(args.batch.read_text()) if args.batch else None
+    if batch and (not args.checkpoint_dir or batch["profile"] != profile or batch["view"] != args.view):
+        parser.error("batch requires its matching runtime, view and a checkpoint directory")
+    started = time.monotonic()
     lock = json.loads(LOCK.read_text())
     config = json.loads(CONFIG.read_text())
     view_dir = ROOT / "content" / args.view
@@ -122,30 +124,24 @@ def main() -> None:
     if view.get("V_From"):
         raise SystemExit(f"{args.view} uses shared stills; analyze {view['V_From']} instead")
     rounds = view["V_Rounds"]
-    stills = [masters / f"{r:02d}.{view.get('V_MasterExt', 'jpeg')}" for r in range(1, rounds + 1)]
-    missing = [str(p.relative_to(ROOT)) for p in stills if not p.exists()]
+    first, last = (batch["first"], batch["last"]) if batch else (1, rounds)
+    if not 1 <= first <= last <= rounds:
+        parser.error(f"round range must be within 1–{rounds}")
+    stills = {r: masters / f"{r:02d}.{view.get('V_MasterExt', 'jpeg')}" for r in range(first, last + 1)}
+    missing = [str(p.relative_to(ROOT)) for p in stills.values() if not p.is_file()]
     if missing:
         raise SystemExit(f"missing stills: {', '.join(missing)}")
 
     taxonomy, taxonomy_hash = load_taxonomy()
     targets = {t["prompt"]: t for t in taxonomy}
     plan = prompts_for(taxonomy)
-    count_phrases = {label_id: phrases[0] for label_id, phrases in plan}
-    config["distractors"] = {label_id: phrases[1:] for label_id, phrases in plan if len(phrases) > 1}
-    count_labels = [
-        {
-            "L_Id": t["id"], "L_Name": t["en"], "L_NameHant": t["zh"], "L_Category": t["category"],
-            "L_Kind": "count", "L_Src": "hand", "L_Prompt": t["prompt"], "L_Color": color_of(t["id"], config["palette"]),
-        }
-        for t in taxonomy
-    ]
-
     # A new taxonomy, configuration, weights, code, runtime or source hash gets
     # a different checkpoint namespace; never reuse stale proposals.
-    signature = hashlib.sha256(json.dumps({"taxonomy": taxonomy_hash, "lock": lock, "config": config,
+    effective = {**config, "distractors": {key: phrases[1:] for key, phrases in plan if len(phrases) > 1}}
+    signature = hashlib.sha256(json.dumps({"taxonomy": taxonomy_hash, "lock": lock, "config": effective,
         "device": args.device, "torch": torch.__version__, "transformers": transformers.__version__,
         "code": [sha256(HERE / f) for f in ("run.py", "grounder.py", "tagger.py")]}, sort_keys=True).encode()).hexdigest()
-    checkpoint = args.checkpoint_dir / args.view / signature if args.checkpoint_dir else None
+    checkpoint = args.checkpoint_dir / args.view / (batch["signature"] if batch else signature) if args.checkpoint_dir else None
     if checkpoint:
         checkpoint.mkdir(parents=True, exist_ok=True)
 
@@ -154,15 +150,25 @@ def main() -> None:
             return compute()
         path = checkpoint / f"{kind}-{r:03d}.json"
         if path.exists():
-            prior = json.loads(path.read_text())
+            prior = json.loads(path.read_text(encoding="utf-8"))
             if prior.get("hash") == digest:
+                print(f"  {kind} {anchor(r)} cached", flush=True)
                 return prior["value"]
+            if batch:
+                raise ValueError(f"{path}: checkpoint source hash mismatch")
         value = compute()
         temp = path.with_suffix(".tmp")
-        temp.write_text(json.dumps({"hash": digest, "value": value}))
+        with temp.open("w", encoding="utf-8") as file:
+            json.dump({"hash": digest, "value": value}, file)
+            file.flush()
+            os.fsync(file.fileno())
         temp.replace(path)
+        print(f"  {kind} {anchor(r)} saved", flush=True)
         return value
 
+    digests = {r: sha256(path) for r, path in stills.items()}
+    if batch and digests != {int(r): h for r, h in batch["hashes"].items()}:
+        raise ValueError("batch masters do not match the recorded originals")
     print("checking weights against models.lock.json", flush=True)
     tag_files = fetch(lock["tagger"])
     tok_files = fetch(lock["tagTokenizer"])
@@ -171,14 +177,15 @@ def main() -> None:
     print("RAM++ tags", flush=True)
     model = tagger.load(tag_files[lock["tagger"]["weights"]], tok_files["vocab.txt"].parent, config["tagSize"]).to(args.device)
     frames = []
-    for r, path in enumerate(stills, start=1):
-        image = Image.open(path).convert("RGB")
-        digest = sha256(path)
-        tags = [tagger.Tag(**t) for t in cached("ram", r, digest, lambda: [
+    for r, path in stills.items():
+        with Image.open(path) as source:
+            image = source.convert("RGB")
+        digest = digests[r]
+        tags = cached("ram", r, digest, lambda: [
             asdict(t) for t in tagger.tag_image(model, image, config["tagSize"]) if grounder.clean(t.name) in targets
-        ])]
-        frames.append({"round": r, "hash": digest, "size": image.size, "tags": tags})
-        print(f"  {anchor(r)} {len(tags)} tags", flush=True)
+        ])
+        frames.append((r, digest, tags))
+        print(f"  RAM++ {anchor(r)} ({r - first + 1}/{len(stills)}): {len(tags)} tags", flush=True)
     del model
     if args.device == "cuda": torch.cuda.empty_cache()
 
@@ -186,11 +193,10 @@ def main() -> None:
     d = lock["detector"]
     processor, detector = grounder.load(d["repo"], d["revision"])
     detector.to(args.device)
-    tag_labels: dict[str, dict] = {}
-    count_events, frame_tags = [], []
-    for f in frames:
-        r = f["round"]
-        image = Image.open(stills[r - 1]).convert("RGB")
+    results = []
+    for r, digest, tags in frames:
+        with Image.open(stills[r]) as source:
+            image = source.convert("RGB")
         w, h = image.size
 
         def boxes(phrases: list[str]) -> list[tuple[int, dict]]:
@@ -214,63 +220,32 @@ def main() -> None:
 
         def detect_frame():
             events = []
-            for label_id, phrases in plan:
+            for index, (label_id, phrases) in enumerate(plan, 1):
                 for i, event in boxes(phrases):
                     if i == 0:
                         events.append({"S_Label": label_id, **event})
+                if batch and index % 20 == 0:
+                    print(f"  DINO {anchor(r)}: {index}/{len(plan)} targets", flush=True)
             return events
-        found = cached("boxes", r, f["hash"], detect_frame)
-        count_events.extend(found)
-        boxed = len(found)
-        frame_matches: dict[str, float] = {}
-        for t in f["tags"]:
-            target = targets[grounder.clean(t.name)]
-            tid = f"tag:{target['id']}"
-            frame_matches[tid] = max(frame_matches.get(tid, 0), round(t.score, 3))
-            tag_labels.setdefault(
-                tid,
-                {
-                    "L_Id": tid,
-                    "L_Name": target["en"],
-                    "L_Category": target["category"],
-                    "L_NameZh": t.name_zh.strip(),
-                    "L_Kind": "tag",
-                    "L_Src": "ram",
-                    "L_Prompt": target["prompt"],
-                    "L_Color": color_of(tid, config["palette"]),
-                },
-            )
-        frame_tags.append(
-            {
-                "E_At": anchor(r),
-                "E_Hash": f["hash"],
-                "E_Tags": [{"id": tid, "score": score} for tid, score in frame_matches.items()],
-            }
-        )
-        print(f"  {anchor(r)} {boxed} boxes over {len(plan)} taxonomy targets", flush=True)
+        frame_started = time.monotonic()
+        found = cached("boxes", r, digest, detect_frame)
+        results.append((r, digest, tags, found))
+        print(f"  DINO {anchor(r)} ({r - first + 1}/{len(stills)}): {len(found)} boxes over {len(plan)} targets "
+              f"in {time.monotonic() - frame_started:.2f} s", flush=True)
 
-    tags_out = {
-        "run": run_block(lock, config, count_phrases, taxonomy_hash),
-        "statLabels": sorted(tag_labels.values(), key=lambda label: label["L_Id"]),
-        "stats": [],
-        "frameTags": frame_tags,
-    }
-    tags_out["run"]["D_Device"] = args.device
-    proposals = view_dir / "proposals"
-    proposals.mkdir(exist_ok=True)
-    (proposals / "tags.json").write_text(lines(tags_out, ("statLabels", "stats", "frameTags")))
-    stats_out = {"statLabels": count_labels, "stats": count_events}
-    (proposals / "stats.json").write_text(lines(stats_out, ("stats",)))
-
-    (proposals / "rubric.json").write_text(lines(review_rubric(taxonomy), ()))
-
-    secs = time.time() - started
-    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
+    secs = time.monotonic() - started
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / (1024 ** (2 if sys.platform == "darwin" else 1))
     print(
-        f"{len(tag_labels)} RAM++ tags, {len(count_events)} taxonomy boxes, "
-        f"{sum(len(f['tags']) for f in frames)} frame tags over {rounds} frames "
-        f"in {secs:.0f} s, peak {peak:.0f} MB, {args.threads} CPU threads"
+        f"{sum(len(row[3]) for row in results)} taxonomy boxes, "
+        f"{sum(len(row[2]) for row in results)} frame tags over {len(stills)} frames "
+        f"in {secs:.1f} s, peak {peak:.0f} MiB RSS, {args.threads} CPU threads", flush=True
     )
+    if batch:
+        if args.device == "cuda":
+            print(f"peak CUDA allocated: {torch.cuda.max_memory_allocated() / 1024**2:.0f} MiB", flush=True)
+        return
+    proposals = view_dir / "proposals"
+    write_proposals(proposals, taxonomy, taxonomy_hash, lock, config, profile, results)
     print(f"proposals in {proposals.relative_to(ROOT)}; review them before review.py apply (README, Reviewing the boxes)")
 
 
