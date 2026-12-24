@@ -54,12 +54,12 @@ def box_id(e: dict) -> str:
     return f"{e['S_At']}/{e['S_Label']}/{hashlib.sha256(raw.encode()).hexdigest()[:8]}"
 
 
-def load(view: str) -> tuple[dict, dict, Path]:
+def load(view: str, stage: Path | None = None) -> tuple[dict, dict, Path]:
     masters_for(ROOT, view)
-    view_dir = ROOT / "content" / view
+    view_dir = stage if stage is not None else ROOT / "content" / view
     proposals = view_dir / "proposals"
-    stats = json.loads((proposals / "stats.json").read_text())
-    tags = json.loads((proposals / "tags.json").read_text())
+    stats = json.loads((proposals / "stats.json").read_bytes())
+    tags = json.loads((proposals / "tags.json").read_bytes())
     return stats, tags, view_dir
 
 
@@ -102,7 +102,7 @@ def write(d: ImageDraw.ImageDraw, xy: tuple[float, float], text: str, size: int,
     return None
 
 
-def crop(image: Image.Image, b: dict) -> Image.Image:
+def crop(image: Image.Image, b: dict, size: tuple[int, int] = TILE) -> Image.Image:
     """The box with context around it, drawn in yellow over a dark edge, fitted into a tile."""
     w, h = image.size
     x0, y0, x1, y1 = b["x"] * w, b["y"] * h, (b["x"] + b["w"]) * w, (b["y"] + b["h"]) * h
@@ -110,7 +110,7 @@ def crop(image: Image.Image, b: dict) -> Image.Image:
     left, top = max(0, int(x0 - margin)), max(0, int(y0 - margin))
     right, bottom = min(w, int(x1 + margin)), min(h, int(y1 + margin))
     c = image.crop((left, top, right, bottom))
-    scale = min(TILE[0] / c.width, TILE[1] / c.height, 6.0)
+    scale = min(size[0] / c.width, size[1] / c.height, 6.0)
     c = c.resize((max(1, round(c.width * scale)), max(1, round(c.height * scale))), Image.LANCZOS)
     d = ImageDraw.Draw(c)
     rect = [(x0 - left) * scale, (y0 - top) * scale, (x1 - left) * scale, (y1 - top) * scale]
@@ -130,9 +130,18 @@ def header(label: dict, rule: str, part: str) -> Image.Image:
     return img
 
 
-def sheets(view: str, out: Path, per: int) -> None:
-    stats, tags, view_dir = load(view)
-    rubric = json.loads(rubric_path(view_dir, tags).read_text())
+def proposal_pins(view_dir: Path, tags: dict) -> dict[str, str]:
+    return {"W_Rubric": sha256(rubric_path(view_dir, tags)),
+            "W_Stats": sha256(view_dir / "proposals" / "stats.json"),
+            "W_Tags": sha256(view_dir / "proposals" / "tags.json")}
+
+
+def sheets(view: str, out: Path, per: int, stage: Path | None = None) -> None:
+    stats, tags, view_dir = load(view, stage)
+    rubric = json.loads(rubric_path(view_dir, tags).read_bytes())
+    source_hashes = {row["E_At"]: row["E_Hash"] for row in tags["frameTags"]}
+    verified = set()
+    ext = json.loads((ROOT / "content" / view / "view.json").read_bytes()).get("V_MasterExt", "jpeg")
     labels = {label["L_Id"]: label for label in stats["statLabels"] + tags["statLabels"]}
     events = proposals_of(stats, tags)
     missing = sorted({e["S_Label"] for e in events} - set(rubric["labels"]))
@@ -158,8 +167,13 @@ def sheets(view: str, out: Path, per: int) -> None:
             for i, (tile, e) in enumerate(chunk):
                 at = e["S_At"]
                 if at not in stills:
-                    ext = json.loads((ROOT / "content" / view / "view.json").read_text()).get("V_MasterExt", "jpeg")
-                    stills[at] = Image.open(masters_for(ROOT, view) / f"{at[1:]}.{ext}").convert("RGB")
+                    path = masters_for(ROOT, view) / f"{at[1:]}.{ext}"
+                    if stage is not None and at not in verified:
+                        if sha256(path) != source_hashes.get(at):
+                            raise SystemExit(f"{path}: master differs from staged evidence")
+                        verified.add(at)
+                    with Image.open(path) as source:
+                        stills[at] = source.convert("RGB")
                 stills.move_to_end(at)
                 if len(stills) > 4:
                     _, expired = stills.popitem(last=False)
@@ -175,7 +189,9 @@ def sheets(view: str, out: Path, per: int) -> None:
             name = f"{len(index) + 1:03d}-{label_id.replace(':', '-')}-{p + 1}.jpg"
             sheet.save(out / name, quality=88)
             index[name] = {"label": label_id, "tiles": [tile for tile, _ in chunk]}
-    (out / "index.json").write_text(json.dumps({"tiles": tiles, "sheets": index}, indent=1) + "\n")
+    (out / "index.json").write_text(json.dumps({"tiles": tiles, "sheets": index,
+                                               "pins": proposal_pins(view_dir, tags)}, indent=1) + "\n",
+                                    encoding="utf-8", newline="\n")
     print(f"{len(events)} proposals on {len(index)} sheets in {out}")
 
 
@@ -263,12 +279,17 @@ def merges(near: dict[str, list[str]], pairs: dict[str, dict], final: dict[str, 
     return merged, unclear
 
 
-def record(view: str, index_path: Path, passes_dir: Path, adjudication: Path, reviewer: str, at: str) -> None:
+def record(view: str, index_path: Path, passes_dir: Path, adjudication: Path, reviewer: str, at: str,
+           stage: Path | None = None) -> None:
     """review.json from the two passes' files, the adjudication of every disagreement and every nominated pair."""
-    stats, tags, view_dir = load(view)
+    stats, tags, view_dir = load(view, stage)
     events = proposals_of(stats, tags)
     ids = [box_id(e) for e in events]
-    tile_of = {b: t for t, b in json.loads(index_path.read_text())["tiles"].items()}
+    index = json.loads(index_path.read_bytes())
+    pins = proposal_pins(view_dir, tags)
+    if "pins" in index and index["pins"] != pins:
+        raise SystemExit(f"{index_path} no longer matches the proposals or rubric")
+    tile_of = {b: t for t, b in index["tiles"].items()}
     if set(tile_of) != set(ids):
         raise SystemExit(f"{index_path} indexes other proposals; make the sheets again")
     tiles = [tile_of[b] for b in ids]
@@ -276,13 +297,13 @@ def record(view: str, index_path: Path, passes_dir: Path, adjudication: Path, re
     passes: dict[str, dict[str, str]] = {"A": {}, "B": {}}
     notes: dict[str, dict[str, str]] = {"A": {}, "B": {}}
     for f in sorted(passes_dir.glob("*.json")):
-        d = json.loads(f.read_text())
+        d = json.loads(f.read_bytes())
         twice = set(d["verdicts"]) & set(passes[d["pass"]])
         if twice:
             raise SystemExit(f"{f.name}: pass {d['pass']} judged {sorted(twice)} twice")
         passes[d["pass"]].update(d["verdicts"])
         notes[d["pass"]].update(d.get("notes", {}))
-    adj = json.loads(adjudication.read_text())
+    adj = json.loads(adjudication.read_bytes())
     final: dict[str, tuple[str, str | None]] = {}
     why: dict[str, str] = {}
     open_tiles = []
@@ -290,6 +311,8 @@ def record(view: str, index_path: Path, passes_dir: Path, adjudication: Path, re
         a, b = passes["A"].get(t), passes["B"].get(t)
         if a is None or b is None:
             raise SystemExit(f"tile {t}: pass {'A' if a is None else 'B'} has no verdict")
+        verdict_of(a, e["S_Label"], counts)
+        verdict_of(b, e["S_Label"], counts)
         if t in adj["tiles"]:
             final[t], why[t] = verdict_of(adj["tiles"][t]["verdict"], e["S_Label"], counts), adj["tiles"][t]["why"]
         elif a == b:
@@ -324,14 +347,13 @@ def record(view: str, index_path: Path, passes_dir: Path, adjudication: Path, re
             row["A_Why"] = why[t]
         rows.append(row)
     review = {
-        "W_Rubric": sha256(rubric_path(view_dir, tags)),
-        "W_Stats": sha256(view_dir / "proposals" / "stats.json"),
-        "W_Tags": sha256(view_dir / "proposals" / "tags.json"),
+        **pins,
         "W_Reviewer": reviewer,
         "W_Audited": len(adj.get("audited", [])),
         "W_At": at,
     }
-    (view_dir / "review.json").write_text(lines({"review": review, "boxes": rows}, ("boxes",)))
+    (view_dir / "review.json").write_text(lines({"review": review, "boxes": rows}, ("boxes",)),
+                                         encoding="utf-8", newline="\n")
     tally: dict[str, int] = {}
     for r in rows:
         tally[r["A_Verdict"]] = tally.get(r["A_Verdict"], 0) + 1
@@ -343,8 +365,8 @@ def reviewed(view: str) -> tuple[str, str]:
     """The site's stats.json and tags.json: accepted boxes as proposed, relabels as review boxes, hand boxes kept."""
     stats, tags, view_dir = load(view)
     site_path = view_dir / "stats.json"
-    site = json.loads(site_path.read_text()) if site_path.exists() else {"statLabels": [], "stats": []}
-    rows = {r["A_Box"]: r for r in json.loads((view_dir / "review.json").read_text())["boxes"]}
+    site = json.loads(site_path.read_bytes()) if site_path.exists() else {"statLabels": [], "stats": []}
+    rows = {r["A_Box"]: r for r in json.loads((view_dir / "review.json").read_bytes())["boxes"]}
 
     def relabelled(e: dict, r: dict) -> dict:
         return {"S_Label": r["A_To"], "S_At": e["S_At"], "S_Box": e["S_Box"], "S_Src": "review", "S_From": e["S_Label"], "S_FromConf": e["S_Conf"]}
@@ -374,7 +396,7 @@ def problems(view: str) -> list[str]:
     path = view_dir / "review.json"
     if not path.exists():
         return [f"{path.relative_to(ROOT)} is missing; review the proposals"]
-    review = json.loads(path.read_text())
+    review = json.loads(path.read_bytes())
     out = []
     taxonomy_hash = tags["run"].get("D_Taxonomy")
     if taxonomy_hash and taxonomy_hash != load_taxonomy()[1]:
@@ -390,7 +412,7 @@ def problems(view: str) -> list[str]:
     if out:
         return out
     for name, text in zip(("stats.json", "tags.json"), reviewed(view)):
-        if not (view_dir / name).exists() or (view_dir / name).read_text() != text:
+        if not (view_dir / name).exists() or (view_dir / name).read_text(encoding="utf-8") != text:
             out.append(f"{name} is not the reviewed proposals; run review.py apply")
     return out
 
@@ -400,6 +422,7 @@ def main() -> None:
     parser.add_argument("command", choices=["sheets", "record", "apply", "check"])
     parser.add_argument("--view", default="hk.nano-banana-pro")
     parser.add_argument("--out", type=Path, help="sheets: the folder for the sheets and index.json")
+    parser.add_argument("--stage", type=Path, help="sheets/record: isolated view folder containing proposals/")
     parser.add_argument("--per", type=int, default=24, help="sheets: crops per sheet")
     parser.add_argument("--sheets", type=Path, help="record: the sheets' folder, for its index.json")
     parser.add_argument("--passes", type=Path, help="record: the folder of both passes' verdict files")
@@ -407,34 +430,40 @@ def main() -> None:
     parser.add_argument("--reviewer", help="record: who reviewed, and how")
     parser.add_argument("--at", help="record: when the review finished, ISO 8601 with its offset")
     args = parser.parse_args()
+    if args.stage and (args.command not in ("sheets", "record")
+                       or args.stage.resolve().is_relative_to(ROOT / "content")):
+        parser.error("--stage is for sheets/record outside content")
     if args.command == "sheets":
-        if args.out is None:
-            raise SystemExit("sheets needs --out")
-        sheets(args.view, args.out, args.per)
+        if args.out is None or args.per < 1:
+            parser.error("sheets needs --out and a positive --per")
+        sheets(args.view, args.out, args.per, args.stage)
     elif args.command == "record":
         if None in (args.sheets, args.passes, args.adjudication, args.reviewer, args.at):
             raise SystemExit("record needs --sheets, --passes, --adjudication, --reviewer and --at")
-        record(args.view, args.sheets / "index.json", args.passes, args.adjudication, args.reviewer, args.at)
+        record(args.view, args.sheets / "index.json", args.passes, args.adjudication, args.reviewer, args.at, args.stage)
     elif args.command == "apply":
         bad = [p for p in problems(args.view) if "run review.py apply" not in p]
         if bad:
             raise SystemExit("\n".join(bad))
         view_dir = ROOT / "content" / args.view
         view_path = view_dir / "view.json"
-        view = json.loads(view_path.read_text())
-        proposed = json.loads((view_dir / "proposals" / "tags.json").read_text())
-        if view.get("V_AnalysisPending") and (len(proposed["frameTags"]) != view["V_Rounds"] or proposed["run"].get("D_Taxonomy") != load_taxonomy()[1]):
-            raise SystemExit("Rerun the current taxonomy on every master before applying a review.")
+        view = json.loads(view_path.read_bytes())
+        proposed = json.loads((view_dir / "proposals" / "tags.json").read_bytes())
+        if view.get("V_AnalysisPending") or proposed["run"].get("D_Taxonomy"):
+            expected_frames = [f"R{r:02d}" for r in range(1, view["V_Rounds"] + 1)]
+            if ([row["E_At"] for row in proposed["frameTags"]] != expected_frames
+                or proposed["run"].get("D_Taxonomy") != load_taxonomy()[1]):
+                raise SystemExit("Rerun the current taxonomy on every master before applying a review.")
         for name, text in zip(("stats.json", "tags.json"), reviewed(args.view)):
-            (view_dir / name).write_text(text)
+            (view_dir / name).write_text(text, encoding="utf-8", newline="\n")
         if view.get("V_AnalysisPending"):
             view["V_ReviewedRounds"] = view["V_Rounds"]
-            measures = json.loads((view_dir / "measures.json").read_text())["measures"]
-            expected = {m["G_Id"] for m in json.loads((ROOT / "content" / "metrics.json").read_text())["metrics"]}
+            measures = json.loads((view_dir / "measures.json").read_bytes())["measures"]
+            expected = {m["G_Id"] for m in json.loads((ROOT / "content" / "metrics.json").read_bytes())["metrics"]}
             if {m["G_Id"] for m in measures} >= expected and all(len(m["G_Values"]) == view["V_Rounds"] for m in measures):
                 view.pop("V_AnalysisPending", None)
                 view.pop("V_ReviewedRounds", None)
-            view_path.write_text(json.dumps(view, ensure_ascii=False, indent=2) + "\n")
+            view_path.write_text(json.dumps(view, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
         print(f"wrote {view_dir.relative_to(ROOT)}/stats.json and tags.json from the reviewed proposals")
     else:
         bad = problems(args.view)

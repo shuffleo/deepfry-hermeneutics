@@ -28,7 +28,7 @@ For each subsequent image, the instruction was the same:
 
 The interface is called **Deepfry Hermeneutics**. It contains several modes for you analyze the sequence:
 
-- **Tag analysis:** Entity detection with bounding boxes, powered by RAM++ and a custom 132-tag taxonomy curated by Leo Lau (`content/keyword-taxonomy.json`).
+- **Tag analysis:** Grounding DINO proposes boxes for Leo Lau’s curated taxonomy (`content/keyword-taxonomy.json`). Local Muse suggests label corrections; independent review decides what ships. RAM++ supplies optional frame tags. See the [accuracy-first workflow](analysis/ground/QUALITY.md).
 - **Image data analysis:** Tracks color, decay, and contrast frame by frame.
 - **Loupe:** Zoom in to inspect AI artefacts up close.
 - **Play & fast forward:** Hit play, press the spacebar, or hold the arrow keys to watch the hallucination unfold.

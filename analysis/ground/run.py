@@ -32,9 +32,10 @@ from huggingface_hub import hf_hub_download
 from PIL import Image
 
 import grounder
+import localization
 import tagger
 from proposals import anchor, write_proposals
-from taxonomy import load_taxonomy, masters_for, prompts_for
+from taxonomy import load_taxonomy, masters_for, normalized_name, prompts_for, ram_targets
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
@@ -98,11 +99,24 @@ def main() -> None:
     parser.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
     parser.add_argument("--checkpoint-dir", type=Path, help="Persistent directory for hash-verified frame checkpoints")
     parser.add_argument("--threads", type=int, default=os.cpu_count() or 4)
+    parser.add_argument("--out", type=Path, help="Write proposals to an isolated directory instead of content")
+    parser.add_argument("--round", type=int, action="append", help="Pilot round; repeat with --out")
+    parser.add_argument("--tile-tag", action="append", help="Override tiled tags for an isolated pilot")
+    parser.add_argument("--region", nargs=5, action="append", metavar=("TAG", "X0", "Y0", "X1", "Y1"),
+                        help="Also re-ground a normalized region for one tag on a single --round pilot")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--profile", action="store_true", help="Print runtime profile without loading models")
     modes.add_argument("--batch", type=Path, help="Run the assigned batch spec; write checkpoints only")
     args = parser.parse_args()
 
+    if (args.round or args.tile_tag or args.region) and (not args.out or args.batch or args.profile):
+        parser.error("--round, --tile-tag and --region require an isolated --out")
+    if args.region and len(set(args.round or [])) != 1:
+        parser.error("--region requires exactly one --round")
+    if args.out and (args.batch or args.profile or args.out.resolve().is_relative_to(ROOT / "content")):
+        parser.error("--out must be outside content and only used for a standalone proposal run")
+    if args.out and args.out.exists():
+        parser.error("--out must not exist")
     if args.threads < 1:
         parser.error("--threads must be positive")
     torch.set_num_threads(args.threads)
@@ -127,20 +141,36 @@ def main() -> None:
     first, last = (batch["first"], batch["last"]) if batch else (1, rounds)
     if not 1 <= first <= last <= rounds:
         parser.error(f"round range must be within 1–{rounds}")
-    stills = {r: masters / f"{r:02d}.{view.get('V_MasterExt', 'jpeg')}" for r in range(first, last + 1)}
+    selected = sorted(set(args.round)) if args.round else range(first, last + 1)
+    if any(not 1 <= r <= rounds for r in selected):
+        parser.error(f"--round must be within 1–{rounds}")
+    stills = {r: masters / f"{r:02d}.{view.get('V_MasterExt', 'jpeg')}" for r in selected}
     missing = [str(p.relative_to(ROOT)) for p in stills.values() if not p.is_file()]
     if missing:
         raise SystemExit(f"missing stills: {', '.join(missing)}")
 
     taxonomy, taxonomy_hash = load_taxonomy()
-    targets = {t["prompt"]: t for t in taxonomy}
+    targets = ram_targets(taxonomy)
     plan = prompts_for(taxonomy)
+    tiled = set(args.tile_tag if args.tile_tag is not None else config.get("tileTags", []))
+    regions = {}
+    for label, *coords in args.region or []:
+        try:
+            x0, y0, x1, y1 = map(float, coords)
+        except ValueError:
+            parser.error("--region bounds must be normalized numbers")
+        if not (0 <= x0 < x1 <= 1 and 0 <= y0 < y1 <= 1):
+            parser.error("--region needs ordered bounds in [0,1]")
+        regions.setdefault(label, []).append((x0, y0, x1, y1))
+    if unknown := (tiled | regions.keys()) - set(dict(plan)):
+        parser.error(f"unknown tiled tags: {', '.join(sorted(unknown))}")
+    config = {**config, "tileTags": sorted(tiled)}
     # A new taxonomy, configuration, weights, code, runtime or source hash gets
     # a different checkpoint namespace; never reuse stale proposals.
     effective = {**config, "distractors": {key: phrases[1:] for key, phrases in plan if len(phrases) > 1}}
-    signature = hashlib.sha256(json.dumps({"taxonomy": taxonomy_hash, "lock": lock, "config": effective,
+    signature = hashlib.sha256(json.dumps({"taxonomy": taxonomy_hash, "lock": lock, "config": effective, "regions": regions,
         "device": args.device, "torch": torch.__version__, "transformers": transformers.__version__,
-        "code": [sha256(HERE / f) for f in ("run.py", "grounder.py", "tagger.py")]}, sort_keys=True).encode()).hexdigest()
+        "code": [sha256(HERE / f) for f in ("run.py", "grounder.py", "localization.py", "tagger.py")]}, sort_keys=True).encode()).hexdigest()
     checkpoint = args.checkpoint_dir / args.view / (batch["signature"] if batch else signature) if args.checkpoint_dir else None
     if checkpoint:
         checkpoint.mkdir(parents=True, exist_ok=True)
@@ -177,15 +207,15 @@ def main() -> None:
     print("RAM++ tags", flush=True)
     model = tagger.load(tag_files[lock["tagger"]["weights"]], tok_files["vocab.txt"].parent, config["tagSize"]).to(args.device)
     frames = []
-    for r, path in stills.items():
+    for index, (r, path) in enumerate(stills.items(), 1):
         with Image.open(path) as source:
             image = source.convert("RGB")
         digest = digests[r]
         tags = cached("ram", r, digest, lambda: [
-            asdict(t) for t in tagger.tag_image(model, image, config["tagSize"]) if grounder.clean(t.name) in targets
+            asdict(t) for t in tagger.tag_image(model, image, config["tagSize"]) if normalized_name(t.name) in targets
         ])
         frames.append((r, digest, tags))
-        print(f"  RAM++ {anchor(r)} ({r - first + 1}/{len(stills)}): {len(tags)} tags", flush=True)
+        print(f"  RAM++ {anchor(r)} ({index}/{len(stills)}): {len(tags)} tags", flush=True)
     del model
     if args.device == "cuda": torch.cuda.empty_cache()
 
@@ -194,16 +224,16 @@ def main() -> None:
     processor, detector = grounder.load(d["repo"], d["revision"])
     detector.to(args.device)
     results = []
-    for r, digest, tags in frames:
+    for frame_index, (r, digest, tags) in enumerate(frames, 1):
         with Image.open(stills[r]) as source:
             image = source.convert("RGB")
         w, h = image.size
 
-        def boxes(phrases: list[str]) -> list[tuple[int, dict]]:
+        def boxes(label_id, phrases, source, tile=None):
             found = grounder.detect(
                 processor,
                 detector,
-                image,
+                source,
                 phrases,
                 config["boxThreshold"],
                 config["textThreshold"],
@@ -211,26 +241,43 @@ def main() -> None:
                 config["maxTextTokens"],
             )
             out = []
-            for det in sorted(found, key=lambda x: (x.phrase, -x.score)):
-                box = grounder.frame_box(det.box, w, h)
+            for det in sorted(found, key=lambda x: -x.score):
+                if det.phrase != 0:
+                    continue
+                box = localization.tile_box(det.box, tile, (w, h)) if tile else grounder.frame_box(det.box, w, h)
                 if box is None or box["w"] * box["h"] > config["maxBoxArea"]:
                     continue
-                out.append((det.phrase, {"S_At": anchor(r), "S_Box": box, "S_Conf": round(det.score, 3), "S_Src": "gdino"}))
+                out.append({"S_Label": label_id, "S_At": anchor(r), "S_Box": box,
+                            "S_Conf": round(det.score, 3), "S_Src": "gdino"})
             return out
 
         def detect_frame():
             events = []
             for index, (label_id, phrases) in enumerate(plan, 1):
-                for i, event in boxes(phrases):
-                    if i == 0:
-                        events.append({"S_Label": label_id, **event})
+                full = boxes(label_id, phrases, image)
+                if label_id in tiled:
+                    recovered = []
+                    for bounds in localization.tiles(w, h):
+                        with image.crop(bounds) as tile:
+                            recovered.extend(boxes(label_id, phrases, tile, bounds))
+                    full = localization.add_recoveries(full, recovered, config["nmsIou"])
+                if label_id in regions:
+                    localized = []
+                    for x0, y0, x1, y1 in regions[label_id]:
+                        bounds = (int(x0 * w), int(y0 * h), min(w, int(x1 * w) + 1), min(h, int(y1 * h) + 1))
+                        with image.crop(bounds) as tile:
+                            localized.extend(boxes(label_id, phrases, tile, bounds))
+                    # The isolated pilot deliberately gives region geometry priority for comparison.
+                    regional = localization.add_recoveries([], localized, config["nmsIou"])
+                    full = localization.add_recoveries(regional, full, config["nmsIou"])
+                events.extend(full)
                 if batch and index % 20 == 0:
                     print(f"  DINO {anchor(r)}: {index}/{len(plan)} targets", flush=True)
             return events
         frame_started = time.monotonic()
         found = cached("boxes", r, digest, detect_frame)
         results.append((r, digest, tags, found))
-        print(f"  DINO {anchor(r)} ({r - first + 1}/{len(stills)}): {len(found)} boxes over {len(plan)} targets "
+        print(f"  DINO {anchor(r)} ({frame_index}/{len(stills)}): {len(found)} boxes over {len(plan)} targets "
               f"in {time.monotonic() - frame_started:.2f} s", flush=True)
 
     secs = time.monotonic() - started
@@ -244,9 +291,11 @@ def main() -> None:
         if args.device == "cuda":
             print(f"peak CUDA allocated: {torch.cuda.max_memory_allocated() / 1024**2:.0f} MiB", flush=True)
         return
-    proposals = view_dir / "proposals"
+    proposals = args.out or view_dir / "proposals"
     write_proposals(proposals, taxonomy, taxonomy_hash, lock, config, profile, results)
-    print(f"proposals in {proposals.relative_to(ROOT)}; review them before review.py apply (README, Reviewing the boxes)")
+    if regions:
+        (proposals / "localization-pilot.json").write_text(json.dumps({"round": selected[0], "regions": regions}) + "\n")
+    print(f"proposals in {proposals}; review them before review.py apply (README, Reviewing the boxes)")
 
 
 if __name__ == "__main__":

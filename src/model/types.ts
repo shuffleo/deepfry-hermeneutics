@@ -173,6 +173,8 @@ export interface DetectRun {
   D_Distract: Record<string, string[]>
   // The phrase the run boxed for each count label, so a label with no boxes is known to have run.
   D_Prompts: Record<string, string>
+  // Targets additionally grounded on overlapping native-image tiles.
+  D_TileTags?: string[]
   // SHA-256 of content/keyword-taxonomy.json, present on taxonomy-based runs.
   D_Taxonomy?: string
   D_Libs: Record<string, string>

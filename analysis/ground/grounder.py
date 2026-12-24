@@ -16,6 +16,7 @@ from PIL import Image
 from torchvision.ops import batched_nms
 from transformers import AutoModelForZeroShotObjectDetection, AutoProcessor
 
+from localization import frame_box as frame_box
 
 @dataclass(frozen=True)
 class Detection:
@@ -145,17 +146,3 @@ def nms(found: list[Detection], iou: float) -> list[Detection]:
     idxs = torch.tensor([d.phrase for d in found])
     keep = batched_nms(boxes, scores, idxs, iou).tolist()
     return [found[i] for i in keep]
-
-
-def frame_box(box: tuple[float, float, float, float], w: int, h: int) -> dict[str, float] | None:
-    """A pixel box as a share of the frame, top left origin, in thousandths that never leave 0..1.
-
-    None for a box under a thousandth of the frame on either side once clipped to it.
-    """
-    x0, x1 = (min(max(v / w, 0.0), 1.0) for v in (box[0], box[2]))
-    y0, y1 = (min(max(v / h, 0.0), 1.0) for v in (box[1], box[3]))
-    x, y = round(x0 * 1000), round(y0 * 1000)
-    bw, bh = round(x1 * 1000) - x, round(y1 * 1000) - y
-    if bw < 1 or bh < 1:
-        return None
-    return {"x": x / 1000, "y": y / 1000, "w": bw / 1000, "h": bh / 1000}

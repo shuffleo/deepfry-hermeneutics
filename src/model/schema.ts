@@ -149,6 +149,7 @@ const DetectRunS = v.object({
   D_MaxArea: v.pipe(Num, v.gtValue(0), v.maxValue(1)),
   D_Distract: v.record(v.string(), v.array(Text)),
   D_Prompts: v.record(v.string(), Text),
+  D_TileTags: v.optional(v.array(Text)),
   D_Taxonomy: v.optional(v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/, "a sha256 in hex"))),
   D_Libs: v.record(v.string(), Text),
   D_Device: v.picklist(["cpu", "cuda", "mps"]),

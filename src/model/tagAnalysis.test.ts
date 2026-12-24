@@ -93,8 +93,8 @@ describe("tag analysis", () => {
 
 describe("taxonomy / public display parity", () => {
   it("recognizes the full canonical taxonomy as reviewed counts, not comparison words", () => {
-    expect(taxonomy.tags).toHaveLength(132)
-    expect(new Set(taxonomy.tags.map(t => t.id)).size).toBe(132)
+    expect(taxonomy.tags).toHaveLength(131)
+    expect(new Set(taxonomy.tags.map(t => t.id)).size).toBe(taxonomy.tags.length)
     expect(taxonomy.categories).toHaveLength(11)
     expect(taxonomy.tags.some(t => t.id === "person" || t.en === "person" || t.zh === "路人")).toBe(false)
     const canonical = taxonomy.tags.map(t => label(t.id, { L_Name: t.en, L_NameHant: t.zh, L_Category: t.category }))
@@ -106,7 +106,7 @@ describe("taxonomy / public display parity", () => {
     expect(tagFigures([data], "current", 1, null).map(f => f.label.L_Id).sort()).toEqual(ids)
     expect(chartRanks(data.tags, 1).map(r => r.tag.label.L_Id).sort()).toEqual(ids)
     expect(bboxesOn(canonical.filter(isReviewedTag), all.stats, round(1), "labels", .25, all.run!.D_BoxThr).map(b => b.label.L_Id).sort()).toEqual(ids)
-    expect(categoryFigures([data]).reduce((n, c) => n + c.total, 0)).toBe(132)
+    expect(categoryFigures([data]).reduce((n, c) => n + c.total, 0)).toBe(taxonomy.tags.length)
     for (const entry of taxonomy.tags) expect(categoryOf(label(entry.id, { L_Category: "wrong" }))).toBe(entry.category)
   })
 

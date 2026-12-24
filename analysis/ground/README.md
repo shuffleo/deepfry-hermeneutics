@@ -1,20 +1,24 @@
-# Tags and boxes: RAM++ and Grounding DINO
+# Tag analysis and box review
+
+Start with the [accuracy-first workflow](QUALITY.md) for all new runs: full-taxonomy DINO localization, validated
+native-image tile recovery, advisory Muse classification, and two independent blind reviews. Use the
+[distributed handoff](HANDOFF.md) for the full three-view detector run.
 
 ## Current keyword taxonomy
 
-Every new analysis uses the bilingual tags and categories in `content/keyword-taxonomy.json`. This is the checked-in copy of Leo’s edited first worksheet, with 132 targets in 11 categories. Each still is evaluated against every target, with optional comparison terms that do not count as a hit. RAM++ can supply frame tags only when their English name matches a target in the taxonomy. Review crop sheets use the rubric generated alongside each run. The run records the taxonomy’s digest, and the web build verifies it before accepting the reviewed results.
+Every new analysis uses the bilingual tags and categories in `content/keyword-taxonomy.json`. The taxonomy comes from Leo’s edited worksheet with subsequent reviewed edits. Each still is evaluated against every target, with optional comparison terms that do not count as a hit. RAM++ can supply frame tags only when their English name matches a target in the taxonomy. Review crop sheets use the rubric generated alongside each run. The run records the taxonomy’s digest, and the web build verifies it before accepting the reviewed results.
+
+The detector prompt can differ from the display label. RAM++ matches normalized English labels, so tuning a Grounding DINO query does not change the RAM++ vocabulary. In the 2026-12-24 held-out pilot (12 stills across all three views), the tuned tram prompt matched 6 of 15 reference boxes instead of 4, and the junk prompt matched 5 of 7 instead of 0, at IoU 0.5. Both still miss objects. The `public plaza` wording reduced false positives, but the pilot had no confirmed plaza; the `square` prompt is unchanged. Prompt or runner changes require fresh worker benchmarks and a new manifest; they do not replace the published review.
 
 For new independent views, put the numbered JPEG masters in `stills/<view-key>/` and the view’s content in `content/<view-key>/`. The original Hong Kong source still uses `stills/01.jpeg` onward. Views that borrow stills reuse the source view’s analysis. Run `pnpm analysis` for all source views or `pnpm analysis --view <key>` for one. After recording both review passes and adjudication, apply the reviewed results with `review.py apply --view <key>` and rebuild the manifests with `pnpm media:stills`.
 
 For a conservative exploratory GPU-free screening pass, `screen.py --out <directory>` batches the complete taxonomy into token-budget groups, uses the pinned Grounding DINO weights and records proposals per frame (default floor 0.35). This is not the isolated-prompt run, does not use RAM++, and never replaces the reviewed production manifests. Grouping can suppress true positives and high-confidence false positives still require visual review.
 
-The rest of this document describes the original Hong Kong run and the review workflow. The published original run remains identifiable by its pinned evidence until it is reviewed under the current taxonomy.
+The model and original-run evidence below describe the historical Nano Banana review. Its published evidence stays pinned until a complete reviewed replacement is ready. The current detector can run on CPU or CUDA; use the commands in [QUALITY.md](QUALITY.md) to stage pilots and full-frame review.
 
-`run.py` tags every still of a view with RAM++ and boxes the tags and Leo's count labels with Grounding DINO. Those
-boxes are proposals: it writes them to `content/<view>/proposals/tags.json` and `proposals/stats.json`, never to the
-files the UI reads. Two review passes then judge every proposal by eye, and `review.py` writes what they keep to
-`content/<view>/tags.json` (RAM++ tags, the kept tag boxes and the run block) and the boxes of
-`content/<view>/stats.json`. "Reviewing the boxes" says how. Both models run offline on the CPU.
+`run.py` grounds every curated taxonomy target independently, with its configured comparison phrases. RAM++ supplies
+optional frame tags; it does not select which labels get boxes. Proposal files are staged with `run.py --out` or
+`batch.py assemble`. `review.py` applies reviewed results to the files the UI reads only after review.
 
 ```sh
 analysis/setup.sh                                                   # once: uv venvs for both scripts
@@ -41,7 +45,7 @@ All four are Apache-2.0. `requirements.txt` pins every package and explains the 
 because RAM++'s BERT code imports helpers later releases removed, and timm 0.4.12, fairscale 0.4.4 and numpy 1 because
 RAM++'s code was written against them. That is why this environment stands apart from `analysis/.venv`.
 
-## Per still
+## Per still in the historical run
 
 1. **Input.** `stills/NN.jpeg`, decoded to RGB; its sha256 is the frame's `E_Hash`.
 2. **Tags.** `tagger.py` builds `ram_plus(image_size=384, vit="swin_l")` and loads the checkpoint's `model` entry with
@@ -77,6 +81,10 @@ whole frame on frames 13, 37 and 41; `maxBoxArea` 0.5 drops it, and every box li
 `collage`. Each label pass costs about 4 s a frame on the CPU.
 
 ## Reviewing the boxes
+
+The steps below describe the verdict file format and historical review. For current runs, include the source-only
+full-frame pass and keep local model suggestions separate until adjudication. On taxonomy-based runs, a confirmed
+relabel can name another active curated count label. See [QUALITY.md](QUALITY.md) for staging and publication.
 
 A detector's score says how sure the model is, not whether the box is right: the samples under "What the proposals
 were" found whole labels wrong at every score. So a box reaches the site only when two review passes keep it, whatever
@@ -125,8 +133,8 @@ Rejected, uncertain and merged boxes stay in `proposals/` and `review.json` only
 
 What the review does not do:
 
-- It finds no missed objects. A thing the detector never boxed stays unboxed; recall is what the proposals had.
-- It moves no edges. An accepted loose box stays loose.
+- The crop verdict file alone does not add missed objects or move edges. The current full-frame review reports
+  omissions and geometry problems for a new staged proposal revision.
 - It does not judge RAM++'s frame tags (`frameTags` in `tags.json`), only boxes.
 - It drops every uncertain box, so labels whose cue is often hidden, such as older person, lose right boxes with the
   wrong ones.

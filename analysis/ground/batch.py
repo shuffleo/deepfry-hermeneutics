@@ -1,7 +1,6 @@
 """Plan, run, back up and assemble the existing Grounding DINO / RAM++ checkpoints."""
 
 import argparse
-import fcntl
 import hashlib
 import itertools
 import json
@@ -17,8 +16,13 @@ import uuid
 from contextlib import contextmanager
 from pathlib import Path
 
+try:
+    import fcntl
+except ImportError:
+    fcntl = None
+
 from proposals import anchor, write_proposals
-from taxonomy import ROOT, load_taxonomy, masters_for
+from taxonomy import ROOT, load_taxonomy, masters_for, normalized_name, ram_targets
 
 HERE = Path(__file__).resolve().parent
 VIEWS = ("hk.nano-banana-pro", "hk.gpt-image", "hk.krea")
@@ -46,20 +50,21 @@ def canonical(data):
 
 def save(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as file:
-        tmp = Path(file.name)
-        try:
+    file = tempfile.NamedTemporaryFile(dir=path.parent, delete=False)
+    tmp = Path(file.name)
+    try:
+        with file:
             file.write(canonical(data) + b"\n")
             file.flush()
             os.fsync(file.fileno())
-            tmp.replace(path)
-        finally:
-            tmp.unlink(missing_ok=True)
+        tmp.replace(path)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def provenance():
     files = [HERE / name for name in (
-        "batch.py", "run.py", "grounder.py", "tagger.py", "taxonomy.py", "proposals.py", "rows.py",
+        "batch.py", "run.py", "grounder.py", "localization.py", "tagger.py", "taxonomy.py", "proposals.py", "rows.py",
         "models.lock.json", "config.json",
     )]
     files.append(ROOT / "content/keyword-taxonomy.json")
@@ -231,7 +236,7 @@ def frame_value(data, kind, r, expected, targets):
         raise ValueError(f"{kind} {anchor(r)}: invalid checkpoint hash or payload")
     for row in item["value"]:
         if kind == "ram":
-            name, score = " ".join(row["name"].replace(".", " ").lower().split()), row["score"]
+            name, score = normalized_name(row["name"]), row["score"]
             if name not in targets[0] or not isinstance(row["name_zh"], str) or type(row["index"]) is not int:
                 raise ValueError(f"invalid RAM++ row at {anchor(r)}")
         else:
@@ -245,7 +250,7 @@ def frame_value(data, kind, r, expected, targets):
 
 
 def target_sets(taxonomy):
-    return {t["prompt"] for t in taxonomy}, {t["id"] for t in taxonomy}
+    return set(ram_targets(taxonomy)), {t["id"] for t in taxonomy}
 
 
 def parse_name(name):
@@ -266,6 +271,8 @@ def verified(data, manifest, view, name, targets):
 
 @contextmanager
 def locked(state, name):
+    if fcntl is None:
+        raise ValueError("Worker-state operations require Linux, macOS, or WSL2")
     state.mkdir(parents=True, exist_ok=True)
     with (state / f".{name}.lock").open("a") as file:
         try:

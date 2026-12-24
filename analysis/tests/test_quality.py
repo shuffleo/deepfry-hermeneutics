@@ -1,0 +1,126 @@
+"""Accuracy-first workflow contracts without model weights or network calls."""
+
+import json
+
+from PIL import Image
+import pytest
+
+import localization
+import quality
+from taxonomy import load_taxonomy, review_rubric
+
+
+def box(x=.2, y=.25, w=.4, h=.5):
+    return {"x": x, "y": y, "w": w, "h": h}
+
+
+def test_native_tile_mapping_and_full_frame_priority():
+    assert localization.tiles(100, 200) == [
+        (0, 0, 60, 120), (40, 0, 100, 120), (0, 80, 60, 200), (40, 80, 100, 200),
+    ]
+    assert localization.tile_box((-5, 10, 70, 50), (40, 80, 100, 200), (100, 200)) == box(.4, .45, .6, .2)
+    assert localization.tile_box((70, 10, 80, 50), (40, 80, 100, 200), (100, 200)) is None
+    tight = {"S_Box": box(), "S_Conf": .35}
+    duplicate = {"S_Box": box(), "S_Conf": .8}
+    recovery = {"S_Box": box(.7, .1, .1, .2), "S_Conf": .5}
+    assert localization.add_recoveries([tight], [duplicate, recovery], .5) == [tight, recovery]
+
+
+def test_verdict_is_not_a_box_or_a_freeform_tag():
+    good = '{"tag":"tram","box":"loose","reason":"two decks and a trolley pole"}'
+    assert quality.parse_verdict(f"```json\n{good}\n```", ["tram"]) == {
+        "C_Tag": "tram", "C_Box": "loose", "C_Why": "two decks and a trolley pole",
+    }
+    assert quality.parse_verdict(good, ["minibus"]) is None
+    assert quality.parse_verdict(good.replace('"loose"', '"large"'), ["tram"]) is None
+    assert quality.parse_verdict('{"tag":"tram","box":[0,0,1,1],"reason":"yes"}', ["tram"]) is None
+
+
+def test_one_reference_can_only_match_once_and_partial_does_not_inflate_false_positives():
+    assert quality.measure([box(), box()], [box()], "complete", .5) == {
+        "reference": 1, "matched": 1, "missed": 0, "false_positive": 1, "unresolved": 0,
+    }
+    assert quality.measure([box(), box()], [box()], "partial", .5)["unresolved"] == 1
+    paths = {"R03": None, "R04": None}
+    events = [{"S_At": "R03", "S_Label": "tram", "S_Box": box()}]
+    reference = {"R03": {"tram": {"status": "uncertain", "boxes": []}},
+                 "R04": {"tram": {"status": "complete", "boxes": [box()]}}}
+    result = quality.score(events, paths, {"tram"}, reference, .5)
+    assert result["labels"]["tram"] == {
+        "reference": 1, "matched": 0, "missed": 1, "false_positive": 0, "unresolved": 0,
+    }
+    with pytest.raises(ValueError, match="missing from candidates"):
+        quality.score(events, paths, {"tram"}, {"R05": {}}, .5)
+
+
+def test_frame_pack_includes_zero_proposal_frames(tmp_path):
+    source = tmp_path / "source.png"
+    Image.new("RGB", (20, 30), "gray").save(source)
+    out = tmp_path / "pack"
+    quality.frame_pack(out, {"R01": source, "R02": source}, [{"S_At": "R01"}])
+    assert (out / "R02.jpg").is_file()
+    assert json.loads((out / "controller-index.json").read_text())["R02"] == {"F_Proposals": 0}
+
+
+def test_label_score_keeps_detector_and_classifier_results_separate():
+    event = {"S_At": "R03", "S_Label": "tv-screen", "S_Box": box(), "S_Conf": .43}
+    key = quality.review.box_id(event)
+    correct = quality.label_score([event], {"tram", "tv-screen"}, {key: "tram"},
+                                  [{"C_Id": key, "C_Tag": "tram"}])
+    assert correct["counts"]["classifier_exact"] == 1
+    assert correct["counts"]["detector_exact"] == 0
+    missing = quality.label_score([event], {"tram"}, {key: "tram"}, [])
+    assert missing["counts"]["classifier_missing_or_unparsed"] == 1
+
+
+def test_staged_revision_changes_only_named_frame_and_tag(tmp_path, monkeypatch):
+    a, b, out = (tmp_path / name for name in ("base", "pilot", "revised"))
+    old = {"S_At": "R03", "S_Label": "tram", "S_Box": box(), "S_Conf": .4}
+    fixed = {**old, "S_Box": box(.2, .3, .4, .45)}
+    same = {**old, "S_At": "R04"}
+    other_label = {**old, "S_Label": "tv-screen"}
+    run = {key: "same" for key in ("D_Taxonomy", "D_Detector", "D_BoxThr", "D_TextThr", "D_NmsIou",
+                                    "D_MaxArea", "D_Distract", "D_Prompts", "D_Device", "D_Libs")}
+    for folder, events in ((a, [old, same, other_label]), (b, [fixed])):
+        quality.batch.save(folder / "proposals" / "stats.json", {
+            "statLabels": [{"L_Id": "tram"}, {"L_Id": "tv-screen"}], "stats": events,
+        })
+        quality.batch.save(folder / "proposals" / "tags.json", {"run": run})
+        quality.batch.save(folder / "proposals" / "rubric.json", {})
+    monkeypatch.setattr(quality, "load_inputs", lambda _, stage: (
+        None, {"R03": None, "R04": None} if stage == a else {"R03": None},
+        [fixed], {"stage": stage.name}, None,
+    ))
+    quality.revise("hk.nano-banana-pro", a, b, out, {("R03", "tram")})
+    assert quality.batch.read(out / "proposals" / "stats.json")["stats"] == [fixed, other_label, same]
+    assert quality.batch.read(a / "proposals" / "stats.json")["stats"][0] == old
+    assert quality.batch.read(out / "revision.json")["replaced"] == [["R03", "tram"]]
+    assert not (out / "review.json").exists()
+
+
+def test_relabeling_resumes_without_reclassifying_prior_boxes(tmp_path, monkeypatch):
+    taxonomy, _ = load_taxonomy()
+    targets = {tag["id"]: tag for tag in taxonomy}
+    assert all(set(group) <= set(targets) for group in quality.GROUPS)
+    rules = review_rubric(taxonomy)["labels"]
+    source = tmp_path / "source.png"
+    Image.new("RGB", (20, 30), "gray").save(source)
+    events = [{"S_At": "R01", "S_Label": label, "S_Box": box(), "S_Conf": .42}
+              for label in ("tram", "asian-people")]
+    calls = []
+
+    def ask(_model, _reasoning, prompt, _image):
+        calls.append(prompt)
+        return '{"tag":"double-decker-bus","box":"tight","reason":"road vehicle"}', "test", {}
+
+    monkeypatch.setattr(quality, "ask", ask)
+    out = tmp_path / "verdicts"
+    common = (out, "hk.nano-banana-pro", targets, {"R01": source}, events, {"run": "test"}, rules, "test", "low")
+    quality.classify(*common, limit=1)
+    quality.classify(*common)
+    rows = [json.loads(p.read_bytes()) for p in (out / "verdicts").glob("*.json")]
+    assert {row["C_Tag"] for row in rows} == {"double-decker-bus", "uncertain"}
+    assert len(calls) == 1
+    assert "電車" in calls[0] and ".42" not in calls[0] and "asian-people" not in calls[0]
+    with pytest.raises(ValueError, match="another run"):
+        quality.classify(*common[:-2], "different", "low")

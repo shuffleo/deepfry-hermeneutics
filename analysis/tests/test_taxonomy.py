@@ -13,12 +13,29 @@ from PIL import Image
 import pytest
 
 import batch
-from ground.taxonomy import ROOT, load_taxonomy
+from ground.taxonomy import ROOT, load_taxonomy, prompts_for
+
+
+def test_pilot_prompts_keep_public_labels():
+    targets, _ = load_taxonomy()
+    labels = {t["id"]: t["en"] for t in targets}
+    prompts = dict(prompts_for(targets))
+    assert labels["tram"] == "double-decker tram"
+    assert prompts["tram"] == ["double-decker streetcar on rails", "minibus", "bus"]
+    assert labels["red-sailed-junk"] == "red-sailed junk"
+    assert prompts["red-sailed-junk"] == ["traditional chinese junk boat with red sails", "red taxi", "car"]
+    assert prompts["square"] == ["square"]
+    assert labels["fisherman"] == "fisherman"
+    assert labels["asian-people"] == "Asian people"
+    assert labels["white-people"] == "White people"
+    assert labels["tv-screen"] == "TV screen"
+    assert {"boat-dwelling-people", "british-governor", "british-queen", "british-people", "room", "ceiling"}.isdisjoint(labels)
 
 
 def test_every_still_gets_every_current_target():
     targets, taxonomy_hash = load_taxonomy()
-    assert len(targets) == 132
+    assert len(targets) == 131
+    per_frame = len(targets)
     assert len({t['category'] for t in targets}) == 11
     seen = []
     fail_on = None
@@ -46,10 +63,11 @@ def test_every_still_gets_every_current_target():
 
     model = SimpleNamespace(to=lambda _: model)
     patches = {
-        'grounder': stub('grounder', detect=detect, load=lambda *_: (None, model), clean=str.lower,
+        'grounder': stub('grounder', detect=detect, load=lambda *_: (None, model),
                          frame_box=lambda *_: {'x': 0, 'y': 0, 'w': 0.2, 'h': 0.2}),
         'tagger': stub('tagger', load=lambda *_: model, tag_image=lambda *_: [
             Tag(1, 'Taxi', '出租车', 0.9), Tag(2, 'unlisted cue', '未列出', 0.9),
+            Tag(3, 'Double-Decker Tram', '电车', 0.8), Tag(4, 'Double-Decker Streetcar on Rails', '电车', 0.7),
         ]),
         'huggingface_hub': stub('huggingface_hub', hf_hub_download=lambda *_: None),
         'torch': stub('torch', __version__='test', set_num_threads=lambda *_: None),
@@ -79,13 +97,15 @@ def test_every_still_gets_every_current_target():
         tags = json.loads((content / 'proposals/tags.json').read_text())
         rubric = json.loads((content / 'proposals/rubric.json').read_text())
         for index, pixel in enumerate([0, 255]):
-            assert seen[index * 132:(index + 1) * 132] == [
+            assert seen[index * per_frame:(index + 1) * per_frame] == [
                 (pixel, (target['prompt'], *target.get('compareWith', []))) for target in targets
             ]
-        assert len(stats['stats']) == 264
+        assert len(stats['stats']) == 2 * per_frame
         assert {event['S_Label'] for event in stats['stats']} == {t['id'] for t in targets}
         assert tags['run']['D_Taxonomy'] == taxonomy_hash
-        assert {label['L_Id'] for label in tags['statLabels']} == {'tag:taxi'}
+        assert {label['L_Id'] for label in tags['statLabels']} == {'tag:taxi', 'tag:tram'}
+        assert tags['frameTags'][0]['E_Tags'] == [{'id': 'tag:taxi', 'score': 0.9}, {'id': 'tag:tram', 'score': 0.8}]
+        assert next(label for label in tags['statLabels'] if label['L_Id'] == 'tag:tram')['L_Prompt'] == 'double-decker streetcar on rails'
         assert set(rubric['labels']) == {t['id'] for t in targets}
 
         legacy = {path.name: path.read_bytes() for path in (content / "proposals").glob("*.json")}
@@ -102,7 +122,7 @@ def test_every_still_gets_every_current_target():
             run(*args)
         checkpoints = batch.checkpoint_path(state, manifest, view)
         assert sorted(path.name for path in checkpoints.iterdir()) == ["boxes-001.json", "ram-001.json", "ram-002.json"]
-        assert len(seen) == 132
+        assert len(seen) == per_frame
         with patch.object(batch, "check_masters"):
             with pytest.raises(ValueError, match="missing boxes-002.json"):
                 batch.assemble(state, manifest, runner.ROOT / "incomplete", [view])
@@ -110,7 +130,7 @@ def test_every_still_gets_every_current_target():
 
         fail_on = None
         run(*args)
-        assert [pixel for pixel, _ in seen] == [0] * 132 + [255] * 132
+        assert [pixel for pixel, _ in seen] == [0] * per_frame + [255] * per_frame
         assert {path.name: path.read_bytes() for path in (content / "proposals").glob("*.json")} == legacy
         batch.save(job, {**batch.spec_for(manifest, view, 1, 2), "first": 0})
         with pytest.raises(SystemExit) as error:

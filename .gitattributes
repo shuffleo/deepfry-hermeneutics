@@ -1,0 +1,5 @@
+# The worker manifest and review pin these files byte-for-byte on every OS.
+analysis/ground/*.py text eol=lf
+analysis/ground/*.json text eol=lf
+content/keyword-taxonomy.json text eol=lf
+content/*/proposals/*.json text eol=lf

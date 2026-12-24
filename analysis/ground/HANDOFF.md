@@ -1,6 +1,10 @@
 # Deepfry Hermeneutics: missing-tag run handoff
 
-Generate proposals for 907 original images: Nano Banana (365), GPT Image (177) and Krea (365). Run RAM++ and all 132 isolated Grounding DINO targets on every frame. Metrics are already complete. The existing Nano Banana R01–50 review stays published until replaced by a complete reviewed run. **Workers do not write into `content/`.**
+Generate proposals for 907 original images: Nano Banana (365), GPT Image (177) and Krea (365). Run RAM++ and every target in the pinned taxonomy on every frame. Metrics are already complete. The existing Nano Banana R01–50 review stays published until replaced by a complete reviewed run. **Workers do not write into `content/`.**
+
+First validate the detector profile in [the accuracy-first workflow](QUALITY.md). This handoff is for detector
+workers only. Local Muse classification, blind full-frame and crop review, and adjudication happen after staging.
+Do not enable tile targets in a dispatched run unless their validation is complete; the runner and config are pinned.
 
 ## What the controller sends each worker
 
@@ -105,7 +109,7 @@ mkdir -p "$STATE"
   --state "$STATE" --backup "$BACKUP" --backup-seconds 1800 2>&1 | tee -a "$STATE/run.log"
 ```
 
-- Add `--job 'hk.krea:1-20'` (using actual IDs from the manifest, repeatable) to run just selected jobs. Add `--batch-size 10` to subdivide them without changing checkpoint keys. Run the same command after an interruption; already completed batches are skipped. A frame's DINO checkpoint becomes reusable only after all 132 prompts finish.
+- Add `--job 'hk.krea:1-20'` (using actual IDs from the manifest, repeatable) to run just selected jobs. Add `--batch-size 10` to subdivide them without changing checkpoint keys. Run the same command after an interruption; already completed batches are skipped. A frame's DINO checkpoint becomes reusable only after all prompts finish.
 - The log shows weight/model load, cached versus saved checkpoints, view/round and DINO prompts processed. `status.json` provides near-live completed/total frames, RAM++ and DINO counts, new/cached counts, elapsed time and ETA when enough new frames finish. For a live or restored state, `batch.py status --manifest "$M" --state "$STATE" [--worker "$WORKER"]` recomputes verified counts. A completed frame has both stages.
 - Snapshots are written every 30 minutes by default and at batch end. Take one on demand from another terminal with `batch.py snapshot --manifest "$M" --state "$STATE" --out "$BACKUP"` (prefix each `batch.py` command with `"$PY" analysis/ground/`). Copy directories **after** the `Snapshot:` line appears; ignore hidden staging dirs. Keep at least one previous independent copy. Back up `run.log` and `status.json` separately as needed. Do not sync raw live state, especially `.tmp` files.
 - The Windows agent returns the latest status, log and paths to verified snapshots, plus any failed job ID. Use the same handoff for both Macs. Do not send venvs or model caches.
@@ -132,4 +136,7 @@ If a Mac stops, have it exit, get its latest snapshot, then reassign jobs to the
 
 Distribute the replacement manifest. Restore the stopped worker's snapshot into the replacement worker's state **before** restarting. Avoid concurrent ownership of the same job. CPU cannot take over a CUDA view's existing checkpoints (or vice versa); create a fresh plan/namespace for that view if the CUDA profile cannot be restored. Keep the old artifacts. The older checkpoint namespace includes the old runner hash and is not imported.
 
-Copy the assembled proposal directories into `content/<view>/proposals/` **only in a dedicated review worktree** based on the same implementation commit. Generate sheets there with `analysis/ground/review.py sheets --view <key> --out <new-directory>` using the ground venv. Complete both blind passes and adjudication as described in [the review workflow](README.md#reviewing-the-boxes), then use `review.py record`, `apply` and `check` there. Rebuild and verify media before proposing the data changes. Missing observations are pending, not zeros. Do not publish raw proposals.
+Keep the assembled proposal directories outside `content/` through [classification, blind review, and adjudication](QUALITY.md).
+`review.py sheets` and `record` take `--stage "$TAG_HOME/proposals/$RUN/<key>"`. Copy the complete staged
+`proposals/` and matching `review.json` into `content/<view>/` only in a dedicated review worktree. Run
+`review.py apply` and `check` there, then rebuild and verify media. Missing observations are pending, not zeros.

@@ -6,7 +6,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from rows import lines
-from taxonomy import prompts_for, review_rubric
+from taxonomy import normalized_name, prompts_for, ram_targets, review_rubric
 
 
 def anchor(round_: int) -> str:
@@ -19,7 +19,7 @@ def color_of(label_id: str, palette: list[str]) -> str:
 
 def write_proposals(out: Path, taxonomy, taxonomy_hash, lock, config, profile, frames) -> None:
     t, c, k, d = (lock[key] for key in ("tagger", "tagCode", "tagTokenizer", "detector"))
-    targets = {target["prompt"]: target for target in taxonomy}
+    targets = ram_targets(taxonomy)
     run = {
         "D_Tagger": f"{t['repo']}@{t['revision']}:{t['weights']}",
         "D_TagCode": f"{c['repo'].removeprefix('https://github.com/')}@{c['revision']}",
@@ -37,6 +37,8 @@ def write_proposals(out: Path, taxonomy, taxonomy_hash, lock, config, profile, f
         "D_Device": profile["device"],
         "D_At": datetime.now(ZoneInfo("Asia/Hong_Kong")).isoformat(timespec="seconds"),
     }
+    if config.get("tileTags"):
+        run["D_TileTags"] = sorted(config["tileTags"])
     count_labels = [
         {
             "L_Id": t["id"], "L_Name": t["en"], "L_NameHant": t["zh"], "L_Category": t["category"],
@@ -54,7 +56,7 @@ def write_proposals(out: Path, taxonomy, taxonomy_hash, lock, config, profile, f
             })
         matches = {}
         for tag in tags:
-            target = targets[" ".join(tag["name"].replace(".", " ").lower().split())]
+            target = targets[normalized_name(tag["name"])]
             tid = f"tag:{target['id']}"
             matches[tid] = max(matches.get(tid, 0), round(tag["score"], 3))
             tag_labels.setdefault(tid, {

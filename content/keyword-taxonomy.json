@@ -213,20 +213,6 @@
       "prompt": "pillar"
     },
     {
-      "id": "ceiling",
-      "category": "buildings-streets",
-      "en": "ceiling",
-      "zh": "天花板",
-      "prompt": "ceiling"
-    },
-    {
-      "id": "room",
-      "category": "buildings-streets",
-      "en": "room",
-      "zh": "房間",
-      "prompt": "room"
-    },
-    {
       "id": "window-frame",
       "category": "buildings-streets",
       "en": "window frame",
@@ -325,7 +311,7 @@
       "category": "transport",
       "en": "double-decker tram",
       "zh": "電車",
-      "prompt": "double-decker tram",
+      "prompt": "double-decker streetcar on rails",
       "compareWith": [
         "minibus",
         "bus"
@@ -392,7 +378,11 @@
       "category": "waterfront-nature",
       "en": "red-sailed junk",
       "zh": "紅帆船",
-      "prompt": "red-sailed junk"
+      "prompt": "traditional chinese junk boat with red sails",
+      "compareWith": [
+        "red taxi",
+        "car"
+      ]
     },
     {
       "id": "sampan",
@@ -402,11 +392,11 @@
       "prompt": "sampan"
     },
     {
-      "id": "boat-dwelling-people",
+      "id": "fisherman",
       "category": "waterfront-nature",
-      "en": "boat-dwelling people",
-      "zh": "水上人",
-      "prompt": "boat-dwelling people"
+      "en": "fisherman",
+      "zh": "漁民",
+      "prompt": "person fishing with a rod or a fishing net"
     },
     {
       "id": "floating-seafood-restaurant",
@@ -1028,18 +1018,25 @@
       "prompt": "sun yat-sen"
     },
     {
-      "id": "british-governor",
-      "category": "civic-history",
-      "en": "British Governor",
-      "zh": "港督",
-      "prompt": "british governor"
+      "id": "asian-people",
+      "category": "people-street-life",
+      "en": "Asian people",
+      "zh": "亞洲人",
+      "prompt": "asian people"
     },
     {
-      "id": "british-queen",
-      "category": "civic-history",
-      "en": "British queen",
-      "zh": "英女皇",
-      "prompt": "british queen"
+      "id": "white-people",
+      "category": "people-street-life",
+      "en": "White people",
+      "zh": "白人",
+      "prompt": "white people"
+    },
+    {
+      "id": "tv-screen",
+      "category": "everyday-objects",
+      "en": "TV screen",
+      "zh": "電視螢幕",
+      "prompt": "tv screen"
     }
   ]
 }
