@@ -1,0 +1,11 @@
+# Pilot scripts write generated panels, candidates, and logs alongside their sources.
+*
+!*/
+!/.gitignore
+!/README.md
+!/*.py
+!/holdout-v1/references.json
+!/hybrid-pilot/references.json
+!/overnight-holdout/references.json
+!/overnight-holdout/results.json
+!/three-frame-blind-review/verdicts.csv

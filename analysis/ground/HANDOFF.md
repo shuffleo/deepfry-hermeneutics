@@ -114,6 +114,20 @@ mkdir -p "$STATE"
 - Snapshots are written every 30 minutes by default and at batch end. Take one on demand from another terminal with `batch.py snapshot --manifest "$M" --state "$STATE" --out "$BACKUP"` (prefix each `batch.py` command with `"$PY" analysis/ground/`). Copy directories **after** the `Snapshot:` line appears; ignore hidden staging dirs. Keep at least one previous independent copy. Back up `run.log` and `status.json` separately as needed. Do not sync raw live state, especially `.tmp` files.
 - The Windows agent returns the latest status, log and paths to verified snapshots, plus any failed job ID. Use the same handoff for both Macs. Do not send venvs or model caches.
 
+### Windows launcher and hourly progress
+
+From the pinned checkout, run `run-windows.ps1` in a PowerShell terminal to keep the live log visible. The paths in its arguments are **inside WSL**. If the launcher lives in a newer checkout, invoke it by absolute Windows path but pass the pinned checkout as `-Workspace`: the manifest checks both the exact Git commit and the detector file hashes, including at assembly.
+
+```powershell
+.\analysis\ground\run-windows.ps1 -Workspace /home/me/deepfry-hermeneutics `
+  -RunDirectory /home/me/deepfry-tags/my-run -Python /home/me/deepfry-tags/venv-cuda/bin/python `
+  -HfHome /home/me/deepfry-tags/hf-cache
+```
+
+The run directory must already contain the pinned `run.json`. The launcher uses cached weights, temporarily prevents idle sleep, and stages proposals only after inference succeeds. Leave Windows signed in and on AC; locking the screen is fine. If interrupted, relaunch with the same arguments after the first worker exits. The runner reuses verified per-frame checkpoints, with backups every 30 minutes and at batch boundaries. If `proposals` already exists after successful assembly, inspect it instead of relaunching.
+
+For a detached launcher, run `watch-windows.ps1 -WorkerId <launcher PID> -RunDirectory '\\wsl.localhost\Ubuntu\home\me\deepfry-tags\my-run'` in a separate PowerShell process. It reads the live `state/status.json` immediately, logs completed frames per view hourly, and reports when the launcher exits. Redirect its output to `hourly.log` outside Git if you want a durable record. To watch a redirected inference log from a terminal, use `Get-Content -LiteralPath <run log path> -Tail 15 -Wait`; Ctrl+C stops the viewer only. The watcher doesn't alter checkpoints or restart the worker.
+
 ## Controller: restore, reassign, assemble
 
 Use the controller's copy of the exact implementation checkout and originals. Transfer snapshots to a local staging path, then run:

@@ -1,0 +1,72 @@
+{
+  "method": "Reference rectangles annotated on source-only sheets before reading the held-out detector outputs, then checked against an independent source-only spot check on six frames. Coordinates are x1,y1,x2,y2 in the reference JPEG, including its 30 px title strip. complete: all clear instances (empty = clear negative); partial: only clear instances, unpaired proposals need separate adjudication; uncertain: excluded. A square is a public plaza, not a graphic square. No affirmative plaza reference was established.",
+  "adjudication": {
+    "Nano Banana R037": "Retained the minibus reading: the supposed left green tram coincides with the existing reviewed minibus and does not show two clearly separate decks.",
+    "GPT Image R005": "The large red tram is clear; the green vehicle is partially obscured. Mark tram partial. The junk on the neon sign is stylized, so mark harbor junk only and leave other proposals unresolved.",
+    "GPT Image R166": "The independent read also identified a second lower-left junk; added its outline. Dense transport montage remains partial.",
+    "Krea R118": "Retained one clear junk. Distant red sail-like shapes lack an independently clear hull.",
+    "Krea R340": "Two green trams, one red-sailed junk. The cream-and-red vehicle is bus-like; leave tram partial due to overlap."
+  },
+  "frames": {
+    "hk.nano-banana-pro-007": {
+      "tram": ["complete", [[174,371,248,506]]],
+      "red-sailed-junk": ["complete", []],
+      "square": ["complete", []]
+    },
+    "hk.nano-banana-pro-012": {
+      "tram": ["complete", [[177,374,249,503]]],
+      "red-sailed-junk": ["complete", []],
+      "square": ["complete", []]
+    },
+    "hk.nano-banana-pro-037": {
+      "tram": ["complete", []],
+      "red-sailed-junk": ["complete", []],
+      "square": ["complete", []]
+    },
+    "hk.nano-banana-pro-096": {
+      "tram": ["partial", [[325,535,377,643]]],
+      "red-sailed-junk": ["uncertain", []],
+      "square": ["uncertain", []]
+    },
+    "hk.nano-banana-pro-260": {
+      "tram": ["partial", [[168,378,275,421]]],
+      "red-sailed-junk": ["uncertain", []],
+      "square": ["uncertain", []]
+    },
+    "hk.nano-banana-pro-350": {
+      "tram": ["uncertain", []],
+      "red-sailed-junk": ["uncertain", []],
+      "square": ["uncertain", []]
+    },
+    "hk.gpt-image-005": {
+      "tram": ["partial", [[299,401,383,581]]],
+      "red-sailed-junk": ["partial", [[257,211,297,253]]],
+      "square": ["complete", []]
+    },
+    "hk.gpt-image-057": {
+      "tram": ["partial", [[178,451,232,548]]],
+      "red-sailed-junk": ["partial", [[193,191,241,232]]],
+      "square": ["uncertain", []]
+    },
+    "hk.gpt-image-166": {
+      "tram": ["partial", [[171,600,214,717],[225,608,251,658],[251,623,277,660],[276,614,307,659],[304,611,358,657]]],
+      "red-sailed-junk": ["partial", [[249,274,314,330],[51,639,87,682],[22,615,58,655]]],
+      "square": ["uncertain", []]
+    },
+    "hk.krea-008": {
+      "tram": ["partial", [[362,385,470,469]]],
+      "red-sailed-junk": ["uncertain", []],
+      "square": ["complete", []]
+    },
+    "hk.krea-118": {
+      "tram": ["partial", [[133,436,240,529]]],
+      "red-sailed-junk": ["partial", [[190,287,249,348]]],
+      "square": ["complete", []]
+    },
+    "hk.krea-340": {
+      "tram": ["partial", [[290,429,339,499],[351,408,389,488]]],
+      "red-sailed-junk": ["partial", [[339,272,379,322]]],
+      "square": ["complete", []]
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "nano-005": {"panel":[5,25,315,440],"labels":{"tram":["complete",[[111,228,151,309]]],"red-sailed-junk":["complete",[]],"tv-screen":["complete",[]]}},
+  "nano-022": {"panel":[325,25,635,440],"labels":{"tram":["partial",[]],"red-sailed-junk":["partial",[]],"tv-screen":["partial",[]]}},
+  "nano-061": {"panel":[645,25,955,440],"labels":{"tram":["partial",[]],"red-sailed-junk":["partial",[]],"tv-screen":["partial",[]]}},
+  "gpt-011": {"panel":[5,25,315,438],"labels":{"tram":["partial",[[158,254,208,339]]],"red-sailed-junk":["partial",[[147,118,183,148]]],"tv-screen":["partial",[]]}},
+  "gpt-027": {"panel":[325,25,635,438],"labels":{"tram":["partial",[[442,273,478,337]]],"red-sailed-junk":["partial",[[447,122,480,154]]],"tv-screen":["partial",[]]}},
+  "gpt-091": {"panel":[645,25,955,438],"labels":{"tram":["partial",[[750,269,781,322]]],"red-sailed-junk":["partial",[[741,123,773,158]]],"tv-screen":["partial",[]]}},
+  "krea-009": {"panel":[5,25,315,438],"labels":{"tram":["partial",[[231,218,263,259]]],"red-sailed-junk":["complete",[]],"tv-screen":["complete",[[95,262,151,316]]]}},
+  "krea-046": {"panel":[325,25,635,438],"labels":{"tram":["partial",[]],"red-sailed-junk":["partial",[[514,217,548,262]]],"tv-screen":["complete",[]]}},
+  "krea-170": {"panel":[645,25,955,438],"labels":{"tram":["partial",[]],"red-sailed-junk":["complete",[]],"tv-screen":["complete",[]]}}
+}

@@ -1,0 +1,13 @@
+{
+  "method": "Source-only visual references marked before running these detectors. Panel coordinates are xyxy with [left,top,right,bottom] of the rendered source panel. Partial means additional tiny or ambiguous depictions are not counted as negatives.",
+  "frames": {
+    "nano-003": {"panel":[9,32,365,509],"tram":["complete",[[132,266,176,356]]],"red-sailed-junk":["complete",[]],"tv-screen":["complete",[]]},
+    "gpt-002": {"panel":[9,32,365,509],"tram":["complete",[[207,293,276,413]]],"red-sailed-junk":["complete",[]],"tv-screen":["complete",[]]},
+    "gpt-014": {"panel":[397,32,754,509],"tram":["partial",[[563,309,614,397]]],"red-sailed-junk":["partial",[[569,143,615,175]]],"tv-screen":["partial",[]]},
+    "gpt-033": {"panel":[9,545,365,1022],"tram":["partial",[[149,839,189,903]]],"red-sailed-junk":["partial",[[153,650,186,681]]],"tv-screen":["partial",[]]},
+    "krea-003": {"panel":[9,32,365,509],"tram":["partial",[[306,296,334,335]]],"red-sailed-junk":["complete",[]],"tv-screen":["complete",[[116,308,179,379]]]},
+    "krea-021": {"panel":[397,32,754,509],"tram":["partial",[]],"red-sailed-junk":["partial",[[667,245,700,269]]],"tv-screen":["complete",[[499,295,560,355]]]},
+    "krea-065": {"panel":[9,545,365,1022],"tram":["complete",[]],"red-sailed-junk":["partial",[[37,772,94,824]]],"tv-screen":["complete",[]]},
+    "krea-202": {"panel":[397,545,754,1022],"tram":["partial",[[561,782,637,883]]],"red-sailed-junk":["partial",[[579,687,620,740]]],"tv-screen":["complete",[]]}
+  }
+}

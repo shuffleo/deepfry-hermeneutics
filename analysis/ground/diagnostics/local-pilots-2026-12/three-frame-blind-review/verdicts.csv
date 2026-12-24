@@ -1,0 +1,30 @@
+Id,PassA,PassB,Adjudicated,Reason
+1A,reject,reject,reject,Street signs
+1B,reject,reject,reject,Framed decoration
+1C,reject,reject,reject,Bank sign
+1D,reject,reject,reject,Destination signs
+2A,reject,reject,reject,Airplane graphic
+2B,reject,reject,reject,Framed vessel
+2C,reject,reject,reject,Road tram
+2D,uncertain,uncertain,uncertain,Stylized hillside vehicle with no clear funicular evidence
+3A,reject,reject,reject,No identifiable fishing activity or gear
+3B,reject,reject,reject,Food preparation
+3C,reject,reject,reject,No person in the highlighted object
+3D,reject,reject,reject,Person on a screen without fishing gear
+4A,accept,accept,accept,Visible television screen
+5A,accept,accept,accept,Recognizable signboard
+5B,uncertain,uncertain,uncertain,Lettered plaque could be room decor rather than a shop or street sign
+5C,accept,accept,accept,Recognizable signboard
+5D,reject,reject,reject,Framed picture
+6A,reject,reject,reject,Taxi
+6B,reject,reject,reject,Double-decker tram
+6C,accept,accept,accept,Public light minibus
+6D,reject,reject,reject,Taxi
+7A,reject,reject,uncertain,Place labels do not identify the people
+7B,reject,reject,uncertain,No explicit identifying context
+7C,reject,reject,uncertain,Screen title does not establish identity
+7D,reject,reject,uncertain,No explicit identifying context
+8A,reject,uncertain,uncertain,Food and cafe labels do not identify the people
+8B,reject,uncertain,uncertain,Venue sign does not identify the person
+8C,reject,uncertain,uncertain,No explicit identifying context
+8D,reject,uncertain,uncertain,Screen title does not establish identity
