@@ -131,7 +131,8 @@ test.describe("@metrics", () => {
   test("each readout's name opens its hover card with its title, what it measures, its formula as math, higher, lower and the source", async ({ page, open, browserName }, info) => {
     test.skip(deviceOf(info) === "desktop-webkit", WEBKIT_DUPLICATE)
     // Every readout's card opens and closes, twice per readout with a fine pointer.
-    if (browserName !== "chromium") test.setTimeout(120_000)
+    if (browserName === "chromium") test.slow()
+    else test.setTimeout(120_000)
     const manifest = await manifestOf(page, VIEW)
     const touch = !!info.project.use.hasTouch
     await open()

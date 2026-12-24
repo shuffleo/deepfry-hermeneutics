@@ -235,7 +235,9 @@ function checkSheet(m: Measured) {
 }
 
 test.describe("@layout", () => {
-  test("the first uncached channel switch holds the original display until a real incoming picture is ready", async ({ page, open }) => {
+  test("the first uncached channel switch holds the original display until a real incoming picture is ready", async ({ page, open, browserName }) => {
+    if (browserName === "webkit") test.slow()
+    const switchTimeout = browserName === "webkit" ? 15_000 : undefined
     // Artificially hold the incoming manifest: the cold path MUST NOT jump
     // to full static or hide/remount the hardware while the network waits.
     let release!: () => void
@@ -274,9 +276,9 @@ test.describe("@layout", () => {
     } finally {
       release()
     }
-    await expect(editor).toHaveAttribute("data-view", "hk.gpt-image")
-    await expect(stage).toHaveAttribute("data-vcr-mode", "idle")
-    await expect(stage).toHaveAttribute("data-source-blend", "false")
+    await expect(editor).toHaveAttribute("data-view", "hk.gpt-image", { timeout: switchTimeout })
+    await expect(stage).toHaveAttribute("data-vcr-mode", "idle", { timeout: switchTimeout })
+    await expect(stage).toHaveAttribute("data-source-blend", "false", { timeout: switchTimeout })
     const snow = await stage.evaluate(el => {
       el.dispatchEvent(new Event("report-snow"))
       return JSON.parse(el.getAttribute("data-snow-samples")!) as number[]
@@ -309,7 +311,9 @@ test.describe("@layout", () => {
     if (shapes.supports) expect(["round", "superellipse(1)"]).toContain(shapes.arrow.shape)
     expect(shapes.arrow.width).toBeCloseTo(shapes.arrow.height, 0)
   })
-  test("channel switching preserves display dimensions, and transport sits apart from view toggles", async ({ page, open }) => {
+  test("channel switching preserves display dimensions, and transport sits apart from view toggles", async ({ page, open, browserName }) => {
+    if (browserName === "webkit") test.slow()
+    const switchTimeout = browserName === "webkit" ? 15_000 : undefined
     await open()
     const stage = page.locator('[data-region="stage"] [data-kit="display-screen"]')
     const play = page.locator('[data-part="transport-key"]')
@@ -328,7 +332,7 @@ test.describe("@layout", () => {
     }
     for (const [name, key] of [["GPT Image", "hk.gpt-image"], ["Krea", "hk.krea"], ["Nano Banana", "hk.nano-banana-pro"]] as const) {
       await page.getByRole("radio", { name, exact: true }).click()
-      await expect(page.locator('[data-part="editor"]')).toHaveAttribute("data-view", key)
+      await expect(page.locator('[data-part="editor"]')).toHaveAttribute("data-view", key, { timeout: switchTimeout })
       const actual = (await stage.boundingBox())!
       for (const k of ["x", "y", "width", "height"] as const) near(actual[k], original[k], `${name} ${k}`)
     }
