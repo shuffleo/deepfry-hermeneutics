@@ -20,17 +20,17 @@ const POSTER_WAIT_MS = 1000
 // The editor shows once the stage's poster has decoded, so its first paint has the picture on the stage, not the
 // screen's black.
 function usePosterReady(manifest: ViewManifest | null, player: Player | null) {
-  const poster = manifest && player ? posterOf(manifest, player.timeline(), player.snapshot().at) : null
-  const [decoded, setDecoded] = useState<string | null>(null)
+  const [ready, setReady] = useState(false)
+  const poster = !ready && manifest && player ? posterOf(manifest, player.timeline(), player.snapshot().at) : null
   useEffect(() => {
     if (!poster) return
     let live = true
-    void decodePoster(poster, POSTER_WAIT_MS).then(() => live && setDecoded(poster))
+    void decodePoster(poster, POSTER_WAIT_MS).then(() => live && setReady(true))
     return () => {
       live = false
     }
   }, [poster])
-  return poster === undefined || decoded === poster
+  return ready || poster === undefined
 }
 
 // `onReady` fires once the editor shows its stage or its error, for the intro to hand over to it. While `covered`, the
