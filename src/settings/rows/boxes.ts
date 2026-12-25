@@ -1,6 +1,7 @@
 import { bool, defineRows, num, opt, pct, px, share, ms } from "../spec.ts"
 
 export const rows = defineRows({
+  "bbox.enabled": bool("ST1", "Enable BBOX controls and overlay", false),
   "bbox.show": opt("ST2", "Boxes shown", ["labels", "tags", "all"], "labels"),
   "bbox.minConf": num("ST2", "Box confidence floor", share(), 0.35),
   "overlay.strokePx": num("ST4", "Box stroke", px(0.5, 6, 0.5), 2),

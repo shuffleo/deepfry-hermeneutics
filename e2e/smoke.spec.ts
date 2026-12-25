@@ -65,7 +65,7 @@ test.describe("@smoke", () => {
     await expect(models.getByRole("radio")).toHaveCount(3)
   })
 
-  test("Notes is hidden by default for every model, including after switching", async ({ page, open, browserName }) => {
+  test("public Notes is available and BBOX stays hidden after switching models", async ({ page, open, browserName }) => {
     test.slow(browserName === "webkit", "two model switches can each need several seconds of software rendering")
     await open({ devmode: "false" })
     const models = page.locator('[data-part="model-control"]')
@@ -75,8 +75,14 @@ test.describe("@smoke", () => {
       await expect(editor).toHaveAttribute("data-view", key!)
       const raise = page.getByRole("button", { name: "Show the analysis" })
       if (await raise.isVisible()) await raise.click()
-      await expect(page.getByRole("radio", { name: "Notes", exact: true })).toHaveCount(0)
-      await expect(page.getByRole("list", { name: "Findings", includeHidden: true })).toHaveCount(0)
+      const notes = page.getByRole("radio", { name: "Notes", exact: true })
+      if (await notes.isVisible()) await notes.click()
+      await expect(page.getByRole("list", { name: "Findings" })).toBeVisible()
+      const tags = page.getByRole("radio", { name: "Tags", exact: true })
+      if (await tags.isVisible()) await tags.click()
+      await page.keyboard.press("b")
+      await expect(page.getByRole("button", { name: "Bbox", exact: true })).toHaveCount(0)
+      await expect(page.locator('[data-part="box"]')).toHaveCount(0)
       const close = page.locator('[data-part="sheet-key"][aria-expanded="true"]')
       if (await close.isVisible()) await close.click()
     }
@@ -99,37 +105,14 @@ test.describe("@smoke", () => {
     }
   })
 
-  test("turning on developer mode reveals Notes without opting the public in", async ({ page, open, browserName }) => {
-    test.slow(browserName === "webkit", "lazy developer tools and the finding editor can both be slow on software WebKit")
-    await open({ devmode: "true", v: "hk.krea" })
-    const key = page.getByRole("button", { name: "Developer mode", exact: true })
-      .and(page.locator("button[aria-pressed]"))
-    await expect(key).toHaveAttribute("aria-pressed", "false")
-    await expect(page.getByRole("list", { name: "Findings" })).toHaveCount(0)
-    const sheet = await page.locator('[data-part="panel-sheet"]').count() > 0
-    await key.click()
-    if (sheet) await page.getByRole("button", { name: "Hide settings" }).click()
-    const raise = page.getByRole("button", { name: "Show the analysis" })
-    if (await raise.isVisible()) await raise.click()
-    const notes = page.getByRole("radio", { name: "Notes", exact: true })
-    if (await page.getByRole("radio", { name: "Data", exact: true }).isVisible()) {
-      await notes.click()
-      await expect(notes).toBeChecked()
-      await expect(page.getByRole("list", { name: "Findings" })).toHaveCount(1)
-    } else {
-      await page.getByRole("button", { name: "Bbox" }).click()
-      await page.getByRole("button", { name: "Record a finding" }).click()
-      const field = page.locator('[data-part="finding-field"]')
-      await field.fill("A private Krea finding")
-      await field.press("Enter")
-      await expect(field).toHaveCount(0)
-      await page.getByRole("button", { name: "Bbox" }).click()
-      await expect(page.getByRole("list", { name: "Findings" })).toContainText("A private Krea finding")
-    }
-    const close = page.locator('[data-part="sheet-key"][aria-expanded="true"]')
-    if (await close.isVisible()) await close.click()
-    await key.click()
-    await expect(page.getByRole("list", { name: "Findings", includeHidden: true })).toHaveCount(0)
+  test("developer settings can restore the BBOX button and keyboard shortcut", async ({ page, settings }) => {
+    await settings({ "bbox.enabled": true }, { tools: false })
+    const bbox = page.getByRole("button", { name: "Bbox", exact: true })
+    await expect(bbox).toBeVisible()
+    await expect(bbox).toHaveAttribute("aria-pressed", "false")
+    await page.keyboard.press("b")
+    await expect(bbox).toHaveAttribute("aria-pressed", "true")
+    await expect(page.locator('[data-part="box"]').first()).toBeVisible()
   })
 
   test("model labels fit their stops on a narrow phone", async ({ page, open }) => {

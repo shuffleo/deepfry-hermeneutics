@@ -25,21 +25,22 @@ const SOUND_AFTER_INPUT_MS = 5000
 // The kit's longest voice lasts under 0.3 s.
 const SOUND_MAX_S = 1
 
-export const test = base.extend<{ open: Open; openIntro: Open; settings: SeedSettings; demo: OpenDemo; consoleClean: void; imagesOnly: void; notesEnabled: boolean; seedNotes: void }>({
+export const test = base.extend<{ open: Open; openIntro: Open; settings: SeedSettings; demo: OpenDemo; consoleClean: void; imagesOnly: void; notesEnabled: boolean; bboxEnabled: boolean; seedAnalysis: void }>({
   notesEnabled: [false, { option: true }],
-  seedNotes: [
-    async ({ page, notesEnabled }, use) => {
-      if (notesEnabled) await page.addInitScript((key) => {
-        if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ schema: 1, values: { "panel.notes": true } }))
-      }, SETTINGS_KEY)
+  bboxEnabled: [false, { option: true }],
+  seedAnalysis: [
+    async ({ page, notesEnabled, bboxEnabled }, use) => {
+      if (notesEnabled || bboxEnabled) await page.addInitScript(({ key, values }) => {
+        if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ schema: 1, values }))
+      }, { key: SETTINGS_KEY, values: { "panel.notes": notesEnabled, "bbox.enabled": bboxEnabled } })
       await use()
     },
     { auto: true },
   ],
   // The editor, past the intro as if "Skip intro" had been pressed at once.
-  open: async ({ page, notesEnabled }, use) => {
+  open: async ({ page, notesEnabled, bboxEnabled }, use) => {
     await use(async (query = {}) => {
-      await page.goto(`/?${new URLSearchParams({ v: VIEW, intro: "skip", ...(notesEnabled ? { devmode: "true" } : {}), ...query })}`)
+      await page.goto(`/?${new URLSearchParams({ v: VIEW, intro: "skip", ...(notesEnabled || bboxEnabled ? { devmode: "true" } : {}), ...query })}`)
     })
   },
 
@@ -51,7 +52,7 @@ export const test = base.extend<{ open: Open; openIntro: Open; settings: SeedSet
   },
 
   // Seeds saved settings before the first load only, so reloads see what the page itself saved.
-  settings: async ({ page, open, openIntro, notesEnabled }, use) => {
+  settings: async ({ page, open, openIntro, notesEnabled, bboxEnabled }, use) => {
     await use(async (values, { devmode = true, tools = devmode, intro = false, query = {} } = {}) => {
       await page.addInitScript(
         ({ settingsKey, devKey, file, tools }) => {
@@ -60,7 +61,9 @@ export const test = base.extend<{ open: Open; openIntro: Open; settings: SeedSet
           localStorage.setItem(settingsKey, JSON.stringify(file))
           if (tools) localStorage.setItem(devKey, "on")
         },
-        { settingsKey: SETTINGS_KEY, devKey: DEVMODE_KEY, file: { schema: 1, values: { ...(notesEnabled ? { "panel.notes": true } : {}), ...values } }, tools },
+        { settingsKey: SETTINGS_KEY, devKey: DEVMODE_KEY, file: { schema: 1, values: {
+          ...(notesEnabled || bboxEnabled ? { "panel.notes": notesEnabled, "bbox.enabled": bboxEnabled } : {}), ...values,
+        } }, tools },
       )
       await (intro ? openIntro : open)({ ...(devmode ? { devmode: "true" } : {}), ...query })
     })

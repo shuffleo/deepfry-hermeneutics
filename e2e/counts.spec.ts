@@ -32,6 +32,7 @@ function countsIn(tabPanel: Locator) {
 }
 
 test.describe("@counts", () => {
+  test.use({ bboxEnabled: true })
   test.beforeEach(({}, info) => {
     test.skip(deviceOf(info) === "desktop-webkit", WEBKIT_DUPLICATE)
   })

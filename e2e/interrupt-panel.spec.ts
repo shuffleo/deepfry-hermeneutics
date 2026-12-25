@@ -34,6 +34,7 @@ const clipLeft = (el: Locator) =>
 // AX5 cases for the sheet, the tabs, the hover cards and the toggles. Chromium and Firefox only: software WebKit
 // draws about one frame a second on CI, so "halfway through" is not a moment it can hit.
 test.describe("@interrupt", () => {
+  test.use({ bboxEnabled: true })
   test.skip(({ browserName }) => browserName === "webkit", "software WebKit draws about one frame a second, too slow to interrupt mid-motion")
 
   test("the sheet lowers on Esc halfway up, rises again halfway down, and takes a finding tap mid-drag", async ({ page, settings }, info) => {

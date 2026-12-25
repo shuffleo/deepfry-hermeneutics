@@ -131,6 +131,7 @@ async function find(page: Page, test: (p: Pt) => boolean) {
 }
 
 test.describe("@bbox", () => {
+  test.use({ bboxEnabled: true })
   test("BBOX aligns with the replacement canvas after switching models and playing", async ({ page, open, browserName }, info) => {
     test.slow(browserName === "webkit", "two model switches and playback on software WebKit")
     const manifest = await manifestOf(page, VIEW)

@@ -3,6 +3,7 @@ import { manifestOf } from "./probes/engine"
 import { key, panel, sheetSettled, showPanel } from "./probes/panel"
 
 test.describe("@tag-analysis", () => {
+  test.use({ bboxEnabled: true })
   for (const manual of [false, true]) {
     test(`mobile Tags temporarily reveals boxes, preserving manual BBOX ${manual ? "on" : "off"}`, async ({ page, open }) => {
       await open()

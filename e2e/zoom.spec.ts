@@ -113,6 +113,7 @@ test.describe("@zoom on every device", () => {
 })
 
 test.describe("@zoom", () => {
+  test.use({ bboxEnabled: true })
   test.beforeEach(touchProjects)
 
   test("a pinch keeps the point under the fingers there and pans with their midpoint, 1:1, and stays put on release", async ({ page, open }) => {

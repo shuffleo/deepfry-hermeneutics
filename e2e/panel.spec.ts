@@ -8,6 +8,7 @@ const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i
 const led = (target: Locator) => target.evaluate((el) => getComputedStyle(el, "::after").backgroundColor)
 
 test.describe("@panel", () => {
+  test.use({ bboxEnabled: true })
   // PN1, from Figma.
   test("the header: a 5 px dot, then DEEPFRY in #1d1d1c and HERMENEUTICS in #8f8d87, with the title sized for the layout", async ({ page, open }, info) => {
     test.skip(deviceOf(info) === "desktop-webkit", WEBKIT_DUPLICATE)

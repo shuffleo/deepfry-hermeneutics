@@ -3,3 +3,10 @@ analysis/ground/*.py text eol=lf
 analysis/ground/*.json text eol=lf
 content/keyword-taxonomy.json text eol=lf
 content/*/proposals/*.json text eol=lf
+
+# These are hashed or checked against the generators' exact output.
+content/*/notes.json text eol=lf
+content/*/stats.json text eol=lf
+content/*/tags.json text eol=lf
+src/app/analyzer/equations.mathml.ts text eol=lf
+src/settings/defaults.json text eol=lf

@@ -50,6 +50,7 @@ const drawnBoxes = (page: Page) =>
   )
 
 test.describe("@interrupt touch zoom", () => {
+  test.use({ bboxEnabled: true })
   test.beforeEach(touchProjects)
 
   test("a second finger landing during a one-finger pan becomes a pinch from where the view stands, with no jump", async ({ page, open }) => {

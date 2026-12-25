@@ -11,6 +11,7 @@ export const wired = [
   "panel.follow",
   "panel.rowH",
   "panel.phoneChart",
+  "bbox.enabled",
   "bbox.show",
   "bbox.minConf",
   "overlay.strokePx",

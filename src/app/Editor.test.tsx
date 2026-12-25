@@ -40,11 +40,12 @@ describe("the editor", () => {
     const components = agent.snapshot().filter((e) => !e.offPage && e.component !== "more" && e.component !== "closed")
     for (const entry of components) expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy()
     const labels = components.map((e) => e.label)
-    for (const label of ["Frames", "Measures", "Loupe", "Bbox", "View"]) {
+    for (const label of ["Frames", "Measures", "Loupe", "View"]) {
       expect(labels, `${label} is missing from the snapshot`).toContain(label)
     }
+    expect(labels).not.toContain("Bbox")
     // The toolbar lists the keys it holds, ABOUT among them, for the agent to press.
-    expect(components.find((e) => e.label === "View")).toMatchObject({ buttons: ["Loupe", "Bbox", "About"] })
+    expect(components.find((e) => e.label === "View")).toMatchObject({ buttons: ["Loupe", "About"] })
 
     const result = await agent.act({ steps: [{ ref: "Measures", action: "setValue", args: ["Decay"] }] })
     expect(result.ok, result.error?.message).toBe(true)

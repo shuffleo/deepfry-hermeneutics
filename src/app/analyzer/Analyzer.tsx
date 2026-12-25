@@ -3,7 +3,7 @@ import { devFlag } from "@/dev/flag"
 import { useSetting } from "@/settings/store"
 import { AboutDialog } from "../aboutStore"
 import { useEditor } from "../context"
-import { AutomaticBbox, bbox } from "../bbox"
+import { AutomaticBbox, bbox, useBboxEnabled } from "../bbox"
 import { usesCompactAnalysis } from "../arrangement"
 import { DevKeySlot } from "./DevKeySlot"
 import { boxesIn, glide, type Boxes } from "./glide"
@@ -36,15 +36,16 @@ export function Analyzer() {
   const sheet = arrangement.layout === "sheet"
   const compact = usesCompactAnalysis(arrangement)
   const up = sheet && raised
+  const bboxEnabled = useBboxEnabled()
   // Closing the sheet or leaving Tags removes only this display-local
   // override. The user's BBOX button and keyboard shortcut remain independent.
-  const automaticBbox = compact && page === "Tags" && (!sheet || up)
+  const automaticBbox = bboxEnabled && compact && page === "Tags" && (!sheet || up)
   useLayoutEffect(() => {
-    if (!compact || notes) return
+    if (!bboxEnabled || !compact || notes) return
     return bbox.subscribe(() => {
       if (bbox.on()) setPage("Tags")
     })
-  }, [compact, notes])
+  }, [bboxEnabled, compact, notes])
   const raise = (next: boolean) => {
     before.current = boxesIn(root.current)
     setRaised(next)

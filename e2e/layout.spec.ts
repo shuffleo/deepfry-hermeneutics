@@ -235,6 +235,7 @@ function checkSheet(m: Measured) {
 }
 
 test.describe("@layout", () => {
+  test.use({ bboxEnabled: true })
   test("the first uncached channel switch holds the original display until a real incoming picture is ready", async ({ page, open, browserName }) => {
     if (browserName === "webkit") test.slow()
     const switchTimeout = browserName === "webkit" ? 15_000 : undefined

@@ -67,6 +67,8 @@ describe("the loupe on a fine pointer", () => {
   beforeEach(() => pointer(true))
   afterEach(() => {
     motion()
+    settingsStore().set("bbox.enabled", false)
+    history.replaceState(null, "", "/")
     vi.restoreAllMocks()
   })
 
@@ -82,6 +84,8 @@ describe("the loupe on a fine pointer", () => {
   })
 
   it("shows the real current still and magnified image when WebGL is unavailable, including with BBOX on", () => {
+    history.replaceState(null, "", "/?devmode=true")
+    settingsStore().set("bbox.enabled", true)
     const player = stillPlayer()
     player.mount = (canvas) => { canvas.dataset.stageFallback = ""; return () => {} }
     const { container } = render(<EditorView manifest={hkManifest} player={player} />)
