@@ -15,7 +15,7 @@ export function annotate(page: Page) {
   const pane = page.locator("aside[data-dev='pane']")
   return {
     // The key itself; the pane has a folder of the same name.
-    devKey: page.getByRole("button", { name: /Developer mode$/ }),
+    devKey: page.getByRole("button", { name: /^(Dev — )?Developer mode$/ }).and(page.locator("[aria-pressed]")),
     record: page.getByRole("button", { name: "Record a finding" }),
     entrance: page.locator('[data-part="entrance"]:has([data-part="record"])'),
     field: page.locator('[data-part="finding-field"]'),

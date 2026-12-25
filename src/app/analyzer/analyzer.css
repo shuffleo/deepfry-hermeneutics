@@ -666,10 +666,10 @@ button[data-part="finding"] {
 
 /* L7: the toolbar row: Record at the start, the toggle group at the end. */
 [data-part="toolbar"] {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
   flex: none;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
   height: 48px;
 
