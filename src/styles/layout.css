@@ -132,7 +132,13 @@ html {
   padding: 8px 0;
 
   &:has([data-part="mobile-tools"]) {
-    --tools-room: 62px;
+    --tools-room: calc(48px + 2 * 14px - 8px);
+    flex: 1;
+    padding-bottom: 14px;
+
+    & [data-part="mobile-tools"] {
+      margin-block: auto;
+    }
   }
 }
 

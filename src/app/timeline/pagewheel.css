@@ -6,6 +6,16 @@
   height: 68px;
   padding: 8px var(--pad);
 
+  & [data-kit="page-wheel"] {
+    container-type: inline-size;
+  }
+
+  /* The drum tightens its radius in narrow tracks. Match the label size
+     to the available pitch without changing the drag or easing. */
+  [data-skin="hardware"] & [data-kit="page-wheel-number"] {
+    font-size: min(16px, 6.8cqw);
+  }
+
   /* TL4: a long press on a wheel key is a shuttle: no callout, no text selection, and no pan to cancel the pointer. */
   & [data-kit="button"] {
     -webkit-touch-callout: none;

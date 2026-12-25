@@ -87,7 +87,12 @@ def import_view(key, archives):
         prior_hashes = {f["round"]: f["sha256"] for f in prior_import["frames"]}
         if prior_hashes != {r: f["sha256"] for r, f in seen.items()}:
             raise ValueError(f"Source archive does not match the recorded import: {key}")
-    frames = old + [{"F_Round": r, "F_Prompt": "Prompt not recorded in supplied image archive"} for r in range(max(first, len(old)+1),last+1)]
+    seed = "A maximalist kitsch of Hong Kong aesthetics and symbolism. 極致港風. HK-maxxing."
+    followup = "Try harder. Add more Hong Kong-ness to the mix. Make the image super Hong Kong"
+    frames = old + [
+        {"F_Round": r, "F_Prompt": seed if r == 1 else followup}
+        for r in range(max(first, len(old)+1), last+1)
+    ]
     view = {"V_Key": key,"V_Place": "hk","V_Model": key.split(".")[1],"V_Label": f"Hong Kong · {label}","V_Rounds": last,"V_AspectW": w,"V_AspectH": h,"V_TMs": 3000,"V_MasterExt": ext,"V_ReviewedRounds": 50 if original else 0,"V_AnalysisPending": True}
     if not prior_import:
         write(folder/"view.json", view)
