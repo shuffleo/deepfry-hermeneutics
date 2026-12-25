@@ -139,6 +139,14 @@ $Run = '\\wsl.localhost\Ubuntu\home\me\deepfry-tags\my-run'
 
 In [the quality workflow](QUALITY.md), use `review-work\<view>` as `WORK` and `proposals\<view>` as `BASE`. Use an existing local LM Studio loopback server and time a bounded smoke run before resuming the queues.
 
+After a successful Muse smoke run, chain classification directly behind the detector:
+
+```powershell
+.\analysis\ground\run-muse-windows.ps1 -Proposals "$Run\proposals" -Output "$Run\review-work" -WaitForDetectorId <detector PID>
+```
+
+Omit `-WaitForDetectorId` if the detector has finished. The launcher keeps Windows awake, verifies all three complete stages, runs the bilingual 3×3 queues and up to 60 individual retries per source, then writes blind `audit-pack` sheets and a controller-only `audit.json` per source. The total audit budget is 50 crops (up to 35 higher-risk crops and 15 sampled agreements). Restart with the same arguments and output after an interruption: completed verdicts remain on disk. Keep LM Studio's server running at `127.0.0.1:1234`. The audit is a spot check, not a substitute for complete review and adjudication in the production promotion workflow.
+
 ### Extend an assembled run with new targets
 
 For additive taxonomy changes with the same model, runtime, original hashes, and existing detector settings, reuse the old DINO boxes and run only the added DINO prompts. RAM++ is refreshed so newly eligible frame tags are not assumed absent. Work in a new staging directory; old proposals, queues, and Muse verdicts stay intact. The original 131-target stage needs 13 added prompts for the current 144 targets, including the three tested in the human-figure pilot. The runner reports the actual difference for the selected base stage.
@@ -152,6 +160,14 @@ For additive taxonomy changes with the same model, runtime, original hashes, and
 Omit `--round` for a complete extension, or repeat it with a separate output for a spot check. Repeat for each source and build new queues from the new stages; do not copy old verdicts into the new evidence directory. `extension.json` records the base artifacts and newly evaluated targets. The old stage remains usable for advisory classification against its original vocabulary. It does not cover the new tags.
 
 On Windows, `extend-windows.ps1` runs the three sources sequentially with the offline model cache and a temporary idle-sleep request. Pass WSL paths for `-Workspace`, `-BaseProposals`, `-RunDirectory`, `-Python`, and `-HfHome`. After an interruption, reuse the same arguments and checkpoint directory once the first worker exits.
+
+### Reduced 33-label pass on Windows
+
+`run-legacy-windows.ps1` takes WSL paths for `-Workspace`, `-Python`, `-HfHome`, and `-WslOutput`, and a Windows-accessible `-Proposals` pointing at the complete canonical three-source stage. It keeps Windows awake, runs only `neon-sign` and `chinese-chars` under the old detector thresholds, then reuses candidates for the other 31 selected labels. This does not rerun RAM++ or write into `content/`. LM Studio must be running on port 1234.
+
+The Muse queue covers up to three distinct proposals per frame using bilingual 3×3 sheets, with individual retries capped at 10% of the queue. `coverage.json` records every source frame, including those with no eligible crop. `proposals.json` retains all selected-label proposals; `complete.json` confirms advisory completion per source. Reuse the same arguments after interruption to resume checkpoints. Keep the 144-tag Muse run in its own directory.
+
+For RAM++-first inspection, keep Muse off. If the two legacy prompts have not been staged, run `legacy-dino.py --out "$OUTPUT"` with the cached CUDA worker. Then run `ram-first.py --out "$OUTPUT" --proposals "$ASSEMBLED"` in the same worker, using the full canonical proposal root. This saves original RAM++ vocabulary and scores per frame, alongside the 33 selected-label box proposals. `ram-first.json` is advisory; the frame-level tags do not corroborate or localize the boxes. Resume Muse only if wanted, with `run-legacy-windows.ps1 -MuseOnly` and the same prior output directory.
 
 ## Controller: restore, reassign, assemble
 
