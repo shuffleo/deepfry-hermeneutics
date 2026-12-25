@@ -196,7 +196,7 @@ function checkSplit(m: Measured) {
     expect(k.width, `${k.name} width`).toBeCloseTo(62, 0)
     expect(k.height, `${k.name} height`).toBeCloseTo(48, 0)
   }
-  near(Math.max(...m.keys.map(right)), right(card!) - 16, "the toggle group ends at the card's padding")
+  near(Math.max(...m.keys.filter((k) => k.side === "end").map(right)), right(card!) - 16, "the toggle group ends at the card's padding")
   // Leo: the wheel row ends level with LOUPE, BBOX and ABOUT, as far above its card's edge as they are above theirs.
   for (const k of m.keys) near(bottom(timeline!), bottom(k), `the wheel row's bottom lines up with ${k.name}'s`)
 
@@ -211,8 +211,9 @@ function checkSheet(m: Measured) {
 
   near(top!.y, app.y, "L8: the top bar at the top")
   near(top!.height, DEFAULTS["layout.topBarH"], "L10: topBarH")
-  expect(m.keys.map((key) => key.name)).toEqual(["Bbox", "About"])
-  for (const key of m.keys) below(key, timeline!, "the view keys sit below the wheel")
+  const viewKeys = m.keys.filter((key) => key.side === "end")
+  expect(viewKeys.map((key) => key.name)).toEqual(["Bbox", "About"])
+  for (const key of viewKeys) below(key, timeline!, "the view keys sit below the wheel")
 
   expect(stage!.width, "L8: the stage at most 82% of the width").toBeLessThanOrEqual(app.width * 0.82 + 1)
   near(centerX(stage!), centerX(app), "L8: the stage is centred")

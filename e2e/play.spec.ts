@@ -146,7 +146,7 @@ test.describe("@play", () => {
     test.skip(!!info.project.use.hasTouch, "a touch screen has no hover")
     await settings({ "play.touchKey": true }, { tools: false })
     await engine(page).ready()
-    const play = page.getByRole("button", { name: "Play" })
+    const play = page.getByRole("button", { name: "Play", exact: true })
     await play.hover()
     await expect(play).toHaveAttribute("aria-keyshortcuts", "Space")
     // The kit formats the same shortcut according to the host platform.

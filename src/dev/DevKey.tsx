@@ -35,7 +35,7 @@ export default function DevKey({ metrics, place }: { metrics?: () => DevMetrics;
           <Icon name={pressed ? "chevron_right" : "chevron_left"} />
         </Toggle>
       ) : (
-        <Toggle data-kit="toggle" data-part="key" aria-label="Developer mode" pressed={pressed} onPressedChange={devMode.set}>
+        <Toggle data-kit="toggle" data-part="key" aria-label="Dev — Developer mode" pressed={pressed} onPressedChange={devMode.set}>
           <span aria-hidden>Dev</span>
         </Toggle>
       )}
