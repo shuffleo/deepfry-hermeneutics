@@ -868,12 +868,20 @@ button[data-part="finding"] {
 [data-part="mobile-tools"] {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   width: min(82cqw, 448px);
   gap: 12px;
+
+  &:has(> [data-group="start"] > button):has(> [data-group="end"] > button):has(> [data-group] > button ~ button) {
+    justify-content: space-between;
+  }
 }
 [data-part="mobile-tools"] > [data-group] {
   display: flex;
   align-items: center;
   gap: 8px;
+
+  &:not(:has(> button)) {
+    display: none;
+  }
 }

@@ -1,7 +1,7 @@
 import { useId, type ReactNode } from "react"
 import { useAnnotate } from "../annotate"
 import { useEditor } from "../context"
-import { useBbox } from "../bbox"
+import { useBbox, useBboxEnabled } from "../bbox"
 import { SlideSwitch } from "@/kit/ui/slide-switch"
 import { TagAnalysis } from "./TagAnalysis"
 import { usePlaying } from "../play"
@@ -12,7 +12,7 @@ import { ViewControls } from "./ViewControls"
 
 type Heading = (props: { id?: string; children: ReactNode }) => ReactNode
 
-export const analysisPages = (notes: boolean) => notes ? ["Data", "Tags", "Notes"] : ["Data", "Tags"]
+export const analysisPages = (notes: boolean, bboxEnabled: boolean) => ["Data", ...(bboxEnabled ? ["Tags"] : []), ...(notes ? ["Notes"] : [])]
 
 const H2: Heading = ({ id, children }) => (
   <h2 id={id} data-part="panel-title">
@@ -43,6 +43,7 @@ export function PanelCard({ page, notes, onPageChange }: { page: string; notes: 
   const title = useId()
   const { arrangement } = useEditor()
   const bboxOn = useBbox()
+  const bboxEnabled = useBboxEnabled()
   const { editing } = useAnnotate()
   const mobile = arrangement.device !== "desktop"
   const tags = mobile ? page === "Tags" : bboxOn && !(notes && editing)
@@ -51,7 +52,7 @@ export function PanelCard({ page, notes, onPageChange }: { page: string; notes: 
       <ViewControls heading={<PanelHeader id={title} />} />
       {mobile && (
         <div data-part="panel-mobile-switch">
-          <SlideSwitch label="Analysis section" options={analysisPages(notes)} value={page} onValueChange={onPageChange} />
+          <SlideSwitch label="Analysis section" options={analysisPages(notes, bboxEnabled)} value={page} onValueChange={onPageChange} />
         </div>
       )}
       <div data-part="regular-analysis" hidden={tags || (mobile && page !== "Data")}>

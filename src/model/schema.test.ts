@@ -4,6 +4,9 @@ import metricsJson from "../../content/metrics.json"
 import registryJson from "../../content/registry.json"
 import framesJson from "../../analysis/baselines/nano-banana-50/frames.json"
 import measuresJson from "../../analysis/baselines/nano-banana-50/measures.json"
+import fullFramesJson from "../../content/hk.nano-banana-pro/frames.json"
+import fullMeasuresJson from "../../content/hk.nano-banana-pro/measures.json"
+import fullViewJson from "../../content/hk.nano-banana-pro/view.json"
 import notesJson from "../../content/hk.nano-banana-pro/notes.json"
 import statsJson from "../../content/hk.nano-banana-pro/stats.json"
 import tagsJson from "../../content/hk.nano-banana-pro/tags.json"
@@ -326,7 +329,7 @@ describe("parseRegistry", () => {
 const committed = {
   view: viewJson,
   frames: framesJson,
-  notes: notesJson,
+  notes: { noteKinds: notesJson.noteKinds, notes: [] },
   stats: statsJson,
   tags: tagsJson,
   measures: measuresJson,
@@ -389,13 +392,13 @@ describe("content/hk.nano-banana-pro", () => {
     }
   })
 
-  it("holds 10 placeholder notes at R01, R06 … R46, with areas on R11 and R36", () => {
-    expect(content.notes.map((n) => formatAnchor(n.N_At))).toEqual(
-      Array.from({ length: 10 }, (_, i) => formatAnchor({ round: (1 + 5 * i) as never, pos: 0 })),
-    )
-    expect(content.noteKinds.map((k) => k.K_Id)).toEqual(["shown", "absent"])
-    for (const n of content.notes) expect(n.N_Body.startsWith("Placeholder")).toBe(true)
-    expect(content.notes.filter((n) => n.N_Area).map((n) => n.N_At.round)).toEqual([11, 36])
+  it("loads the authored notes across the expanded view, including the final round", () => {
+    const full = parseContent({ ...committed, view: fullViewJson, frames: fullFramesJson, measures: fullMeasuresJson, notes: notesJson }, { lock: lockJson })
+    expect(full.notes).toHaveLength(50)
+    expect(full.noteKinds.map((k) => k.K_Id)).toEqual(["shown", "absent"])
+    expect(formatAnchor(full.notes[0]!.N_At)).toBe("R01")
+    expect(formatAnchor(full.notes.at(-1)!.N_At)).toBe("R365")
+    expect(full.notes.find((n) => n.N_Id === "n012")?.N_Area).toBeDefined()
   })
 
   it("holds Leo's labels in his Chinese and short English, each boxed by Grounding DINO on its own phrase", () => {

@@ -2,6 +2,7 @@ import { useId, useRef, type PointerEvent } from "react"
 import { Button } from "@/kit/ui/button"
 import { SlideSwitch } from "@/kit/ui/slide-switch"
 import { useSetting } from "@/settings/store"
+import { useBboxEnabled } from "../bbox"
 import { Icon } from "../icons/Icon"
 import { Findings } from "./Findings"
 import { analysisPages, PanelHeader } from "./Panel"
@@ -28,6 +29,7 @@ const offset = (el: HTMLElement) => el.getBoundingClientRect().top - el.offsetPa
 // stage stays live above it, and below its header it is inert while it peeks.
 export function PanelSheet({ up, onUpChange, page, notes, onPageChange }: { up: boolean; onUpChange: (up: boolean) => void; page: string; notes: boolean; onPageChange: (page: string) => void }) {
   const follow = useSetting("delight.vaul")
+  const bboxEnabled = useBboxEnabled()
   const peek = useSetting("delight.vaulPeek")
   const title = useId()
   const restId = useId()
@@ -127,7 +129,7 @@ export function PanelSheet({ up, onUpChange, page, notes, onPageChange }: { up: 
           id={title}
           middle={up && (
             <div data-part="sheet-switch">
-              <SlideSwitch label="Analysis section" options={analysisPages(notes)} value={page} onValueChange={onPageChange} />
+              <SlideSwitch label="Analysis section" options={analysisPages(notes, bboxEnabled)} value={page} onValueChange={onPageChange} />
             </div>
           )}
           end={

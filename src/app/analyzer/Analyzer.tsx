@@ -30,13 +30,15 @@ export function Analyzer() {
   const notes = publicNotes || (dev && developerNotes)
   const [raised, setRaised] = useState(false)
   const [selectedPage, setPage] = useState<string>()
-  const page = !selectedPage || (!notes && selectedPage === "Notes") ? (notes ? "Data" : "Tags") : selectedPage
+  const bboxEnabled = useBboxEnabled()
+  const page = !selectedPage || (!notes && selectedPage === "Notes") || (!bboxEnabled && selectedPage === "Tags")
+    ? (!notes && bboxEnabled ? "Tags" : "Data")
+    : selectedPage
   const root = useRef<HTMLDivElement>(null)
   const before = useRef<Boxes | null>(null)
   const sheet = arrangement.layout === "sheet"
   const compact = usesCompactAnalysis(arrangement)
   const up = sheet && raised
-  const bboxEnabled = useBboxEnabled()
   // Closing the sheet or leaving Tags removes only this display-local
   // override. The user's BBOX button and keyboard shortcut remain independent.
   const automaticBbox = bboxEnabled && compact && page === "Tags" && (!sheet || up)

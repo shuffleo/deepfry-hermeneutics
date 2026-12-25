@@ -234,6 +234,21 @@ function checkSheet(m: Measured) {
   if (m.chart && m.chart.y < bottom(app) - 0.5) expect(m.chartOpacity, "L8, L11: any chart over the edge stays unseen until the sheet rises").toBe(0)
 }
 
+test("@layout the two public mobile controls sit together in the center", async ({ page, open }) => {
+  await page.setViewportSize(devices["iPhone 16"].viewport)
+  await open()
+  const row = page.locator('[data-part="mobile-tools"]')
+  const play = row.getByRole("button", { name: "Play", exact: true })
+  const about = row.getByRole("button", { name: "About", exact: true })
+  await expect(row.getByRole("button")).toHaveCount(2)
+  await expect(play).toBeVisible()
+  await expect(about).toBeVisible()
+
+  const [bar, start, end] = await Promise.all([row.boundingBox(), play.boundingBox(), about.boundingBox()])
+  near((start!.x + right(end!)) / 2, centerX(bar!), "the pair is centered")
+  near(end!.x - right(start!), 12, "the buttons are grouped")
+})
+
 test.describe("@layout", () => {
   test.use({ bboxEnabled: true })
   test("the first uncached channel switch holds the original display until a real incoming picture is ready", async ({ page, open, browserName }) => {

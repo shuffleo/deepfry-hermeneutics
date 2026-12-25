@@ -11,7 +11,7 @@ const settleFor = (browserName: string) => SETTLE_MS[browserName === "webkit" ? 
 
 // Two findings the committed content does not have yet: one in two paragraphs, and one sharing n003's frame.
 const TWO_PARAGRAPHS = { N_Id: "t001", N_At: "R13", N_Kind: "shown", N_Body: "The first paragraph.\n\nThe second, after a blank line." }
-const SHARES_R11 = { N_Id: "t002", N_At: "R11", N_Kind: "absent", N_Body: "A second finding on frame 11." }
+const SHARES_R05 = { N_Id: "t002", N_At: "R05", N_Kind: "absent", N_Body: "A second finding on frame 5." }
 
 const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(", ")})`
 
@@ -28,14 +28,14 @@ test.describe("@findings", () => {
   // paragraph of its text. Several findings can share a frame.
   test("lists every finding in frame order under FRAME and FINDING, with its two-digit frame and every paragraph", async ({ page, open }) => {
     const { manifest } = await setup(page)
-    await withNotes(page, (notes) => [...notes, TWO_PARAGRAPHS, SHARES_R11])
+    await withNotes(page, (notes) => [...notes, TWO_PARAGRAPHS, SHARES_R05])
     await open()
     await showPanel(page, "Notes")
     const p = panel(page)
     const head = page.locator('[data-part="findings-head"]')
     await expect(head).toHaveText(/^\s*FRAME\s*FINDING\s*$/, { useInnerText: true })
 
-    const all = [...manifest.notes.map((n) => ({ id: n.N_Id, round: n.N_At.round, pos: n.N_At.pos, body: n.N_Body })), ...[TWO_PARAGRAPHS, SHARES_R11].map((n) => ({ id: n.N_Id, round: Number(n.N_At.slice(1)), pos: 0, body: n.N_Body }))]
+    const all = [...manifest.notes.map((n) => ({ id: n.N_Id, round: n.N_At.round, pos: n.N_At.pos, body: n.N_Body })), ...[TWO_PARAGRAPHS, SHARES_R05].map((n) => ({ id: n.N_Id, round: Number(n.N_At.slice(1)), pos: 0, body: n.N_Body }))]
     const order = all.toSorted((a, b) => a.round - b.round || a.pos - b.pos)
     const rows = p.findings.locator('[data-part="finding"]')
     await expect(rows).toHaveCount(all.length)
@@ -123,7 +123,7 @@ test.describe("@findings", () => {
   test("during play the active finding changes at its anchor, in the accent with a dash at each edge", async ({ page, open, browserName }, info) => {
     test.skip(deviceOf(info) === "desktop-webkit", WEBKIT_DUPLICATE)
     const { tl, note } = await setup(page)
-    const [before, next] = [note("n009"), note("n010")]
+    const [before, next] = [note("n007"), note("n010")]
     const p = panel(page)
     const timeout = settleFor(browserName)
     await open()
@@ -179,15 +179,15 @@ test.describe("@findings", () => {
   // PN9, PN10: every finding on the anchor the playhead has reached lights together.
   test("findings that share a frame light together", async ({ page, open, browserName }) => {
     const { tl } = await setup(page)
-    await withNotes(page, (notes) => [...notes, SHARES_R11])
+    await withNotes(page, (notes) => [...notes, SHARES_R05])
     await open()
     await engine(page).ready()
     await showPanel(page, "Notes")
-    await engine(page).send({ type: "TAP", to: round(11) })
-    await settledOn(page, tl, 11, settleFor(browserName))
+    await engine(page).send({ type: "TAP", to: round(5) })
+    await settledOn(page, tl, 5, settleFor(browserName))
     const p = panel(page)
     await expect(p.currentFindings).toHaveCount(2)
-    expect(await p.currentFindings.evaluateAll((els) => els.map((el) => el.getAttribute("data-row")).sort())).toEqual(["n003", SHARES_R11.N_Id])
+    expect(await p.currentFindings.evaluateAll((els) => els.map((el) => el.getAttribute("data-row")).sort())).toEqual(["n003", SHARES_R05.N_Id])
   })
 
   // A finding still seeks to its frame on touch; only a fine pointer opens the loupe.

@@ -1,3 +1,4 @@
+import { showPanel } from "./probes/panel"
 import { existsSync } from "node:fs"
 import { parseManifest, parseRegistry } from "../src/model/schema"
 import { expect, expectNoSoundControls, pressSpace, soundsStarted, test, VIEW } from "./fixtures"
@@ -81,7 +82,7 @@ test.describe("@smoke", () => {
       await expect(page.getByRole("list", { name: "Findings", includeHidden: true })).toHaveCount(1)
       if (key !== VIEW) await expect(page.getByText("No notes yet.")).toBeVisible()
       const tags = page.getByRole("radio", { name: "Tags", exact: true })
-      if (await tags.isVisible()) await tags.click()
+      await expect(tags).toHaveCount(0)
       await page.keyboard.press("b")
       await expect(page.getByRole("button", { name: "Bbox", exact: true })).toHaveCount(0)
       await expect(page.locator('[data-part="box"]')).toHaveCount(0)
@@ -115,6 +116,19 @@ test.describe("@smoke", () => {
     await page.keyboard.press("b")
     await expect(bbox).toHaveAttribute("aria-pressed", "true")
     await expect(page.locator('[data-part="box"]').first()).toBeVisible()
+  })
+
+  test("the mobile Tags switch follows BBOX availability", async ({ page, open, settings }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const tags = page.getByRole("radio", { name: "Tags", exact: true })
+    await open({ devmode: "false" })
+    await showPanel(page, "Notes")
+    await expect(tags).toHaveCount(0)
+
+    await settings({ "bbox.enabled": true }, { tools: false })
+    await expect(page.getByRole("button", { name: "Bbox", exact: true })).toBeVisible()
+    await showPanel(page, "Tags")
+    await expect(tags).toHaveAttribute("aria-checked", "true")
   })
 
   test("model labels fit their stops on a narrow phone", async ({ page, open }) => {
