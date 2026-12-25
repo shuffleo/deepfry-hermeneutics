@@ -78,6 +78,7 @@ export function Findings() {
         <span>Frame</span>
         <span>Finding</span>
       </div>
+      {rows.length === 0 && <p data-part="findings-empty">No notes yet.</p>}
       <ScrollList part="finding-scroll" viewport={viewport} end="none">
         <ol data-part="finding-list" aria-label="Findings">
           {rows}

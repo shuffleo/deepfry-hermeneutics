@@ -439,6 +439,13 @@
   text-shadow: none;
 }
 
+[data-part="findings-empty"] {
+  margin: 0;
+  padding: 12px 16px;
+  color: var(--lcd-head);
+  font-size: calc(12 * var(--type) + var(--sheet-type-add, 0px));
+}
+
 [data-part="finding-scroll"],
 [data-part="logs"],
 [data-part="counts"] {

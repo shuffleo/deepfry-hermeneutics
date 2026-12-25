@@ -84,8 +84,8 @@ export function devChunks(chunks: ChunkReport[]): ChunkReport[] {
 }
 
 function normalize(root: string, id: string) {
-  const clean = id.replace(/^\0/, "").split("?")[0]!
+  const clean = id.replace(/^\0/, "").split("?")[0]!.replaceAll("\\", "/")
   const nm = clean.lastIndexOf("/node_modules/")
   if (nm !== -1) return clean.slice(nm + 1)
-  return path.isAbsolute(clean) ? path.relative(root, clean) : clean
+  return path.isAbsolute(clean) ? path.relative(root, clean).replaceAll("\\", "/") : clean
 }
