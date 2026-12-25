@@ -311,7 +311,8 @@ test.describe("@interrupt", () => {
     await settings({ "panel.notes": true }, { tools: false })
     await engine(page).ready()
     const manifest = await manifestOf(page, VIEW)
-    const target = findingOrder(manifest.notes).at(-1)!
+    const boxed = new Set(manifest.stats.filter(s => s.S_Box).map(s => s.S_At.round))
+    const target = findingOrder(manifest.notes).findLast(note => boxed.has(note.N_At.round))!
     const bbox = key(page, "Bbox")
     await panel(page).finding(target.N_Id).click()
     await bbox.click()

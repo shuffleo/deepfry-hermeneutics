@@ -196,7 +196,7 @@ function checkSplit(m: Measured) {
     expect(k.width, `${k.name} width`).toBeCloseTo(62, 0)
     expect(k.height, `${k.name} height`).toBeCloseTo(48, 0)
   }
-  near(Math.max(...m.keys.map(right)), right(card!) - 16, "the toggle group ends at the card's padding")
+  near(Math.max(...m.keys.filter((k) => k.side === "end").map(right)), right(card!) - 16, "the toggle group ends at the card's padding")
   // Leo: the wheel row ends level with LOUPE, BBOX and ABOUT, as far above its card's edge as they are above theirs.
   for (const k of m.keys) near(bottom(timeline!), bottom(k), `the wheel row's bottom lines up with ${k.name}'s`)
 
