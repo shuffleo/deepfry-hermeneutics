@@ -43,8 +43,7 @@ export const copied = (root: string, file: "notes.json" | "stats.json") => readF
 // pnpm notes:import <file> against a copy of the content.
 export async function notesImport(root: string, file: string): Promise<{ code: number; stdout: string; stderr: string }> {
   const run = promisify(execFile)
-  const tsx = path.join(ROOT, "node_modules/.bin/tsx")
-  return run(tsx, [path.join(ROOT, "scripts/notes-import.ts"), file], { cwd: ROOT, env: { ...process.env, HK_CONTENT_DIR: root } }).then(
+  return run(process.execPath, ["--import", "tsx", path.join(ROOT, "scripts/notes-import.ts"), file], { cwd: ROOT, env: { ...process.env, HK_CONTENT_DIR: root } }).then(
     ({ stdout, stderr }) => ({ code: 0, stdout, stderr }),
     (err: { code: number; stdout: string; stderr: string }) => ({ code: err.code, stdout: err.stdout, stderr: err.stderr }),
   )
@@ -52,8 +51,8 @@ export async function notesImport(root: string, file: string): Promise<{ code: n
 
 // `pnpm dev` on its own port, writing the annotations to a copy of the content.
 export async function devServer(root: string, port = 5197): Promise<{ url: string; stop: () => Promise<void> }> {
-  const vite = path.join(ROOT, "node_modules/.bin/vite")
-  const child: ChildProcess = spawn(vite, ["--port", String(port), "--strictPort"], { cwd: ROOT, env: { ...process.env, HK_CONTENT_DIR: root }, stdio: "pipe" })
+  const vite = path.join(ROOT, "node_modules/vite/bin/vite.js")
+  const child: ChildProcess = spawn(process.execPath, [vite, "--port", String(port), "--strictPort", "--bypass-lock"], { cwd: ROOT, env: { ...process.env, HK_CONTENT_DIR: root }, stdio: "pipe" })
   let log = ""
   child.stdout?.on("data", (d: Buffer) => (log += d.toString()))
   child.stderr?.on("data", (d: Buffer) => (log += d.toString()))

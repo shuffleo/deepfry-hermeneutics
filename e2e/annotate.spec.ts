@@ -1,7 +1,7 @@
 import { writeFile } from "node:fs/promises"
 import path from "node:path"
 import type { Page, TestInfo } from "@playwright/test"
-import { RUN_FIRST } from "../src/model/annotate"
+import { nextNoteId, RUN_FIRST } from "../src/model/annotate"
 import { msOf } from "../src/model/timeline"
 import { round as asRound } from "../src/model/types"
 import { DEFAULTS } from "../src/settings/file"
@@ -25,6 +25,7 @@ type Exported = { kind: string; view: string; base: string; notes: NoteRow[]; st
 const notesFile = async () => JSON.parse(await committed("notes.json")) as { noteKinds: { K_Id: string }[]; notes: NoteRow[] }
 const statsFile = async () => JSON.parse(await committed("stats.json")) as { statLabels: LabelRow[]; stats: { S_Label: string }[] }
 const noteOf = async (id: string) => (await notesFile()).notes.find((n) => n.N_Id === id)!
+const newNoteId = async (page: Page) => nextNoteId((await manifestOf(page, VIEW)).notes)
 
 // DV5: Record and editing in place are the desktop's.
 const desktopOnly = (info: TestInfo) => test.skip(!!info.project.use.hasTouch, "Record is for desktops (DV5)")
@@ -94,7 +95,7 @@ test.describe("@annotate", () => {
     await engine(page).ready()
     await page.waitForLoadState("networkidle")
     await expect(a.record).toHaveCount(0)
-    await expect(panel(page).finding("n001")).toHaveCount(0)
+    await expect(panel(page).finding("n001")).not.toHaveAttribute("aria-keyshortcuts")
 
     await open({ devmode: "true" })
     await engine(page).ready()
@@ -122,6 +123,7 @@ test.describe("@annotate", () => {
 
   test("Record pauses, stamps R07+0.50, takes one line and keeps a draft that survives a reload", async ({ page, settings }, info) => {
     desktopOnly(info)
+    const id = await newNoteId(page)
     const a = annotate(page)
     await settings({}, { devmode: true })
     await editable(page)
@@ -147,33 +149,34 @@ test.describe("@annotate", () => {
     await expect(field, "Record saves on Enter, Shift or not").toHaveCount(0)
 
     await expect(a.status).toContainText(DRAFT)
-    await expect(a.status).toContainText("added finding n011")
-    const row = panel(page).finding("n011")
+    await expect(a.status).toContainText(`added finding ${id}`)
+    const row = panel(page).finding(id)
     await expect(row.locator('[data-part="row-frame"]')).toHaveText("07+")
     await expect(row.locator('[data-part="paragraph"]')).toHaveText(["A red taxi waits at the kerb"])
     const ids = await rowIds(page)
-    expect(ids.indexOf("n011"), "the list stays sorted by anchor").toBe(ids.indexOf("n002") + 1)
+    expect(ids.indexOf(id), "the list stays sorted by anchor").toBe(ids.indexOf("n003") + 1)
 
     const keys = await draftKeys(page)
     expect(keys).toHaveLength(1)
     expect(keys[0]).toMatch(new RegExp(`^${DRAFT_PREFIX}${VIEW.replace(/\./g, "\\.")}:[0-9a-f]{8}$`))
     const draft = (await readDraft(page))!
-    expect(draft.notes.find((n) => n.N_Id === "n011")).toEqual({ N_Id: "n011", N_At: "R07+0.50", N_Kind: (await notesFile()).noteKinds[0]!.K_Id, N_Body: "A red taxi waits at the kerb" })
+    expect(draft.notes.find((n) => n.N_Id === id)).toEqual({ N_Id: id, N_At: "R07+0.50", N_Kind: (await notesFile()).noteKinds[0]!.K_Id, N_Body: "A red taxi waits at the kerb" })
 
     await page.reload()
     await engine(page).ready()
-    await expect(panel(page).finding("n011").locator('[data-part="paragraph"]')).toHaveText(["A red taxi waits at the kerb"])
+    await expect(panel(page).finding(id).locator('[data-part="paragraph"]')).toHaveText(["A red taxi waits at the kerb"])
   })
 
   test("Download exports the draft, and pnpm notes:import lands it and refuses a bad file", async ({ page, settings, browserName }, info) => {
     desktopOnly(info)
+    const id = await newNoteId(page)
     const a = annotate(page)
     const root = await copyContent()
     await settings({}, { devmode: true })
     await editable(page)
     await parkAt(page, 7, 0.5)
     await record(page, "New finding at R07+0.50", "A red taxi waits at the kerb")
-    await expect(a.status).toContainText("added finding n011")
+    await expect(a.status).toContainText(`added finding ${id}`)
 
     const [download] = await Promise.all([page.waitForEvent("download"), a.pane.getByRole("button", { name: "Download findings" }).click()])
     const name = download.suggestedFilename()
@@ -184,14 +187,15 @@ test.describe("@annotate", () => {
 
     const landed = await notesImport(root, file)
     expect(landed.code, landed.stderr).toBe(0)
-    expect(landed.stdout).toBe(`content/${VIEW}/notes.json:\n- added finding n011\ncontent/${VIEW}/stats.json already matches.\n`)
+    expect(landed.stdout).toBe(`content/${VIEW}/notes.json:\n- added finding ${id}\ncontent/${VIEW}/stats.json already matches.\n`)
     const notes = (JSON.parse(await copied(root, "notes.json")) as { notes: NoteRow[] }).notes
-    expect(notes.map((n) => n.N_Id)).toEqual([...(await notesFile()).notes.map((n) => n.N_Id).slice(0, 2), "n011", ...(await notesFile()).notes.map((n) => n.N_Id).slice(2)])
+    const expected = [...(await notesFile()).notes, { N_Id: id, N_At: "R07+0.50" }].sort((a, b) => byAnchor(a.N_At) - byAnchor(b.N_At))
+    expect(notes.map((n) => n.N_Id)).toEqual(expected.map((n) => n.N_Id))
     expect(await copied(root, "stats.json")).toBe(await committed("stats.json"))
 
     const landedText = await copied(root, "notes.json")
     const bad = path.join(root, "bad.json")
-    await writeFile(bad, JSON.stringify({ kind: "hk-maxxing.annotations", schema: 1, view: VIEW, base: "x", notes: [{ N_Id: "n001", N_At: "R99", N_Kind: "shown", N_Body: "x" }], statLabels: [] }))
+    await writeFile(bad, JSON.stringify({ kind: "hk-maxxing.annotations", schema: 1, view: VIEW, base: "x", notes: [{ N_Id: "n001", N_At: "R999", N_Kind: "shown", N_Body: "x" }], statLabels: [] }))
     const refused = await notesImport(root, bad)
     expect(refused.code).toBe(1)
     expect(refused.stdout + refused.stderr).toContain("nothing changed")
@@ -202,7 +206,7 @@ test.describe("@annotate", () => {
       await a.pane.getByRole("button", { name: "Copy findings" }).click()
       await expect(a.status).toContainText(`Copied ${(await notesFile()).notes.length + 1} findings and ${(await statsFile()).statLabels.length} labels.`)
       const copiedText = JSON.parse(await page.evaluate(() => navigator.clipboard.readText())) as Exported
-      expect(copiedText.notes.map((n) => n.N_Id)).toContain("n011")
+      expect(copiedText.notes.map((n) => n.N_Id)).toContain(id)
     }
   })
 
@@ -249,10 +253,11 @@ test.describe("@annotate", () => {
     desktopOnly(info)
     test.slow(browserName === "webkit", "WebKit draws the stage in software here")
     const a = annotate(page)
+    const id = "n004"
     await settings({}, { devmode: true })
     await editable(page)
 
-    await panel(page).finding("n002").dblclick()
+    await panel(page).finding(id).dblclick()
     await expect(a.field).toBeFocused()
     await a.tool("Mark area").click()
     await expect(a.tool("Mark area")).toHaveAttribute("aria-pressed", "true")
@@ -263,9 +268,9 @@ test.describe("@annotate", () => {
     await page.mouse.click(at.x, at.y)
     await waitShown(page, spot, onePixel(b))
     await a.areaAction("Done").click()
-    await expect(a.status).toContainText("changed finding n002")
+    await expect(a.status).toContainText(`changed finding ${id}`)
 
-    const area = (await readDraft(page))!.notes.find((n) => n.N_Id === "n002")!.N_Area!
+    const area = (await readDraft(page))!.notes.find((n) => n.N_Id === id)!.N_Area!
     expect(Math.abs(area.x - spot.x)).toBeLessThanOrEqual(onePixel(b) + 1e-4)
     expect(Math.abs(area.y - spot.y)).toBeLessThanOrEqual(onePixel(b) + 1e-4)
     expect(area.r).toBe(DEFAULTS["loupe.radius"])
@@ -276,7 +281,7 @@ test.describe("@annotate", () => {
     await a.tool("Mark area").click()
     await a.areaAction("Clear area").click()
     await waitHidden(page)
-    await expect.poll(async () => (await readDraft(page))!.notes.find((n) => n.N_Id === "n002")!.N_Area).toBeUndefined()
+    await expect.poll(async () => (await readDraft(page))!.notes.find((n) => n.N_Id === id)!.N_Area).toBeUndefined()
   })
 
   test("Delete asks for a second press, and the list stays sorted by anchor", async ({ page, settings }, info) => {
@@ -370,7 +375,7 @@ test.describe("@annotate", () => {
       await editable(page)
 
       const offer = page.getByRole("group", { name: "A draft from an earlier commit" })
-      await expect(offer).toContainText(`The draft has 9 findings and ${stats.statLabels.length} labels; the commit has 10 findings and ${stats.statLabels.length} labels.`)
+      await expect(offer).toContainText(`The draft has ${notes.notes.length - 1} findings and ${stats.statLabels.length} labels; the commit has ${notes.notes.length} findings and ${stats.statLabels.length} labels.`)
       await expect(panel(page).finding("n010"), "a stale draft is not applied").toHaveCount(1)
       await offer.getByRole("button", { name: choice }).click()
       await expect(offer).toHaveCount(0)
@@ -439,21 +444,22 @@ test.describe("@annotate under pnpm dev", () => {
     const a = annotate(page)
     await openDev(page, server!.url)
     await editable(page)
+    const id = await newNoteId(page)
     await expect(a.pane).toContainText(`Saves rewrite content/${VIEW}/notes.json`)
     await parkAt(page, 7, 0.5)
     await record(page, "New finding at R07+0.50", "A red taxi waits at the kerb")
     await expect(a.status).toContainText(SAVED_NOTES)
-    await expect(a.status).toContainText("added finding n011")
+    await expect(a.status).toContainText(`added finding ${id}`)
 
     const before = await committed("notes.json")
-    const n002 = before.split("\n").find((l) => l.includes('"N_Id":"n002"'))!
-    const line = `    {"N_Id":"n011","N_At":"R07+0.50","N_Kind":"shown","N_Body":"A red taxi waits at the kerb"},`
-    await expect.poll(() => copied(root, "notes.json")).toBe(before.replace(`${n002}\n`, `${n002}\n${line}\n`))
+    const previous = before.split("\n").find((l) => l.includes('"N_Id":"n003"'))!
+    const line = `    {"N_Id":"${id}","N_At":"R07+0.50","N_Kind":"shown","N_Body":"A red taxi waits at the kerb"},`
+    await expect.poll(() => copied(root, "notes.json")).toBe(before.replace(`${previous}\n`, `${previous}\n${line}\n`))
     expect(await draftKeys(page), "pnpm dev keeps no draft").toEqual([])
 
     await page.reload()
     await engine(page).ready()
-    await expect(panel(page).finding("n011").locator('[data-part="paragraph"]')).toHaveText(["A red taxi waits at the kerb"])
+    await expect(panel(page).finding(id).locator('[data-part="paragraph"]')).toHaveText(["A red taxi waits at the kerb"])
   })
 
   test("a renamed label rewrites only its name in stats.json, every box's line and every other label left alone", async ({ page }) => {

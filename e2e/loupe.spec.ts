@@ -304,27 +304,30 @@ test.describe("@loupe", () => {
     await expect(magnifier(page)).toHaveCount(1)
   })
 
-  // PN11: n003 (R11) and n008 (R36) carry areas.
+  // PN11: selecting another area note starts a fresh inspection.
   test("a finding with an area borrows the loupe once its seek lands, and Esc on the magnifier ends the inspection with it", async ({ page, settings }) => {
     await settings({ "panel.notes": true }, { tools: false })
     await engine(page).ready()
+    const { notes } = await manifestOf(page, VIEW)
+    const first = notes.find(n => n.N_Id === "n002")!
+    const second = notes.find(n => n.N_Id === "n009")!
     const findings = panel(page)
-    await findings.finding("n003").click()
-    await waitShown(page, { x: 0.5, y: 0.35 })
-    await expect(magnifier(page)).toHaveAccessibleName("Magnifier at 50% across, 35% down, 2.5 times")
+    await findings.finding(first.N_Id).click()
+    await waitShown(page, first.N_Area!)
+    await expect(magnifier(page)).toHaveAccessibleName("Magnifier at 57% across, 77% down, 1.9 times")
     // The page's Esc ends the inspection, and the loupe goes back to what the user had: nothing.
     await page.keyboard.press("Escape")
     await waitHidden(page)
 
-    await findings.finding("n008").click()
-    await waitShown(page, { x: 0.3, y: 0.6 })
+    await findings.finding(second.N_Id).click()
+    await waitShown(page, second.N_Area!)
     await magnifier(page).focus()
     await page.keyboard.press("Escape")
     await waitHidden(page)
     await expect(loupeKey(page)).toBeFocused()
     // A tap on the finding being inspected clears it, so this one shows the loupe only if Esc ended the inspection.
-    await findings.finding("n008").click()
-    await waitShown(page, { x: 0.3, y: 0.6 })
+    await findings.finding(second.N_Id).click()
+    await waitShown(page, second.N_Area!)
     await pressSpace(page)
     await waitHidden(page)
     await pressSpace(page)
@@ -338,7 +341,7 @@ test("@loupe touch profiles can seek to a finding without exposing the loupe", a
   await expect(loupeKey(page)).toHaveCount(0)
   await showPanel(page, "Notes")
   await panel(page).finding("n003").tap()
-  await expect(page.getByRole("slider", { name: "Frames" })).toHaveAttribute("aria-valuenow", "11")
+  await expect(page.getByRole("slider", { name: "Frames" })).toHaveAttribute("aria-valuenow", "5")
   await expect(magnifier(page)).toHaveCount(0)
 })
 

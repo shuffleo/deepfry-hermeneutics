@@ -43,10 +43,11 @@ describe("the files' layout", () => {
 describe("landing findings", () => {
   it("rewrites notes.json in its layout and lists added, changed and removed findings", async () => {
     const { noteKinds, notes } = await notesOf()
-    const added: Note = { N_Id: "n011", N_At: parseAnchor("R07+0.50"), N_Kind: "shown", N_Body: "Two paragraphs.\n\nThe second." }
-    const next = [...notes.slice(0, 2), added, { ...notes[2]!, N_Body: "Edited" }, ...notes.slice(4)]
+    const added: Note = { N_Id: "test-note", N_At: parseAnchor("R03+0.50"), N_Kind: "shown", N_Body: "Two paragraphs.\n\nThe second." }
+    const [first, second, edited, removed, ...rest] = notes
+    const next = [first!, second!, added, { ...edited!, N_Body: "Edited" }, ...rest]
     const landed = await land(root, VIEW, { notes: next.map(row) })
-    expect(landed).toEqual([{ path: `content/${VIEW}/notes.json`, changes: ["added finding n011", "changed finding n003", "removed finding n004"] }])
+    expect(landed).toEqual([{ path: `content/${VIEW}/notes.json`, changes: ["added finding test-note", `changed finding ${edited!.N_Id}`, `removed finding ${removed!.N_Id}`] }])
     expect(await readFile(file("notes.json"), "utf8")).toBe(notesFileText(noteKinds, next))
   })
 
@@ -54,7 +55,7 @@ describe("landing findings", () => {
     const before = await readFile(file("notes.json"), "utf8")
     const { notes } = await notesOf()
     const nextRound = Number((await read("view.json")).V_Rounds) + 1
-    const bad = [...notes.map(row), { N_Id: "n011", N_At: `R${nextRound}`, N_Kind: "shown", N_Body: "x", N_Area: { x: 0.5, y: 0.5, r: 0.9, zoom: 2 } }]
+    const bad = [...notes.map(row), { N_Id: "test-note", N_At: `R${nextRound}`, N_Kind: "shown", N_Body: "x", N_Area: { x: 0.5, y: 0.5, r: 0.9, zoom: 2 } }]
     const issues = await refused(land(root, VIEW, { notes: bad }))
     expect(issues.join("\n")).toContain(`R${nextRound}`)
     expect(issues.join("\n")).toMatch(/N_Area/)
@@ -126,12 +127,12 @@ describe("pnpm notes:import", () => {
 
   it("prints added, changed and removed findings and changed labels", async () => {
     const text = await exported((notes, labels) => [
-      [{ ...notes[0]!, N_Body: "Edited" }, ...notes.slice(2), { N_Id: "n011", N_At: parseAnchor("R50"), N_Kind: "absent", N_Body: "New" }],
+      [{ ...notes[0]!, N_Body: "Edited" }, ...notes.slice(2), { N_Id: "test-note", N_At: parseAnchor("R365"), N_Kind: "absent", N_Body: "New" }],
       [{ ...labels[0]!, L_Color: "#000000" }, ...labels.slice(1)],
     ])
     expect(formatLanded(await landExport(root, text))).toEqual([
       `content/${VIEW}/notes.json:`,
-      "- added finding n011",
+      "- added finding test-note",
       "- changed finding n001",
       "- removed finding n002",
       `content/${VIEW}/stats.json:`,
