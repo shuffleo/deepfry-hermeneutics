@@ -17,9 +17,8 @@ def color_of(label_id: str, palette: list[str]) -> str:
     return palette[int(hashlib.sha256(label_id.encode()).hexdigest(), 16) % len(palette)]
 
 
-def write_proposals(out: Path, taxonomy, taxonomy_hash, lock, config, profile, frames) -> None:
+def proposal_run(taxonomy, taxonomy_hash, lock, config, profile):
     t, c, k, d = (lock[key] for key in ("tagger", "tagCode", "tagTokenizer", "detector"))
-    targets = ram_targets(taxonomy)
     run = {
         "D_Tagger": f"{t['repo']}@{t['revision']}:{t['weights']}",
         "D_TagCode": f"{c['repo'].removeprefix('https://github.com/')}@{c['revision']}",
@@ -39,6 +38,12 @@ def write_proposals(out: Path, taxonomy, taxonomy_hash, lock, config, profile, f
     }
     if config.get("tileTags"):
         run["D_TileTags"] = sorted(config["tileTags"])
+    return run
+
+
+def write_proposals(out: Path, taxonomy, taxonomy_hash, lock, config, profile, frames) -> None:
+    run = proposal_run(taxonomy, taxonomy_hash, lock, config, profile)
+    targets = ram_targets(taxonomy)
     count_labels = [
         {
             "L_Id": t["id"], "L_Name": t["en"], "L_NameHant": t["zh"], "L_Category": t["category"],

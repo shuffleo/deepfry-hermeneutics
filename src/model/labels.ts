@@ -1,4 +1,5 @@
 import names from "../../content/label-names.json" with { type: "json" }
+import taxonomy from "../../content/keyword-taxonomy.json" with { type: "json" }
 import type { StatLabel } from "./types.ts"
 
 const HAN = /[\p{Script=Han}\u3000-\u303f\uff00-\uffef]+/gu
@@ -7,6 +8,7 @@ export type LabelName = { hant?: string; name: string }
 type DisplayLabel = Pick<StatLabel, "L_Id" | "L_Name" | "L_NameHant">
 
 const displayNames = new Map<string, { hant: string; name?: string }>(Object.entries(names))
+const canonicalChinese = new Map(taxonomy.tags.map(tag => [tag.id, tag.zh]))
 
 export function isPublicLabel({ L_Id }: Pick<StatLabel, "L_Id">): boolean {
   return L_Id !== "chinese-chars"
@@ -20,9 +22,10 @@ export function isReviewedTag(label: StatLabel): boolean {
 
 // Public names are independent of detector prompts and RAM++'s raw L_NameZh.
 export function labelName(l: DisplayLabel): LabelName {
-  const display = displayNames.get(l.L_Id)
+  const canonicalId = l.L_Id.replace(/^tag:/, "")
+  const display = displayNames.get(l.L_Id) ?? displayNames.get(canonicalId)
   const legacy = l.L_Name.match(HAN)
-  const hant = l.L_NameHant ?? display?.hant ?? legacy?.join(" ")
+  const hant = display?.hant ?? l.L_NameHant ?? legacy?.join(" ") ?? canonicalChinese.get(canonicalId)
   const name = display?.name ?? (legacy ? l.L_Name.replace(HAN, " ").replace(/\s+/g, " ").trim() : l.L_Name)
   return hant ? { hant, name } : { name }
 }

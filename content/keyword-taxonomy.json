@@ -87,6 +87,20 @@
       "prompt": "street sign"
     },
     {
+      "id": "public-chinese-calligraphy",
+      "category": "signs-print",
+      "en": "Chinese brush calligraphy on public surfaces",
+      "zh": "公共表面上的中文毛筆書法",
+      "prompt": "hand-painted chinese brush calligraphy on a public wall or utility box"
+    },
+    {
+      "id": "corporate-logo",
+      "category": "signs-print",
+      "en": "corporate logo",
+      "zh": "企業標誌",
+      "prompt": "distinctive corporate brand logo or wordmark"
+    },
+    {
       "id": "numeral-8",
       "category": "signs-print",
       "en": "numeral 8",
@@ -160,6 +174,13 @@
       "prompt": "old tenement building"
     },
     {
+      "id": "dense-residential-facade",
+      "category": "buildings-streets",
+      "en": "dense residential façade",
+      "zh": "密集住宅外牆",
+      "prompt": "tall apartment block facade with a dense repetitive grid of windows and balconies"
+    },
+    {
       "id": "mall",
       "category": "buildings-streets",
       "en": "mall",
@@ -220,6 +241,13 @@
       "prompt": "window frame"
     },
     {
+      "id": "metal-security-gate",
+      "category": "buildings-streets",
+      "en": "metal security gate",
+      "zh": "金屬防盜閘",
+      "prompt": "metal security grille gate across a doorway or shop entrance"
+    },
+    {
       "id": "air-conditioner",
       "category": "buildings-streets",
       "en": "air conditioner",
@@ -246,6 +274,13 @@
       "en": "postbox",
       "zh": "郵筒",
       "prompt": "postbox"
+    },
+    {
+      "id": "phone-booth",
+      "category": "buildings-streets",
+      "en": "phone booth",
+      "zh": "電話亭",
+      "prompt": "public telephone booth with an enclosed payphone"
     },
     {
       "id": "rubbish-bin",
@@ -459,6 +494,20 @@
       "prompt": "lion"
     },
     {
+      "id": "person",
+      "category": "people-street-life",
+      "en": "person",
+      "zh": "人物",
+      "prompt": "human figure"
+    },
+    {
+      "id": "eating-at-a-stall",
+      "category": "people-street-life",
+      "en": "eating at a stall",
+      "zh": "在小食攤進食",
+      "prompt": "person eating food at a street food stall"
+    },
+    {
       "id": "older-person",
       "category": "people-street-life",
       "en": "elderly person",
@@ -637,6 +686,13 @@
       "en": "Chinese cured meats",
       "zh": "臘味",
       "prompt": "chinese cured meats"
+    },
+    {
+      "id": "hanging-raw-meat",
+      "category": "food-drink",
+      "en": "hanging raw poultry or meat",
+      "zh": "吊掛的生家禽或生肉",
+      "prompt": "raw poultry or butchered raw meat hanging on hooks at a market stall"
     },
     {
       "id": "seafood",
@@ -839,6 +895,20 @@
       ]
     },
     {
+      "id": "movie-poster",
+      "category": "screen-stage",
+      "en": "movie poster",
+      "zh": "電影海報",
+      "prompt": "printed promotional poster for a movie"
+    },
+    {
+      "id": "music-release-cover",
+      "category": "screen-stage",
+      "en": "record sleeve or cassette cover",
+      "zh": "唱片封套或卡式錄音帶封面",
+      "prompt": "printed album artwork on a vinyl record sleeve or cassette tape case"
+    },
+    {
       "id": "film-star-portrait",
       "category": "screen-stage",
       "en": "film star portrait",
@@ -911,6 +981,27 @@
       "en": "rotary dial telephone",
       "zh": "轉盤電話",
       "prompt": "rotary dial telephone"
+    },
+    {
+      "id": "vintage-camera",
+      "category": "everyday-objects",
+      "en": "vintage camera",
+      "zh": "古董相機",
+      "prompt": "vintage film camera with a lens and mechanical controls"
+    },
+    {
+      "id": "vintage-watch",
+      "category": "everyday-objects",
+      "en": "vintage watch",
+      "zh": "古董手錶",
+      "prompt": "vintage analog wristwatch with a dial hands and watch strap"
+    },
+    {
+      "id": "red-plastic-lampshade",
+      "category": "everyday-objects",
+      "en": "red plastic lampshade",
+      "zh": "紅色塑膠燈罩",
+      "prompt": "red molded plastic lampshade over a hanging market light"
     },
     {
       "id": "umbrella",

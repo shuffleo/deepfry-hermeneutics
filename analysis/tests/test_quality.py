@@ -143,6 +143,32 @@ def test_shortlist_can_recover_from_a_wrong_seed_without_using_reference_labels(
     assert [row["C_Id"] for row in fallback] == [key]
 
 
+def test_human_queue_offers_roles_and_depictions_without_guessing_identity():
+    taxonomy, _ = load_taxonomy()
+    labels = {tag["id"] for tag in taxonomy}
+    person = {"S_At": "R03", "S_Label": "person", "S_Box": box(), "S_Conf": .8}
+    events = [person, {**person, "S_Label": "bruce-lee"}, {**person, "S_Label": "tram"}]
+    rows = quality.plan_queue(events, labels, 10, human=True)
+    assert [row["C_Id"] for row in rows] == [quality.review.box_id(person)]
+    choices = set(rows[0]["C_Choices"])
+    assert {"person", "eating-at-a-stall", "porter", "movie-poster", "statue"} <= choices
+    assert not choices & quality.IDENTITY
+
+
+def test_hong_kong_motif_shortlists_offer_overlapping_labels():
+    taxonomy, _ = load_taxonomy()
+    labels = {tag["id"] for tag in taxonomy}
+    for seed, alternatives in {
+        "signage": {"neon-light", "corporate-logo", "public-chinese-calligraphy"},
+        "window-frame": {"dense-residential-facade", "metal-security-gate"},
+        "vintage-poster": {"movie-poster", "music-release-cover"},
+        "siu-mei": {"chinese-cured-meats", "hanging-raw-meat"},
+        "lantern": {"red-plastic-lampshade"},
+    }.items():
+        event = {"S_Label": seed, "S_Box": box()}
+        assert alternatives <= set(quality.options_for(event, (), labels))
+
+
 def test_sheet_matches_by_id_rejects_bad_rows_and_resumes(tmp_path, monkeypatch):
     taxonomy, _ = load_taxonomy()
     targets = {tag["id"]: tag for tag in taxonomy}

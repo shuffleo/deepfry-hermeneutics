@@ -19,7 +19,9 @@ import os
 import platform
 import resource
 import sys
+import tempfile
 import time
+from collections import defaultdict
 from dataclasses import asdict
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
@@ -34,7 +36,7 @@ from PIL import Image
 import grounder
 import localization
 import tagger
-from proposals import anchor, write_proposals
+from proposals import anchor, proposal_run, write_proposals
 from taxonomy import load_taxonomy, masters_for, normalized_name, prompts_for, ram_targets
 
 HERE = Path(__file__).resolve().parent
@@ -93,6 +95,35 @@ def batch_profile(device: str, threads: int) -> dict:
     return {**profile, "dependencies": dependencies, "cudaRuntime": torch.version.cuda if device == "cuda" else None}
 
 
+def extending(stage, taxonomy, digest, lock, config, profile, source_hashes, complete):
+    directory = stage / "proposals"
+    previous = json.loads((directory / "tags.json").read_bytes())
+    stats = json.loads((directory / "stats.json").read_bytes())
+    run = previous["run"]
+    expected = proposal_run(taxonomy, digest, lock, config, profile)
+    labels = set(run["D_Prompts"])
+    if not labels or not labels < set(expected["D_Prompts"]):
+        raise ValueError("Extension requires a staged run with a strict subset of the current targets")
+    for key in ("D_Prompts", "D_Distract"):
+        expected[key] = {label: value for label, value in expected[key].items() if label in labels}
+    for key in set(run) | set(expected):
+        if key not in {"D_Taxonomy", "D_At"} and run.get(key) != expected.get(key):
+            raise ValueError(f"Cannot reuse detections with different {key}")
+    prior_hashes = {row["E_At"]: row["E_Hash"] for row in previous["frameTags"]}
+    if len(prior_hashes) != len(previous["frameTags"]) or (
+        complete and set(prior_hashes) != {anchor(r) for r in source_hashes}
+    ) or any(prior_hashes.get(anchor(r)) != value for r, value in source_hashes.items()):
+        raise ValueError("Extension source hashes do not match the previous stage")
+    if {row["L_Id"] for row in stats["statLabels"]} != labels:
+        raise ValueError("Extension labels do not match the previous detector plan")
+    output = defaultdict(list)
+    for row in stats["stats"]:
+        if row["S_Label"] not in labels or row["S_At"] not in prior_hashes or row["S_Src"] != "gdino":
+            raise ValueError("Extension requires unedited detector proposals")
+        output[row["S_At"]].append(row)
+    return labels, output
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("--view", default="hk.nano-banana-pro")
@@ -100,6 +131,7 @@ def main() -> None:
     parser.add_argument("--checkpoint-dir", type=Path, help="Persistent directory for hash-verified frame checkpoints")
     parser.add_argument("--threads", type=int, default=os.cpu_count() or 4)
     parser.add_argument("--out", type=Path, help="Write proposals to an isolated directory instead of content")
+    parser.add_argument("--extend-stage", type=Path, help="Reuse unchanged DINO targets from an assembled view")
     parser.add_argument("--round", type=int, action="append", help="Pilot round; repeat with --out")
     parser.add_argument("--tile-tag", action="append", help="Override tiled tags for an isolated pilot")
     parser.add_argument("--region", nargs=5, action="append", metavar=("TAG", "X0", "Y0", "X1", "Y1"),
@@ -113,6 +145,8 @@ def main() -> None:
         parser.error("--round, --tile-tag and --region require an isolated --out")
     if args.region and len(set(args.round or [])) != 1:
         parser.error("--region requires exactly one --round")
+    if args.extend_stage and (not args.out or args.batch or args.profile or args.region or args.tile_tag):
+        parser.error("--extend-stage requires --out and cannot override localization settings")
     if args.out and (args.batch or args.profile or args.out.resolve().is_relative_to(ROOT / "content")):
         parser.error("--out must be outside content and only used for a standalone proposal run")
     if args.out and args.out.exists():
@@ -165,11 +199,23 @@ def main() -> None:
     if unknown := (tiled | regions.keys()) - set(dict(plan)):
         parser.error(f"unknown tiled tags: {', '.join(sorted(unknown))}")
     config = {**config, "tileTags": sorted(tiled)}
+    digests = {r: sha256(path) for r, path in stills.items()}
+    reused = {}
+    extension = None
+    if args.extend_stage:
+        try:
+            labels, reused = extending(args.extend_stage, taxonomy, taxonomy_hash, lock, config, profile, digests,
+                                       complete=not args.round)
+        except (ValueError, KeyError, OSError) as exc:
+            parser.error(str(exc))
+        plan = [(label, phrases) for label, phrases in plan if label not in labels]
+        extension = {name: sha256(args.extend_stage / "proposals" / name) for name in ("stats.json", "tags.json")}
+        print(f"Reusing {len(labels)} DINO targets; detecting {len(plan)} new targets per frame", flush=True)
     # A new taxonomy, configuration, weights, code, runtime or source hash gets
     # a different checkpoint namespace; never reuse stale proposals.
     effective = {**config, "distractors": {key: phrases[1:] for key, phrases in plan if len(phrases) > 1}}
     signature = hashlib.sha256(json.dumps({"taxonomy": taxonomy_hash, "lock": lock, "config": effective, "regions": regions,
-        "device": args.device, "torch": torch.__version__, "transformers": transformers.__version__,
+        "device": args.device, "torch": torch.__version__, "transformers": transformers.__version__, "extension": extension,
         "code": [sha256(HERE / f) for f in ("run.py", "grounder.py", "localization.py", "tagger.py")]}, sort_keys=True).encode()).hexdigest()
     checkpoint = args.checkpoint_dir / args.view / (batch["signature"] if batch else signature) if args.checkpoint_dir else None
     if checkpoint:
@@ -196,7 +242,6 @@ def main() -> None:
         print(f"  {kind} {anchor(r)} saved", flush=True)
         return value
 
-    digests = {r: sha256(path) for r, path in stills.items()}
     if batch and digests != {int(r): h for r, h in batch["hashes"].items()}:
         raise ValueError("batch masters do not match the recorded originals")
     print("checking weights against models.lock.json", flush=True)
@@ -252,7 +297,7 @@ def main() -> None:
             return out
 
         def detect_frame():
-            events = []
+            events = list(reused.get(anchor(r), ()))
             for index, (label_id, phrases) in enumerate(plan, 1):
                 full = boxes(label_id, phrases, image)
                 if label_id in tiled:
@@ -292,7 +337,17 @@ def main() -> None:
             print(f"peak CUDA allocated: {torch.cuda.max_memory_allocated() / 1024**2:.0f} MiB", flush=True)
         return
     proposals = args.out or view_dir / "proposals"
-    write_proposals(proposals, taxonomy, taxonomy_hash, lock, config, profile, results)
+    if extension:
+        proposals.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=proposals.parent, prefix=".extension-") as directory:
+            staged = Path(directory) / "proposals"
+            write_proposals(staged, taxonomy, taxonomy_hash, lock, config, profile, results)
+            (staged / "extension.json").write_text(json.dumps({
+                "base": extension, "newTargets": [label for label, _ in plan],
+            }, indent=2) + "\n", encoding="utf-8")
+            staged.rename(proposals)
+    else:
+        write_proposals(proposals, taxonomy, taxonomy_hash, lock, config, profile, results)
     if regions:
         (proposals / "localization-pilot.json").write_text(json.dumps({"round": selected[0], "regions": regions}) + "\n")
     print(f"proposals in {proposals}; review them before review.py apply (README, Reviewing the boxes)")

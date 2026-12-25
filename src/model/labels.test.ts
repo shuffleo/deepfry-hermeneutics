@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import taxonomy from "../../content/keyword-taxonomy.json"
 import statsJson from "../../content/hk.nano-banana-pro/stats.json"
 import tagsJson from "../../content/hk.nano-banana-pro/tags.json"
 import { isPublicLabel, labelName, labelText } from "./labels.ts"
@@ -40,8 +41,23 @@ describe("labelName: the curated Hong Kong Traditional name, then the short Engl
     for (const l of labels.filter(isPublicLabel)) {
       const { hant, name } = labelName(l)
       expect(hant, l.L_Id).toMatch(/\p{Script=Han}/u)
+      expect(Array.from(hant ?? "").length, l.L_Id).toBeLessThanOrEqual(5)
       expect(name, l.L_Id).toMatch(/^[a-z][a-z -]*$/i)
     }
+  })
+
+  it("uses concise English and at most five Traditional Chinese characters for every canonical tag", () => {
+    for (const { id, en, zh } of taxonomy.tags) {
+      const count = labelName({ L_Id: id, L_Name: en, L_NameHant: zh })
+      const ram = labelName({ L_Id: `tag:${id}`, L_Name: en })
+      expect(Array.from(count.hant ?? "").length, id).toBeGreaterThan(0)
+      expect(Array.from(count.hant ?? "").length, id).toBeLessThanOrEqual(5)
+      expect(Array.from(ram.hant ?? "").length, id).toBeLessThanOrEqual(5)
+      expect(count.name.length, id).toBeLessThanOrEqual(24)
+      expect(ram.name, id).toBe(count.name)
+    }
+    expect(labelText({ L_Id: "music-release-cover", L_Name: "record sleeve or cassette cover" }))
+      .toBe("專輯封面 Album cover")
   })
 
   it("hides the Chinese characters category without removing its analysis label or detections", () => {

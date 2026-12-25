@@ -93,10 +93,12 @@ describe("tag analysis", () => {
 
 describe("taxonomy / public display parity", () => {
   it("recognizes the full canonical taxonomy as reviewed counts, not comparison words", () => {
-    expect(taxonomy.tags).toHaveLength(131)
+    expect(taxonomy.tags).toHaveLength(144)
     expect(new Set(taxonomy.tags.map(t => t.id)).size).toBe(taxonomy.tags.length)
     expect(taxonomy.categories).toHaveLength(11)
-    expect(taxonomy.tags.some(t => t.id === "person" || t.en === "person" || t.zh === "路人")).toBe(false)
+    expect(taxonomy.tags.map(t => t.id)).toEqual(expect.arrayContaining([
+      "person", "movie-poster", "eating-at-a-stall", "phone-booth", "music-release-cover", "dense-residential-facade",
+    ]))
     const canonical = taxonomy.tags.map(t => label(t.id, { L_Name: t.en, L_NameHant: t.zh, L_Category: t.category }))
     // Each target is observed once, so every category, line, sidebar label
     // and overlay label must appear with the identical count and identity.

@@ -34,7 +34,18 @@ def test_pilot_prompts_keep_public_labels():
 
 def test_every_still_gets_every_current_target():
     targets, taxonomy_hash = load_taxonomy()
-    assert len(targets) == 131
+    additions = {
+        "people-street-life": {"person", "eating-at-a-stall"},
+        "screen-stage": {"movie-poster", "music-release-cover"},
+        "signs-print": {"public-chinese-calligraphy", "corporate-logo"},
+        "buildings-streets": {"dense-residential-facade", "metal-security-gate", "phone-booth"},
+        "food-drink": {"hanging-raw-meat"},
+        "everyday-objects": {"vintage-camera", "vintage-watch", "red-plastic-lampshade"},
+    }
+    categories = {t["id"]: t["category"] for t in targets}
+    assert all(categories[tag] == category for category, tags in additions.items() for tag in tags)
+    additions = set().union(*additions.values())
+    assert len(targets) == 131 + len(additions)
     per_frame = len(targets)
     assert len({t['category'] for t in targets}) == 11
     seen = []
@@ -68,6 +79,7 @@ def test_every_still_gets_every_current_target():
         'tagger': stub('tagger', load=lambda *_: model, tag_image=lambda *_: [
             Tag(1, 'Taxi', '出租车', 0.9), Tag(2, 'unlisted cue', '未列出', 0.9),
             Tag(3, 'Double-Decker Tram', '电车', 0.8), Tag(4, 'Double-Decker Streetcar on Rails', '电车', 0.7),
+            Tag(5, 'Person', '人', 0.75),
         ]),
         'huggingface_hub': stub('huggingface_hub', hf_hub_download=lambda *_: None),
         'torch': stub('torch', __version__='test', set_num_threads=lambda *_: None),
@@ -103,10 +115,29 @@ def test_every_still_gets_every_current_target():
         assert len(stats['stats']) == 2 * per_frame
         assert {event['S_Label'] for event in stats['stats']} == {t['id'] for t in targets}
         assert tags['run']['D_Taxonomy'] == taxonomy_hash
-        assert {label['L_Id'] for label in tags['statLabels']} == {'tag:taxi', 'tag:tram'}
-        assert tags['frameTags'][0]['E_Tags'] == [{'id': 'tag:taxi', 'score': 0.9}, {'id': 'tag:tram', 'score': 0.8}]
+        assert {label['L_Id'] for label in tags['statLabels']} == {'tag:taxi', 'tag:tram', 'tag:person'}
+        assert tags['frameTags'][0]['E_Tags'] == [
+            {'id': 'tag:taxi', 'score': 0.9}, {'id': 'tag:tram', 'score': 0.8}, {'id': 'tag:person', 'score': 0.75},
+        ]
         assert next(label for label in tags['statLabels'] if label['L_Id'] == 'tag:tram')['L_Prompt'] == 'double-decker streetcar on rails'
         assert set(rubric['labels']) == {t['id'] for t in targets}
+
+        base = runner.ROOT / "base"
+        prior_tags = json.loads(json.dumps(tags))
+        prior_tags["run"]["D_Prompts"] = {k: v for k, v in tags["run"]["D_Prompts"].items() if k not in additions}
+        prior_stats = {k: [row for row in rows if row.get("L_Id", row.get("S_Label")) not in additions]
+                       for k, rows in stats.items()}
+        batch.save(base / "proposals/tags.json", prior_tags)
+        batch.save(base / "proposals/stats.json", prior_stats)
+        extended = runner.ROOT / "extended"
+        seen.clear()
+        run("--extend-stage", str(base), "--out", str(extended))
+        assert len(seen) == 2 * len(additions)
+        assert {phrases[0] for _, phrases in seen} == {t["prompt"] for t in targets if t["id"] in additions}
+        extended_rows = batch.read(extended / "stats.json")["stats"]
+        assert {json.dumps(row, sort_keys=True) for row in extended_rows} == {
+            json.dumps(row, sort_keys=True) for row in stats["stats"]
+        }
 
         legacy = {path.name: path.read_bytes() for path in (content / "proposals").glob("*.json")}
         hashes = {str(r): runner.sha256(stills / f"{r:02d}.jpeg") for r in (1, 2)}

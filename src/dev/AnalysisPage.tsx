@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react"
+import { LabelName } from "@/app/LabelName"
 import { useView } from "@/app/view"
 import { linePath } from "@/model/chart"
+import { labelText } from "@/model/labels"
 import { metricsOn } from "@/model/metrics"
 import { runCredit, tagsAt } from "@/model/tags"
 import { round, type MetricTab, type StatEvent, type StatLabel, type ViewManifest } from "@/model/types"
@@ -19,12 +21,7 @@ const CURVE_H = 28
 const pad2 = (n: number) => String(n).padStart(2, "0")
 
 function Name({ label }: { label: StatLabel }) {
-  return (
-    <>
-      {label.L_NameHant && <span lang="zh-Hant-HK">{label.L_NameHant} </span>}
-      {label.L_Name}
-    </>
-  )
+  return <LabelName label={label} />
 }
 
 // A review box has no score for its own label, so it shows the label and score it was proposed with, never a bare
@@ -34,7 +31,8 @@ function Score({ s, labels }: { s: StatEvent; labels: Map<string, StatLabel> }) 
     case "gdino":
       return <>{s.S_Conf}</>
     case "review": {
-      const from = labels.get(s.S_From!)?.L_Name ?? s.S_From
+      const source = labels.get(s.S_From!)
+      const from = source ? labelText(source) : s.S_From
       return (
         <>
           relabelled from {from} ({from} {s.S_FromConf})
@@ -337,8 +335,7 @@ function Tags({ manifest, r }: { manifest: ViewManifest; r: number }) {
             return (
               <tr key={t.id} data-tag={t.id}>
                 <td>
-                  <span data-part="swatch" style={{ background: l.L_Color }} /> {l.L_Name}
-                  {l.L_NameZh && <span lang="zh"> {l.L_NameZh}</span>}
+                  <span data-part="swatch" style={{ background: l.L_Color }} /> <LabelName label={l} />
                 </td>
                 <td>{t.score}</td>
                 <td>{boxes}</td>

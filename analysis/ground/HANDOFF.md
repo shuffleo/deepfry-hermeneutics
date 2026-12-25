@@ -139,6 +139,20 @@ $Run = '\\wsl.localhost\Ubuntu\home\me\deepfry-tags\my-run'
 
 In [the quality workflow](QUALITY.md), use `review-work\<view>` as `WORK` and `proposals\<view>` as `BASE`. Use an existing local LM Studio loopback server and time a bounded smoke run before resuming the queues.
 
+### Extend an assembled run with new targets
+
+For additive taxonomy changes with the same model, runtime, original hashes, and existing detector settings, reuse the old DINO boxes and run only the added DINO prompts. RAM++ is refreshed so newly eligible frame tags are not assumed absent. Work in a new staging directory; old proposals, queues, and Muse verdicts stay intact. The original 131-target stage needs 13 added prompts for the current 144 targets, including the three tested in the human-figure pilot. The runner reports the actual difference for the selected base stage.
+
+```bash
+"$PY" analysis/ground/run.py --view "$VIEW" --device cuda --threads 4 \
+  --extend-stage "$OLD_PROPOSALS/$VIEW" --out "$NEW_PROPOSALS/$VIEW/proposals" \
+  --checkpoint-dir "$TAG_HOME/extension-checkpoints"
+```
+
+Omit `--round` for a complete extension, or repeat it with a separate output for a spot check. Repeat for each source and build new queues from the new stages; do not copy old verdicts into the new evidence directory. `extension.json` records the base artifacts and newly evaluated targets. The old stage remains usable for advisory classification against its original vocabulary. It does not cover the new tags.
+
+On Windows, `extend-windows.ps1` runs the three sources sequentially with the offline model cache and a temporary idle-sleep request. Pass WSL paths for `-Workspace`, `-BaseProposals`, `-RunDirectory`, `-Python`, and `-HfHome`. After an interruption, reuse the same arguments and checkpoint directory once the first worker exits.
+
 ## Controller: restore, reassign, assemble
 
 Use the controller's copy of the exact implementation checkout and originals. Transfer snapshots to a local staging path, then run:

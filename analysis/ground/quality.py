@@ -15,7 +15,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 import batch
 import review
-from taxonomy import load_taxonomy
+from taxonomy import load_taxonomy, prompts_for, review_cues, review_rubric
 
 HERE = Path(__file__).resolve().parent
 GROUPS = (
@@ -27,11 +27,26 @@ GROUPS = (
     ("food", "seafood", "dried-seafood", "abalone", "fish-balls", "dim-sum"),
 )
 IDENTITY = {"asian-people", "white-people", "bruce-lee", "sun-yat-sen", "film-star-portrait"}
+HUMAN_GROUPS = (
+    ("person", "older-person", "crowd", "eating-at-a-stall", "vendor", "shopper"),
+    ("person", "schoolgirl-in-uniform", "police-officer", "delivery-worker", "porter", "fisherman",
+     "cantonese-opera-actor"),
+    ("person", "movie-poster", "vintage-poster", "tv-screen", "statue", "buddha-statue"),
+)
+HUMAN_LABELS = set().union(*map(set, HUMAN_GROUPS), IDENTITY)
 CONTRASTS = (
     ("square", "street-sign", "signage"),
     ("tv-screen", "vintage-poster", "film-star-portrait"),
     ("airplane", "tram", "peak-tram"),
     ("fisherman", "sampan", "floating-fish-farm-raft"),
+    ("public-chinese-calligraphy", "corporate-logo", "signage", "street-sign", "neon-light"),
+    ("dense-residential-facade", "building", "old-building", "commercial-building", "window-frame"),
+    ("metal-security-gate", "window-frame"),
+    ("music-release-cover", "movie-poster", "vintage-poster"),
+    ("phone-booth", "rotary-dial-telephone"),
+    ("street-market", "hawker-stall", "dai-pai-dong"),
+    ("hanging-raw-meat", "siu-mei", "chinese-cured-meats"),
+    ("red-plastic-lampshade", "lantern"),
 )
 ABSTENTIONS = {"none", "uncertain", "outside-shortlist"}
 
@@ -40,8 +55,18 @@ def load_inputs(view, stage):
     taxonomy, digest = load_taxonomy()
     targets = {tag["id"]: tag for tag in taxonomy}
     stats, tags, _ = review.load(view, stage)
-    if tags["run"].get("D_Taxonomy") != digest or set(tags["run"]["D_Prompts"]) != set(targets):
-        raise ValueError("Staged proposals must cover the current taxonomy")
+    staged = tags["run"]["D_Prompts"]
+    plan = dict(prompts_for(taxonomy))
+    if tags["run"].get("D_Taxonomy") != digest:
+        # Older additive stages remain usable for advisory classification, not publication.
+        if not staged or not set(staged) < set(targets) or any(
+            [prompt, *tags["run"].get("D_Distract", {}).get(key, [])] != plan[key]
+            for key, prompt in staged.items() if key in plan
+        ):
+            raise ValueError("Staged detector prompts differ from the current taxonomy")
+    elif set(staged) != set(targets):
+        raise ValueError("Staged proposals must cover the recorded taxonomy")
+    targets = {key: value for key, value in targets.items() if key in staged}
     paths, originals = batch.originals(view)
     frames = {row["E_At"]: row["E_Hash"] for row in tags["frameTags"]}
     if not frames or len(frames) != len(tags["frameTags"]):
@@ -55,9 +80,9 @@ def load_inputs(view, stage):
         raise ValueError("A proposal uses an unknown frame or tag")
     if len({review.box_id(e) for e in events}) != len(events):
         raise ValueError("Duplicate proposal IDs in staged input")
-    rules = batch.read(review.rubric_path(stage, tags))["labels"]
-    if set(rules) != set(targets):
+    if set(batch.read(review.rubric_path(stage, tags))["labels"]) != set(targets):
         raise ValueError("Staged rubric must have one rule per current target")
+    rules = review_rubric(list(targets.values()))["labels"]
     return targets, {at: paths[str(int(at[1:]))] for at in frames}, events, review.proposal_pins(stage, tags), rules
 
 
@@ -71,11 +96,13 @@ def options_for(event, same_frame, targets, hints=()):
             if iou >= .35:
                 overlaps[target] = max(overlaps.get(target, 0), iou)
     neighbors = sorted(overlaps, key=lambda key: (-overlaps[key], key))
+    human = any(key in HUMAN_LABELS for key in [label, *hints, *neighbors[:2]])
+    human_choices = [key for group in HUMAN_GROUPS for key in group if key in targets] if human else []
     related = [key for seed in [label, *neighbors[:2]]
                for group in (*CONTRASTS, *GROUPS) if seed in group for key in group]
-    prioritized = dict.fromkeys(key for key in [label, *hints[:3], *neighbors[:4], *related, *neighbors[4:]]
+    prioritized = dict.fromkeys(key for key in [label, *hints[:3], *neighbors[:4], *human_choices, *related, *neighbors[4:]]
                                 if key in targets and key not in IDENTITY)
-    return sorted(list(prioritized)[:12])
+    return sorted(list(prioritized)[:24 if human else 12])
 
 
 def unwrapped(text):
@@ -161,7 +188,7 @@ def classify(out, view, targets, paths, events, pins, rules, model, reasoning, l
     spec = {"view": view, "inputs": pins, "model": model, "reasoning": reasoning,
             "layout": layout, "fullTaxonomy": full,
             "queue": batch.digest(batch.canonical(list(queue.items()))) if queue is not None else None,
-            "code": {name: batch.hash_file(HERE / name) for name in ("quality.py", "review.py")}}
+            "code": {name: batch.hash_file(HERE / name) for name in ("quality.py", "review.py", "taxonomy.py")}}
     job = out / "run.json"
     if job.exists() and batch.read(job) != spec:
         raise ValueError("Classification directory belongs to another run")
@@ -195,10 +222,15 @@ def classify(out, view, targets, paths, events, pins, rules, model, reasoning, l
     if sheet:
         groups.append(sheet)
     guidance = ('Classify only the object outlined yellow. Never guess identity or ancestry. '
+                'For figures, distinguish a person in the scene from a statue, poster, or screen. '
+                'Use a specific role only with visible evidence of its uniform, equipment, or activity. '
+                'A bag alone is not shopping, a trolley is not a shoulder pole, and sitting at a stall is not eating. '
+                'Use person when visible but the role is unsupported and person is offered. '
                 'Use outside-shortlist when a clear object needs a different label, none if outside the taxonomy, '
                 'or uncertain if unclear. Judge geometry separately: tight, loose, cut-off, or uncertain. '
                 'Give a brief visible reason. Do not draw a box.')
     names = {key: f"{key}: {tag['en']} / {tag['zh']}" for key, tag in targets.items()}
+    cues = review_cues()
     written = 0
     for group in groups:
         if len(group) == 1:
@@ -224,7 +256,8 @@ def classify(out, view, targets, paths, events, pins, rules, model, reasoning, l
                       '[{"id":"C1","tag":"uncertain","box":"tight","reason":"visible cue"}]. '
                       'Never select a tag outside the choices for its crop; use outside-shortlist instead.\n'
                       + "\n".join(f"{key}: {', '.join(options)}" for key, options in choices.items())
-                      + "\nBilingual labels:\n" + "\n".join(names[key] for key in labels))
+                      + "\nBilingual labels:\n" + "\n".join(
+                          f"{names[key]}. {cues[key]}" if key in cues else names[key] for key in labels))
             panel = make_sheet(paths, (event for _, event, _ in group))
             text, instance, stats = ask(model, reasoning, prompt, panel, max_tokens=1536)
             results = parse_sheet(text, choices)
@@ -333,7 +366,7 @@ def proposal_groups(events):
     return frames
 
 
-def plan_queue(events, targets, budget, hints=None, evidence=None):
+def plan_queue(events, targets, budget, hints=None, evidence=None, human=False):
     frames = proposal_groups(events)
     lookup = {review.box_id(e): e for e in events}
     hints = {} if hints is None else hints
@@ -342,7 +375,8 @@ def plan_queue(events, targets, budget, hints=None, evidence=None):
         for tags in hints.values()
     ):
         raise ValueError("Hints must map current box IDs to independent, non-identity tag IDs")
-    eligible = {key: event for key, event in lookup.items() if event["S_Label"] not in IDENTITY}
+    eligible = {key: event for key, event in lookup.items() if event["S_Label"] not in IDENTITY
+                and (not human or event["S_Label"] in HUMAN_LABELS)}
     shuffled = sorted(eligible, key=lambda key: batch.digest(key.encode()))
     if evidence is not None:
         reopen = {"outside-shortlist", "uncertain", "unparsed"}
@@ -354,7 +388,12 @@ def plan_queue(events, targets, budget, hints=None, evidence=None):
             for other in frames[eligible[key]["S_At"]])]
         # Reserve a deterministic sample even when disagreements alone would fill the queue.
         audit = shuffled[:max(1, budget // 5)]
-        selected = list(dict.fromkeys([*audit, *competing, *shuffled]))[:budget]
+        focus = []
+        if human:
+            pools = [[key for key in shuffled if eligible[key]["S_Label"] == label]
+                     for label in ("person", "movie-poster", "eating-at-a-stall")]
+            focus = [pool[i] for i in range(max(1, budget // 6)) for pool in pools if i < len(pool)]
+        selected = list(dict.fromkeys([*audit, *focus, *competing, *shuffled]))[:budget]
     return [{"C_Id": key, "C_Choices": options_for(eligible[key], frames[eligible[key]["S_At"]],
                                                     targets, hints.get(key, []))}
             for key in selected]
@@ -474,6 +513,7 @@ def main():
     parser.add_argument("--queue", type=Path, help="classify/queue-pack/shortlist-score: frozen queue JSON")
     parser.add_argument("--hints", type=Path, help="queue: optional independent suggestions keyed by box ID")
     parser.add_argument("--budget", type=int, default=100, help="queue: maximum number of crops to select")
+    parser.add_argument("--human-figures", action="store_true", help="queue: focus on figure and depiction candidates")
     parser.add_argument("--layout", type=int, choices=(1, 9), default=1)
     parser.add_argument("--full-taxonomy", action="store_true", help="classify: individual-crop full-list fallback")
     parser.add_argument("--pilot", type=Path, help="revise: isolated view with replacement proposals")
@@ -526,7 +566,7 @@ def main():
                 evidence = {row["C_Id"]: row["C_Tag"] for p in (args.evidence / "verdicts").glob("*.json")
                             if (row := batch.read(p))}
             hints = batch.read(args.hints) if args.hints else None
-            items = plan_queue(events, set(targets), args.budget, hints, evidence)
+            items = plan_queue(events, set(targets), args.budget, hints, evidence, args.human_figures)
             batch.save(args.out, {"view": args.view, "inputs": pins, "items": items})
             print(f"{args.view}: queued {len(items)} of {len(events)} proposed crops", flush=True)
         elif args.command == "shortlist-score":
