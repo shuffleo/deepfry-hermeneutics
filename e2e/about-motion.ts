@@ -3,7 +3,7 @@ import { DEFAULTS } from "../src/settings/file"
 
 export const TITLE = "About Deepfry Hermeneutics"
 
-export const aboutKey = (page: Page) => page.getByRole("button", { name: "About" })
+export const aboutKey = (page: Page) => page.getByRole("button", { name: "About", exact: true })
 export const aboutDialog = (page: Page) => page.getByRole("dialog", { name: TITLE })
 export const motionOf = (page: Page) => page.locator('[data-part="about"]').getAttribute("data-motion")
 

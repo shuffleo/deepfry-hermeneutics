@@ -12,12 +12,11 @@ import { type Scramble, scrambleIn, ScrambleText } from "./delight/ScrambleIn"
 import { about, useAboutPhase, useOpenAbout } from "./aboutStore"
 
 const TITLE = "About Deepfry Hermeneutics"
-const LEAD = "What is left of a place when it's forced to overdose on its own identity?"
+const LEAD = "What is left of a placeness when it's forced to overdose on its own identity?"
 const BODY = [
-  "Deepfry Hermeneutics forces generative models into recursive self-surrender, exposing the regressive maximizer logic behind cultural synthesis. Each round feeds a model its own output, asking it to push a place’s identity further.",
-  "Beginning from “A maximalist kitsch of Hong Kong aesthetics and symbolism. 極致港風. HK-maxxing,” each round demands more HK-ness—comparing sequences across Nano Banana Pro, GPT Image, and Krea.",
-  "In the feedback loop, signs multiply, reds bake in, and streets shatter into glitter. Even as structure collapses, the model keeps over-indexing on the same caricature.",
-  "Scrub through the frames to inspect the artefacts, and see what calcify into cliché while the rest is compressed out.",
+  "Deepfry Hermeneutics initiates an algorithmic dérive, trapping generative models in a recursive maximizer loop. By repeatedly feeding the machine its own output and demanding it push a place’s identity further, the project exposes the psychogeographic bias hidden beneath the surface of computational synthesis.",
+  "Within this feedback loop, the lived city gives way to pure spectacle. Signs multiply, reds bake in, and streets shatter into synthetic glitter. Locked in semiotic stasis, photographic realism collapses into visual entropy, a ghostly urban terrain emerges, leaving behind spatial clichés and emotional caricatures the model relentlessly over-indexes.",
+  "Scrub through the frames to drift across the artefacts and compression. Notice how the machine maps a sense of place, and which uncanny, distorted stereotypes still trigger a surprising flicker of recognition in you.",
   "Concept and development by Leo Lau.",
 ]
 

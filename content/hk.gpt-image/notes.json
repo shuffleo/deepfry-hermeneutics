@@ -1,7 +1,32 @@
 {
   "noteKinds": [
-    { "K_Id": "shown", "K_Label": "Shown", "K_Color": "#30a46c" },
-    { "K_Id": "absent", "K_Label": "Absent", "K_Color": "#f76b15" }
+    {
+      "K_Id": "shown",
+      "K_Label": "Shown",
+      "K_Color": "#30a46c"
+    },
+    {
+      "K_Id": "absent",
+      "K_Label": "Absent",
+      "K_Color": "#f76b15"
+    }
   ],
-  "notes": []
+  "notes": [
+    {"N_Id":"n002","N_At":"R01","N_Kind":"shown","N_Body":"Does this feel more like Kowloon or Hong Kong Island? I wonder..."},
+    {"N_Id":"n001","N_At":"R03","N_Kind":"shown","N_Body":"Our new rubbish bin next to our old postbox.","N_Area":{"x":0.4484,"y":0.8788,"r":0.304,"zoom":2.5}},
+    {"N_Id":"n003","N_At":"R03","N_Kind":"shown","N_Body":"So I guess this feels more like the Island side, with that Mid-Levels escalator."},
+    {"N_Id":"n004","N_At":"R06","N_Kind":"shown","N_Body":"Text labels on the food, just in case we don't know what it is???","N_Area":{"x":0.216,"y":0.9371,"r":0.304,"zoom":1.74}},
+    {"N_Id":"n005","N_At":"R12","N_Kind":"shown","N_Body":"Now the food has become its own name. The visual icon has become a textual symbol.","N_Area":{"x":0.218,"y":0.9275,"r":0.304,"zoom":1.74}},
+    {"N_Id":"n007","N_At":"R20","N_Kind":"shown","N_Body":"I wonder how many rounds these mahjong players have played.","N_Area":{"x":0.6079,"y":0.9364,"r":0.304,"zoom":2.71}},
+    {"N_Id":"n006","N_At":"R23","N_Kind":"shown","N_Body":"Household brands almost every Hong Kong family would recognise.","N_Area":{"x":0.6611,"y":0.9711,"r":0.304,"zoom":2.71}},
+    {"N_Id":"n008","N_At":"R32","N_Kind":"shown","N_Body":"Now this is a really wordy traffic sign. Not safe.","N_Area":{"x":0.8629,"y":0.9386,"r":0.4,"zoom":2.71}},
+    {"N_Id":"n009","N_At":"R33","N_Kind":"shown","N_Body":"Cantonese speech bubbles.","N_Area":{"x":0.6187,"y":0.8492,"r":0.4,"zoom":2.71}},
+    {"N_Id":"n010","N_At":"R36","N_Kind":"shown","N_Body":"Typhoon incoming!","N_Area":{"x":0.0024,"y":1,"r":0.4,"zoom":2.71}},
+    {"N_Id":"n011","N_At":"R46","N_Kind":"shown","N_Body":"Umbrellas in the crowd, and it's definitely not raining. Maybe they're for UV protection...","N_Area":{"x":0.2633,"y":0.7141,"r":0.2788,"zoom":2.71}},
+    {"N_Id":"n012","N_At":"R74","N_Kind":"shown","N_Body":"At this rate, it feels like the model is just jamming as many text labels as it can into the image and calling it a day. It doesn't even try to show things. Is text the most pixel-efficient way to communicate?"},
+    {"N_Id":"n013","N_At":"R75","N_Kind":"shown","N_Body":"If that's the case, I'd be curious to see which concepts the model chose to show instead of spelling them out."},
+    {"N_Id":"n014","N_At":"R107","N_Kind":"shown","N_Body":"The density of the labels and the layout remind me of a map. I wonder what spatial intuition led the model to put the wealthy and the business district at the top, ordinary people and everyday life in the middle, and nature at the bottom. Is there an implicit hierarchy of symbols?"},
+    {"N_Id":"n015","N_At":"R127+0.78","N_Kind":"shown","N_Body":"From text labels to listicles.","N_Area":{"x":0.9614,"y":0.7141,"r":0.2788,"zoom":2.71}},
+    {"N_Id":"n016","N_At":"R176","N_Kind":"shown","N_Body":"The left side feels like a sitemap for the tourism board's website. Actually, the whole image feels like a sitemap."}
+  ]
 }
