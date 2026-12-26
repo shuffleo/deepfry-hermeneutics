@@ -1,12 +1,12 @@
 # Deepfry Hermeneutics
 
-Modern media and generative AI increasingly flatten cultural identity into hollow, nostalgic clichés. *Deepfry Hermeneutics* stages a performative autopsy in mainstream image models' understanding of placeness. Instead of treating AI images as finished artworks, it approaches the model as an active site of investigation, feeding its own output back into itself over and over to push a place’s identity further with every round.
+Modern media and generative AI increasingly flatten cultural identity into hollow, nostalgic clichés. *Deepfry Hermeneutics* stages a performative autopsy of how mainstream image models map placeness. Instead of treating AI images as finished artworks, it approaches the model as an active urban terrain to be navigated via an algorithmic *dérive*, feeding its own output back into itself over and over to force a place’s identity further into its own spectacle with every round.
 
-Each editing prompt acts as a shovel: a stratigraphic cut into the latent space of the models. Asking for *"more and more"* forces the system to excavate its most sterotypical or statistically common signifiers. Played in order, each sequence exposes what the model fixates on, what it drops, and how minor background details mutate into dominant motifs. Early on, neon, double-decker trams, and crowded streets remain legible. Over time, they decay into fossilized signifiers, the brutal color of neon lights and the extreme density stripped of coherent form.
+Each editing prompt acts as a shovel: a stratigraphic cut into the model's latent space. Asking for *"more and more"* forces the machine to excavate its most stereotypical or statistically common signifiers. Played in order, each sequence exposes the psychogeographic bias beneath the surface, like what the model fixates on, what it drops, and how minor background details mutate into dominant motifs. Early on, neon, double-decker trams, and crowded streets remain legible. Over time, they decay into fossilized signifiers: the brutal color of neon lights and extreme density stripped of coherent form.
 
-Echoing Jacques Derrida’s *hauntology* and Mark Fisher’s *slow cancellation of the future*, the feedback loop traps the city in a hyper-accelerated present. The frame grows denser and more chaotic, yet stays locked in semiotic stasis, intensifying existing tropes instead of imagining anything new. Can a place become more recognizable to an algorithm while losing everything that makes it distinct to humans? And what does it mean when an automated score climbs even as the picture visibly falls apart?
+Echoing Jacques Derrida’s *hauntology* and Mark Fisher’s *slow cancellation of the future*, the feedback loop traps the city in a hyper-accelerated present. The frame grows denser and more chaotic, yet stays locked in semiotic stasis, intensifying existing tropes instead of imagining anything new. Can a place become more recognizable to an algorithm while losing everything that makes it distinct—and felt—to humans? And what does it mean when an automated score climbs even as the lived city visibly falls apart?
 
-Eventually, the demand for *"more Hong Kong"* becomes impossible to satisfy, and the system succumbs to visual entropy. In the late stages, the disintegration of form turns into a kind of machine resistance: the overwhelming glitch fractures into a post-human sublime, unanchored from reality.
+Eventually, the demand for *"more Hong Kong"* becomes impossible to satisfy, and the system succumbs to visual entropy. In the late stages, the disintegration of form turns into a kind of post-human sublime, unanchored from reality.
 
 "Hong Kong" is the first series, pairing sequences generated with GPT Image, Nano Banana Pro, and Krea. Future series will excavate other cities and iteration lengths.
 
@@ -32,6 +32,7 @@ The interface is called **Deepfry Hermeneutics**. It contains several modes for 
 - **Image data analysis:** Tracks color, decay, and contrast frame by frame.
 - **Loupe:** Zoom in to inspect AI artefacts up close.
 - **Play & fast forward:** Hit play, press the spacebar, or hold the arrow keys to watch the hallucination unfold.
+
 
 ## What the image data metrics measure
 
