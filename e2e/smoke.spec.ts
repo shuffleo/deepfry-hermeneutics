@@ -1,8 +1,8 @@
-import { showPanel } from "./probes/panel"
 import { existsSync } from "node:fs"
 import { parseManifest, parseRegistry } from "../src/model/schema"
 import { expect, expectNoSoundControls, pressSpace, soundsStarted, test, VIEW } from "./fixtures"
 import { engine } from "./probes/engine"
+import { showPanel } from "./probes/panel"
 
 test.describe("@smoke", () => {
   test("loads its view by ?v=", async ({ page, open }) => {
@@ -71,16 +71,19 @@ test.describe("@smoke", () => {
     await open({ devmode: "false" })
     const models = page.locator('[data-part="model-control"]')
     const editor = page.locator('[data-part="editor"]')
-    for (const [name, key] of [["Nano Banana", VIEW], ["GPT Image", "hk.gpt-image"], ["Krea", "hk.krea"]]) {
+    for (const [name, key, count, opening] of [
+      ["Nano Banana", VIEW, 50, "Of course it's Temple Street."],
+      ["GPT Image", "hk.gpt-image", 16, "Does this feel more like Kowloon or Hong Kong Island?"],
+      ["Krea", "hk.krea", 29, "Nice to have a roof over our heads."],
+    ] as const) {
       if (key !== VIEW) await models.getByRole("radio", { name, exact: true }).click()
-      await expect(editor).toHaveAttribute("data-view", key!)
-      const raise = page.getByRole("button", { name: "Show the analysis" })
-      if (await raise.isVisible()) await raise.click()
-      const notes = page.getByRole("radio", { name: "Notes", exact: true })
-      if (await notes.isVisible()) await notes.click()
-      await expect(page.locator('[data-part="findings"]')).toBeVisible()
-      await expect(page.getByRole("list", { name: "Findings", includeHidden: true })).toHaveCount(1)
-      if (key !== VIEW) await expect(page.getByText("No notes yet.")).toBeVisible()
+      await expect(editor).toHaveAttribute("data-view", key)
+      await showPanel(page, "Notes")
+      const findings = page.getByRole("list", { name: "Findings" })
+      await expect(findings).toBeVisible()
+      const rows = findings.locator('[data-part="finding"]')
+      await expect(rows).toHaveCount(count)
+      await expect(rows.first()).toContainText(opening)
       const tags = page.getByRole("radio", { name: "Tags", exact: true })
       await expect(tags).toHaveCount(0)
       await page.keyboard.press("b")

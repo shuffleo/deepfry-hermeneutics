@@ -1,7 +1,45 @@
 {
   "noteKinds": [
-    { "K_Id": "shown", "K_Label": "Shown", "K_Color": "#30a46c" },
-    { "K_Id": "absent", "K_Label": "Absent", "K_Color": "#f76b15" }
+    {
+      "K_Id": "shown",
+      "K_Label": "Shown",
+      "K_Color": "#30a46c"
+    },
+    {
+      "K_Id": "absent",
+      "K_Label": "Absent",
+      "K_Color": "#f76b15"
+    }
   ],
-  "notes": []
+  "notes": [
+    {"N_Id":"n001","N_At":"R01","N_Kind":"shown","N_Body":"Nice to have a roof over our heads. Where are we? Inside a home in the Kowloon Walled City? This is certainly a home of exquisite taste. Filled with vintage home décor from expensive lifestyle stores."},
+    {"N_Id":"n002","N_At":"R02","N_Kind":"shown","N_Body":"Lucky 8. Lucky day.","N_Area":{"x":0.6601,"y":0.3382,"r":0.16,"zoom":2.5}},
+    {"N_Id":"n003","N_At":"R04","N_Kind":"shown","N_Body":"Now the home starts to turn into a cha chaan teng, with food all over the table and a menu on the beam above. Domestic bliss goes commercial."},
+    {"N_Id":"n004","N_At":"R07","N_Kind":"shown","N_Body":"OMG. Where did all these postcards come from? They've filled up the empty walls."},
+    {"N_Id":"n007","N_At":"R10","N_Kind":"shown","N_Body":"This living room must smell really nice with all that meat hanging up.","N_Area":{"x":0.7546,"y":0.1529,"r":0.3294,"zoom":2.5}},
+    {"N_Id":"n005","N_At":"R13","N_Kind":"shown","N_Body":"Cholesterol and trans fat spike.","N_Area":{"x":0.4494,"y":0.7946,"r":0.2296,"zoom":2.5}},
+    {"N_Id":"n006","N_At":"R14","N_Kind":"shown","N_Body":"Oh, is there a wedding? What's with all the red?"},
+    {"N_Id":"n008","N_At":"R19","N_Kind":"shown","N_Body":"Slippery floor sign. How considerate. Maybe it's the oil dripping from the hanging meat?"},
+    {"N_Id":"n009","N_At":"R20","N_Kind":"shown","N_Body":"Funny how it imagined the pawnshop sign as a literal bat, almost like the Batman logo."},
+    {"N_Id":"n010","N_At":"R21","N_Kind":"shown","N_Body":"Lucky 8.","N_Area":{"x":0.6936,"y":0.353,"r":0.16,"zoom":2.71}},
+    {"N_Id":"n011","N_At":"R24","N_Kind":"shown","N_Body":"The outside slowly creeps in. Invading our private space."},
+    {"N_Id":"n012","N_At":"R28","N_Kind":"shown","N_Body":"The home is now an open-air terrace."},
+    {"N_Id":"n013","N_At":"R29","N_Kind":"shown","N_Body":"Incense coils and incense sticks... Does that mean this food is for the gods or the spirits?"},
+    {"N_Id":"n014","N_At":"R31","N_Kind":"shown","N_Body":"A ghostly skyline suddenly appears. Maybe this is the ghost the incense is for..."},
+    {"N_Id":"n015","N_At":"R34","N_Kind":"shown","N_Body":"There's a lot of hanging going on here. Meat, incense, lanterns, clothes, signs: all hanging. A lot of vertical stacking in limited space."},
+    {"N_Id":"n016","N_At":"R50","N_Kind":"shown","N_Body":"Whoever wins this tournament gets the magnificent egg waffle trophy."},
+    {"N_Id":"n017","N_At":"R51","N_Kind":"shown","N_Body":"That was fast: the shore turned into a mountain of buildings. Super speed. No, wait—the sea is on the left now."},
+    {"N_Id":"n018","N_At":"R53","N_Kind":"shown","N_Body":"The tides are marching in."},
+    {"N_Id":"n019","N_At":"R65","N_Kind":"shown","N_Body":"What just happened? All the walls have been torn down. We're outside now."},
+    {"N_Id":"n020","N_At":"R66","N_Kind":"shown","N_Body":"Cute Lion Rock.","N_Area":{"x":0.5183,"y":0.1056,"r":0.2788,"zoom":1.89}},
+    {"N_Id":"n021","N_At":"R67","N_Kind":"shown","N_Body":"Lucky 8.","N_Area":{"x":0.4454,"y":0.5302,"r":0.1943,"zoom":2.71}},
+    {"N_Id":"n022","N_At":"R79","N_Kind":"shown","N_Body":"Are these Tanka boat people?","N_Area":{"x":0.1146,"y":0.7244,"r":0.1943,"zoom":2.71}},
+    {"N_Id":"n023","N_At":"R89","N_Kind":"shown","N_Body":"A bun tower as tall as the clock tower."},
+    {"N_Id":"n024","N_At":"R108","N_Kind":"shown","N_Body":"The first neon sign to light up in broad daylight."},
+    {"N_Id":"n025","N_At":"R119","N_Kind":"shown","N_Body":"The layout starts to terraform into a stable U shape."},
+    {"N_Id":"n026","N_At":"R150","N_Kind":"shown","N_Body":"Density maxxing."},
+    {"N_Id":"n027","N_At":"R155","N_Kind":"shown","N_Body":"A sudden jump in saturation."},
+    {"N_Id":"n028","N_At":"R162","N_Kind":"shown","N_Body":"The U-shaped layout is gradually turning into an X."},
+    {"N_Id":"n029","N_At":"R238","N_Kind":"shown","N_Body":"Outdoor diner! Was that our home in the beginning?","N_Area":{"x":0.92,"y":0.5996,"r":0.2788,"zoom":1.89}}
+  ]
 }
